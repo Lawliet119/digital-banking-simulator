@@ -185,8 +185,9 @@ jobs:
   db:
     name: db
     runs-on: ubuntu-24.04
-    # Trọn bộ DB và thiết lập service cần dư địa; không hủy giữa chừng sau khi thêm migration.
-    timeout-minutes: 20
+    # Trọn bộ DB và thiết lập service cần dư địa; không hủy giữa chừng sau khi thêm migration. Bộ test đã chạm 20 phút
+    # (2026-11-28: job bị hủy giữa các suite migration dài), nên trần là 30.
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:17
