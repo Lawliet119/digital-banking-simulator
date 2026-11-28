@@ -6,12 +6,12 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { Field } from '../../components/Field';
 import { Icon } from '../../components/Icon';
 import { initials, PageHead, Tag } from '../../components/ui';
+import { accountNumberError, cleanAccountNumber, isAccountNumber } from '../../lib/account-number';
 import { beginAttempt, endAttempt, isDefinite, settleAttempt } from '../../lib/idempotency';
 import { formatVnd, isPositive, parseVndInput } from '../../lib/money';
 import { ACCOUNT_STATUS, ACCOUNT_TYPE } from '../customer/labels';
 
 const FORM = 'deposit';
-const ACCOUNT_NUMBER = /^\d{12}$/;
 const PRESETS = ['500000', '1000000', '5000000', '10000000'];
 
 type Target = Schemas['OperatorAccountDto'];
@@ -114,19 +114,20 @@ export function DepositPage() {
               label="Số tài khoản"
               value={number}
               onChange={event => {
-                setNumber(event.target.value.trim());
+                setNumber(cleanAccountNumber(event.target.value));
                 setTarget(undefined);
                 setDone(undefined);
               }}
+              error={accountNumberError(number)}
               inputMode="numeric"
-              maxLength={12}
+              maxLength={20}
               disabled={locked}
               autoComplete="off"
             />
             <button
               type="submit"
               className="secondary"
-              disabled={locked || !ACCOUNT_NUMBER.test(number)}
+              disabled={locked || !isAccountNumber(number)}
             >
               Tìm
             </button>

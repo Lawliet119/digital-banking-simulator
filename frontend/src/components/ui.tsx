@@ -167,17 +167,41 @@ export function BalanceChart({ balances }: { balances: string[] }) {
   );
 }
 
-export function CopyButton({ text, label }: { text: string; label: string }) {
+/** Copies `text`. `iconOnly`: a small round button on a card; the label stays its accessible name. */
+export function CopyButton({
+  text,
+  label,
+  iconOnly = false,
+}: {
+  text: string;
+  label: string;
+  iconOnly?: boolean;
+}) {
   const [done, setDone] = useState(false);
   return (
     <button
       type="button"
-      className="secondary"
+      className={iconOnly ? 'card-copy' : 'secondary'}
+      aria-label={iconOnly ? label : undefined}
+      title={iconOnly ? (done ? 'Đã sao chép' : label) : undefined}
       onClick={() => {
         void navigator.clipboard?.writeText(text).then(() => setDone(true));
       }}
     >
-      {done ? 'Đã sao chép' : label}
+      {iconOnly ? <Icon name={done ? 'check' : 'copy'} size={16} /> : done ? 'Đã sao chép' : label}
     </button>
+  );
+}
+
+/** An amount with a smaller currency sign; reads (and tests) exactly like `formatVnd`. */
+export function Money({ amount }: { amount: string }) {
+  const text = formatVnd(amount);
+  const at = text.lastIndexOf(' ');
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <span className="currency">{text.slice(at)}</span>
+    </>
   );
 }

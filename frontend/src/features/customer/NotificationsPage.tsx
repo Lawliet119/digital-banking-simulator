@@ -10,6 +10,7 @@ import { formatDateTime } from '../../lib/dates';
 import { formatVnd } from '../../lib/money';
 import { POLL_INTERVAL_MS } from '../../lib/polling';
 import { FlowPanel } from './Panels';
+import { groupAccountNumber } from '../../lib/account-number';
 import { keys } from './queries';
 
 const FILTERS = [
@@ -120,12 +121,12 @@ function NoticeBody({ item }: { item: Notice }) {
         {transfer?.counterpartyName && (
           <div>
             {out ? 'Đến' : 'Từ'} <b>{transfer.counterpartyName}</b> ·{' '}
-            <span className="mono">{transfer.counterpartyAccountNumber}</span>
+            <span className="mono">{groupAccountNumber(transfer.counterpartyAccountNumber)}</span>
           </div>
         )}
         {item.accountNumber && (
           <div className="muted">
-            Tài khoản <span className="mono">{item.accountNumber}</span>
+            Tài khoản <span className="mono">{groupAccountNumber(item.accountNumber)}</span>
             {transfer && <> · Số dư {formatVnd(transfer.balanceAfter)}</>}
           </div>
         )}

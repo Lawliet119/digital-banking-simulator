@@ -136,10 +136,12 @@ export function LandingPage() {
             <div className="phone">
               <span className="island" />
               <div className="row nowrap">
-                <span className="tile">MA</span>
+                <span className="tile">
+                  <Icon name="user" size={18} />
+                </span>
                 <div className="grow">
                   <div className="muted">Chào mừng quay lại,</div>
-                  <b>Nguyễn Minh Anh</b>
+                  <b>Tài khoản của bạn</b>
                 </div>
                 <span className="tile">
                   <Icon name="bell" size={18} />
@@ -155,14 +157,14 @@ export function LandingPage() {
                   <span className="mono">**** 0002</span>
                 </div>
                 <div className="big">48.000.000 ₫</div>
-                <span>NGUYEN MINH ANH</span>
+                <span>TÀI KHOẢN CHÍNH</span>
               </div>
               <div className="card row nowrap">
                 <span className="tile out">
                   <Icon name="out" size={18} />
                 </span>
                 <div className="grow">
-                  <b>Trần Thu Hà</b>
+                  <b>Chuyển đến •••• 0004</b>
                   <div className="muted">Hôm nay</div>
                 </div>
                 <span className="money-out">−2.000.000</span>
@@ -173,7 +175,7 @@ export function LandingPage() {
                 <Icon name="in" />
               </span>
               <div>
-                <div className="muted">Nhận từ Thanh Bình</div>
+                <div className="muted">Nhận từ •••• 0005</div>
                 <b className="money-in">+500.000 ₫</b>
               </div>
             </div>
@@ -188,10 +190,12 @@ export function LandingPage() {
               </div>
             </div>
             <div className="float row nowrap" style={{ left: '4%', top: '21rem' }}>
-              <span className="tile">TH</span>
+              <span className="tile">
+                <Icon name="user" size={18} />
+              </span>
               <div>
-                <b>Trần Thu Hà</b>
-                <div className="muted mono">100000000004</div>
+                <b>Người nhận •••• 0004</b>
+                <div className="muted mono">1000 0000 0004</div>
               </div>
               <Tag tone="info">Đúng người nhận</Tag>
             </div>
