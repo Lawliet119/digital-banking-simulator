@@ -209,7 +209,7 @@ test("widgetImageProperties lowers an over-long period and says so in the title"
 
 test("widgetImageProperties rewrites SEARCH periods so the trend widget has no 3600 left in a 15-minute window", () => {
   const search = (mode) => ({
-    expression: `SUM(SEARCH('{"DBS/Backend",Role,RiskLevel,Mode,AiAdded} MetricName="risk_flag_total" Mode="${mode}"', 'Sum', 3600))`,
+    expression: `SUM(SEARCH('{"DBS/Backend",Role,RiskLevel} MetricName="risk_flag_total" Mode="${mode}"', 'Sum', 3600))`,
     id: mode,
     visible: false,
   });

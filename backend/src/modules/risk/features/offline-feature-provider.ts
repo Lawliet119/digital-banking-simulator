@@ -1,5 +1,4 @@
-import { toAiFeatureInput } from '../ai/feature-projection';
-import type { FeatureInput } from '../ai/ai-contract';
+import { toFeatureSnapshot, type FeatureInput } from './feature-snapshot';
 import { riskTimeMilliseconds, riskTimeNanoseconds } from '../risk-time';
 import {
   HISTORY_DAYS,
@@ -220,6 +219,6 @@ export class OfflineFeatureProvider implements FeatureProvider {
 
   /** Only the existing eleven-field allowlist; no ids, labels or raw event metadata. */
   async extractAiInput(event: TransferEvent): Promise<FeatureInput> {
-    return toAiFeatureInput(event, await this.extract(event));
+    return toFeatureSnapshot(event, await this.extract(event));
   }
 }

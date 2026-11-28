@@ -1,5 +1,5 @@
 import { DataSource } from 'typeorm';
-import { toAiFeatureInput } from '@modules/risk/ai/feature-projection';
+import { toFeatureSnapshot } from '@modules/risk/features/feature-snapshot';
 import { parseRuleSet } from '@modules/risk/config/rule-set';
 import { OnlineFeatureProvider } from '@modules/risk/features/online-feature-provider';
 import {
@@ -176,7 +176,7 @@ describe('DBS-162 FeatureProvider parity (Online PostgreSQL vs Offline in-memory
     expect(onlineScore).toEqual(offlineScore);
 
     // 3. TC-162-03: FeatureInput 11-field projection must be exactly equal
-    const onlineAi = toAiFeatureInput(targetEvent, onlineFeatures);
+    const onlineAi = toFeatureSnapshot(targetEvent, onlineFeatures);
     const offlineAi = await offline.extractAiInput(targetEvent);
     expect(onlineAi).toEqual(offlineAi);
   });
@@ -203,7 +203,7 @@ describe('DBS-162 FeatureProvider parity (Online PostgreSQL vs Offline in-memory
     expect(onlineFeatures.medianAmount30dTimes2).toBeNull();
     expect(offlineFeatures.medianAmount30dTimes2).toBeNull();
 
-    const onlineAi = toAiFeatureInput(targetEvent, onlineFeatures);
+    const onlineAi = toFeatureSnapshot(targetEvent, onlineFeatures);
     const offlineAi = await offline.extractAiInput(targetEvent);
 
     expect(onlineAi.medianAmount30d).toBeNull();
@@ -273,7 +273,7 @@ describe('DBS-162 FeatureProvider parity (Online PostgreSQL vs Offline in-memory
       const offScore = scoring.score(event, offFeat, ruleConfig);
       expect(onScore).toEqual(offScore);
 
-      const onAi = toAiFeatureInput(event, onFeat);
+      const onAi = toFeatureSnapshot(event, onFeat);
       const offAi = await offline.extractAiInput(event);
       expect(onAi).toEqual(offAi);
     }
@@ -343,7 +343,7 @@ describe('DBS-162 FeatureProvider parity (Online PostgreSQL vs Offline in-memory
       const onScore = scoring.score(event, onFeat, ruleConfig);
       const offScore = scoring.score(event, offFeat, ruleConfig);
       expect([index, onScore]).toEqual([index, offScore]);
-      expect([index, toAiFeatureInput(event, onFeat)]).toEqual([
+      expect([index, toFeatureSnapshot(event, onFeat)]).toEqual([
         index,
         await offline.extractAiInput(event),
       ]);

@@ -52,7 +52,6 @@ describe('RuleSetRepository (real PostgreSQL)', () => {
   it('TC-110-01 reads the seed v1 and scores a transfer with it (R6 only: 30, LOW)', async () => {
     const set = await repository().current();
     expect(set.version).toBe(1);
-    expect(set.mode).toBe('rule_only');
     const event = {
       ...TRANSFER_SAMPLE,
       fromBalanceBefore: '1000000',

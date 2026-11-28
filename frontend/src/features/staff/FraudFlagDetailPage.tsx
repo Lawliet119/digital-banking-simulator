@@ -57,9 +57,9 @@ function Gauge({ score, color }: { score: number; color: string }) {
 }
 
 /**
- * `/operator/fraud-flags/:transferId`. The score is the server's `score`: the UI never adds up
- * the rule weights, the list of rules may be empty when only the AI raised the flag, and the AI
- * part is shown on its own (BL-042). A flag is reviewed once; afterwards the form is read-only.
+ * `/operator/fraud-flags/:transferId`. The score is the server's `score` (the sum of the rules
+ * that hit; BL-042: the UI never adds them up itself). A flag is reviewed once; afterwards the form
+ * is read-only.
  */
 export function FraudFlagDetailPage() {
   const { transferId = '' } = useParams();
@@ -150,7 +150,7 @@ export function FraudFlagDetailPage() {
             <section className="panel">
               <h2>Luật trúng</h2>
               {data.hits.length === 0 ? (
-                <p className="muted">Không có luật nào trúng (cờ có thể do AI tạo).</p>
+                <p className="muted">Không có luật nào trúng.</p>
               ) : (
                 <ul className="items">
                   {data.hits.map(hit => (
@@ -164,21 +164,6 @@ export function FraudFlagDetailPage() {
                     </li>
                   ))}
                 </ul>
-              )}
-            </section>
-            <section className="panel">
-              <h2>Đánh giá AI</h2>
-              {data.aiAssessment ? (
-                <dl className="facts">
-                  <dt>Trạng thái</dt>
-                  <dd>{data.aiAssessment.status}</dd>
-                  <dt>Xác suất</dt>
-                  <dd>{data.aiAssessment.probability ?? '—'}</dd>
-                  <dt>Mô hình</dt>
-                  <dd>{data.aiAssessment.model ?? '—'}</dd>
-                </dl>
-              ) : (
-                <p className="muted">Không có đánh giá AI cho giao dịch này.</p>
               )}
             </section>
             <section className="panel">

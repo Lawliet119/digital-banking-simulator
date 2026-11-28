@@ -63,25 +63,24 @@ override_data {
   target = data.terraform_remote_state.base
   values = {
     outputs = {
-      vpc_id                    = "vpc-0abc"
-      public_subnet_ids         = ["subnet-pub-a", "subnet-pub-b"]
-      private_subnet_ids        = ["subnet-prv-a", "subnet-prv-b"]
-      ecr_repository_url        = "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/dbs-api"
-      ecr_repository_arn        = "arn:aws:ecr:ap-southeast-1:123456789012:repository/dbs-api"
-      alb_security_group_id     = "sg-alb"
-      api_security_group_id     = "sg-api"
-      api_log_group_name        = "/dbs/dev/api"
-      api_log_group_arn         = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/api"
-      cognito_user_pool_id      = "ap-southeast-1_ABCDEFGHI"
-      cognito_client_id         = "abcdefghij1234567890"
-      cognito_issuer            = "https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_ABCDEFGHI"
-      kms_key_arn               = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
-      db_subnet_group_name      = "dbs-dev"
-      db_security_group_id      = "sg-db"
-      redis_subnet_group_name   = "dbs-dev"
-      redis_security_group_id   = "sg-redis"
-      redis_auth_secret_arn     = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
-      openai_api_key_secret_arn = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/openai-api-key-AbCdEf"
+      vpc_id                  = "vpc-0abc"
+      public_subnet_ids       = ["subnet-pub-a", "subnet-pub-b"]
+      private_subnet_ids      = ["subnet-prv-a", "subnet-prv-b"]
+      ecr_repository_url      = "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/dbs-api"
+      ecr_repository_arn      = "arn:aws:ecr:ap-southeast-1:123456789012:repository/dbs-api"
+      alb_security_group_id   = "sg-alb"
+      api_security_group_id   = "sg-api"
+      api_log_group_name      = "/dbs/dev/api"
+      api_log_group_arn       = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/api"
+      cognito_user_pool_id    = "ap-southeast-1_ABCDEFGHI"
+      cognito_client_id       = "abcdefghij1234567890"
+      cognito_issuer          = "https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_ABCDEFGHI"
+      kms_key_arn             = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      db_subnet_group_name    = "dbs-dev"
+      db_security_group_id    = "sg-db"
+      redis_subnet_group_name = "dbs-dev"
+      redis_security_group_id = "sg-redis"
+      redis_auth_secret_arn   = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
       # DBS-120/121: output của base mà iam.tf và worker.tf đọc.
       worker_sqs_policy_arn      = "arn:aws:iam::123456789012:policy/dbs-dev-worker-sqs"
       worker_security_group_id   = "sg-worker"
@@ -112,9 +111,7 @@ run "all_alarms_notify_the_topic" {
         [
           aws_cloudwatch_metric_alarm.outbox_age,
           aws_cloudwatch_metric_alarm.outbox_quarantined,
-          aws_cloudwatch_metric_alarm.risk_config_invalid,
           aws_cloudwatch_metric_alarm.risk_rule_error,
-          aws_cloudwatch_metric_alarm.risk_ai_fallback_rate,
           aws_cloudwatch_metric_alarm.risk_flag_rate,
           aws_cloudwatch_metric_alarm.reconciliation,
           aws_cloudwatch_metric_alarm.redis_node_missing,
@@ -228,26 +225,6 @@ run "outbox_quarantined_alarm" {
   assert {
     condition     = aws_cloudwatch_metric_alarm.outbox_quarantined.treat_missing_data == "ignore"
     error_message = "outbox quarantined: missing data keeps the current state (ignore), neither breaching nor notBreaching"
-  }
-}
-
-# TC-ALM-04 (BL-051, BL-188): CONFIG_INVALID. Counter có bộ dimension [Role, AiStatus] và không có bộ [].
-run "config_invalid_alarm" {
-  command = plan
-
-  assert {
-    condition = (
-      aws_cloudwatch_metric_alarm.risk_config_invalid.namespace == "DBS/Backend" &&
-      aws_cloudwatch_metric_alarm.risk_config_invalid.metric_name == "risk_decision_total" &&
-      jsonencode(aws_cloudwatch_metric_alarm.risk_config_invalid.dimensions) == jsonencode({ Role = "worker", AiStatus = "CONFIG_INVALID" }) &&
-      aws_cloudwatch_metric_alarm.risk_config_invalid.statistic == "Sum" &&
-      aws_cloudwatch_metric_alarm.risk_config_invalid.threshold == 0 &&
-      aws_cloudwatch_metric_alarm.risk_config_invalid.comparison_operator == "GreaterThanThreshold" &&
-      aws_cloudwatch_metric_alarm.risk_config_invalid.period == 300 &&
-      aws_cloudwatch_metric_alarm.risk_config_invalid.evaluation_periods == 1 &&
-      aws_cloudwatch_metric_alarm.risk_config_invalid.treat_missing_data == "notBreaching"
-    )
-    error_message = "CONFIG_INVALID: risk_decision_total {Role=worker, AiStatus=CONFIG_INVALID} Sum > 0, 300 s x 1, notBreaching"
   }
 }
 
@@ -474,7 +451,6 @@ run "alarms_follow_metrics_namespace" {
     condition = (
       aws_cloudwatch_metric_alarm.outbox_age.namespace == "DBS/Backend-alm" &&
       aws_cloudwatch_metric_alarm.outbox_quarantined.namespace == "DBS/Backend-alm" &&
-      aws_cloudwatch_metric_alarm.risk_config_invalid.namespace == "DBS/Backend-alm" &&
       aws_cloudwatch_metric_alarm.risk_config_redis_fallback.namespace == "DBS/Backend-alm" &&
       aws_cloudwatch_metric_alarm.risk_config_freshness.namespace == "DBS/Backend-alm" &&
       alltrue([for q in aws_cloudwatch_metric_alarm.redis_fallback.metric_query : q.metric[0].namespace == "DBS/Backend-alm" if !q.return_data]) &&
@@ -599,26 +575,6 @@ run "transfer_to_flag_p95_alarm" {
   }
 }
 
-# TC-RSK04-02: tỉ lệ fallback AI vượt ngưỡng (mặc định > 10% trên các quyết định có gọi AI, không tính DISABLED)
-run "risk_ai_fallback_rate_alarm" {
-  command = plan
-
-  assert {
-    condition = (
-      aws_cloudwatch_metric_alarm.risk_ai_fallback_rate.alarm_name == "dbs-dev-risk-ai-fallback-rate" &&
-      aws_cloudwatch_metric_alarm.risk_ai_fallback_rate.threshold == 10 &&
-      aws_cloudwatch_metric_alarm.risk_ai_fallback_rate.comparison_operator == "GreaterThanThreshold" &&
-      aws_cloudwatch_metric_alarm.risk_ai_fallback_rate.evaluation_periods == 1 &&
-      aws_cloudwatch_metric_alarm.risk_ai_fallback_rate.treat_missing_data == "notBreaching" &&
-      one([for q in aws_cloudwatch_metric_alarm.risk_ai_fallback_rate.metric_query : q.expression if q.id == "rate"]) == "IF(total_ai >= 5, 100 * fb_sum / total_ai, 0)" &&
-      one([for q in aws_cloudwatch_metric_alarm.risk_ai_fallback_rate.metric_query : q.expression if q.id == "fb_sum"]) == "SUM(METRICS(\"fb_\"))" &&
-      one([for q in aws_cloudwatch_metric_alarm.risk_ai_fallback_rate.metric_query : q.expression if q.id == "total_ai"]) == "SUM([succ, fb_sum])" &&
-      toset([for q in aws_cloudwatch_metric_alarm.risk_ai_fallback_rate.metric_query : one(q.metric).dimensions["AiStatus"] if length(q.metric) > 0]) == toset(["SUCCEEDED", "CONFIG_INVALID", "REFUSED", "INVALID_RESPONSE", "UNAVAILABLE", "BUDGET_EXHAUSTED"])
-    )
-    error_message = "AI fallback rate alarm must compute fallback / (SUCCEEDED + fallback) via SUM(METRICS(\"fb_\")), > 10%, notBreaching"
-  }
-}
-
 # TC-188-01, 02 (DBS-188): cờ trên 1.000 giao dịch > 20 trong 24 giờ, chỉ khi có >= 1.000 giao dịch. Số tối thiểu nằm TRONG biểu thức
 # (không chỉ trong mô tả): đổi 1000 thành 1, bỏ IF hay đổi > thành >= phải làm test đỏ.
 run "risk_flag_rate_alarm" {
@@ -686,24 +642,4 @@ run "risk_flag_rate_alarm_description" {
     ])
     error_message = "flag rate description must name the 20 per 1,000 target, the 1,000-transfer minimum, the 24-hour window and the dashboard"
   }
-}
-
-run "rejects_zero_ai_fallback_threshold" {
-  command = plan
-
-  variables {
-    ai_fallback_rate_threshold_percent = 0
-  }
-
-  expect_failures = [var.ai_fallback_rate_threshold_percent]
-}
-
-run "rejects_above_100_ai_fallback_threshold" {
-  command = plan
-
-  variables {
-    ai_fallback_rate_threshold_percent = 101
-  }
-
-  expect_failures = [var.ai_fallback_rate_threshold_percent]
 }

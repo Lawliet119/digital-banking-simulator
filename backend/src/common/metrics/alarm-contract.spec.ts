@@ -88,7 +88,7 @@ describe('alarm contract: dimensions of counters (BL-412)', () => {
     expect(findDrift(readAlarmMetrics(tf), emitted)).toEqual([]);
   });
 
-  it('TC-412-02 the contract is not vacuous: the risk counters of the flag, config and fallback alarms are all read', () => {
+  it('TC-412-02 the contract is not vacuous: the risk counters of the flag and config alarms are all read', () => {
     const read = readAlarmMetrics(tf);
     const dims = (metric: string) =>
       read
@@ -97,11 +97,7 @@ describe('alarm contract: dimensions of counters (BL-412)', () => {
         .sort();
     // dbs-dev-risk-flag-rate: numerator and denominator, the [Role] total of both counters.
     expect(dims('risk_flag_total')).toContain('Role');
-    expect(dims('risk_decision_total')).toEqual(expect.arrayContaining(['Role', 'AiStatus,Role']));
-    // dbs-dev-risk-config-invalid and dbs-dev-risk-ai-fallback-rate read [Role, AiStatus].
-    expect(dims('risk_decision_total').filter(d => d === 'AiStatus,Role').length).toBeGreaterThan(
-      1,
-    );
+    expect(dims('risk_decision_total')).toContain('Role');
     expect(dims('risk_config_redis_fallback_total')).toContain('Role');
   });
 
@@ -112,20 +108,20 @@ describe('alarm contract: dimensions of counters (BL-412)', () => {
         dimensions  = { Role = local.alarm_role_worker }
       }
       resource "aws_cloudwatch_metric_alarm" "y" {
-        metric_name = "risk_decision_total"
-        dimensions  = { Role = local.alarm_role_worker, AiStatus = "SUCCEEDED" }
+        metric_name = "risk_rule_error_total"
+        dimensions  = { Role = local.alarm_role_worker, Rule = "R3" }
       }
     `);
     expect(findDrift(alarms, emittedCounterDimensionSets())).toEqual([]);
     // The application stops writing the [Role] total of risk_flag_total.
     const noTotal = new Map(emitted);
-    noTotal.set('risk_flag_total', [['Role', 'RiskLevel', 'Mode', 'AiAdded']]);
+    noTotal.set('risk_flag_total', [['Role', 'RiskLevel']]);
     expect(findDrift(alarms, noTotal)).toEqual([
-      'risk_flag_total: alarm reads [Role] but the application writes [AiAdded,Mode,RiskLevel,Role]',
+      'risk_flag_total: alarm reads [Role] but the application writes [RiskLevel,Role]',
     ]);
-    // The application renames the AiStatus dimension.
+    // The application renames the Rule dimension.
     const renamed = new Map(emitted);
-    renamed.set('risk_decision_total', [['Role', 'Status'], ['Role']]);
+    renamed.set('risk_rule_error_total', [['Role', 'Reason']]);
     expect(findDrift(alarms, renamed)).toHaveLength(1);
   });
 

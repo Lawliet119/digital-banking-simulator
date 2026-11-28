@@ -4,24 +4,12 @@ import { createClient } from 'redis';
 import { DataSource } from 'typeorm';
 import { RedisClient, RedisMetrics } from '@libs/redis';
 import { LATEST_KEY, LATEST_TTL_SECONDS } from '@modules/risk/config/rule-set.repository';
-import type { RiskAiService } from '@modules/risk/ai/risk-ai.service';
 import { startDepositApp, type DepositApp } from '../support/deposit-app';
 import { buildRiskConsumer, eventFor, riskFixtures } from '../support/risk-consumer';
 import { startPostgresContainer, stopPostgresContainer } from '../support/postgres.container';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { startValkeyContainer, type StartedValkey } from '../support/valkey.container';
 import { expectLedgerInvariantsAfterEach } from '../support/ledger-invariants';
-
-const VALID_AI = {
-  provider: 'openai',
-  model: 'gpt-6-luna',
-  rubric:
-    'needs_operator_review: đánh giá mẫu giao dịch đã hoàn tất có dấu hiệu cần nhân viên xem xét',
-  threshold: 0.8,
-  weight: 20,
-  maxAdmissionDelayMs: 2000,
-  requestTimeoutMs: 3000,
-};
 
 /**
  * BL-239 (RSK-06 DoD 4, the Redis half): a rule-set switch while the real cache still holds the old
@@ -40,24 +28,6 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
   let app: DepositApp;
   let source: DataSource;
   let fx: ReturnType<typeof riskFixtures>;
-
-  const aiCalls = jest.fn();
-  const ai = {
-    evaluate: (...args: unknown[]) => {
-      aiCalls(...args);
-      return Promise.resolve({
-        status: 'UNAVAILABLE',
-        probability: null,
-        provider: 'openai',
-        requestedModel: 'gpt-6-luna',
-        responseModel: null,
-        requestId: null,
-        rubricSha256: 'a'.repeat(64),
-        inputSha256: 'b'.repeat(64),
-        usage: null,
-      });
-    },
-  } as unknown as RiskAiService;
 
   const q = <T = Record<string, unknown>>(sql: string, args: unknown[] = []): Promise<T[]> =>
     db.runner.query(sql, args) as Promise<T[]>;
@@ -78,13 +48,13 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
   type Sale = Awaited<ReturnType<typeof flaggable>>;
   const sales = async (prefix: string, count: number): Promise<Sale[]> => {
     const made: Sale[] = [];
-    for (let i = 0; i < count; i++) made.push(await flaggable(`${prefix} ${i}`));
+    for (let i = 0; i < count; i++) made.push(await flaggable(`${prefix} ${'ABCDEFGHIJ'[i]}`));
     return made;
   };
 
   const decisionsOf = (transferId: string) =>
-    q<{ mode: string; rule_set_version: number }>(
-      'SELECT mode, rule_set_version FROM risk_decisions WHERE transfer_id = $1',
+    q<{ rule_set_version: number }>(
+      'SELECT rule_set_version FROM risk_decisions WHERE transfer_id = $1',
       [transferId],
     );
   const countOf = async (sql: string, transferId: string): Promise<number> =>
@@ -103,9 +73,9 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
     Number((await q('SELECT max(version) AS version FROM risk_rule_sets'))[0].version);
 
   /** Every transfer decided exactly once, with one flag and one audit row, under the given version. */
-  async function expectDecided(batch: Sale[], mode: string, version: number): Promise<void> {
+  async function expectDecided(batch: Sale[], version: number): Promise<void> {
     for (const sale of batch) {
-      expect(await decisionsOf(sale.transferId)).toEqual([{ mode, rule_set_version: version }]);
+      expect(await decisionsOf(sale.transferId)).toEqual([{ rule_set_version: version }]);
       expect(await flagsOf(sale.transferId)).toBe(1);
       expect(await auditsOf(sale.transferId)).toBe(1);
     }
@@ -169,7 +139,7 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
     afterExpiry = await sales('sau hết TTL', 4);
     afterRefresh = await sales('sau làm mới', 3);
 
-    const parts = buildRiskConsumer(source, { redis, ai });
+    const parts = buildRiskConsumer(source, { redis });
     await parts.consumer.handle(warm.event); // cold read: version 1 from PostgreSQL, latest written to Valkey
     expect(await cachedVersion()).toBe(1);
     const ttl = await admin.ttl(LATEST_KEY);
@@ -191,14 +161,11 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
     const inFlight = held.map(sale => parts.consumer.handle(sale.event));
     while (reached < held.length) await wait(10);
 
-    // The configuration changes while Valkey still says "latest = 1": version 2 asks for external AI.
+    // The configuration changes while Valkey still says "latest = 1": version 2 (same rules).
     await q(
       `INSERT INTO risk_rule_sets(version, config)
-       SELECT max(version) + 1,
-              (SELECT config FROM risk_rule_sets WHERE version = 1)
-                || jsonb_build_object('mode', 'rules_with_external_ai', 'ai', $1::jsonb)
+       SELECT max(version) + 1, (SELECT config FROM risk_rule_sets WHERE version = 1)
          FROM risk_rule_sets`,
-      [JSON.stringify(VALID_AI)],
     );
     expect(await latestInPostgres()).toBe(2);
     release();
@@ -210,9 +177,8 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
       Promise.all(withinTtl.map(sale => parts.consumer.handle(sale.event))),
     ).resolves.toHaveLength(withinTtl.length);
 
-    expect(aiCalls).not.toHaveBeenCalled();
     expect(await cachedVersion()).toBe(1); // reading did not refresh the marker early
-    await expectDecided([...held, ...withinTtl], 'rule_only', 1);
+    await expectDecided([...held, ...withinTtl], 1);
   });
 
   it('TC-RSK06-07 once the cached latest expires, the next request uses version 2 and rewrites the marker', async () => {
@@ -223,19 +189,18 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
     await wait(50);
     expect(await cachedVersion()).toBeUndefined();
 
-    const parts = buildRiskConsumer(source, { redis, ai });
+    const parts = buildRiskConsumer(source, { redis });
     await expect(
       Promise.all(afterExpiry.map(sale => parts.consumer.handle(sale.event))),
     ).resolves.toHaveLength(afterExpiry.length);
 
-    expect(aiCalls).toHaveBeenCalledTimes(afterExpiry.length);
     expect(await cachedVersion()).toBe(2);
     expect(await admin.ttl(LATEST_KEY)).toBeLessThanOrEqual(LATEST_TTL_SECONDS);
-    await expectDecided(afterExpiry, 'rules_with_external_ai', 2);
+    await expectDecided(afterExpiry, 2);
   });
 
   it('TC-RSK06-08 when the cache is refreshed (marker removed) version 3 is used at once, without waiting for the TTL', async () => {
-    // Version 3 puts the mode back to rule_only; the marker still says 2 with most of its minute left.
+    // Version 3 is written; the marker still says 2 with most of its minute left.
     await q(
       `INSERT INTO risk_rule_sets(version, config)
        SELECT max(version) + 1, (SELECT config FROM risk_rule_sets WHERE version = 1)
@@ -245,11 +210,10 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
     expect(await cachedVersion()).toBe(2);
     expect(await admin.ttl(LATEST_KEY)).toBeGreaterThan(0);
 
-    const parts = buildRiskConsumer(source, { redis, ai });
-    const calls = aiCalls.mock.calls.length;
+    const parts = buildRiskConsumer(source, { redis });
     await parts.consumer.handle(afterRefresh[0].event);
     expect(await decisionsOf(afterRefresh[0].transferId)).toEqual([
-      { mode: 'rules_with_external_ai', rule_set_version: 2 }, // still the cached version
+      { rule_set_version: 2 }, // still the cached version
     ]);
 
     // The cache is refreshed (a publisher or an operator drops the marker): the very next read wins.
@@ -258,8 +222,7 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
       Promise.all(afterRefresh.slice(1).map(sale => parts.consumer.handle(sale.event))),
     ).resolves.toHaveLength(afterRefresh.length - 1);
     expect(await cachedVersion()).toBe(3);
-    expect(aiCalls.mock.calls.length).toBe(calls + 1); // only the first request went to AI
-    await expectDecided(afterRefresh.slice(1), 'rule_only', 3);
+    await expectDecided(afterRefresh.slice(1), 3);
     expect(await flagsOf(afterRefresh[0].transferId)).toBe(1);
     expect(await auditsOf(afterRefresh[0].transferId)).toBe(1);
   });

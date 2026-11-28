@@ -22,9 +22,7 @@ locals {
     [
       "dbs-dev-outbox-age",
       "dbs-dev-outbox-quarantined",
-      "dbs-dev-risk-config-invalid",
       "dbs-dev-risk-rule-error",
-      "dbs-dev-risk-ai-fallback-rate",
       "dbs-dev-risk-flag-rate",
       "dbs-dev-reconciliation-failed",
       "dbs-dev-redis-node-missing",
@@ -230,7 +228,7 @@ locals {
     }
   }
 
-  # DBS-178: khối lượng quyết định chấm điểm theo AiStatus: mẫu số của cờ/1.000 giao dịch, và nơi thấy fallback AI (alarm risk-ai-fallback-rate).
+  # DBS-178: khối lượng quyết định chấm điểm (mỗi giao dịch một quyết định): mẫu số của cờ/1.000 giao dịch.
   w_risk_decisions = {
     type   = "metric"
     x      = 16
@@ -238,12 +236,12 @@ locals {
     width  = 8
     height = 6
     properties = {
-      title  = "Risk: quyết định chấm điểm theo AiStatus"
+      title  = "Risk: quyết định chấm điểm"
       region = local.dash_region
       view   = "timeSeries"
       period = 300
       metrics = [
-        [{ expression = "SEARCH('{\"${local.dash_ns}\",Role,AiStatus} MetricName=\"risk_decision_total\"', 'Sum', 300)", id = "s6" }],
+        [local.dash_ns, "risk_decision_total", "Role", "worker", { stat = "Sum", label = "Quyết định", id = "s6" }],
       ]
       yAxis = { left = { min = 0 } }
     }
@@ -538,12 +536,11 @@ locals {
     width  = 8
     height = 6
     properties = {
-      title  = "Risk: CONFIG_INVALID và lỗi luật"
+      title  = "Risk: lỗi luật"
       region = local.dash_region
       view   = "timeSeries"
       period = 300
       metrics = [
-        [local.dash_ns, "risk_decision_total", "Role", "worker", "AiStatus", "CONFIG_INVALID", { stat = "Sum", label = "CONFIG_INVALID" }],
         [{ expression = "SEARCH('{\"${local.dash_ns}\",Role,Rule} MetricName=\"risk_rule_error_total\"', 'Sum', 300)", id = "s4" }],
       ]
       annotations = {
@@ -620,8 +617,7 @@ locals {
     }
   }
 
-  # Xu hướng và tách theo mode. rule_only: mẫu số là quyết định có AiStatus = DISABLED (bất biến rule_only ⇔ DISABLED);
-  # rules_with_external_ai: mẫu số là phần còn lại của tổng.
+  # Xu hướng theo giờ (chấm điểm chỉ bằng 6 luật).
   w_flag_rate_trend = {
     type   = "metric"
     x      = 12
@@ -629,19 +625,14 @@ locals {
     width  = 12
     height = 6
     properties = {
-      title  = "Cờ / 1.000 giao dịch: xu hướng và theo mode (period 3600)"
+      title  = "Cờ / 1.000 giao dịch: xu hướng (period 3600)"
       region = local.dash_region
       view   = "timeSeries"
       period = 3600
       metrics = [
         [local.dash_ns, "risk_flag_total", "Role", "worker", { id = "f", stat = "Sum", visible = false }],
         [local.dash_ns, "risk_decision_total", "Role", "worker", { id = "d", stat = "Sum", visible = false }],
-        [local.dash_ns, "risk_decision_total", "Role", "worker", "AiStatus", "DISABLED", { id = "dd", stat = "Sum", visible = false }],
-        [{ expression = "SUM(SEARCH('{\"${local.dash_ns}\",Role,RiskLevel,Mode,AiAdded} MetricName=\"risk_flag_total\" Mode=\"rule_only\"', 'Sum', 3600))", id = "fr", visible = false }],
-        [{ expression = "SUM(SEARCH('{\"${local.dash_ns}\",Role,RiskLevel,Mode,AiAdded} MetricName=\"risk_flag_total\" Mode=\"rules_with_external_ai\"', 'Sum', 3600))", id = "fe", visible = false }],
         [{ expression = "IF(d > 0, 1000 * FILL(f, 0) / d, 0)", label = "Tổng", id = "r" }],
-        [{ expression = "IF(FILL(dd, 0) > 0, 1000 * FILL(fr, 0) / FILL(dd, 0), 0)", label = "rule_only", id = "rr" }],
-        [{ expression = "IF(d - FILL(dd, 0) > 0, 1000 * FILL(fe, 0) / (d - FILL(dd, 0)), 0)", label = "rules_with_external_ai", id = "re" }],
       ]
       annotations = {
         horizontal = [{ label = "SLO ≤ 20 / 1.000", value = 20 }]
@@ -662,28 +653,8 @@ locals {
       view   = "timeSeries"
       period = 300
       metrics = [
-        [{ expression = "SUM(SEARCH('{\"${local.dash_ns}\",Role,RiskLevel,Mode,AiAdded} MetricName=\"risk_flag_total\" RiskLevel=\"MEDIUM\"', 'Sum', 300))", label = "MEDIUM", id = "m1" }],
-        [{ expression = "SUM(SEARCH('{\"${local.dash_ns}\",Role,RiskLevel,Mode,AiAdded} MetricName=\"risk_flag_total\" RiskLevel=\"HIGH\"', 'Sum', 300))", label = "HIGH", id = "m2" }],
-      ]
-      yAxis = { left = { min = 0 } }
-    }
-  }
-
-  # DoD 4: «cờ do AI bổ sung» là `created` (không có AI thì không có cờ); `raised` (AI nâng MEDIUM lên HIGH) vẽ riêng.
-  w_flag_ai = {
-    type   = "metric"
-    x      = 8
-    y      = 56
-    width  = 8
-    height = 6
-    properties = {
-      title  = "Cờ do AI bổ sung"
-      region = local.dash_region
-      view   = "timeSeries"
-      period = 300
-      metrics = [
-        [{ expression = "SUM(SEARCH('{\"${local.dash_ns}\",Role,RiskLevel,Mode,AiAdded} MetricName=\"risk_flag_total\" AiAdded=\"created\"', 'Sum', 300))", label = "created (AI tạo cờ)", id = "a1" }],
-        [{ expression = "SUM(SEARCH('{\"${local.dash_ns}\",Role,RiskLevel,Mode,AiAdded} MetricName=\"risk_flag_total\" AiAdded=\"raised\"', 'Sum', 300))", label = "raised (AI nâng lên HIGH)", id = "a2" }],
+        [{ expression = "SUM(SEARCH('{\"${local.dash_ns}\",Role,RiskLevel} MetricName=\"risk_flag_total\" RiskLevel=\"MEDIUM\"', 'Sum', 300))", label = "MEDIUM", id = "m1" }],
+        [{ expression = "SUM(SEARCH('{\"${local.dash_ns}\",Role,RiskLevel} MetricName=\"risk_flag_total\" RiskLevel=\"HIGH\"', 'Sum', 300))", label = "HIGH", id = "m2" }],
       ]
       yAxis = { left = { min = 0 } }
     }
@@ -700,7 +671,7 @@ locals {
       local.w_h_queue, local.w_queue_depth, local.w_age, local.w_outbox, local.w_dlq, local.w_consumer,
       local.w_h_redis, local.w_redis, local.w_rate, local.w_recon,
       local.w_h_fraud, local.w_flag_rate_1h, local.w_flag_rate_24h, local.w_flag_rate_trend,
-      local.w_flag_by_level, local.w_flag_ai, local.w_risk_decisions,
+      local.w_flag_by_level, local.w_risk_decisions,
       local.w_flag, local.w_risk_health, local.w_risk,
       local.w_notes,
     ]

@@ -3,6 +3,8 @@
 > **Status:** Accepted v1.13 (chốt 2026-10-11, bổ sung 2026-11-08) · **Owner:** Dev (duyệt kiến trúc) · **Verified against code:** một phần: đã có code cho identity (JWT guard, vai trò), accounts (onboarding, mở tài khoản, lịch sử giao dịch, tra cứu operator, khóa/mở khóa tài khoản UC-11), ledger (nạp tiền, chuyển tiền, idempotency replay, hạn mức lần/ngày, tra cứu lệnh), rate limit (IP + user), audit (ghi + tìm kiếm), outbox writer, outbox relay và consumer thông báo (`notification_log`), health, khung risk và adapter AI độc lập (`ADR-14`); thu hồi phiên SQL + cache Redis sau COMMIT ở `JwtAuthGuard`/IdentityService; script role `dbs_api` / `dbs_worker` đã có và được kiểm (chưa áp dụng cho task ECS); chưa có consumer và scoring đầy đủ của risk, hạ tầng worker/SQS/alarm; job đối soát ledger (5 kiểm tra, gồm bộ đếm hạn mức ngày BL-421, lưu `reconciliation_runs`) đã chạy ở role worker (DBS-117); phần ledger (§6.1 khóa, replay, retry, hạn mức; §8 bất biến, index, đối soát) đối chiếu lại với code ngày 2026-11-22 (DBS-142); các phần còn lại của dòng này (hạ tầng worker/SQS/alarm…) chưa đối chiếu lại · **Cập nhật:** 2026-11-22
 
 > **Cập nhật ADR-14 (Accepted 2026-11-08):** Phương án rules `R1–R6` + API AI ngoài tiến trình ([ADR-14](adr/0014-fraud-rules-external-ai.md), [FRAUD-API-01](features/FRAUD-API-01-external-ai-decision.md), [FRAUD-API-02](features/FRAUD-API-02-standalone-risk.md)) đã được nhóm chấp nhận để thay thế hướng học tham số (`v2`) và mô hình ONNX in-process (`v3`) của [ADR-08](adr/0008-fraud-detection-architecture.md). Baseline `rule_only` (`R1–R6`) vẫn là bắt buộc.
+>
+> **Cập nhật ADR-16 (Accepted 2026-11-28):** bỏ đường API AI bên ngoài của ADR-14; chấm điểm gian lận chỉ bằng sáu luật R1–R6 (không gọi mạng, không gate, không cột AI). `risk_decisions.feature_snapshot` giữ làm dữ liệu cho model tự train sau này ([ADR-16](adr/0016-rules-only-scoring.md)).
 
 | Thuộc tính | Giá trị |
 |---|---|
@@ -940,11 +942,8 @@ flowchart LR
     E[TransferCompleted] --> C[risk consumer]
     C --> F[Đọc fact SQL và snapshot event]
     C --> V[Đọc version cấu hình]
-    F & V --> S[Chấm R1–R6]
-    S -->|mode AI và được phép| A[Admission + OpenAI Decisions]
-    A --> T[Tổng điểm và trạng thái AI]
-    S -->|rule_only hoặc AI lỗi| T
-    T --> D[Lưu risk_decisions]
+    F & V --> S[Chấm R1–R6: điểm = tổng trọng số luật trúng]
+    S --> D[Lưu risk_decisions + feature_snapshot]
     D -->|MEDIUM / HIGH| FL[fraud_flags + rule_hits + audit]
     FL --> OP[UC-10 nhân viên review]
 ```
@@ -955,7 +954,7 @@ flowchart LR
 |---|---|
 | **Bộ dữ liệu** | Generator sinh ~100k giao dịch bình thường (số tiền log-normal, mỗi user có thói quen riêng, có nhiễu) và chèn ~1% gian lận theo kịch bản (velocity, mule, rút cạn, chuyển vòng…) kèm nhãn. Chia tập tune và tập giữ lại |
 | **Chỉ số chất lượng** | Precision, recall, F1, tỉ lệ báo nhầm, **số cảnh báo / 1.000 giao dịch**, đóng góp từng luật, đường precision–recall khi quét ngưỡng |
-| **Chỉ số vận hành** | p95 thời gian chấm điểm, p95 thời gian tới khi có cờ, tải RDS do các truy vấn feature và chi phí/fallback AI; chưa có benchmark production |
+| **Chỉ số vận hành** | p95 thời gian chấm điểm, p95 thời gian tới khi có cờ, tải RDS do các truy vấn feature; chưa có benchmark production |
 | **Chống tự chấm bài** | Người viết generator khác người viết luật; có kịch bản luật không cố ý phủ; có giao dịch hợp lệ trông giống gian lận; nêu rõ giới hạn của dữ liệu tổng hợp. Có thể bổ sung bộ dữ liệu công khai (ví dụ PaySim — cần kiểm tra giấy phép) |
 
 ### 15.5 Guardrails và chi phí
@@ -964,7 +963,7 @@ flowchart LR
 - **Quyền:** nhân viên xem/kết luận cờ, kiểm toán viên chỉ đọc, khách không thấy cờ (BR-13).
 - **Dữ liệu:** không ghi số tài khoản đầy đủ hay thông tin cá nhân vào log của consumer hay vào Redis.
 - **Xử lý tiền khi gian lận thật:** ngoài phạm vi v1; hướng mở rộng là giao dịch `REVERSAL` mới qua sổ cái.
-- **Chi phí:** `rule_only` không gọi AI; chi phí là CPU worker, truy vấn DB và Redis cache cấu hình. Khi bật `rules_with_external_ai` theo [ADR-14](adr/0014-fraud-rules-external-ai.md), mọi TRANSFER mới được admission (không lọc theo điểm rule); quota request, concurrency và timeout kiểm soát rủi ro, lỗi AI giữ baseline. Chưa có số đo chi phí hoặc trần thanh toán; dữ liệu thật/egress cần owner và Ops phê duyệt.
+- **Chi phí:** chấm điểm không gọi dịch vụ ngoài (ADR-16); chi phí là CPU worker, truy vấn DB và Redis cache cấu hình.
 
 ---
 
@@ -1019,6 +1018,8 @@ Tối thiểu 3 ADR theo đề bài; nhóm có 14 ADR Accepted (bảng dưới; 
 | [ADR-12](adr/0012-redis-valkey-node.md) | Redis (Valkey) cho rate limit, mốc thu hồi, bộ đếm, cấu hình; **không** cache số dư | Không cache · Bộ nhớ từng task · Cache cả số dư; Serverless vs node | D-6, D-4 |
 | [ADR-13](adr/0013-one-app-app-role.md) | **Một ứng dụng, một image, chạy theo `APP_ROLE`** (`api` / `worker` / `both`) | Hai app riêng (`apps/api`, `apps/worker`) · Hai repo | D-8 |
 | [ADR-14](adr/0014-fraud-rules-external-ai.md) | **Luật R1–R6 kết hợp API AI ngoài tiến trình có kiểm soát** (`rule_only` / `rules_with_external_ai`, bỏ hướng ONNX `v3`) | Giữ ONNX in-process · Chỉ luật tĩnh · Gọi LLM đồng bộ | D-4 |
+| [ADR-15](adr/0015-web-frontend.md) | Giao diện web là app tĩnh React + Vite gọi `/v1` có sẵn | Render phía server · Giữ dòng lệnh | Giao diện |
+| [ADR-16](adr/0016-rules-only-scoring.md) | **Chấm điểm chỉ bằng R1–R6**, bỏ API AI bên ngoài (thay ADR-14) | Giữ AI tắt mặc định | D-4 |
 
 ## 19. Tech stack
 

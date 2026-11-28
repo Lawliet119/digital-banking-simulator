@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import request from 'supertest';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
@@ -15,7 +15,6 @@ import {
 } from '../support/db-role-permissions';
 
 const ROOT = '/v1/operator/fraud-flags';
-const RUBRIC_HASH = createHash('sha256').update('needs_operator_review').digest('hex');
 describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
   let db: TempDatabase,
     app: DepositApp,
@@ -37,40 +36,26 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
    * BL-223: decision, flag and hits must agree at COMMIT. `high` makes a rule-only HIGH flag
    * (80 >= the high threshold 70 of rule set 1); otherwise MEDIUM 55 (40 <= 55 < 70).
    */
-  async function seed(at: string, ai = false, high = false): Promise<string> {
-    const score = high && !ai ? 80 : 55;
+  async function seed(at: string, high = false): Promise<string> {
+    const score = high ? 80 : 55;
     const level = score >= 70 ? 'HIGH' : 'MEDIUM';
     const t = await fixture.transfer({ from, to, at });
     await q('BEGIN');
     try {
       await q(
-        `INSERT INTO risk_decisions(transfer_id,event_id,rule_set_version,mode,rule_score,feature_snapshot,ai_status,ai_applied_weight,probability,provider,requested_model,response_model,rubric_sha256,input_sha256)
-        VALUES($1,$2,$12,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$10,$11,$11)`,
-        [
-          t.id,
-          randomUUID(),
-          ai ? 'rules_with_external_ai' : 'rule_only',
-          ai ? 0 : score,
-          '{}',
-          ai ? 'SUCCEEDED' : 'DISABLED',
-          ai ? 55 : 0,
-          ai ? 0.95 : null,
-          ai ? 'openai' : null,
-          ai ? 'safe-model' : null,
-          ai ? RUBRIC_HASH : null,
-          ai ? 2 : 1,
-        ],
+        `INSERT INTO risk_decisions(transfer_id,event_id,rule_set_version,rule_score,feature_snapshot)
+        VALUES($1,$2,1,$3,'{}'::jsonb)`,
+        [t.id, randomUUID(), score],
       );
       await q(
         `INSERT INTO fraud_flags(transfer_id,score,risk_level,rule_set_version,created_at) VALUES($1,$4,$5,$3,$2)`,
-        [t.id, at, ai ? 2 : 1, score, level],
+        [t.id, at, 1, score, level],
       );
-      if (!ai)
-        await q(
-          `INSERT INTO fraud_rule_hits(transfer_id,rule_id,weight,explanation) VALUES($1,'R1',30,'6 giao dịch trong 10 phút'),($1,'R2',25,'Số tiền vượt ngưỡng trung vị')`,
-          [t.id],
-        );
-      if (!ai && high)
+      await q(
+        `INSERT INTO fraud_rule_hits(transfer_id,rule_id,weight,explanation) VALUES($1,'R1',30,'6 giao dịch trong 10 phút'),($1,'R2',25,'Số tiền vượt ngưỡng trung vị')`,
+        [t.id],
+      );
+      if (high)
         await q(
           `INSERT INTO fraud_rule_hits(transfer_id,rule_id,weight,explanation) VALUES($1,'R3',25,'Tài khoản mới chuyển số tiền lớn')`,
           [t.id],
@@ -91,10 +76,6 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
     operator = await app.issuer.token('operator', { sub: randomUUID() });
     fixture = new TransferFixture(db.runner);
     [from, to] = await fixture.accounts(2);
-    await q(`INSERT INTO risk_rule_sets(version,config) SELECT 2,
-      jsonb_set(jsonb_set(config,'{mode}','"rules_with_external_ai"'),'{ai}',
-      '{"provider":"openai","model":"safe-model","rubric":"needs_operator_review","weight":55,"threshold":0.9,"maxAdmissionDelayMs":1000,"requestTimeoutMs":1000}'::jsonb)
-      FROM risk_rule_sets WHERE version=1`);
   });
   afterAll(async () => {
     try {
@@ -220,7 +201,7 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
       '2026-10-20T00:00:00.123452Z',
     ])
       ids.push(await seed(at));
-    const high = await seed('2026-10-19T00:00:00.000000Z', false, true);
+    const high = await seed('2026-10-19T00:00:00.000000Z', true);
     ids.push(high);
     const expected = await q(
       `SELECT transfer_id FROM fraud_flags WHERE review_status='OPEN' ORDER BY CASE risk_level WHEN 'HIGH' THEN 0 ELSE 1 END,created_at DESC,transfer_id DESC`,
@@ -263,22 +244,13 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
       counterpartyAccountId: to,
     });
   });
-  it('returns canonical baseline/AI-only detail with allowlisted provenance and access audit', async () => {
-    for (const ai of [false, true]) {
-      const id = await seed('2026-10-21T00:00:00.000001Z', ai);
+  it('returns the rule-only detail with its hits and an access audit', async () => {
+    {
+      const id = await seed('2026-10-21T00:00:00.000001Z');
       const res = await get(`/${id}`).expect(200);
       expect(res.body.score).toBe(55);
-      expect(res.body.hits).toHaveLength(ai ? 0 : 2);
-      expect(res.body.aiAssessment).toEqual(
-        ai
-          ? {
-              status: 'SUCCEEDED',
-              probability: 0.95,
-              model: 'safe-model',
-              rubricSha256: RUBRIC_HASH,
-            }
-          : null,
-      );
+      expect(res.body.hits).toHaveLength(2);
+      expect(res.body).not.toHaveProperty('aiAssessment');
       expect(JSON.stringify(res.body)).not.toMatch(
         /feature_snapshot|inputSha|requestId|provider|Authorization|private note/,
       );
@@ -424,7 +396,7 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
     expect(after.n).toBe(before.n);
   });
   it('combines status and level filters and rejects a second sequential review', async () => {
-    const id = await seed('2026-10-24T00:00:00.000001Z', false, true);
+    const id = await seed('2026-10-24T00:00:00.000001Z', true);
     await review(id, 'FALSE_POSITIVE').expect(200);
     await review(id).expect(409);
     const selected = await get('?review_status=FALSE_POSITIVE&level=HIGH').expect(200);
@@ -476,7 +448,7 @@ describe('DBS-129/130 restricted dbs_api HTTP', () => {
       await http().get(ROOT).auth(token, { type: 'bearer' }).expect(200);
       const detail = await http().get(`${ROOT}/${id}`).auth(token, { type: 'bearer' }).expect(200);
       expect(detail.body.recentTransactions.length).toBeGreaterThan(0);
-      expect(detail.body.aiAssessment).toBeNull();
+      expect(detail.body).not.toHaveProperty('aiAssessment');
       await http()
         .post(`${ROOT}/${id}/review`)
         .auth(token, { type: 'bearer' })

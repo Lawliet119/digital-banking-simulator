@@ -12,14 +12,13 @@ interface TestConfig {
   ml?: Record<string, unknown>;
 }
 
+/** A block of the former external AI scoring: no version may carry it any more. */
 const AI = {
   provider: 'openai',
   model: 'gpt-6-luna',
   rubric: 'Assess synthetic transaction features for operator review.',
   threshold: 0.8,
   weight: 30,
-  maxAdmissionDelayMs: 2000,
-  requestTimeoutMs: 3000,
 };
 
 describe('DBS-160 versioned risk configuration over real HTTP', () => {
@@ -191,24 +190,12 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
       c.rules.R3.enabled = false; // switching a rule off does not excuse a broken value
       c.rules.R3.minAmountExclusive = 10_000_000;
     });
-    for (const mode of ['rule_only', 'rules_with_external_ai']) {
-      for (const [field, value] of [
-        ['provider', 'other'],
-        ['model', 'not a model'],
-        ['rubric', ''],
-        ['threshold', 0],
-        ['threshold', 1.01],
-        ['weight', -1],
-        ['weight', 2_147_483_647],
-        ['maxAdmissionDelayMs', 0],
-        ['requestTimeoutMs', -1],
-      ] as const) {
-        wrong(c => {
-          c.mode = mode;
-          c.ai = { ...AI, [field]: value };
-        });
-      }
-    }
+    // Scoring is the six rules only: an `ai` block and the AI mode are refused, whatever they hold.
+    wrong(c => (c.ai = { ...AI }));
+    wrong(c => {
+      c.mode = 'rules_with_external_ai';
+      c.ai = { ...AI };
+    });
     wrong(c => (c.mode = 'rules_with_external_ai'));
     const [before] = (await fixture.db.runner.query(
       'SELECT count(*)::int AS n FROM risk_rule_sets',
@@ -227,18 +214,16 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
     expect(after.n).toBe(before.n);
   });
 
-  it('accepts a valid AI block in both modes but preserves the requested mode', async () => {
-    for (const mode of ['rule_only', 'rules_with_external_ai']) {
-      const config = structuredClone(seed);
-      config.mode = mode;
-      config.ai = { ...AI };
+  it('accepts a version with mode rule_only or without mode', async () => {
+    for (const withMode of [true, false]) {
+      const config = structuredClone(seed) as Partial<typeof seed>;
+      if (!withMode) delete config.mode;
       const response = await request(fixture.url)
         .post(`${root}/versions`)
         .auth(admin, { type: 'bearer' })
         .send({ config })
         .expect(201);
-      expect(response.body.config.mode).toBe(mode);
-      expect(response.body.config.ai).toEqual(AI);
+      expect(response.body.config.ai).toBeUndefined();
     }
   });
 

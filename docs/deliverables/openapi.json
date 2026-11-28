@@ -7828,7 +7828,7 @@
           "score": {
             "type": "number",
             "example": 45,
-            "description": "Tổng điểm rule và AI; không tự cộng hits"
+            "description": "Tổng trọng số các luật trúng (R1-R6)"
           },
           "riskLevel": {
             "type": "string",
@@ -7946,36 +7946,6 @@
           "explanation"
         ]
       },
-      "FraudAiDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "example": "SUCCEEDED"
-          },
-          "probability": {
-            "type": "number",
-            "nullable": true,
-            "example": 0.95
-          },
-          "model": {
-            "type": "string",
-            "nullable": true,
-            "example": "gpt-6-luna"
-          },
-          "rubricSha256": {
-            "type": "string",
-            "nullable": true,
-            "example": "0000000000000000000000000000000000000000000000000000000000000000"
-          }
-        },
-        "required": [
-          "status",
-          "probability",
-          "model",
-          "rubricSha256"
-        ]
-      },
       "FraudDetailDto": {
         "type": "object",
         "properties": {
@@ -8022,7 +7992,7 @@
           "score": {
             "type": "number",
             "example": 45,
-            "description": "Tổng điểm rule và AI; không tự cộng hits"
+            "description": "Tổng trọng số các luật trúng (R1-R6)"
           },
           "riskLevel": {
             "type": "string",
@@ -8062,15 +8032,6 @@
             "items": {
               "$ref": "#/components/schemas/TransactionItemDto"
             }
-          },
-          "aiAssessment": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FraudAiDto"
-              }
-            ]
           }
         },
         "required": [
@@ -8088,8 +8049,7 @@
           "ruleSetVersion",
           "createdAt",
           "hits",
-          "recentTransactions",
-          "aiAssessment"
+          "recentTransactions"
         ]
       },
       "ReviewFraudDto": {

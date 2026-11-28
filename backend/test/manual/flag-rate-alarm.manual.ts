@@ -154,7 +154,7 @@ async function generate(outDir: string): Promise<void> {
     const d = await stage(
       'D',
       () => {
-        for (let i = 0; i < 1200; i++) countDecision('DISABLED');
+        for (let i = 0; i < 1200; i++) countDecision();
         return Promise.resolve();
       },
       { decisions: 2250, flags: 45 },

@@ -65,25 +65,24 @@ override_data {
   target = data.terraform_remote_state.base
   values = {
     outputs = {
-      vpc_id                    = "vpc-0abc"
-      public_subnet_ids         = ["subnet-pub-a", "subnet-pub-b"]
-      private_subnet_ids        = ["subnet-prv-a", "subnet-prv-b"]
-      ecr_repository_url        = "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/dbs-api"
-      ecr_repository_arn        = "arn:aws:ecr:ap-southeast-1:123456789012:repository/dbs-api"
-      alb_security_group_id     = "sg-alb"
-      api_security_group_id     = "sg-api"
-      api_log_group_name        = "/dbs/dev/api"
-      api_log_group_arn         = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/api"
-      cognito_user_pool_id      = "ap-southeast-1_ABCDEFGHI"
-      cognito_client_id         = "abcdefghij1234567890"
-      cognito_issuer            = "https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_ABCDEFGHI"
-      kms_key_arn               = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
-      db_subnet_group_name      = "dbs-dev"
-      db_security_group_id      = "sg-db"
-      redis_subnet_group_name   = "dbs-dev"
-      redis_security_group_id   = "sg-redis"
-      redis_auth_secret_arn     = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
-      openai_api_key_secret_arn = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/openai-api-key-AbCdEf"
+      vpc_id                  = "vpc-0abc"
+      public_subnet_ids       = ["subnet-pub-a", "subnet-pub-b"]
+      private_subnet_ids      = ["subnet-prv-a", "subnet-prv-b"]
+      ecr_repository_url      = "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/dbs-api"
+      ecr_repository_arn      = "arn:aws:ecr:ap-southeast-1:123456789012:repository/dbs-api"
+      alb_security_group_id   = "sg-alb"
+      api_security_group_id   = "sg-api"
+      api_log_group_name      = "/dbs/dev/api"
+      api_log_group_arn       = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/api"
+      cognito_user_pool_id    = "ap-southeast-1_ABCDEFGHI"
+      cognito_client_id       = "abcdefghij1234567890"
+      cognito_issuer          = "https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_ABCDEFGHI"
+      kms_key_arn             = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      db_subnet_group_name    = "dbs-dev"
+      db_security_group_id    = "sg-db"
+      redis_subnet_group_name = "dbs-dev"
+      redis_security_group_id = "sg-redis"
+      redis_auth_secret_arn   = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
       # DBS-120/121: output của base mà iam.tf và worker.tf đọc.
       worker_sqs_policy_arn      = "arn:aws:iam::123456789012:policy/dbs-dev-worker-sqs"
       worker_security_group_id   = "sg-worker"
@@ -112,13 +111,13 @@ run "dashboard_shape" {
   }
 
   assert {
-    condition     = length(jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets) == 33
-    error_message = "33 widgets (DBS-178): 7 text (intro, 5 group headings, how to read) + 1 alarm + 25 metric"
+    condition     = length(jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets) == 32
+    error_message = "32 widgets (DBS-178): 7 text (intro, 5 group headings, how to read) + 1 alarm + 25 metric"
   }
 
   assert {
     condition = (
-      length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "metric"]) == 25 &&
+      length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "metric"]) == 24 &&
       length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "text"]) == 7 &&
       length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "alarm"]) == 1
     )
@@ -361,10 +360,9 @@ run "dashboard_reconciliation_and_risk_widgets" {
 
   assert {
     condition = (
-      strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Risk: CONFIG_INVALID và lỗi luật"][0].properties.metrics), "CONFIG_INVALID") &&
-      strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Risk: CONFIG_INVALID và lỗi luật"][0].properties.metrics), "risk_rule_error_total")
+      strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Risk: lỗi luật"][0].properties.metrics), "risk_rule_error_total")
     )
-    error_message = "risk health widget: CONFIG_INVALID and risk_rule_error_total"
+    error_message = "risk health widget: risk_rule_error_total"
   }
 
   assert {
@@ -403,23 +401,18 @@ run "dashboard_flag_rate_widgets" {
 
   assert {
     condition = (
-      [for a in [for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Cờ / 1.000 giao dịch: xu hướng và theo mode (period 3600)"][0].properties.annotations.horizontal : a.value] == [20] &&
-      strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Cờ / 1.000 giao dịch: xu hướng và theo mode (period 3600)"][0].properties.metrics), "Mode=\\\"rule_only\\\"") &&
-      strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Cờ / 1.000 giao dịch: xu hướng và theo mode (period 3600)"][0].properties.metrics), "Mode=\\\"rules_with_external_ai\\\"") &&
-      strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Cờ / 1.000 giao dịch: xu hướng và theo mode (period 3600)"][0].properties.metrics), "AiStatus") &&
-      [for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Cờ / 1.000 giao dịch: xu hướng và theo mode (period 3600)"][0].properties.period == 3600
+      [for a in [for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Cờ / 1.000 giao dịch: xu hướng (period 3600)"][0].properties.annotations.horizontal : a.value] == [20] &&
+      [for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Cờ / 1.000 giao dịch: xu hướng (period 3600)"][0].properties.period == 3600
     )
-    error_message = "trend widget: SLO line 20, period 3600, split by Mode (denominator by AiStatus DISABLED)"
+    error_message = "trend widget: SLO line 20, period 3600"
   }
 
   assert {
     condition = (
       strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Cờ theo risk_level"][0].properties.metrics), "RiskLevel=\\\"MEDIUM\\\"") &&
-      strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Cờ theo risk_level"][0].properties.metrics), "RiskLevel=\\\"HIGH\\\"") &&
-      strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Cờ do AI bổ sung"][0].properties.metrics), "AiAdded=\\\"created\\\"") &&
-      strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Cờ do AI bổ sung"][0].properties.metrics), "AiAdded=\\\"raised\\\"")
+      strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Cờ theo risk_level"][0].properties.metrics), "RiskLevel=\\\"HIGH\\\"")
     )
-    error_message = "flags by RiskLevel (MEDIUM, HIGH) and by AiAdded (created, raised)"
+    error_message = "flags by RiskLevel (MEDIUM, HIGH)"
   }
 }
 
@@ -559,8 +552,8 @@ run "dashboard_alarm_status_widget" {
   }
 
   assert {
-    condition     = length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "alarm"][0].properties.alarms) == 20
-    error_message = "20 alarms: 18 of the session + the two dlq-not-empty of base"
+    condition     = length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "alarm"][0].properties.alarms) == 18
+    error_message = "18 alarms: 16 of the session + the two dlq-not-empty of base"
   }
 
   assert {
@@ -570,9 +563,7 @@ run "dashboard_alarm_status_widget" {
         [
           aws_cloudwatch_metric_alarm.outbox_age.alarm_name,
           aws_cloudwatch_metric_alarm.outbox_quarantined.alarm_name,
-          aws_cloudwatch_metric_alarm.risk_config_invalid.alarm_name,
           aws_cloudwatch_metric_alarm.risk_rule_error.alarm_name,
-          aws_cloudwatch_metric_alarm.risk_ai_fallback_rate.alarm_name,
           aws_cloudwatch_metric_alarm.risk_flag_rate.alarm_name,
           aws_cloudwatch_metric_alarm.reconciliation.alarm_name,
           aws_cloudwatch_metric_alarm.redis_node_missing.alarm_name,
@@ -695,25 +686,25 @@ run "dashboard_rps_and_slo_widgets" {
   }
 }
 
-# DBS-178 TC-178-06: cảnh báo fraud. Quyết định chấm điểm theo AiStatus (mẫu số của cờ/1.000 giao dịch, thấy fallback AI) và consumer
+# DBS-178 TC-178-06: cảnh báo fraud. Quyết định chấm điểm (mẫu số của cờ/1.000 giao dịch) và consumer
 # retry/dead_letter; năm widget cờ/1.000 giao dịch của DBS-187 vẫn có.
 run "dashboard_risk_decisions_and_consumer_widgets" {
   command = plan
 
   assert {
     condition = (
-      strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Risk: quyết định chấm điểm theo AiStatus"][0].properties.metrics), "Role,AiStatus} MetricName=\\\"risk_decision_total\\\"") &&
+      strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Risk: quyết định chấm điểm"][0].properties.metrics), "risk_decision_total") &&
       strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Consumer: message retry và dead_letter"][0].properties.metrics), "Role,Consumer,Outcome} MetricName=\\\"consumer_message_total\\\"")
     )
-    error_message = "decisions by {Role,AiStatus} and consumer messages by {Role,Consumer,Outcome} (the exact sets MetricsService writes)"
+    error_message = "decisions by {Role} and consumer messages by {Role,Consumer,Outcome} (the exact sets MetricsService writes)"
   }
 
   assert {
     condition = alltrue([
       for t in [
         "Cờ / 1.000 giao dịch, 1 giờ gần nhất", "Cờ / 1.000 giao dịch, 24 giờ gần nhất",
-        "Cờ / 1.000 giao dịch: xu hướng và theo mode (period 3600)", "Cờ theo risk_level", "Cờ do AI bổ sung",
-        "Thời gian giao dịch tới cờ: p95 (ms)", "Risk: CONFIG_INVALID và lỗi luật",
+        "Cờ / 1.000 giao dịch: xu hướng (period 3600)", "Cờ theo risk_level",
+        "Thời gian giao dịch tới cờ: p95 (ms)", "Risk: lỗi luật",
       ] : length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == t]) == 1
     ])
     error_message = "the fraud widgets of DBS-145 and DBS-187 are kept"

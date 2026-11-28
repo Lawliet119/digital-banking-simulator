@@ -1,11 +1,24 @@
 import { MONEY_MAX, parseBalance, parseMoney, parsePositiveMoney } from '@common/money';
-import {
-  MIN_HISTORY_FOR_MEDIAN,
-  type Features,
-  type TransferEvent,
-} from '../features/feature-provider';
+import { MIN_HISTORY_FOR_MEDIAN, type Features, type TransferEvent } from './feature-provider';
 import { riskTimeNanoseconds } from '../risk-time';
-import type { FeatureInput } from './ai-contract';
+
+/**
+ * The facts the rules saw for one transfer, as stored in `risk_decisions.feature_snapshot` and
+ * exported for offline evaluation and model training. Money is a string of whole dong.
+ */
+export interface FeatureInput {
+  amount: string;
+  fromBalanceBefore: string;
+  accountAgeHours: number;
+  sameOwner: boolean;
+  txCount10m: number;
+  txCount1h: number;
+  historyCount30d: number;
+  medianAmount30d: string | null;
+  minutesSinceReverse: number | null;
+  newRecipients1h: number;
+  distinctRecipients24h: number;
+}
 
 const MAX_ACCOUNT_AGE_HOURS = 720;
 const HOUR_NS = 3_600_000_000_000n;
@@ -25,7 +38,7 @@ const KEYS: readonly (keyof FeatureInput)[] = [
   'distinctRecipients24h',
 ];
 
-/** Reject unexpected fields before constructing the provider payload. */
+/** Reject unexpected fields: a snapshot holds exactly these facts. */
 export function projectFeatures(input: unknown): FeatureInput {
   try {
     if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new Error();
@@ -107,7 +120,7 @@ export function projectFeatures(input: unknown): FeatureInput {
  * Projects a `TransferEvent` and point-in-time `Features` from `FeatureProvider` into the
  * allowlisted `FeatureInput` shape expected by the external AI adapter.
  */
-export function toAiFeatureInput(event: TransferEvent, features: Features): FeatureInput {
+export function toFeatureSnapshot(event: TransferEvent, features: Features): FeatureInput {
   try {
     const occurredAt = event.occurredAt;
     const createdAt = event.fromAccountCreatedAt;

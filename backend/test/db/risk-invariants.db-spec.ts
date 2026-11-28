@@ -16,7 +16,6 @@ import {
  * medium 20 / high 45.
  */
 const MIGRATION = 'AddRiskInvariantTriggers1795000006000';
-const HEX = 'a'.repeat(64);
 
 type Step = [sql: string, args: unknown[]];
 
@@ -25,32 +24,17 @@ interface Case {
   version?: number;
   ruleScore: number;
   /** A positive weight makes it an AI decision (SUCCEEDED, applied weight). */
-  aiWeight?: number;
   flag?: { score: number; level: string };
   hits?: [rule: string, weight: number][];
 }
 
 /** The statements one transaction of the writer (DBS-111) issues, in its order. */
 function steps(c: Case): Step[] {
-  const ai = (c.aiWeight ?? 0) > 0;
   const out: Step[] = [
     [
-      `INSERT INTO risk_decisions(transfer_id,event_id,rule_set_version,mode,rule_score,feature_snapshot,
-         ai_status,ai_applied_weight,probability,provider,requested_model,rubric_sha256,input_sha256)
-       VALUES($1,$2,$3,$4,$5,'{}'::jsonb,$6,$7,$8,$9,$10,$11,$11)`,
-      [
-        c.transfer,
-        randomUUID(),
-        c.version ?? 1,
-        ai ? 'rules_with_external_ai' : 'rule_only',
-        c.ruleScore,
-        ai ? 'SUCCEEDED' : 'DISABLED',
-        c.aiWeight ?? 0,
-        ai ? 0.95 : null,
-        ai ? 'openai' : null,
-        ai ? 'safe-model' : null,
-        ai ? HEX : null,
-      ],
+      `INSERT INTO risk_decisions(transfer_id,event_id,rule_set_version,rule_score,feature_snapshot)
+       VALUES($1,$2,$3,$4,'{}'::jsonb)`,
+      [c.transfer, randomUUID(), c.version ?? 1, c.ruleScore],
     ],
   ];
   if (c.flag) {
@@ -182,14 +166,6 @@ describe('BL-223 cross-table invariants of risk_decisions, fraud_flags and fraud
         },
       ],
       [
-        'rules plus the applied AI weight',
-        { ruleScore: 30, aiWeight: 15, flag: { score: 45, level: 'MEDIUM' }, hits: [['R1', 30]] },
-      ],
-      [
-        'an AI-only flag: rule_score 0, no hit',
-        { ruleScore: 0, aiWeight: 55, flag: { score: 55, level: 'MEDIUM' } },
-      ],
-      [
         'another rule-set version with its own thresholds',
         { version: 2, ruleScore: 45, flag: { score: 45, level: 'HIGH' }, hits: [['R5', 45]] },
       ],
@@ -255,10 +231,6 @@ describe('BL-223 cross-table invariants of risk_decisions, fraud_flags and fraud
         'a flag with no hit although rule_score is above 0',
         { ruleScore: 45, flag: { score: 45, level: 'MEDIUM' } },
       ],
-      [
-        'hits on a flag whose decision has rule_score 0 (AI-only)',
-        { ruleScore: 0, aiWeight: 55, flag: { score: 55, level: 'MEDIUM' }, hits: [['R1', 55]] },
-      ],
     ])('TC-BL223-04 refuses at COMMIT: %s', async (_name, c) => {
       const id = await transfer();
       await expect(commit(db.runner, steps({ transfer: id, ...c }))).rejects.toMatchObject(
@@ -291,7 +263,7 @@ describe('BL-223 cross-table invariants of risk_decisions, fraud_flags and fraud
     });
   });
 
-  describe('invariant 3: fraud_flags.score = rule_score + ai_applied_weight', () => {
+  describe('invariant 3: fraud_flags.score = rule_score', () => {
     it.each<[string, Omit<Case, 'transfer'>]>([
       [
         'flag score above the decision total',
@@ -300,14 +272,6 @@ describe('BL-223 cross-table invariants of risk_decisions, fraud_flags and fraud
       [
         'flag score below the decision total',
         { ruleScore: 55, flag: { score: 45, level: 'MEDIUM' }, hits: [['R1', 55]] },
-      ],
-      [
-        'AI weight left out of the flag',
-        { ruleScore: 40, aiWeight: 15, flag: { score: 40, level: 'MEDIUM' }, hits: [['R1', 40]] },
-      ],
-      [
-        'AI weight counted twice',
-        { ruleScore: 40, aiWeight: 15, flag: { score: 70, level: 'HIGH' }, hits: [['R1', 40]] },
       ],
     ])('TC-BL223-05 refuses at COMMIT: %s', async (_name, c) => {
       const id = await transfer();

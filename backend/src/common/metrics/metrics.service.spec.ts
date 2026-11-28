@@ -229,13 +229,12 @@ describe('MetricsService', () => {
   describe('risk and reconciliation counters (BL-204, BL-207, BL-046, BL-127)', () => {
     it('TC-204-01 risk_rule_error_total, risk_decision_total and reconciliation_runs_total are written with Role and their one dimension', async () => {
       const ruleErrors = counter('risk_rule_error_total', ['rule']);
-      const decisions = counter('risk_decision_total', ['ai_status']);
+      const decisions = counter('risk_decision_total');
       const runs = counter('reconciliation_runs_total', ['status']);
       const { service, docs } = collect();
       await service.start(T0);
       ruleErrors.inc({ rule: 'R3' }, 2);
-      decisions.inc({ ai_status: 'DISABLED' }, 5);
-      decisions.inc({ ai_status: 'CONFIG_INVALID' });
+      decisions.inc(6);
       runs.inc({ status: 'MISMATCH' });
       await service.flush(T0 + MINUTE);
 
@@ -246,35 +245,29 @@ describe('MetricsService', () => {
       expect(rule._aws.CloudWatchMetrics[0].Metrics).toEqual([
         { Name: 'risk_rule_error_total', Unit: 'Count' },
       ]);
-      const byStatus = line('risk_decision_total').map(d => [d.AiStatus, d.risk_decision_total]);
-      expect(byStatus.sort()).toEqual([
-        ['CONFIG_INVALID', 1],
-        ['DISABLED', 5],
-      ]);
-      // DBS-187: the same line also carries the `[Role]` total (the denominator of the flag rate).
-      expect(line('risk_decision_total')[0]._aws.CloudWatchMetrics[0].Dimensions).toEqual([
-        ['Role', 'AiStatus'],
-        ['Role'],
-      ]);
+      // DBS-187: no label, so one `[Role]` line: the denominator of the flag rate.
+      const [decision] = line('risk_decision_total');
+      expect(decision).toMatchObject({ Role: 'api', risk_decision_total: 6 });
+      expect(decision._aws.CloudWatchMetrics[0].Dimensions).toEqual([['Role']]);
       const [run] = line('reconciliation_runs_total');
       expect(run).toMatchObject({ Role: 'api', Status: 'MISMATCH', reconciliation_runs_total: 1 });
       expect(run._aws.CloudWatchMetrics[0].Dimensions).toEqual([['Role', 'Status']]);
     });
 
-    it('TC-187-05 risk_flag_total is written with Role, RiskLevel, Mode and AiAdded, and the [Role] total next to it', async () => {
-      const flags = counter('risk_flag_total', ['risk_level', 'mode', 'ai_added']);
+    it('TC-187-05 risk_flag_total is written with Role and RiskLevel, and the [Role] total next to it', async () => {
+      const flags = counter('risk_flag_total', ['risk_level']);
       const { service, docs } = collect();
       await service.start(T0);
-      flags.inc({ risk_level: 'MEDIUM', mode: 'rule_only', ai_added: 'none' }, 3);
-      flags.inc({ risk_level: 'HIGH', mode: 'rules_with_external_ai', ai_added: 'created' });
+      flags.inc({ risk_level: 'MEDIUM' }, 3);
+      flags.inc({ risk_level: 'HIGH' });
       await service.flush(T0 + MINUTE);
       const lines = docs.filter(d => names(d)[0] === 'risk_flag_total');
-      expect(lines.map(d => [d.RiskLevel, d.Mode, d.AiAdded, d.risk_flag_total]).sort()).toEqual([
-        ['HIGH', 'rules_with_external_ai', 'created', 1],
-        ['MEDIUM', 'rule_only', 'none', 3],
+      expect(lines.map(d => [d.RiskLevel, d.risk_flag_total]).sort()).toEqual([
+        ['HIGH', 1],
+        ['MEDIUM', 3],
       ]);
       expect(lines[0]._aws.CloudWatchMetrics[0].Dimensions).toEqual([
-        ['Role', 'RiskLevel', 'Mode', 'AiAdded'],
+        ['Role', 'RiskLevel'],
         ['Role'],
       ]);
       expect(lines[0]._aws.CloudWatchMetrics[0].Metrics).toEqual([
@@ -283,13 +276,13 @@ describe('MetricsService', () => {
     });
 
     it('TC-204-02 a label value that looks like an id or an e-mail is redacted, never written as it is', async () => {
-      const decisions = counter('risk_decision_total', ['ai_status']);
+      const ruleErrors = counter('risk_rule_error_total', ['rule']);
       const { service, docs } = collect();
       await service.start(T0);
-      decisions.inc({ ai_status: '3f2b8c1e-9a4d-4e21-8c7a-1b2c3d4e5f60' });
-      decisions.inc({ ai_status: 'an@example.com' });
+      ruleErrors.inc({ rule: '3f2b8c1e-9a4d-4e21-8c7a-1b2c3d4e5f60' });
+      ruleErrors.inc({ rule: 'an@example.com' });
       await service.flush(T0 + MINUTE);
-      expect(docs.map(d => d.AiStatus)).toEqual(['redacted', 'redacted']);
+      expect(docs.map(d => d.Rule)).toEqual(['redacted', 'redacted']);
       expect(JSON.stringify(docs)).not.toMatch(/3f2b8c1e|example\.com/);
     });
   });
@@ -324,7 +317,6 @@ describe('MetricsService', () => {
       await service.start(T0);
       service.recordDistribution('risk_transfer_to_flag_ms', 120);
       service.recordDistribution('risk_transfer_to_flag_ms', 4800);
-      service.recordDistribution('risk_ai_call_duration_ms', 900);
       await service.flush(T0 + MINUTE);
 
       const [flag] = samplesOf(docs, 'risk_transfer_to_flag_ms');
@@ -336,9 +328,6 @@ describe('MetricsService', () => {
       expect(flag.Role).toBe('api');
       // Bucket upper bounds, ascending: 120 -> 150, 4800 -> 5000 (the SLO threshold is a bound).
       expect(flag.risk_transfer_to_flag_ms).toEqual([150, 5000]);
-      const [ai] = samplesOf(docs, 'risk_ai_call_duration_ms');
-      expect(ai.risk_ai_call_duration_ms).toEqual([1000]);
-      expect(Object.keys(ai).sort()).toEqual(['Role', '_aws', 'risk_ai_call_duration_ms']);
     });
 
     it('TC-204-03 a flush with no sample writes no distribution line, and the samples are not written twice', async () => {

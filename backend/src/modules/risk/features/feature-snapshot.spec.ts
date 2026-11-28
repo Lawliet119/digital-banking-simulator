@@ -1,5 +1,5 @@
-import type { Features, TransferEvent } from '../features/feature-provider';
-import { projectFeatures, toAiFeatureInput } from './feature-projection';
+import type { Features, TransferEvent } from './feature-provider';
+import { projectFeatures, toFeatureSnapshot } from './feature-snapshot';
 
 const valid = {
   amount: '9007199254740993',
@@ -92,7 +92,7 @@ describe('AI feature projection', () => {
       smallTxCount24h: 1,
     };
 
-    expect(toAiFeatureInput(event, features)).toEqual({
+    expect(toFeatureSnapshot(event, features)).toEqual({
       amount: '20000000',
       fromBalanceBefore: '22000000',
       accountAgeHours: 3,
@@ -106,11 +106,11 @@ describe('AI feature projection', () => {
       distinctRecipients24h: 3,
     });
     expect(
-      toAiFeatureInput(event, { ...features, medianAmount30dTimes2: '18446744073709551614' })
+      toFeatureSnapshot(event, { ...features, medianAmount30dTimes2: '18446744073709551614' })
         .medianAmount30d,
     ).toBe('9223372036854775807');
     expect(
-      toAiFeatureInput(event, { ...features, medianAmount30dTimes2: '18446744073709551613' })
+      toFeatureSnapshot(event, { ...features, medianAmount30dTimes2: '18446744073709551613' })
         .medianAmount30d,
     ).toBe('9223372036854775806.5');
     for (const medianAmount30dTimes2 of [
@@ -121,7 +121,7 @@ describe('AI feature projection', () => {
       '18446744073709551615',
       '9'.repeat(1000),
     ]) {
-      expect(() => toAiFeatureInput(event, { ...features, medianAmount30dTimes2 })).toThrow(
+      expect(() => toFeatureSnapshot(event, { ...features, medianAmount30dTimes2 })).toThrow(
         'Invalid AI features',
       );
     }
@@ -130,12 +130,12 @@ describe('AI feature projection', () => {
       { ...event, occurredAt: ['2026-10-19T06:00:00.000Z'] },
       { ...event, fromAccountCreatedAt: 0 },
     ]) {
-      expect(() => toAiFeatureInput(badEvent as unknown as TransferEvent, features)).toThrow(
+      expect(() => toFeatureSnapshot(badEvent as unknown as TransferEvent, features)).toThrow(
         /^Invalid AI features$/,
       );
     }
     expect(() =>
-      toAiFeatureInput(event, {
+      toFeatureSnapshot(event, {
         ...features,
         reverseTransferOccurredAt: ['2026-10-19T05:45:00.000Z'],
       } as unknown as Features),
@@ -149,7 +149,7 @@ describe('AI feature projection', () => {
         return occurredReads === 1 ? '2026-10-19T06:00:00.000Z' : '2026-10-20T06:00:00.000Z';
       },
     };
-    expect(toAiFeatureInput(changingEvent, features).accountAgeHours).toBe(3);
+    expect(toFeatureSnapshot(changingEvent, features).accountAgeHours).toBe(3);
     expect(occurredReads).toBe(1);
 
     const preciseEvent = {
@@ -157,7 +157,7 @@ describe('AI feature projection', () => {
       occurredAt: '2026-10-19T06:00:00.000000001Z',
       fromAccountCreatedAt: '2026-10-19T06:00:00.000000000Z',
     };
-    const precise = toAiFeatureInput(preciseEvent, {
+    const precise = toFeatureSnapshot(preciseEvent, {
       ...features,
       reverseTransferOccurredAt: '2026-10-19T06:00:00.000000000Z',
     });
@@ -168,7 +168,7 @@ describe('AI feature projection', () => {
       '2026-10-19T06:00:00.000000002Z',
     ]) {
       expect(() =>
-        toAiFeatureInput(preciseEvent, { ...features, reverseTransferOccurredAt }),
+        toFeatureSnapshot(preciseEvent, { ...features, reverseTransferOccurredAt }),
       ).toThrow(/^Invalid AI features$/);
     }
   });
@@ -206,7 +206,7 @@ describe('AI feature projection', () => {
         sumOut24h: '20000000',
         smallTxCount24h: 0,
       };
-      expect(toAiFeatureInput(event, features).accountAgeHours).toBe(0);
+      expect(toFeatureSnapshot(event, features).accountAgeHours).toBe(0);
     },
   );
 });

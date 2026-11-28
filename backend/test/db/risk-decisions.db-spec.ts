@@ -17,7 +17,6 @@ import {
  * docs/features/RSK-01-risk-decisions-migration.md; target schema FRAUD-API-01 §3.8.
  */
 const BEFORE_RSK01 = 'AddNotificationLogCorrelationId1793750400000';
-const HEX = 'a'.repeat(64);
 /** The allowlisted feature object of FRAUD-API-01 §2.3, with realistic sizes. */
 const SNAPSHOT = {
   amount: '50000000',
@@ -34,49 +33,15 @@ const SNAPSHOT = {
   distinctRecipients24h: 5,
 };
 
-const COLUMNS =
-  'transfer_id,event_id,rule_set_version,mode,rule_score,feature_snapshot,ai_status,ai_applied_weight,' +
-  'probability,provider,requested_model,response_model,rubric_sha256,input_sha256,provider_request_id';
+const COLUMNS = 'transfer_id,event_id,rule_set_version,rule_score,feature_snapshot';
 type Row = Record<string, unknown>;
 const ruleOnly = (transferId: string): Row => ({
   transfer_id: transferId,
   event_id: randomUUID(),
   rule_set_version: 1,
-  mode: 'rule_only',
   rule_score: 30,
   feature_snapshot: JSON.stringify(SNAPSHOT),
-  ai_status: 'DISABLED',
-  ai_applied_weight: 0,
-  probability: null,
-  provider: null,
-  requested_model: null,
-  response_model: null,
-  rubric_sha256: null,
-  input_sha256: null,
-  provider_request_id: null,
 });
-const aiSucceeded = (transferId: string): Row => ({
-  ...ruleOnly(transferId),
-  mode: 'rules_with_external_ai',
-  ai_status: 'SUCCEEDED',
-  ai_applied_weight: 15,
-  probability: 0.73,
-  provider: 'openai',
-  requested_model: 'gpt-5-mini',
-  response_model: 'gpt-5-mini-2026-08-07',
-  rubric_sha256: HEX,
-  input_sha256: 'b'.repeat(64),
-  provider_request_id: 'req_0123456789abcdef0123456789',
-});
-const aiUnavailable = (transferId: string): Row => ({
-  ...aiSucceeded(transferId),
-  ai_status: 'UNAVAILABLE',
-  ai_applied_weight: 0,
-  probability: null,
-  response_model: null,
-  provider_request_id: null,
-});
-
 function insertSql(row: Row): [string, unknown[]] {
   const cols = COLUMNS.split(',');
   const values = cols.map(c => row[c]);
@@ -145,16 +110,8 @@ describe('RSK-01 risk_decisions on PostgreSQL', () => {
       'risk_decisions_transfer_id_fkey',
       'risk_decisions_rule_set_version_fkey',
       'risk_decisions_transfer_version',
-      'risk_decisions_mode_check',
       'risk_decisions_rule_score_check',
       'risk_decisions_feature_snapshot_check',
-      'risk_decisions_ai_status_check',
-      'risk_decisions_ai_applied_weight_check',
-      'risk_decisions_rubric_sha256_check',
-      'risk_decisions_input_sha256_check',
-      'risk_decisions_total_fits_int',
-      'risk_decisions_mode_metadata',
-      'risk_decisions_status_probability',
       'fraud_flags_decision_fkey',
       'fraud_rule_hits_weight_check',
     ]) {
@@ -162,7 +119,7 @@ describe('RSK-01 risk_decisions on PostgreSQL', () => {
     }
     // No constraint on risk_decisions is left with a name PostgreSQL made up.
     const own = names.filter((n: string) => n.startsWith('risk_decisions_'));
-    expect(own).toHaveLength(14);
+    expect(own).toHaveLength(6);
 
     const columns = await q(
       `SELECT column_name, data_type, is_nullable FROM information_schema.columns
@@ -172,18 +129,8 @@ describe('RSK-01 risk_decisions on PostgreSQL', () => {
       { column_name: 'transfer_id', data_type: 'uuid', is_nullable: 'NO' },
       { column_name: 'event_id', data_type: 'uuid', is_nullable: 'NO' },
       { column_name: 'rule_set_version', data_type: 'integer', is_nullable: 'NO' },
-      { column_name: 'mode', data_type: 'text', is_nullable: 'NO' },
       { column_name: 'rule_score', data_type: 'integer', is_nullable: 'NO' },
       { column_name: 'feature_snapshot', data_type: 'jsonb', is_nullable: 'NO' },
-      { column_name: 'ai_status', data_type: 'text', is_nullable: 'NO' },
-      { column_name: 'ai_applied_weight', data_type: 'integer', is_nullable: 'NO' },
-      { column_name: 'probability', data_type: 'double precision', is_nullable: 'YES' },
-      { column_name: 'provider', data_type: 'text', is_nullable: 'YES' },
-      { column_name: 'requested_model', data_type: 'text', is_nullable: 'YES' },
-      { column_name: 'response_model', data_type: 'text', is_nullable: 'YES' },
-      { column_name: 'rubric_sha256', data_type: 'text', is_nullable: 'YES' },
-      { column_name: 'input_sha256', data_type: 'text', is_nullable: 'YES' },
-      { column_name: 'provider_request_id', data_type: 'text', is_nullable: 'YES' },
       { column_name: 'decided_at', data_type: 'timestamp with time zone', is_nullable: 'NO' },
     ]);
     const [fk] = await q(
@@ -206,19 +153,8 @@ describe('RSK-01 risk_decisions on PostgreSQL', () => {
       await db.runner.rollbackTransaction();
     });
 
-    it('TC-RSK01-02 accepts rule_only, AI SUCCEEDED at p = 0, 1 and -0, UNAVAILABLE and CONFIG_INVALID', async () => {
-      const rows: Row[] = [
-        ruleOnly(transfers[0]),
-        { ...aiSucceeded(transfers[1]), probability: 0 },
-        { ...aiSucceeded(transfers[2]), probability: 1 },
-        { ...aiSucceeded(transfers[3]), probability: -0 },
-        aiUnavailable(transfers[4]),
-        {
-          ...ruleOnly(transfers[5]),
-          mode: 'rules_with_external_ai',
-          ai_status: 'CONFIG_INVALID',
-        },
-      ];
+    it('TC-RSK01-02 accepts a decision with its rule score and snapshot, also a zero score', async () => {
+      const rows: Row[] = [ruleOnly(transfers[0]), { ...ruleOnly(transfers[1]), rule_score: 0 }];
       for (const row of rows) {
         const [sql, args] = insertSql(row);
         expect(await attempt(db.runner, sql, args)).toEqual([{ transfer_id: row.transfer_id }]);
@@ -230,21 +166,6 @@ describe('RSK-01 risk_decisions on PostgreSQL', () => {
       type Probe = [string, (id: string) => Row, string[]];
       const probes: Probe[] = [
         [
-          'mode hybrid',
-          id => ({ ...ruleOnly(id), mode: 'hybrid' }),
-          ['risk_decisions_mode_check', 'risk_decisions_mode_metadata'],
-        ],
-        [
-          'mode upper case',
-          id => ({ ...ruleOnly(id), mode: 'RULE_ONLY' }),
-          ['risk_decisions_mode_check', 'risk_decisions_mode_metadata'],
-        ],
-        [
-          'rule_only with SUCCEEDED',
-          id => ({ ...ruleOnly(id), ai_status: 'SUCCEEDED' }),
-          ['risk_decisions_mode_metadata', 'risk_decisions_status_probability'],
-        ],
-        [
           'negative rule score',
           id => ({ ...ruleOnly(id), rule_score: -1 }),
           ['risk_decisions_rule_score_check'],
@@ -253,66 +174,6 @@ describe('RSK-01 risk_decisions on PostgreSQL', () => {
           'snapshot not an object',
           id => ({ ...ruleOnly(id), feature_snapshot: '[]' }),
           ['risk_decisions_feature_snapshot_check'],
-        ],
-        [
-          'p above 1',
-          id => ({ ...aiSucceeded(id), probability: 1.2 }),
-          ['risk_decisions_status_probability'],
-        ],
-        [
-          'p NaN',
-          id => ({ ...aiSucceeded(id), probability: 'NaN' }),
-          ['risk_decisions_status_probability'],
-        ],
-        [
-          'p Infinity',
-          id => ({ ...aiSucceeded(id), probability: 'Infinity' }),
-          ['risk_decisions_status_probability'],
-        ],
-        [
-          'p -Infinity',
-          id => ({ ...aiSucceeded(id), probability: '-Infinity' }),
-          ['risk_decisions_status_probability'],
-        ],
-        [
-          'SUCCEEDED without p',
-          id => ({ ...aiSucceeded(id), probability: null }),
-          ['risk_decisions_status_probability'],
-        ],
-        [
-          'ai_status lower case',
-          id => ({ ...aiUnavailable(id), ai_status: 'unavailable' }),
-          ['risk_decisions_ai_status_check'],
-        ],
-        [
-          'rubric not hex',
-          id => ({ ...aiSucceeded(id), rubric_sha256: 'ABC' }),
-          ['risk_decisions_rubric_sha256_check'],
-        ],
-        [
-          'input hash upper case',
-          id => ({ ...aiSucceeded(id), input_sha256: 'B'.repeat(64) }),
-          ['risk_decisions_input_sha256_check'],
-        ],
-        [
-          'negative AI weight',
-          id => ({ ...aiSucceeded(id), ai_applied_weight: -1 }),
-          ['risk_decisions_ai_applied_weight_check'],
-        ],
-        [
-          'total above int',
-          id => ({ ...aiSucceeded(id), rule_score: 2147483647, ai_applied_weight: 1 }),
-          ['risk_decisions_total_fits_int'],
-        ],
-        [
-          'AI mode without provider',
-          id => ({ ...aiSucceeded(id), provider: null }),
-          ['risk_decisions_mode_metadata'],
-        ],
-        [
-          'weight while UNAVAILABLE',
-          id => ({ ...aiUnavailable(id), ai_applied_weight: 5 }),
-          ['risk_decisions_status_probability'],
         ],
       ];
       let current: Probe = probes[0];
@@ -432,8 +293,8 @@ describe('RSK-01 risk_decisions on PostgreSQL', () => {
     let transfers: string[];
     const claim = (runner: QueryRunner, transferId: string, eventId: string) =>
       runner.query(
-        `INSERT INTO risk_decisions(transfer_id,event_id,rule_set_version,mode,rule_score,feature_snapshot,ai_status,ai_applied_weight)
-         VALUES($1,$2,1,'rule_only',0,'{}','DISABLED',0)
+        `INSERT INTO risk_decisions(transfer_id,event_id,rule_set_version,rule_score,feature_snapshot)
+         VALUES($1,$2,1,0,'{}')
          ON CONFLICT DO NOTHING RETURNING transfer_id`,
         [transferId, eventId],
       ) as Promise<{ transfer_id: string }[]>;
@@ -530,26 +391,20 @@ describe('RSK-01 risk_decisions on PostgreSQL', () => {
   it('TC-RSK01-12 measures the row and table size for the retention decision (§8)', async () => {
     const ids = await seedTransfers(db.runner, 10_000);
     await q(
-      `INSERT INTO risk_decisions(transfer_id,event_id,rule_set_version,mode,rule_score,feature_snapshot,ai_status,ai_applied_weight)
-       SELECT id, gen_random_uuid(), 1, 'rule_only', 30, $2::jsonb, 'DISABLED', 0 FROM unnest($1::uuid[]) AS id`,
+      `INSERT INTO risk_decisions(transfer_id,event_id,rule_set_version,rule_score,feature_snapshot)
+       SELECT id, gen_random_uuid(), 1, 30, $2::jsonb FROM unnest($1::uuid[]) AS id`,
       [ids, JSON.stringify(SNAPSHOT)],
     );
-    const [ai] = await seedTransfers(db.runner, 1);
-    const [sql, args] = insertSql(aiSucceeded(ai));
-    await q(sql, args);
     const [sizes] = await q(
       `SELECT
-         (SELECT pg_column_size(d.*) FROM risk_decisions d WHERE mode='rule_only' AND feature_snapshot <> '{}'::jsonb LIMIT 1) AS rule_only_row,
-         (SELECT pg_column_size(d.*) FROM risk_decisions d WHERE transfer_id=$1) AS ai_row,
+         (SELECT pg_column_size(d.*) FROM risk_decisions d WHERE feature_snapshot <> '{}'::jsonb LIMIT 1) AS rule_only_row,
          (SELECT count(*) FROM risk_decisions)::int AS rows,
          pg_relation_size('risk_decisions') AS heap,
          pg_indexes_size('risk_decisions') AS indexes,
          pg_total_relation_size('risk_decisions') AS total`,
-      [ai],
     );
     console.log(`RSK-01 size: ${JSON.stringify(sizes)}`);
     expect(Number(sizes.rule_only_row)).toBeGreaterThan(0);
-    expect(Number(sizes.ai_row)).toBeGreaterThan(Number(sizes.rule_only_row));
   });
 });
 
@@ -567,7 +422,12 @@ describe('RSK-01 revert and refusal', () => {
       ).toEqual([{ t: null, c: 0, g: 0 }]);
       await migrateThrough(db.url, 'CreateRiskDecisions1793836800000');
       const [transfer] = await seedTransfers(db.runner, 1);
-      await insertRuleOnlyDecision(db.runner, transfer);
+      // The schema of that migration, before RemoveExternalAi dropped mode and the AI columns.
+      await q(
+        `INSERT INTO risk_decisions(transfer_id,event_id,rule_set_version,mode,rule_score,feature_snapshot,ai_status,ai_applied_weight)
+         VALUES($1,gen_random_uuid(),1,'rule_only',0,'{}','DISABLED',0)`,
+        [transfer],
+      );
       await expect(migrate(db.url, 'undoLast')).rejects.toMatchObject({ code: '55000' });
       expect(await q('SELECT count(*)::int AS n FROM risk_decisions')).toEqual([{ n: 1 }]);
     } finally {

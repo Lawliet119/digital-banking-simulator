@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import type { AiAssessment } from '../../src/modules/risk/ai/ai-contract';
-import { toAiFeatureInput } from '../../src/modules/risk/ai/feature-projection';
+import { toFeatureSnapshot } from '../../src/modules/risk/features/feature-snapshot';
 import type { Features, TransferEvent } from '../../src/modules/risk/features/feature-provider';
 import { ScoringService, type ScoringConfig } from '../../src/modules/risk/scoring.service';
 
@@ -55,22 +54,6 @@ const baseline: ScoringConfig = {
     R6: { enabled: true, weight: 30, thresholds: { minBalancePercent: 90, minBalance: '1000000' } },
   },
 };
-const config: ScoringConfig = {
-  ...baseline,
-  mode: 'rules_with_external_ai',
-  ai: { threshold: 0.9, weight: 40 },
-};
-const ai: AiAssessment = {
-  status: 'SUCCEEDED',
-  probability: 0.9,
-  provider: 'openai',
-  requestedModel: 'synthetic',
-  responseModel: null,
-  requestId: null,
-  rubricSha256: null,
-  inputSha256: null,
-  usage: null,
-};
 const scorer = new ScoringService();
 const base = scorer.score(event, facts, baseline);
 assert.equal(base?.score, 65);
@@ -81,23 +64,6 @@ assert.deepEqual(
 );
 console.log('M-108-01:', JSON.stringify(base));
 
-const quiet = { ...event, amount: '100000', fromBalanceBefore: '1000000' };
-const aiOnly = scorer.score(quiet, facts, config, ai);
-assert.equal(aiOnly?.score, 40);
-assert.equal(aiOnly.aiAppliedWeight, 40);
-assert.deepEqual(aiOnly.hits, []);
-console.log('M-108-02:', JSON.stringify(aiOnly));
-
-const failed = scorer.score(event, facts, config, {
-  ...ai,
-  status: 'UNAVAILABLE',
-  probability: null,
-});
-assert.equal(failed?.score, 65);
-assert.equal(failed.aiAppliedWeight, 0);
-assert.equal(failed.aiStatus, 'UNAVAILABLE');
-console.log('M-108-03:', JSON.stringify(failed));
-
 const deposit = { ...event, type: 'DEPOSIT', fromUserId: null } as unknown as TransferEvent;
 assert.equal(scorer.score(deposit, facts, baseline), null);
 assert.throws(() =>
@@ -105,7 +71,7 @@ assert.throws(() =>
 );
 console.log('M-108-04: deposit skipped and invalid baseline configuration rejected');
 
-const projected = toAiFeatureInput(event, {
+const projected = toFeatureSnapshot(event, {
   ...facts,
   historyCount30d: 6,
   medianAmount30dTimes2: '18446744073709551614',

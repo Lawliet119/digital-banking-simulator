@@ -64,7 +64,7 @@ describe('evaluate-rules CLI (DBS-132)', () => {
     ]);
 
     const printed = (console.log as jest.Mock).mock.calls.map(call => String(call[0])).join('\n');
-    expect(printed).toContain('config version 3, mode rule_only');
+    expect(printed).toContain('config version 3 (rules only)');
     expect(printed).toContain('seed my-seed');
     const report = JSON.parse(readFileSync(output, 'utf8'));
     expect(report.metrics).toMatchObject({ tp: 1, fp: 0, fn: 0, tn: 1, recall: 1, precision: 1 });

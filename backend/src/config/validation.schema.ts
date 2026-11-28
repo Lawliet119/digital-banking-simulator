@@ -79,12 +79,6 @@ export interface Env {
   RATE_LIMIT_REQUESTS_PER_IP_PER_MINUTE: number;
   RATE_LIMIT_LOOKUPS_PER_MINUTE: number;
 
-  OPENAI_API_KEY?: string;
-  RISK_AI_EGRESS_APPROVED: boolean;
-  RISK_AI_POLICY_REVISION?: string;
-  RISK_AI_DAILY_REQUEST_CAP?: number;
-  RISK_AI_CONCURRENCY?: number;
-  RISK_AI_GATE_TIMEOUT_MS?: number;
   RECONCILIATION_INTERVAL_MS: number;
   OUTBOX_RELAY_IDLE_DELAY_MS: number;
   OUTBOX_RELAY_BATCH_SIZE: number;
@@ -248,17 +242,6 @@ export const validationSchema = Joi.object<Env>({
   // Account-number lookups per customer per minute (GET /v1/accounts/lookup).
   RATE_LIMIT_LOOKUPS_PER_MINUTE: Joi.number().integer().min(1).default(20),
 
-  // Optional API key for the external AI fraud evaluation adapter (ADR-14, FRAUD-API-02).
-  // Baseline `rule_only` mode runs without it; whitespace-padded keys are rejected.
-  OPENAI_API_KEY: Joi.string().allow('').pattern(/^\S+$/).optional(),
-  // Owner + Ops must explicitly approve egress. No budget/policy production defaults.
-  RISK_AI_EGRESS_APPROVED: Joi.boolean().default(false),
-  RISK_AI_POLICY_REVISION: Joi.string()
-    .pattern(/^[A-Za-z0-9_.:-]{1,128}$/)
-    .optional(),
-  RISK_AI_DAILY_REQUEST_CAP: Joi.number().integer().min(1).max(2147483647).optional(),
-  RISK_AI_CONCURRENCY: Joi.number().integer().min(1).max(2147483647).optional(),
-  RISK_AI_GATE_TIMEOUT_MS: Joi.number().integer().min(1).max(2147483647).optional(),
   RECONCILIATION_INTERVAL_MS: Joi.number().integer().min(1000).max(86_400_000).default(300_000),
   // DBS-175: poll and batch of the outbox relay (docs/03 §10, bounds and defaults in relay.defaults.ts). The poll stays within the 1 s of ADR-03.
   OUTBOX_RELAY_IDLE_DELAY_MS: Joi.number()

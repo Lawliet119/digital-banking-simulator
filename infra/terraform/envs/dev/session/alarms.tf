@@ -4,13 +4,12 @@
 # Mọi alarm gửi vào topic SNS của base (`alarm_topic_arn`), cả lúc báo (alarm_actions) và lúc hết (ok_actions).
 # Tag lấy từ default_tags của provider (locals.tags), alarm hỗ trợ tag nên không cần khai thêm.
 #
-# Chi phí: 18 alarm ở đây (+ 4 alarm DLQ ở base = 22). Alarm chuẩn 0,10 USD/alarm/tháng; alarm dùng biểu thức metric
-# (SUM(METRICS()) / MAX(METRICS()) / công thức tỉ lệ) bị tính theo số metric được tham chiếu: `risk_rule_error` và
-# `risk_ai_fallback_rate` mỗi cái 6 metric, `read_latency_p95` 3 metric, `reconciliation`, `redis_fallback`, `rate_limited`,
+# Chi phí: 16 alarm ở đây (+ 4 alarm DLQ ở base = 20). Alarm chuẩn 0,10 USD/alarm/tháng; alarm dùng biểu thức metric
+# (SUM(METRICS()) / MAX(METRICS()) / công thức tỉ lệ) bị tính theo số metric được tham chiếu: `risk_rule_error` 6 metric, `read_latency_p95` 3 metric, `reconciliation`, `redis_fallback`, `rate_limited`,
 # `api_5xx_rate`, `risk_flag_rate` mỗi cái 2; còn lại 1 metric mỗi alarm. Tổng cỡ 3,9 USD/tháng nếu chạy cả tháng; tính theo giờ nên phiên ngắn rẻ hơn nhiều.
 #
 # Dimension: bộ đếm của ứng dụng (MetricsService.writeCounters) xuất ở bộ `[Role, ...nhãn]` và, với counter có `roleTotal`
-# (`risk_config_redis_fallback_total`, `risk_decision_total`, `risk_flag_total`), thêm bộ tổng `[Role]`; KHÔNG có bộ `[]`; gauge
+# (`risk_config_redis_fallback_total`, `risk_flag_total`), thêm bộ tổng `[Role]` (`risk_decision_total` không nhãn nên chỉ có `[Role]`); KHÔNG có bộ `[]`; gauge
 # thì ngược lại chỉ có bộ `[]` (outbox_oldest_unpublished_age_seconds, outbox_quarantined_events). Alarm phải khai đúng bộ dimension đó, nếu không
 # sẽ không bao giờ có dữ liệu. Metric của worker mang `Role=worker`, của api mang `Role=api`.
 # Test hợp đồng (BL-412): `backend/src/common/metrics/alarm-contract.spec.ts` đọc file này và đỏ khi bộ dimension một alarm đọc không còn được MetricsService phát.
@@ -139,29 +138,7 @@ resource "aws_cloudwatch_metric_alarm" "outbox_quarantined" {
   ok_actions    = local.alarm_actions
 }
 
-# --- Risk: cấu hình AI hỏng và lỗi luật (BL-051, BL-188) -------------------------------------------------------------
-# `CONFIG_INVALID` (ADR-14): khối `ai.*` của cấu hình hỏng nhưng vẫn lọt tới consumer; risk lưu quyết định `CONFIG_INVALID`
-# và chấm tiếp R1-R6, không vào DLQ, nên chỉ metric này báo cho người vận hành. Bình thường bằng 0: mọi giá trị > 0 là báo.
-# Đây cũng là cờ `aiConfigInvalid` của BL-188.
-resource "aws_cloudwatch_metric_alarm" "risk_config_invalid" {
-  alarm_name        = "dbs-dev-risk-config-invalid"
-  alarm_description = "Risk lưu quyết định với AiStatus CONFIG_INVALID: khối ai.* của phiên bản cấu hình luật hỏng (ADR-14, BL-188). R1-R6 vẫn chấm nhưng AI không chạy. Tạo phiên bản cấu hình đúng rồi kích hoạt (UC-12)."
-
-  namespace   = var.metrics_namespace
-  metric_name = "risk_decision_total"
-  dimensions  = { Role = local.alarm_role_worker, AiStatus = "CONFIG_INVALID" }
-
-  statistic           = "Sum"
-  period              = 300
-  evaluation_periods  = 1
-  threshold           = 0
-  comparison_operator = "GreaterThanThreshold"
-  treat_missing_data  = "notBreaching"
-
-  alarm_actions = local.alarm_actions
-  ok_actions    = local.alarm_actions
-}
-
+# --- Risk: lỗi luật (BL-188) -------------------------------------------------------------------------------------------
 # Lỗi mã luật hoặc truy vấn feature (ADR-14): rollback, không ack, retry rồi vào DLQ sau ≈ 150 giây (backoff 10, 20, 40, 80, BL-210). Một lỗi tất định đưa
 # MỌI event vào DLQ, nên alarm kêu sớm hơn alarm DLQ. Metric có dimension Rule (R1..R6): sáu metric khai tường minh gộp
 # bằng SUM(METRICS()) (bộ dimension `[Role, Rule]`, không có bộ tổng).
@@ -192,77 +169,6 @@ resource "aws_cloudwatch_metric_alarm" "risk_rule_error" {
         namespace   = var.metrics_namespace
         metric_name = "risk_rule_error_total"
         dimensions  = { Role = local.alarm_role_worker, Rule = metric_query.value }
-        period      = 300
-        stat        = "Sum"
-      }
-    }
-  }
-
-  alarm_actions = local.alarm_actions
-  ok_actions    = local.alarm_actions
-}
-
-# RSK-04 (BL-051): tỉ lệ fallback AI vượt ngưỡng trên các quyết định có gọi AI (bỏ qua DISABLED của rule_only).
-# Chỉ tính tỉ lệ khi có ít nhất 5 quyết định gọi AI trong 5 phút (`total_ai >= 5`): 1 lần fallback trên 1 quyết định không được báo là 100%.
-# Dùng SUM(METRICS("fb_")) để bỏ qua các AiStatus chưa từng có điểm dữ liệu, tránh INSUFFICIENT_DATA.
-resource "aws_cloudwatch_metric_alarm" "risk_ai_fallback_rate" {
-  alarm_name        = "dbs-dev-risk-ai-fallback-rate"
-  alarm_description = "Tỉ lệ fallback AI vượt ${var.ai_fallback_rate_threshold_percent}% trong 5 phút (CONFIG_INVALID, REFUSED, INVALID_RESPONSE, UNAVAILABLE, BUDGET_EXHAUSTED trên tổng quyết định gọi AI). Xem log /dbs/dev/worker và trạng thái OpenAI/AiGate; chuyển rule_only qua UC-12 nếu cần."
-
-  threshold           = var.ai_fallback_rate_threshold_percent
-  comparison_operator = "GreaterThanThreshold"
-  evaluation_periods  = 1
-  treat_missing_data  = "notBreaching"
-
-  metric_query {
-    id          = "rate"
-    expression  = "IF(total_ai >= 5, 100 * fb_sum / total_ai, 0)"
-    label       = "Tỉ lệ fallback AI (%)"
-    return_data = true
-  }
-
-  metric_query {
-    id          = "fb_sum"
-    expression  = "SUM(METRICS(\"fb_\"))"
-    return_data = false
-  }
-
-  metric_query {
-    id          = "total_ai"
-    expression  = "SUM([succ, fb_sum])"
-    return_data = false
-  }
-
-  metric_query {
-    id          = "succ"
-    return_data = false
-
-    metric {
-      namespace   = var.metrics_namespace
-      metric_name = "risk_decision_total"
-      dimensions  = { Role = local.alarm_role_worker, AiStatus = "SUCCEEDED" }
-      period      = 300
-      stat        = "Sum"
-    }
-  }
-
-  dynamic "metric_query" {
-    for_each = {
-      fb_ci  = "CONFIG_INVALID"
-      fb_ref = "REFUSED"
-      fb_inv = "INVALID_RESPONSE"
-      fb_una = "UNAVAILABLE"
-      fb_bud = "BUDGET_EXHAUSTED"
-    }
-
-    content {
-      id          = metric_query.key
-      return_data = false
-
-      metric {
-        namespace   = var.metrics_namespace
-        metric_name = "risk_decision_total"
-        dimensions  = { Role = local.alarm_role_worker, AiStatus = metric_query.value }
         period      = 300
         stat        = "Sum"
       }

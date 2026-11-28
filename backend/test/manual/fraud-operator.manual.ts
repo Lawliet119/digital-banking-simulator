@@ -16,8 +16,8 @@ async function main(): Promise<void> {
     await db.runner.startTransaction();
     await db.runner.query(
       `INSERT INTO risk_decisions
-        (transfer_id,event_id,rule_set_version,mode,rule_score,feature_snapshot,ai_status,ai_applied_weight)
-       VALUES($1,$2,1,'rule_only',40,'{}','DISABLED',0)`,
+        (transfer_id,event_id,rule_set_version,rule_score,feature_snapshot)
+       VALUES($1,$2,1,40,'{}')`,
       [transfer.id, randomUUID()],
     );
     await db.runner.query(
@@ -38,10 +38,9 @@ async function main(): Promise<void> {
     const headers = (token: string) => ({ authorization: `Bearer ${token}` });
     const detail = await fetch(base, { headers: headers(operator) });
     assert.equal(detail.status, 200);
-    const body = (await detail.json()) as { score: number; hits: unknown[]; aiAssessment: unknown };
+    const body = (await detail.json()) as { score: number; hits: unknown[] };
     assert.equal(body.score, 40);
     assert.equal(body.hits.length, 1);
-    assert.equal(body.aiAssessment, null);
     const forbidden = await fetch(base, { headers: headers(customer) });
     assert.equal(forbidden.status, 403);
     const submit = () =>
