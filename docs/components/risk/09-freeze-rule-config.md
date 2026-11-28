@@ -1,5 +1,7 @@
 # Đóng băng cấu hình luật trước khi chạy holdout (DBS-168)
 
+> **Lịch sử (2026-11-28):** đường API AI bên ngoài đã bị bỏ theo [ADR-16](../../adr/0016-rules-only-scoring.md); chấm điểm chỉ còn sáu luật R1–R6. Tài liệu này giữ lại làm hồ sơ.
+
 > **Status:** Frozen · **Vai:** #4 Fraud · **Đóng băng ngày:** 2026-11-21 · **Có hiệu lực:** từ lúc PR của DBS-168 được merge vào `main` · **Feature doc:** [DBS-168](../../features/DBS-168-freeze-rule-config.md)
 
 Từ thời điểm này cấu hình luật dùng cho holdout **không được chỉnh**. Holdout chạy đúng một lần cho mỗi mode (DBS-169), và không chọn phiên bản mặc định theo kết quả holdout. Tài liệu này là bản ghi cho người đọc; máy kiểm bằng `configs/freeze-manifest.json` và `npm run --silent freeze:verify` (từ `backend/`). Hai nơi phải khớp nhau: test `freeze.spec.ts` đỏ nếu bản ghi này thiếu hoặc đặt sai chỗ một hash của manifest.

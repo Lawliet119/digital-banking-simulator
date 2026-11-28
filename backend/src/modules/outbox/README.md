@@ -6,19 +6,18 @@
 
 Hai bảng có migration và test PostgreSQL thật. `published_at` được UPDATE khi relay gửi xong, các bảng cho phép cleanup DELETE; không gắn trigger append-only. Riêng `outbox_events` có trigger `outbox_events_no_delete_unpublished` (migration `GuardOutboxUnpublishedDelete1795000004000`, BL-180): `DELETE` dòng `published_at IS NULL` bị từ chối `42501` với mọi role kể cả `dbs_worker` và owner, dòng đã gửi vẫn xóa được; `TRUNCATE` không bị trigger này chặn nhưng ứng dụng không có quyền đó. `processed_events` chống trùng theo cặp consumer/event, không phải khóa ngoại của outbox. `down` chỉ chạy trong transaction READ COMMITTED, khóa cả hai bảng rồi từ chối nếu còn dữ liệu. Relay (`OutboxRelayService`, module `OutboxRelayModule`) chạy ở worker: mỗi `OUTBOX_RELAY_IDLE_DELAY_MS` (mặc định 500 ms) lấy tối đa `OUTBOX_RELAY_BATCH_SIZE` (mặc định 100) dòng chưa gửi bằng `FOR UPDATE SKIP LOCKED`, gửi tới từng queue theo bảng định tuyến (`outbox-routing.ts`), rồi đặt `published_at` trong cùng transaction. Gửi lỗi giữa chừng thì các sự kiện trước đó vẫn được đánh dấu đã gửi, sự kiện lỗi và các sự kiện sau nằm lại hàng đợi; loại sự kiện chưa có route nằm lại (BL-010). Job dọn riêng `OutboxCleanupService` (DBS-92, cùng module, chỉ ở worker) chạy khi khởi động rồi mỗi giờ: xóa theo lô 1000 dòng, mỗi lô một transaction ngắn, tối đa 200 lô mỗi bảng mỗi lượt (phần còn lại làm tiếp sau 1 giây), nghỉ 25 ms giữa các lô và dừng giữa hai lô khi tắt. Mỗi bảng được quét trong try/catch riêng (BL-219): một bảng lỗi không chặn bảng sau; lỗi được log kèm tên bảng và sau khi quét hết ba bảng lượt ném lỗi (lỗi gốc nếu một bảng, `AggregateError` nếu nhiều) để vòng lặp chờ 60 s. `outbox_events`: chỉ dòng đã gửi quá `OUTBOX_RETENTION_DAYS` (mặc định 7; dòng chưa gửi không bao giờ bị xóa, BL-180 là chốt ở tầng DB); `processed_events`: quá `PROCESSED_EVENTS_RETENTION_DAYS` (mặc định 7, tối thiểu 7 vì phải sống lâu hơn DLQ 6 ngày). Test: `test/services/outbox-relay.services-spec.ts`, `test/db/outbox-cleanup.db-spec.ts`.
 
-
 **Metric tuổi outbox (DBS-144).** `OutboxAgeGauge` (trong `OutboxRelayModule`, nên chỉ có ở role có worker vì `dbs_api` không có `SELECT` trên bảng này) đăng ký gauge `outbox_oldest_unpublished_age_seconds` với `MetricsService`: tuổi, tính bằng đồng hồ DB, của dòng chưa gửi có `id` nhỏ nhất (đi theo `outbox_unpublished_idx`), `0` khi không có dòng chờ. Mỗi lần đọc có `statement_timeout` 2 giây; không có dữ liệu nghĩa là worker không chạy. **Dòng đã bị cách ly không được tính** (BL-181): chúng không còn chờ relay, và một sự kiện độc không được giữ alarm tuổi kêu mãi che mất một lần kẹt thật; chúng có gauge và alarm riêng bên dưới. Test: `test/db/outbox-age-gauge.db-spec.ts`, `test/db/outbox-quarantine.db-spec.ts` (TC-181-12), `test/services/metrics-chain.services-spec.ts`.
 
 ## Cách ly sự kiện lỗi vĩnh viễn (BL-181)
 
 Trước BL-181 relay chỉ gạt sự kiện lỗi trong bộ nhớ (mất khi khởi động lại, tối đa 1 000 id, không alarm). Nay migration `QuarantineOutboxEvents1795000009000` thêm bốn cột vào `outbox_events`:
 
-| Cột | Nghĩa |
-|---|---|
-| `attempts integer NOT NULL DEFAULT 0` (`>= 0`) | số lần gửi sự kiện này lỗi theo kiểu sẽ lặp lại |
-| `last_attempt_at timestamptz` | lần lỗi gần nhất, đồng hồ DB |
-| `last_error_code text` | mã ngắn, ví dụ `SQS_400_InvalidParameterValue`; CHECK `^[A-Za-z0-9_.:-]{1,80}$` nên không chứa thông điệp lỗi (có thể trích payload) hay dữ liệu |
-| `quarantined_at timestamptz` | thời điểm relay cách ly dòng; có giá trị thì relay không chọn dòng nữa |
+| Cột                                            | Nghĩa                                                                                                                                            |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `attempts integer NOT NULL DEFAULT 0` (`>= 0`) | số lần gửi sự kiện này lỗi theo kiểu sẽ lặp lại                                                                                                  |
+| `last_attempt_at timestamptz`                  | lần lỗi gần nhất, đồng hồ DB                                                                                                                     |
+| `last_error_code text`                         | mã ngắn, ví dụ `SQS_400_InvalidParameterValue`; CHECK `^[A-Za-z0-9_.:-]{1,80}$` nên không chứa thông điệp lỗi (có thể trích payload) hay dữ liệu |
+| `quarantined_at timestamptz`                   | thời điểm relay cách ly dòng; có giá trị thì relay không chọn dòng nữa                                                                           |
 
 **Quy tắc.** Chỉ lỗi do chính sự kiện mới tính: SQS trả **400 hoặc 413** (body hay thuộc tính bị từ chối: quá dài, ký tự không nhận), trừ queue không tồn tại. Mỗi lần như vậy `attempts += 1` ngay trong transaction của lô (các dòng đã bị khóa bởi `FOR UPDATE`); đủ `RELAY_QUARANTINE_AFTER_ATTEMPTS` = 5 lần thì đặt `quarantined_at` và ghi log `warn` `Outbox event quarantined` (`outboxId`, `attempts`, `errorCode`, `eventType`, `correlationId`; không payload). Với gạt 30/60/120/240 s, lần thứ 5 đến sau ≈ 7,5 phút; đếm nằm trong dòng nên khởi động lại không xóa, và số sự kiện lỗi không bị giới hạn 1 000. **Không tính**: lỗi tạm thời (timeout, mạng, 429, 5xx: relay thử lại mãi), và lỗi của môi trường (403, 404, queue không tồn tại, URL queue chưa cấu hình): các lỗi này trúng mọi sự kiện, cách ly hết chỉ vì một cấu hình sai mà một lần deploy sửa được. Chúng vẫn bị gạt trong bộ nhớ như cũ và alarm tuổi outbox báo.
 
@@ -36,9 +35,10 @@ Trước BL-181 relay chỉ gạt sự kiện lỗi trong bộ nhớ (mất khi 
 4. Nếu sự kiện không thể gửi được và đã quyết bỏ: đánh dấu `UPDATE outbox_events SET published_at = now() WHERE id = <id>` (ghi lại lý do ở ticket), job dọn sẽ xóa sau thời hạn lưu. Không `DELETE` trực tiếp: trigger BL-180 từ chối dòng chưa gửi.
 
 Test: `test/db/outbox-quarantine.db-spec.ts` (TC-181-01..16: cột, ràng buộc, đếm qua các lần khởi động lại relay, 1 100 dòng độc, lỗi tạm thời và lỗi môi trường không đếm, log không payload, trigger xóa, job dọn, đưa lại hàng đợi, hai gauge, revert), `test/db/db-roles.db-spec.ts` (TC-181-15), `test/services/outbox-relay-faults.services-spec.ts` (TC-181-17).
+
 |             |                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Chạy ở      | Writer: **`api` / `worker`**; relay: `worker`                                                                                    |
+| Chạy ở      | Writer: **`api` / `worker`**; relay: `worker`                                                                                                      |
 | Sở hữu bảng | `outbox_events` (mọi module ghi qua `OutboxWriter.add`, trong transaction của mình), `processed_events` (khung chống xử lý trùng cho mọi consumer) |
 | Thiết kế    | `docs/03` §10                                                                                                                                      |
 

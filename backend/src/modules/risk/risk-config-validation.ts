@@ -12,16 +12,6 @@ const RULE_KEYS: Record<string, readonly string[]> = {
 const RULE_IDS = Object.keys(RULE_KEYS);
 const EXEMPTION_KEY = ['sameOwnerExempt'] as const;
 const NO_OPTIONAL_KEYS: readonly string[] = [];
-const AI_KEYS = [
-  'provider',
-  'model',
-  'rubric',
-  'threshold',
-  'weight',
-  'maxAdmissionDelayMs',
-  'requestTimeoutMs',
-] as const;
-
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -39,13 +29,13 @@ function keys(value: unknown, required: readonly string[], optional: readonly st
 /**
  * Strict write boundary (BL-188). Besides the exact key sets it runs `parseRuleSet`, the check the
  * worker applies when it reads a version, and that check asks each rule to accept its own
- * parameters: there is no second list of ranges to drift from the rules. The worker keeps its
- * separate lenient read policy for `ai.*`; the API does not.
+ * parameters: there is no second list of ranges to drift from the rules. Scoring is rules-only: a
+ * version has no `ai` block, and `mode`, when given, can only be `rule_only`.
  */
 export function validateRiskConfig(raw: unknown): Record<string, unknown> {
-  keys(raw, ['mode', 'thresholds', 'rules'], ['ai', 'ml']);
+  keys(raw, ['thresholds', 'rules'], ['mode', 'ml']);
   if (!object(raw)) throw new BadRequestException('Invalid risk configuration');
-  if (raw.mode !== 'rule_only' && raw.mode !== 'rules_with_external_ai') {
+  if (Object.hasOwn(raw, 'mode') && raw.mode !== 'rule_only') {
     throw new BadRequestException('Invalid risk configuration');
   }
   keys(raw.thresholds, ['medium', 'high']);
@@ -61,13 +51,8 @@ export function validateRiskConfig(raw: unknown): Record<string, unknown> {
       throw new BadRequestException('Invalid risk configuration');
     }
   }
-  const hasAi = Object.hasOwn(raw, 'ai');
-  if (hasAi || raw.mode === 'rules_with_external_ai') keys(raw.ai, AI_KEYS);
   try {
     parseRuleSet(1, raw);
-    if (hasAi && parseRuleSet(1, { ...raw, mode: 'rules_with_external_ai' }).aiConfigInvalid) {
-      throw new BadRequestException('Invalid risk configuration');
-    }
     return raw;
   } catch {
     throw new BadRequestException('Invalid risk configuration');

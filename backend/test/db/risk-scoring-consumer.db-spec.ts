@@ -113,17 +113,14 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
     await parts.consumer.handle(event, message(1));
 
     const [decision] = await q(
-      `SELECT event_id, rule_set_version, mode, rule_score, ai_status, ai_applied_weight, feature_snapshot
+      `SELECT event_id, rule_set_version, rule_score, feature_snapshot
          FROM risk_decisions WHERE transfer_id = $1`,
       [transferId],
     );
     expect(decision).toMatchObject({
       event_id: event.eventId,
       rule_set_version: 1,
-      mode: 'rule_only',
       rule_score: 75,
-      ai_status: 'DISABLED',
-      ai_applied_weight: 0,
     });
     const snapshot = decision.feature_snapshot as Record<string, unknown>;
     expect(Object.keys(snapshot).sort()).toEqual(SNAPSHOT_KEYS);
@@ -187,10 +184,8 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
     const transferId = await fx.transfer(tuan.token, tuan.accounts[0], vy.accounts[0], '4800000');
     await parts.consumer.handle(await eventFor(db.runner, transferId), message(1));
     expect(
-      await q('SELECT rule_score, mode, ai_status FROM risk_decisions WHERE transfer_id = $1', [
-        transferId,
-      ]),
-    ).toEqual([{ rule_score: 30, mode: 'rule_only', ai_status: 'DISABLED' }]);
+      await q('SELECT rule_score FROM risk_decisions WHERE transfer_id = $1', [transferId]),
+    ).toEqual([{ rule_score: 30 }]);
     expect(await count('fraud_flags WHERE transfer_id = $1', [transferId])).toBe(0);
     expect(await count('fraud_rule_hits WHERE transfer_id = $1', [transferId])).toBe(0);
     expect(
@@ -323,7 +318,7 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
   }
   const metricNames = (doc: EmfDocument) => doc._aws.CloudWatchMetrics[0].Metrics.map(m => m.Name);
 
-  it('TC-204-07 a flagged transfer writes risk_decision_total{AiStatus=DISABLED} and risk_transfer_to_flag_ms, equal to fraud_flags.created_at - transfers.created_at, with no personal data', async () => {
+  it('TC-204-07 a flagged transfer writes risk_decision_total and risk_transfer_to_flag_ms, equal to fraud_flags.created_at - transfers.created_at, with no personal data', async () => {
     const { metrics, docs } = await collectingMetrics();
     const withMetrics = buildRiskConsumer(source, { metrics });
     const { transferId, event } = await ac91();
@@ -332,13 +327,9 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
     await metrics.flush();
 
     const [decision] = docs.filter(d => metricNames(d).includes('risk_decision_total'));
-    expect(decision).toMatchObject({
-      Role: 'worker',
-      AiStatus: 'DISABLED',
-      risk_decision_total: 1,
-    });
-    // DBS-187: the same line carries the `[Role]` total, the denominator of the flag rate.
-    expect(decision._aws.CloudWatchMetrics[0].Dimensions).toEqual([['Role', 'AiStatus'], ['Role']]);
+    expect(decision).toMatchObject({ Role: 'worker', risk_decision_total: 1 });
+    // DBS-187: one `[Role]` line, the denominator of the flag rate.
+    expect(decision._aws.CloudWatchMetrics[0].Dimensions).toEqual([['Role']]);
 
     // Same base as the consumer (fraud_flags.created_at − event occurredAt, the transfer's commit
     // time): transfers.created_at can differ by a few ms and land in the next bucket near a bound.
@@ -366,7 +357,7 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
       metricNames(d).some(m => m === 'risk_decision_total' || m === 'risk_transfer_to_flag_ms'),
     )) {
       const dims = Object.keys(doc).filter(k => k !== '_aws' && !metricNames(doc).includes(k));
-      expect(dims.every(k => ['Role', 'AiStatus'].includes(k))).toBe(true);
+      expect(dims.every(k => k === 'Role')).toBe(true);
     }
   });
 
@@ -397,7 +388,7 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
     expect(docs.filter(d => metricNames(d).includes('risk_decision_total'))).toHaveLength(1);
   });
 
-  it('TC-187-06 a MEDIUM flag counts risk_flag_total once with RiskLevel, Mode and AiAdded; a LOW transfer and a duplicate count nothing', async () => {
+  it('TC-187-06 a MEDIUM flag counts risk_flag_total once with RiskLevel; a LOW transfer and a duplicate count nothing', async () => {
     const { metrics, docs } = await collectingMetrics();
     const withMetrics = buildRiskConsumer(source, { metrics });
     const { transferId, event } = await ac91();
@@ -409,12 +400,10 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
     expect(flags[0]).toMatchObject({
       Role: 'worker',
       RiskLevel: 'MEDIUM',
-      Mode: 'rule_only',
-      AiAdded: 'none',
       risk_flag_total: 1,
     });
     expect(flags[0]._aws.CloudWatchMetrics[0].Dimensions).toEqual([
-      ['Role', 'RiskLevel', 'Mode', 'AiAdded'],
+      ['Role', 'RiskLevel'],
       ['Role'],
     ]);
     expect(JSON.stringify(flags)).not.toMatch(UUID);

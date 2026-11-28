@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { DataSource } from 'typeorm';
-import { toAiFeatureInput } from '@modules/risk/ai/feature-projection';
+import { toFeatureSnapshot } from '@modules/risk/features/feature-snapshot';
 import { parseRuleSet } from '@modules/risk/config/rule-set';
 import { OnlineFeatureProvider } from '@modules/risk/features/online-feature-provider';
 import {
@@ -122,7 +122,7 @@ async function main(): Promise<void> {
       const offScore = scoring.score(event, offFeat, ruleConfig);
       assert.deepEqual(onScore, offScore);
 
-      const onAi = toAiFeatureInput(event, onFeat);
+      const onAi = toFeatureSnapshot(event, onFeat);
       const offAi = await offline.extractAiInput(event);
       assert.deepEqual(onAi, offAi);
 

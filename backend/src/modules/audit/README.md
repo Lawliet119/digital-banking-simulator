@@ -10,12 +10,12 @@ Migration `AddAppendOnlyTriggers1792627200002` cung cấp hai trigger audit: UPD
 
 `AuditService.record`/`recordDenied` ([DBS-56](../../../../docs/features/DBS-56-audit-service-record.md)) dùng `INSERT` SQL thuần, không `RETURNING` — chạy đúng dưới role chỉ có quyền INSERT (đã kiểm bằng role tạo tạm trong test, xem DBS-56 §3/§4). Quyền production của `dbs_api` (SELECT, INSERT) và `dbs_worker` (INSERT) nằm trong migration `CreateDbRolesAndGrants` và `infra/scripts/db-roles.sql` ([DBS-119](../../../../docs/features/DBS-119-db-roles-grant-matrix.md)), kiểm bằng test PostgreSQL thật ([DBS-122](../../../../docs/features/DBS-122-db-role-permissions.md)); chưa kiểm trên RDS/ECS thật.
 
-|             |                                                                                               |
-| ----------- | --------------------------------------------------------------------------------------------- |
-| Use case    | UC-8 tra cứu cho kiểm toán viên · ghi nhật ký cho mọi thao tác thay đổi dữ liệu               |
+|             |                                                                                                    |
+| ----------- | -------------------------------------------------------------------------------------------------- |
+| Use case    | UC-8 tra cứu cho kiểm toán viên · ghi nhật ký cho mọi thao tác thay đổi dữ liệu                    |
 | Chạy ở      | `AuditModule` (writer) dùng chung api/worker/both; `AuditHttpModule` (tra cứu UC-8) chỉ ở api/both |
-| Sở hữu bảng | `audit_log` (chỉ INSERT và SELECT)                                                            |
-| Thiết kế    | `docs/03` §8, §12 · `docs/BRD.md` BR-09                                                           |
+| Sở hữu bảng | `audit_log` (chỉ INSERT và SELECT)                                                                 |
+| Thiết kế    | `docs/03` §8, §12 · `docs/BRD.md` BR-09                                                            |
 
 ## Phải giữ
 

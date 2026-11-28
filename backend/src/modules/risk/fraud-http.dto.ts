@@ -31,7 +31,7 @@ export class FraudFlagDto {
   toAccountNumber!: string | null;
   @ApiProperty({ type: String, nullable: true, example: 'Phạm Thanh Bình' })
   toOwnerName!: string | null;
-  @ApiProperty({ example: 45, description: 'Tổng điểm rule và AI; không tự cộng hits' })
+  @ApiProperty({ example: 45, description: 'Tổng trọng số các luật trúng (R1-R6)' })
   score!: number;
   @ApiProperty({ enum: ['MEDIUM', 'HIGH'], example: 'MEDIUM' }) riskLevel!: string;
   @ApiProperty({ enum: ['OPEN', 'CONFIRMED_FRAUD', 'FALSE_POSITIVE'], example: 'OPEN' })
@@ -44,13 +44,6 @@ export class FraudHitDto {
   @ApiProperty({ example: 30 }) weight!: number;
   @ApiProperty({ example: '6 giao dịch trong 10 phút' }) explanation!: string;
 }
-export class FraudAiDto {
-  @ApiProperty({ example: 'SUCCEEDED' }) status!: string;
-  @ApiProperty({ type: Number, nullable: true, example: 0.95 }) probability!: number | null;
-  @ApiProperty({ type: String, nullable: true, example: 'gpt-6-luna' }) model!: string | null;
-  @ApiProperty({ type: String, nullable: true, example: '0'.repeat(64) }) rubricSha256!:
-    string | null;
-}
 export class FraudDetailDto extends FraudFlagDto {
   @ApiProperty({ type: [FraudHitDto] }) hits!: FraudHitDto[];
   @ApiProperty({
@@ -58,7 +51,6 @@ export class FraudDetailDto extends FraudFlagDto {
     description: 'Latest 10 movements of the sender account',
   })
   recentTransactions!: TransactionItemDto[];
-  @ApiProperty({ type: FraudAiDto, nullable: true }) aiAssessment!: FraudAiDto | null;
 }
 export class FraudListDto {
   @ApiProperty({ type: [FraudFlagDto] }) items!: FraudFlagDto[];

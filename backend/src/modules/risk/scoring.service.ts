@@ -1,6 +1,4 @@
-import { Counter, register } from 'prom-client';
 import type { TransferCompleted } from '@common/events';
-import type { AiAssessment, AiStatus } from './ai/ai-contract';
 import type { Features, TransferEvent } from './features/feature-provider';
 import { RiskRuleError } from './risk-rule-error';
 import { countRuleError } from './risk-scoring.metrics';
@@ -22,59 +20,30 @@ const rules: readonly RiskRule[] = [
   new R5FanOutRule(),
   new R6DrainRule(),
 ];
-const existingCounter = register.getSingleMetric('risk_unsupported_mode_total');
-const unsupportedMode =
-  existingCounter instanceof Counter
-    ? existingCounter
-    : new Counter({
-        name: 'risk_unsupported_mode_total',
-        help: 'Risk scoring attempts that fall back to rule-only for an unsupported mode',
-        registers: [register],
-      });
 
 export interface ScoringConfig {
-  readonly mode?: string;
   readonly thresholds: { readonly medium: number; readonly high: number };
   readonly rules: Readonly<Record<RuleId, RuleParams>>;
-  readonly ai?: { readonly threshold: number; readonly weight: number };
 }
 
 export { levelOf, type RiskLevel } from './risk-level';
 
 export interface ScoringResult {
-  readonly mode: 'rule_only' | 'rules_with_external_ai';
   readonly hits: readonly RuleHit[];
-  readonly ruleScore: number;
-  readonly aiAppliedWeight: number;
+  /** The sum of the weights of the rules that hit; the flag's score. */
   readonly score: number;
   readonly level: RiskLevel;
-  readonly aiStatus: AiStatus;
 }
 
-/** Scores already-extracted facts. It never reads a store or calls the external provider. */
+/**
+ * Scores already-extracted facts with the six rules R1 to R6 and nothing else: no store is read and
+ * no outside service is called. The score is the sum of the weights of the rules that hit.
+ */
 export class ScoringService {
-  score(
-    event: TransferCompleted,
-    features: Features,
-    config: ScoringConfig,
-    assessment?: AiAssessment | null,
-  ): ScoringResult | null {
+  score(event: TransferCompleted, features: Features, config: ScoringConfig): ScoringResult | null {
     if (!event || (event.type as string) !== 'TRANSFER') return null;
     if (!config || typeof config !== 'object' || Array.isArray(config)) {
       throw new Error('Invalid risk scoring configuration');
-    }
-    const mode =
-      config.mode === undefined || config.mode === 'rule_only'
-        ? 'rule_only'
-        : config.mode === 'rules_with_external_ai'
-          ? 'rules_with_external_ai'
-          : 'rule_only';
-    if (
-      config.mode !== undefined &&
-      config.mode !== 'rule_only' &&
-      config.mode !== 'rules_with_external_ai'
-    ) {
-      unsupportedMode.inc();
     }
     const medium = config.thresholds?.medium;
     const high = config.thresholds?.high;
@@ -91,7 +60,7 @@ export class ScoringService {
       throw new Error('Invalid risk rule configuration');
     }
     const hits: RuleHit[] = [];
-    let ruleScore = 0;
+    let score = 0;
     for (const rule of rules) {
       const params = config.rules[rule.id];
       if (!params || typeof params !== 'object' || Array.isArray(params)) {
@@ -101,8 +70,8 @@ export class ScoringService {
       try {
         hit = rule.evaluate(event as TransferEvent, features, params);
       } catch (error) {
-        // Same outcome as before (the error is thrown, the consumer rolls back and retries); the
-        // wrapper only names the rule so `risk_rule_error_total{rule}` can count it (BL-207 f).
+        // The error is thrown, the consumer rolls back and retries; the wrapper only names the rule
+        // so `risk_rule_error_total{rule}` can count it (BL-207 f).
         countRuleError(rule.id);
         throw new RiskRuleError(rule.id, 'threw', { cause: error });
       }
@@ -117,102 +86,12 @@ export class ScoringService {
         countRuleError(rule.id);
         throw new RiskRuleError(rule.id, 'invalid result');
       }
-      ruleScore += hit.weight;
-      if (!Number.isSafeInteger(ruleScore) || ruleScore < 0 || ruleScore > MAX_SCORE) {
+      score += hit.weight;
+      if (!Number.isSafeInteger(score) || score < 0 || score > MAX_SCORE) {
         throw new Error('Risk rule score overflow');
       }
       hits.push(hit);
     }
-
-    return this.applyAssessment({ mode, hits, ruleScore }, config, assessment);
-  }
-
-  /** Reuses the rule baseline; applying an AI answer never evaluates R1–R6 again. */
-  applyAssessment(
-    baseline: Pick<ScoringResult, 'mode' | 'hits' | 'ruleScore'>,
-    config: ScoringConfig,
-    assessment?: AiAssessment | null,
-  ): ScoringResult {
-    const { mode, hits, ruleScore } = baseline;
-    const { medium, high } = config.thresholds;
-    let aiStatus: AiStatus = 'DISABLED';
-    let aiAppliedWeight = 0;
-    if (mode === 'rules_with_external_ai') {
-      let threshold: unknown;
-      let weight: unknown;
-      try {
-        const ai = config.ai;
-        if (ai && typeof ai === 'object' && !Array.isArray(ai)) {
-          threshold = ai.threshold;
-          weight = ai.weight;
-        }
-      } catch {
-        // An unusable AI configuration must not discard a valid baseline.
-      }
-      if (
-        typeof threshold !== 'number' ||
-        !Number.isFinite(threshold) ||
-        threshold <= 0 ||
-        threshold > 1 ||
-        typeof weight !== 'number' ||
-        !Number.isInteger(weight) ||
-        weight < 0 ||
-        weight > MAX_SCORE
-      ) {
-        aiStatus = 'CONFIG_INVALID';
-      } else if (assessment === null || assessment === undefined) {
-        aiStatus = 'UNAVAILABLE';
-      } else if (typeof assessment !== 'object') {
-        aiStatus = 'INVALID_RESPONSE';
-      } else {
-        try {
-          if (Array.isArray(assessment)) throw new Error('Invalid AI assessment');
-          const status = assessment.status;
-          const probability = assessment.probability;
-          if (status === 'SUCCEEDED') {
-            if (
-              typeof probability !== 'number' ||
-              !Number.isFinite(probability) ||
-              probability < 0 ||
-              probability > 1
-            ) {
-              aiStatus = 'INVALID_RESPONSE';
-            } else if (probability >= threshold && ruleScore + weight > MAX_SCORE) {
-              aiStatus = 'CONFIG_INVALID';
-            } else {
-              aiStatus = 'SUCCEEDED';
-              if (probability >= threshold) aiAppliedWeight = weight;
-            }
-          } else if (status === 'DISABLED') {
-            aiStatus = 'CONFIG_INVALID';
-          } else if (
-            probability === null &&
-            (status === 'CONFIG_INVALID' ||
-              status === 'REFUSED' ||
-              status === 'INVALID_RESPONSE' ||
-              status === 'UNAVAILABLE' ||
-              status === 'BUDGET_EXHAUSTED')
-          ) {
-            aiStatus = status;
-          } else {
-            aiStatus = 'INVALID_RESPONSE';
-          }
-        } catch {
-          // Malformed AI assessment: keep the independently computed rule score.
-          aiStatus = 'INVALID_RESPONSE';
-          aiAppliedWeight = 0;
-        }
-      }
-    }
-    const score = ruleScore + aiAppliedWeight;
-    return {
-      mode,
-      hits,
-      ruleScore,
-      aiAppliedWeight,
-      score,
-      level: levelOf(score, { medium, high }),
-      aiStatus,
-    };
+    return { hits, score, level: levelOf(score, { medium, high }) };
   }
 }

@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import type { FeatureInput } from '../ai/ai-contract';
+import type { FeatureInput } from './feature-snapshot';
 import type { TransferEvent } from './feature-provider';
 import { OfflineFeatureProvider, type OfflineTransferFact } from './offline-feature-provider';
 

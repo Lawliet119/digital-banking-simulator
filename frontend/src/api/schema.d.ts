@@ -1231,7 +1231,7 @@ export interface components {
       /** @example Phạm Thanh Bình */
       toOwnerName: string | null;
       /**
-       * @description Tổng điểm rule và AI; không tự cộng hits
+       * @description Tổng trọng số các luật trúng (R1-R6)
        * @example 45
        */
       score: number;
@@ -1280,16 +1280,6 @@ export interface components {
       /** @example 6 giao dịch trong 10 phút */
       explanation: string;
     };
-    FraudAiDto: {
-      /** @example SUCCEEDED */
-      status: string;
-      /** @example 0.95 */
-      probability: number | null;
-      /** @example gpt-6-luna */
-      model: string | null;
-      /** @example 0000000000000000000000000000000000000000000000000000000000000000 */
-      rubricSha256: string | null;
-    };
     FraudDetailDto: {
       /**
        * Format: uuid
@@ -1320,7 +1310,7 @@ export interface components {
       /** @example Phạm Thanh Bình */
       toOwnerName: string | null;
       /**
-       * @description Tổng điểm rule và AI; không tự cộng hits
+       * @description Tổng trọng số các luật trúng (R1-R6)
        * @example 45
        */
       score: number;
@@ -1344,7 +1334,6 @@ export interface components {
       hits: components['schemas']['FraudHitDto'][];
       /** @description Latest 10 movements of the sender account */
       recentTransactions: components['schemas']['TransactionItemDto'][];
-      aiAssessment: components['schemas']['FraudAiDto'] | null;
     };
     ReviewFraudDto: {
       /**

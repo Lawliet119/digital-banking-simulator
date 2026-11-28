@@ -105,7 +105,7 @@ describe('DBS-174 flag latency tool on PostgreSQL', () => {
     expect(w.decided).toBe(2);
     expect(w.undecided).toBe(0);
     expect(w.flagged).toBe(1);
-    expect(w.modes).toEqual([{ mode: 'rule_only', aiStatus: 'DISABLED', decisions: 2 }]);
+    expect(w.modes).toEqual([{ mode: 'rule_only', decisions: 2 }]);
 
     const [{ decision_ms, flag_ms }] = await q<{ decision_ms: number; flag_ms: number }>(
       `SELECT EXTRACT(EPOCH FROM d.decided_at - t.created_at) * 1000 AS decision_ms,

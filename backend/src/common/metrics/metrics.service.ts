@@ -64,16 +64,12 @@ const COUNTERS: CounterSpec[] = [
   // inconsistent clock). No label: the dimension set is `[Role]`, which the alarm `dbs-dev-risk-config-freshness` watches.
   { name: 'risk_config_freshness_exceeded_total', labels: {} },
   // BL-204/BL-207/BL-046: the scoring half of risk. Every label value is one of a fixed set (rule
-  // R1..R6, an `ai_status` of the schema), enforced where the counter is incremented.
+  // R1..R6, risk level MEDIUM or HIGH), enforced where the counter is incremented.
   { name: 'risk_rule_error_total', labels: { rule: 'Rule' } },
-  // DBS-187: `roleTotal` gives the `[Role]` series, the denominator of flags per 1,000 transfers; the `[Role, AiStatus]` set the alarms use is unchanged.
-  { name: 'risk_decision_total', labels: { ai_status: 'AiStatus' }, roleTotal: true },
-  // DBS-187: one per fraud flag written. `[Role]` is the numerator for the alarm; the full set splits the dashboard by level, mode and AI part.
-  {
-    name: 'risk_flag_total',
-    labels: { risk_level: 'RiskLevel', mode: 'Mode', ai_added: 'AiAdded' },
-    roleTotal: true,
-  },
+  // DBS-187: no label, so the dimension set is `[Role]`: the denominator of flags per 1,000 transfers.
+  { name: 'risk_decision_total', labels: {} },
+  // DBS-187: one per fraud flag written. `[Role]` is the numerator for the alarm; `[Role, RiskLevel]` splits the dashboard by level.
+  { name: 'risk_flag_total', labels: { risk_level: 'RiskLevel' }, roleTotal: true },
   // BL-127: one increment per reconciliation run that was recorded; `status` is OK, MISMATCH or ERROR.
   { name: 'reconciliation_runs_total', labels: { status: 'Status' } },
   // BL-209: a message a queue consumer retried or dead-lettered. `consumer` is a literal of the code
@@ -87,10 +83,7 @@ const COUNTERS: CounterSpec[] = [
  * `Role`. A name is listed here, not made up by the caller, so no label or metric can hold data
  * about a person.
  */
-export const DISTRIBUTION_METRICS = [
-  'risk_transfer_to_flag_ms',
-  'risk_ai_call_duration_ms',
-] as const;
+export const DISTRIBUTION_METRICS = ['risk_transfer_to_flag_ms'] as const;
 export type DistributionMetric = (typeof DISTRIBUTION_METRICS)[number];
 
 /**

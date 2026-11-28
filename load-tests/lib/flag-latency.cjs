@@ -18,7 +18,7 @@ function round(value) {
 
 const LAG_CTE = `
   WITH lag AS (
-    SELECT tr.id, tr.from_account_id, tr.created_at, d.decided_at, d.mode, d.ai_status, f.created_at AS flagged_at,
+    SELECT tr.id, tr.from_account_id, tr.created_at, d.decided_at, f.created_at AS flagged_at,
            f.risk_level,
            EXTRACT(EPOCH FROM d.decided_at - tr.created_at) * 1000 AS decision_ms,
            EXTRACT(EPOCH FROM f.created_at - tr.created_at) * 1000 AS flag_ms
@@ -38,7 +38,7 @@ const SUMMARY_SQL = `${LAG_CTE}
     FROM lag`;
 
 const MODE_SQL = `${LAG_CTE}
-  SELECT mode, ai_status, count(*)::int AS n FROM lag WHERE decided_at IS NOT NULL GROUP BY mode, ai_status ORDER BY mode, ai_status`;
+  SELECT count(*)::int AS n FROM lag WHERE decided_at IS NOT NULL /* rules-only decisions (ADR-16) */`;
 
 const MINUTE_SQL = `${LAG_CTE}
   SELECT floor(EXTRACT(EPOCH FROM created_at - $1::timestamptz) / 60)::int AS minute, count(*)::int AS transfers,
@@ -143,7 +143,8 @@ function labelSources(windows) {
 async function measureWindow(client, window, { label = true } = {}) {
   const params = [window.from, window.to];
   const [summary] = (await client.query(SUMMARY_SQL, params)).rows;
-  const modes = (await client.query(MODE_SQL, params)).rows.map(r => ({ mode: r.mode, aiStatus: r.ai_status, decisions: r.n }));
+  // ADR-16: every decision is rule_only; the field keeps its shape for older reports.
+  const modes = (await client.query(MODE_SQL, params)).rows.filter(r => r.n > 0).map(r => ({ mode: "rule_only", decisions: r.n }));
   const perMinute = (await client.query(MINUTE_SQL, params)).rows.map(r => ({
     minute: r.minute,
     transfers: r.transfers,

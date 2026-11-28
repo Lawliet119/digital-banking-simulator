@@ -3,14 +3,13 @@ import { resolve } from 'node:path';
 import type { SplitPart } from '../modules/risk/evaluation/customer-split';
 import {
   evaluateRules,
-  parseCapture,
   type EvaluationReport,
   type Metrics,
 } from '../modules/risk/evaluation/evaluate-rules';
 
 const USAGE =
   'Usage: evaluate-rules --input <tune.csv> --config <rule-set.json> [--config-version <n>] ' +
-  '[--seed <text> [--part train|validation]] [--ai-capture <file.jsonl> [--restrict-to-capture]] [--output <report.json>]';
+  '[--seed <text> [--part train|validation]] [--output <report.json>]';
 
 interface Args {
   input?: string;
@@ -18,13 +17,11 @@ interface Args {
   configVersion: number;
   seed?: string;
   part?: SplitPart;
-  aiCapture?: string;
-  restrictToCapture: boolean;
   output?: string;
 }
 
 function parseArgs(args: string[]): Args {
-  const parsed: Args = { configVersion: 1, restrictToCapture: false };
+  const parsed: Args = { configVersion: 1 };
   const value = (i: number, name: string): string => {
     const next = args[i + 1];
     if (next === undefined || next.startsWith('--')) throw new Error(`Missing value for ${name}`);
@@ -32,8 +29,7 @@ function parseArgs(args: string[]): Args {
   };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (arg === '--restrict-to-capture') parsed.restrictToCapture = true;
-    else if (arg === '--input') parsed.input = value(i++, arg);
+    if (arg === '--input') parsed.input = value(i++, arg);
     else if (arg === '--config') parsed.config = value(i++, arg);
     else if (arg === '--seed') parsed.seed = value(i++, arg);
     else if (arg === '--part') {
@@ -41,8 +37,7 @@ function parseArgs(args: string[]): Args {
       if (text !== 'train' && text !== 'validation')
         throw new Error('Invalid --part: train or validation');
       parsed.part = text;
-    } else if (arg === '--ai-capture') parsed.aiCapture = value(i++, arg);
-    else if (arg === '--output') parsed.output = value(i++, arg);
+    } else if (arg === '--output') parsed.output = value(i++, arg);
     else if (arg === '--config-version') {
       const text = value(i++, arg);
       if (!/^[1-9]\d*$/.test(text)) throw new Error('Invalid --config-version: positive integer');
@@ -67,21 +62,13 @@ function metricsLine(label: string, m: Metrics): string {
 
 export function formatReport(report: EvaluationReport): string[] {
   const lines = [
-    `config version ${report.configVersion}, mode ${report.mode}, ` +
+    `config version ${report.configVersion} (rules only), ` +
       `thresholds medium=${report.thresholds.medium} high=${report.thresholds.high}, ` +
       `seed ${report.seed ?? '(not given)'}, part ${report.part ?? 'whole file'}`,
     `csv sha256 ${report.csvSha256}`,
     `${report.transactions} transfers, ${report.frauds} fraud`,
   ];
-  if (report.ai) {
-    lines.push(
-      `ai: model ${report.ai.model}, threshold ${report.ai.threshold}, weight ${report.ai.weight}, ` +
-        `rubricSha256 ${report.ai.rubricSha256.join(',') || '(none)'}, ` +
-        `status ${JSON.stringify(report.ai.statusCounts)}`,
-    );
-  }
-  if (report.baseline) lines.push(metricsLine('B0 (rules only, same rows)', report.baseline));
-  lines.push(metricsLine(report.ai ? 'B2 (rules + AI)' : 'B0 (rules only)', report.metrics));
+  lines.push(metricsLine('B0 (rules only)', report.metrics));
   const inScope = report.inScopeRecall;
   lines.push(
     `recall in-scope (5 scenarios): ${inScope.caught}/${inScope.fraud} = ${pct(inScope.recall)}`,
@@ -99,17 +86,12 @@ export async function runEvaluateRules(args: string[]): Promise<EvaluationReport
   const options = parseArgs(args);
   const csvText = readFileSync(resolve(process.cwd(), options.input!), 'utf8');
   const config: unknown = JSON.parse(readFileSync(resolve(process.cwd(), options.config!), 'utf8'));
-  const capture = options.aiCapture
-    ? parseCapture(readFileSync(resolve(process.cwd(), options.aiCapture), 'utf8'))
-    : undefined;
   const report = await evaluateRules({
     csvText,
     config,
     configVersion: options.configVersion,
     seed: options.seed,
     part: options.part,
-    capture,
-    restrictToCapture: options.restrictToCapture,
   });
   for (const line of formatReport(report)) console.log(`[evaluate-rules] ${line}`);
   if (options.output) {

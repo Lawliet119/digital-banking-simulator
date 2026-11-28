@@ -119,11 +119,8 @@ export class FraudHttpService {
 
   detail(id: string, actor: string, correlationId: string): Promise<FraudDetailDto> {
     return this.tx.run(async manager => {
-      const rows = await manager.query<(FlagRow & Pick<FraudDetailDto, 'aiAssessment'>)[]>(
-        `SELECT ${PROJECTION},
-        CASE WHEN d.mode = 'rule_only' THEN NULL ELSE json_build_object(
-          'status', d.ai_status, 'probability', d.probability,
-          'model', COALESCE(d.response_model, d.requested_model), 'rubricSha256', d.rubric_sha256) END AS "aiAssessment"
+      const rows = await manager.query<FlagRow[]>(
+        `SELECT ${PROJECTION}
         FROM fraud_flags f JOIN risk_decisions d ON d.transfer_id = f.transfer_id
         JOIN v_transfer_facts t ON t.id = f.transfer_id WHERE f.transfer_id = $1`,
         [id],

@@ -1,4 +1,3 @@
-import { performance } from 'node:perf_hooks';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { type ConfigType } from '@nestjs/config';
 import { DataSource, type EntityManager } from 'typeorm';
@@ -9,14 +8,10 @@ import { MetricsService } from '@common/metrics';
 import { TransactionService } from '@database/transaction.service';
 import { PoisonMessageError, SqsClient } from '@libs/sqs';
 import { AuditService } from '@modules/audit';
-import type { AiAssessment, FeatureInput } from './ai/ai-contract';
-import { AssessmentMemo } from './ai/assessment-memo';
-import { persistedAssessment } from './ai/persisted-assessment';
-import { RiskAiService } from './ai/risk-ai.service';
-import { toAiFeatureInput } from './ai/feature-projection';
 import { RuleSetRepository } from './config/rule-set.repository';
+import { toFeatureSnapshot, type FeatureInput } from './features/feature-snapshot';
 import { OnlineFeatureProvider } from './features/online-feature-provider';
-import { classifyAiAdded, countDecision, countFlag } from './risk-scoring.metrics';
+import { countDecision, countFlag } from './risk-scoring.metrics';
 import { ScoringService, type ScoringResult } from './scoring.service';
 
 /** `processed_events.consumer` of this module. */
@@ -26,11 +21,8 @@ export const RISK_CONSUMER = 'risk';
 interface Prepared {
   readonly transferId: string;
   readonly ruleSetVersion: number;
-  /** Of the rule set that scored this transfer: the flag metric tells what the AI added by them (DBS-187). */
-  readonly thresholds: { readonly medium: number; readonly high: number };
   readonly result: ScoringResult;
   readonly snapshot: FeatureInput;
-  readonly assessment?: AiAssessment;
   won: boolean;
   /** `fraud_flags.created_at - transfers.created_at` in ms, set in `apply` when this delivery wrote a flag. */
   flagLagMs?: number;
@@ -38,29 +30,26 @@ interface Prepared {
 
 /** No conflict target: both unique indexes of risk_decisions are arbiters, so a loser gets 0 rows, never 23505 (RSK-01). */
 const CLAIM_DECISION = `
-  INSERT INTO risk_decisions
-    (transfer_id, event_id, rule_set_version, mode, rule_score, feature_snapshot, ai_status, ai_applied_weight,
-     probability, provider, requested_model, response_model, rubric_sha256, input_sha256, provider_request_id)
-  VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+  INSERT INTO risk_decisions (transfer_id, event_id, rule_set_version, rule_score, feature_snapshot)
+  VALUES ($1, $2, $3, $4, $5::jsonb)
   ON CONFLICT DO NOTHING
   RETURNING transfer_id`;
 
 /**
- * Consumer of `risk-events` (UC-9, DBS-111): scores every completed TRANSFER with R1 to R6, records
- * one immutable decision per transfer (ADR-14, RSK-01) and, at MEDIUM or HIGH, a flag with its rule
- * hits and an audit row, all in one transaction after the `processed_events` claim of `ConsumerBase`.
+ * Consumer of `risk-events` (UC-9, DBS-111): scores every completed TRANSFER with the six rules R1
+ * to R6 (no outside service), records one immutable decision per transfer (RSK-01) and, at MEDIUM or
+ * HIGH, a flag with its rule hits and an audit row, all in one transaction after the
+ * `processed_events` claim of `ConsumerBase`.
  *
  * Redis and the feature queries run in `prepare`, before the transaction opens. A rule or feature
  * error is thrown: nothing is written, the message is retried and dead-lettered at the fifth
- * receive (ADR-14). Only a broken `ai.*` block is recorded (`CONFIG_INVALID`) instead of failing.
- * Customers never see any of this (AC-10.2): nothing here is exposed by the API or logged in full.
+ * receive. Customers never see any of this (AC-10.2): nothing here is exposed by the API or logged
+ * in full.
  */
 @Injectable()
 export class RiskScoringConsumer extends ConsumerBase {
   protected readonly consumerName = RISK_CONSUMER;
   private readonly logger = new Logger(RiskScoringConsumer.name);
-  /** A retry of the same event reuses the AI answer already paid for (see AssessmentMemo). */
-  private readonly paidAssessments = new AssessmentMemo();
 
   constructor(
     tx: TransactionService,
@@ -71,7 +60,6 @@ export class RiskScoringConsumer extends ConsumerBase {
     private readonly scoring: ScoringService,
     private readonly audit: AuditService,
     private readonly db: DataSource,
-    private readonly ai: RiskAiService,
     /** Absent in a test that builds the consumer by hand: then nothing is measured. */
     @Optional() private readonly metrics?: MetricsService,
   ) {
@@ -110,39 +98,14 @@ export class RiskScoringConsumer extends ConsumerBase {
     // The narrowing above makes this a TRANSFER event (the rules' `TransferEvent`).
     const transfer = event;
     const ruleSet = await this.ruleSets.current();
-    const selectedAtMonotonicMs = performance.now();
     const features = await this.features.extract(transfer);
-    const snapshot = toAiFeatureInput(transfer, features);
-    const baseline = this.scoring.score(transfer, features, ruleSet);
-    if (!baseline) return null;
-    let assessment: AiAssessment | undefined;
-    if (baseline.mode === 'rules_with_external_ai' && baseline.aiStatus !== 'CONFIG_INVALID') {
-      assessment = this.paidAssessments.get(event.eventId);
-      if (!assessment) {
-        const aiStartedAt = performance.now();
-        try {
-          assessment = await this.ai.evaluate(snapshot, ruleSet, selectedAtMonotonicMs);
-        } finally {
-          // Admission (gate) and provider request together, whatever the outcome: a slow
-          // UNAVAILABLE is exactly what `risk_ai_call_duration_ms` must show (BL-204).
-          this.metrics?.recordDistribution(
-            'risk_ai_call_duration_ms',
-            performance.now() - aiStartedAt,
-          );
-        }
-        this.paidAssessments.remember(event.eventId, assessment);
-      }
-    }
-    const result = assessment
-      ? this.scoring.applyAssessment(baseline, ruleSet, assessment)
-      : baseline;
+    const result = this.scoring.score(transfer, features, ruleSet);
+    if (!result) return null;
     const decision: Prepared = {
       transferId: transfer.transferId,
       ruleSetVersion: ruleSet.version,
-      thresholds: ruleSet.thresholds,
       result,
-      snapshot,
-      assessment,
+      snapshot: toFeatureSnapshot(transfer, features),
       won: false,
     };
     return decision;
@@ -158,23 +121,12 @@ export class RiskScoringConsumer extends ConsumerBase {
     decision.won = false; // a deadlock retry runs this again from the start
     decision.flagLagMs = undefined;
     const { result } = decision;
-    const ai = persistedAssessment(result.aiStatus, decision.assessment);
     const claimed: unknown[] = await manager.query(CLAIM_DECISION, [
       decision.transferId,
       event.eventId,
       decision.ruleSetVersion,
-      result.mode,
-      result.ruleScore,
+      result.score,
       JSON.stringify(decision.snapshot),
-      result.aiStatus,
-      result.aiAppliedWeight,
-      ai.probability,
-      ai.provider,
-      ai.requestedModel,
-      ai.responseModel,
-      ai.rubricSha256,
-      ai.inputSha256,
-      ai.requestId,
     ]);
     if (claimed.length === 0) return; // another event of this transfer decided first
     decision.won = true;
@@ -206,18 +158,10 @@ export class RiskScoringConsumer extends ConsumerBase {
 
   protected override onCommitted(event: DomainEvent, prepared?: unknown): void {
     const decision = prepared as Prepared | null | undefined;
-    this.paidAssessments.forget(event.eventId);
     if (!decision?.won) return;
-    // Labels are the fixed `ai_status` values only; no id, no amount (see risk-scoring.metrics).
-    countDecision(decision.result.aiStatus);
-    // DBS-187: a flag was written exactly when the level is not LOW (the claim above was won). Fixed label sets only.
-    if (decision.result.level !== 'LOW') {
-      countFlag(
-        decision.result.level,
-        decision.result.mode,
-        classifyAiAdded(decision.result.ruleScore, decision.result.score, decision.thresholds),
-      );
-    }
+    countDecision();
+    // DBS-187: a flag was written exactly when the level is not LOW (the claim above was won).
+    if (decision.result.level !== 'LOW') countFlag(decision.result.level);
     if (decision.flagLagMs !== undefined && Number.isFinite(decision.flagLagMs)) {
       this.metrics?.recordDistribution('risk_transfer_to_flag_ms', decision.flagLagMs);
     }

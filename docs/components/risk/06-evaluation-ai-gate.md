@@ -1,5 +1,7 @@
 # Cổng ADR-14: so sánh B0, B1, B2 trên tập tune (phần offline)
 
+> **Lịch sử (2026-11-28):** đường API AI bên ngoài đã bị bỏ theo [ADR-16](../../adr/0016-rules-only-scoring.md); chấm điểm chỉ còn sáu luật R1–R6. Tài liệu này giữ lại làm hồ sơ.
+
 > **Status:** Implemented, kết luận **NO-GO tạm thời, chưa đủ bằng chứng để bật AI** (DBS-212) · **Vai:** #4 Fraud · **Đo ngày:** 2026-11-16 · **Tập đo:** `tune` (chưa đọc holdout) · **Giữ `rule_only`.**
 
 Tài liệu này ghi phần **offline** của cổng đánh giá ở [ADR-14](../../adr/0014-fraud-rules-external-ai.md#cách-kiểm-chứng-và-gate-bật-ai): so B0 (chỉ luật), B1 (chỉ câu trả lời của API AI, phân tích offline) và B2 (luật + API AI) trên cùng giao dịch và **cùng một capture**. Quyết định bật hay tắt AI ghi vào ADR-14 bằng PR riêng và do cả nhóm quyết; tài liệu này không sửa ADR.

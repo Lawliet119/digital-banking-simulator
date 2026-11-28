@@ -1,5 +1,3 @@
-import { register } from 'prom-client';
-import type { AiAssessment } from './ai/ai-contract';
 import type { Features, TransferEvent } from './features/feature-provider';
 import { levelOf, ScoringService, type ScoringConfig } from './scoring.service';
 import type { RuleId, RuleParams } from './rules/rule';
@@ -53,34 +51,13 @@ const rules: Record<RuleId, RuleParams> = {
   R6: { enabled: true, weight: 30, thresholds: { minBalancePercent: 90, minBalance: '1000000' } },
 };
 const baseline: ScoringConfig = { thresholds: { medium: 40, high: 70 }, rules };
-const withAi: ScoringConfig = {
-  ...baseline,
-  mode: 'rules_with_external_ai',
-  ai: { threshold: 0.9, weight: 40 },
-};
-const assessment = (
-  probability: number | null,
-  status: AiAssessment['status'] = 'SUCCEEDED',
-): AiAssessment => ({
-  status,
-  probability,
-  provider: 'openai',
-  requestedModel: 'test-model',
-  responseModel: null,
-  requestId: null,
-  rubricSha256: null,
-  inputSha256: null,
-  usage: null,
-});
 const service = new ScoringService();
 
 describe('DBS-108 fraud scoring', () => {
   it('matches guide examples for R6, R3+R6, R5 and R1+R5', () => {
     expect(service.score(event, facts, baseline)).toMatchObject({
-      ruleScore: 30,
       score: 30,
       level: 'LOW',
-      aiStatus: 'DISABLED',
     });
     const young = {
       ...event,
@@ -89,19 +66,17 @@ describe('DBS-108 fraud scoring', () => {
       fromAccountCreatedAt: '2026-10-19T09:00:00.000Z',
     };
     expect(service.score(young, facts, baseline)).toMatchObject({
-      ruleScore: 65,
       score: 65,
       level: 'MEDIUM',
     });
     const noDrain = { ...event, amount: '200000' };
     expect(service.score(noDrain, { ...facts, newRecipients1h: 5 }, baseline)).toMatchObject({
-      ruleScore: 40,
       score: 40,
       level: 'MEDIUM',
     });
     expect(
       service.score(noDrain, { ...facts, newRecipients1h: 5, txCount10m: 6 }, baseline),
-    ).toMatchObject({ ruleScore: 70, score: 70, level: 'HIGH' });
+    ).toMatchObject({ score: 70, level: 'HIGH' });
   });
 
   it('honors a disabled rule and allows scores above 100', () => {
@@ -122,13 +97,11 @@ describe('DBS-108 fraud scoring', () => {
       newRecipients1h: 5,
     };
     const result = service.score(risky, busy, baseline);
-    expect(result).toMatchObject({ ruleScore: 180, score: 180, level: 'HIGH' });
+    expect(result).toMatchObject({ score: 180, level: 'HIGH' });
     expect(result?.hits.map(hit => hit.id)).toEqual(['R1', 'R2', 'R3', 'R4', 'R5', 'R6']);
   });
 
-  it('ignores every non-transfer before reading config or incrementing unsupported-mode metric', async () => {
-    const counter = register.getSingleMetric('risk_unsupported_mode_total');
-    const before = (await counter?.get())?.values[0]?.value ?? 0;
+  it('ignores every non-transfer before reading config', () => {
     for (const type of ['DEPOSIT', 'UNKNOWN', undefined]) {
       expect(
         service.score(
@@ -138,7 +111,6 @@ describe('DBS-108 fraud scoring', () => {
         ),
       ).toBeNull();
     }
-    expect((await counter?.get())?.values[0]?.value ?? 0).toBe(before);
   });
 
   it.each(['R1', 'R2', 'R3', 'R4', 'R5', 'R6'] as RuleId[])(
@@ -159,174 +131,6 @@ describe('DBS-108 fraud scoring', () => {
     expect(() =>
       service.score(event, { ...facts, txCount10m: 6, newRecipients1h: 5 }, negative),
     ).toThrow();
-  });
-
-  it('supports AI-only flags without inventing rule hits', () => {
-    const quiet = { ...event, amount: '100000' };
-    expect(service.score(quiet, facts, withAi, assessment(0.9))).toMatchObject({
-      mode: 'rules_with_external_ai',
-      hits: [],
-      ruleScore: 0,
-      aiAppliedWeight: 40,
-      score: 40,
-      level: 'MEDIUM',
-      aiStatus: 'SUCCEEDED',
-    });
-    expect(service.score(quiet, facts, withAi, assessment(0.899))).toMatchObject({
-      score: 0,
-      aiAppliedWeight: 0,
-      aiStatus: 'SUCCEEDED',
-    });
-    expect(service.score(quiet, facts, withAi, assessment(0))).toMatchObject({
-      score: 0,
-      aiAppliedWeight: 0,
-    });
-    expect(service.score(quiet, facts, withAi, assessment(1))).toMatchObject({
-      score: 40,
-      aiAppliedWeight: 40,
-    });
-  });
-
-  it('never lets a failed or low-probability AI result remove the rule baseline', () => {
-    for (const input of [
-      assessment(0.1),
-      assessment(null, 'REFUSED'),
-      assessment(null, 'UNAVAILABLE'),
-      assessment(null, 'INVALID_RESPONSE'),
-      assessment(null, 'BUDGET_EXHAUSTED'),
-    ]) {
-      expect(service.score(event, facts, withAi, input)).toMatchObject({
-        ruleScore: 30,
-        aiAppliedWeight: 0,
-        score: 30,
-        level: 'LOW',
-      });
-    }
-    expect(service.score(event, facts, withAi, assessment(0.9))).toMatchObject({
-      ruleScore: 30,
-      aiAppliedWeight: 40,
-      score: 70,
-      level: 'HIGH',
-    });
-    expect(service.score(event, facts, baseline, assessment(1))).toMatchObject({
-      ruleScore: 30,
-      aiAppliedWeight: 0,
-      score: 30,
-      aiStatus: 'DISABLED',
-    });
-  });
-
-  it.each([null, NaN, Infinity, -0.1, 1.1, '0.9', undefined])(
-    'treats a malformed successful probability %s as invalid response',
-    probability => {
-      const bad = { ...assessment(0.9), probability } as unknown as AiAssessment;
-      expect(service.score(event, facts, withAi, bad)).toMatchObject({
-        score: 30,
-        aiAppliedWeight: 0,
-        aiStatus: 'INVALID_RESPONSE',
-      });
-    },
-  );
-
-  it('handles missing/malformed assessments and DISABLED explicitly', () => {
-    expect(service.score(event, facts, withAi, null)).toMatchObject({
-      score: 30,
-      aiStatus: 'UNAVAILABLE',
-    });
-    expect(
-      service.score(event, facts, withAi, { status: 'other' } as unknown as AiAssessment),
-    ).toMatchObject({ score: 30, aiStatus: 'INVALID_RESPONSE' });
-    expect(service.score(event, facts, withAi, assessment(null, 'DISABLED'))).toMatchObject({
-      score: 30,
-      aiStatus: 'CONFIG_INVALID',
-    });
-  });
-
-  it('preserves the rule score when an AI-only property access fails', () => {
-    const badAssessment = {
-      get status(): never {
-        throw new Error('provider parsing failure');
-      },
-    } as unknown as AiAssessment;
-    expect(service.score(event, facts, withAi, badAssessment)).toMatchObject({
-      score: 30,
-      aiAppliedWeight: 0,
-      aiStatus: 'INVALID_RESPONSE',
-    });
-    const badConfig = {
-      ...withAi,
-      get ai(): never {
-        throw new Error('invalid AI configuration');
-      },
-    } as unknown as ScoringConfig;
-    expect(service.score(event, facts, badConfig, assessment(1))).toMatchObject({
-      score: 30,
-      aiAppliedWeight: 0,
-      aiStatus: 'CONFIG_INVALID',
-    });
-  });
-
-  it('keeps the baseline when the AI assessment is a revoked proxy', () => {
-    const revocable = Proxy.revocable({}, {});
-    revocable.revoke();
-    expect(service.score(event, facts, withAi, revocable.proxy as AiAssessment)).toMatchObject({
-      score: 30,
-      aiAppliedWeight: 0,
-      aiStatus: 'INVALID_RESPONSE',
-    });
-  });
-
-  it.each([
-    null,
-    undefined,
-    {},
-    { threshold: 0, weight: 1 },
-    { threshold: '0.9', weight: 1 },
-    { threshold: 0.9, weight: -1 },
-    { threshold: 0.9, weight: 2147483648 },
-  ])('falls back for invalid AI config', ai => {
-    expect(
-      service.score(event, facts, { ...withAi, ai } as unknown as ScoringConfig, assessment(1)),
-    ).toMatchObject({ score: 30, aiStatus: 'CONFIG_INVALID', aiAppliedWeight: 0 });
-  });
-
-  it('counts unsupported modes once for each attempted transfer, even if baseline later errors', async () => {
-    const counter = register.getSingleMetric('risk_unsupported_mode_total');
-    const before = (await counter?.get())?.values[0]?.value ?? 0;
-    const unknown = { ...baseline, mode: 'not-a-mode' };
-    expect(service.score(event, facts, unknown, assessment(1))).toMatchObject({
-      score: 30,
-      mode: 'rule_only',
-      aiStatus: 'DISABLED',
-    });
-    expect(() =>
-      service.score(event, facts, { ...unknown, thresholds: { medium: 70, high: 40 } }),
-    ).toThrow();
-    expect((await counter?.get())?.values[0]?.value).toBe(before + 2);
-  });
-
-  it('rejects baseline overflow and falls back only when applied AI would overflow', () => {
-    const atMax = { ...baseline, rules: { ...rules, R6: { ...rules.R6, weight: 2147483647 } } };
-    expect(service.score(event, facts, atMax)).toMatchObject({
-      ruleScore: 2147483647,
-      score: 2147483647,
-    });
-    expect(() => service.score(event, { ...facts, newRecipients1h: 5 }, atMax)).toThrow();
-    const nearMaxAi = {
-      ...atMax,
-      mode: 'rules_with_external_ai',
-      ai: { threshold: 0.9, weight: 1 },
-    };
-    expect(service.score(event, facts, nearMaxAi, assessment(0.9))).toMatchObject({
-      score: 2147483647,
-      aiAppliedWeight: 0,
-      aiStatus: 'CONFIG_INVALID',
-    });
-    expect(service.score(event, facts, nearMaxAi, assessment(0.8))).toMatchObject({
-      score: 2147483647,
-      aiAppliedWeight: 0,
-      aiStatus: 'SUCCEEDED',
-    });
   });
 
   it.each([
@@ -353,13 +157,13 @@ describe('DBS-108 fraud scoring', () => {
     it('"Khách chuyển 95% số dư sang người quen" → R6, 30, LOW (no flag)', () => {
       const result = service.score({ ...event, amount: '950000' }, facts, baseline);
       expect(hitIds(result)).toEqual(['R6']);
-      expect(result).toMatchObject({ ruleScore: 30, score: 30, level: 'LOW' });
+      expect(result).toMatchObject({ score: 30, level: 'LOW' });
     });
 
     it('"Tài khoản 3 giờ tuổi chuyển 20tr, gần hết số dư" → R3 + R6, 65, MEDIUM', () => {
       const result = service.score(threeHoursOld, facts, baseline);
       expect(hitIds(result)).toEqual(['R3', 'R6']);
-      expect(result).toMatchObject({ ruleScore: 65, score: 65, level: 'MEDIUM' });
+      expect(result).toMatchObject({ score: 65, level: 'MEDIUM' });
     });
 
     it('"6 người nhận mới trong 1 giờ" → R5, 40, MEDIUM', () => {
@@ -369,7 +173,7 @@ describe('DBS-108 fraud scoring', () => {
         baseline,
       );
       expect(hitIds(result)).toEqual(['R5']);
-      expect(result).toMatchObject({ ruleScore: 40, score: 40, level: 'MEDIUM' });
+      expect(result).toMatchObject({ score: 40, level: 'MEDIUM' });
     });
 
     it('"8 lệnh / 10 phút, toàn người nhận mới" → R1 + R5, 70, HIGH', () => {
@@ -379,7 +183,7 @@ describe('DBS-108 fraud scoring', () => {
         baseline,
       );
       expect(hitIds(result)).toEqual(['R1', 'R5']);
-      expect(result).toMatchObject({ ruleScore: 70, score: 70, level: 'HIGH' });
+      expect(result).toMatchObject({ score: 70, level: 'HIGH' });
     });
 
     it('§4.4: the hits of the 3-hour-old account read as the example flag does', () => {
@@ -405,7 +209,7 @@ describe('DBS-108 fraud scoring', () => {
       const result = service.score(ac91, facts, baseline);
       expect(result?.hits.map(h => h.id)).toEqual(['R3', 'R6']);
       expect(result?.hits.map(h => h.weight)).toEqual([35, 30]);
-      expect(result).toMatchObject({ ruleScore: 65, score: 65, level: 'MEDIUM' });
+      expect(result).toMatchObject({ score: 65, level: 'MEDIUM' });
     });
 
     it('R6 alone (30) is not enough to create a flag', () => {
@@ -417,7 +221,7 @@ describe('DBS-108 fraud scoring', () => {
   });
 });
 
-describe('DBS-187 level and mode invariants', () => {
+describe('DBS-187 level invariants', () => {
   const young = {
     ...event,
     amount: '20000000',
@@ -435,39 +239,12 @@ describe('DBS-187 level and mode invariants', () => {
     expect(levelOf(1000, t)).toBe('HIGH');
   });
 
-  it('TC-187-03 the level of every result is levelOf(ruleScore + aiAppliedWeight)', () => {
-    const results = [
-      service.score(event, facts, baseline),
-      service.score(young, facts, baseline),
-      service.score(young, facts, withAi, assessment(0.95)),
-      service.score(event, facts, withAi, assessment(0.95)),
-      service.score(young, facts, withAi, assessment(0.1)),
-    ];
+  it("TC-187-03 the level of every result is levelOf(score), the score being the rules' weights", () => {
+    const results = [service.score(event, facts, baseline), service.score(young, facts, baseline)];
     for (const result of results) {
       expect(result).not.toBeNull();
-      expect(result!.level).toBe(
-        levelOf(result!.ruleScore + result!.aiAppliedWeight, baseline.thresholds),
-      );
-    }
-  });
-
-  it('TC-187-03 mode rule_only is exactly aiStatus DISABLED, for every way to reach a mode', () => {
-    const cases: Array<[ScoringConfig, AiAssessment | null | undefined]> = [
-      [baseline, undefined],
-      [{ ...baseline, mode: 'rule_only' }, undefined],
-      [{ ...baseline, mode: 'something_else' }, undefined],
-      [withAi, assessment(0.95)],
-      [withAi, assessment(0.1)],
-      [withAi, assessment(null, 'UNAVAILABLE')],
-      [withAi, assessment(null, 'REFUSED')],
-      [withAi, assessment(null, 'BUDGET_EXHAUSTED')],
-      [withAi, assessment(null, 'DISABLED')],
-      [withAi, null],
-      [{ ...withAi, ai: { threshold: 2, weight: 40 } }, assessment(0.95)],
-    ];
-    for (const [config, ai] of cases) {
-      const result = service.score(young, facts, config, ai)!;
-      expect(result.mode === 'rule_only').toBe(result.aiStatus === 'DISABLED');
+      expect(result!.score).toBe(result!.hits.reduce((sum, hit) => sum + hit.weight, 0));
+      expect(result!.level).toBe(levelOf(result!.score, baseline.thresholds));
     }
   });
 });

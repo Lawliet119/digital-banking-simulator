@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Trạng thái | **Accepted** (chốt 2026-11-08; nhóm đã duyệt bỏ hướng tự train model / ONNX `v3` của ADR-08 và dùng R1–R6 + adapter API AI bổ sung có gate) |
+| Trạng thái | **Superseded** bởi [ADR-16](0016-rules-only-scoring.md) (2026-11-28: bỏ API AI bên ngoài, chỉ còn R1–R6). Trước đó Accepted (chốt 2026-11-08; nhóm đã duyệt bỏ hướng tự train model / ONNX `v3` của ADR-08 và dùng R1–R6 + adapter API AI bổ sung có gate) |
 | Ngày | 2026-10-23 (cập nhật 2026-10-25, chốt Accepted 2026-11-08) |
 | Người viết | Fraud |
 | Người duyệt | Techlead & cả nhóm |

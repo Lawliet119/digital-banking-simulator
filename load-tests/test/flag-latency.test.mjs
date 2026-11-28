@@ -75,7 +75,7 @@ function fakeClient({ undecidedSequence = [0], summary, minutes = [], modes = []
         return { rows: [{ undecided: n }] };
       }
       if (sql.includes("percentile_cont(ARRAY[0.5, 0.95, 0.99])")) return { rows: [summary] };
-      if (sql.includes("GROUP BY mode, ai_status")) return { rows: modes };
+      if (sql.includes("rules-only decisions")) return { rows: modes };
       if (sql.includes("floor(EXTRACT(EPOCH")) return { rows: minutes };
       if (sql.includes("GROUP BY 1 ORDER BY 2 DESC")) return { rows: sources };
       if (sql.includes("type = 'DEPOSIT'")) return { rows: [{ deposits }] };
@@ -101,7 +101,7 @@ test("TC-174-04 measureWindow maps rows to p50/p95/p99, SLO verdict, modes, per-
   const client = fakeClient({
     summary,
     deposits: 3,
-    modes: [{ mode: "rule_only", ai_status: "DISABLED", n: 100 }],
+    modes: [{ n: 100 }],
     minutes: [{ minute: 0, transfers: 50, decided: 50, flagged: 20, decision_p95: 400, decision_max: 800, flag_p95: 410 }],
     sources: [
       { account: "0b7e2d5e-0000-4000-8000-000000000002", rows: 30 },
@@ -116,7 +116,7 @@ test("TC-174-04 measureWindow maps rows to p50/p95/p99, SLO verdict, modes, per-
   assert.equal(w.undecided, 0);
   assert.equal(w.flagged, 40);
   assert.equal(w.deposits, 3);
-  assert.deepEqual(w.modes, [{ mode: "rule_only", aiStatus: "DISABLED", decisions: 100 }]);
+  assert.deepEqual(w.modes, [{ mode: "rule_only", decisions: 100 }]);
   assert.equal(w.perMinute[0].flagP95Ms, 410);
   // Labels follow the sorted account id, so ...0001 is nguon-1 even though it has more rows.
   assert.deepEqual(w.sourceAccountRows30d, [

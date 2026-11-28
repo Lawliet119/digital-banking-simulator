@@ -26,8 +26,8 @@ export async function insertFlaggedDecision(
   await runner.query(
     `WITH d AS (
        INSERT INTO risk_decisions
-         (transfer_id, event_id, rule_set_version, mode, rule_score, feature_snapshot, ai_status, ai_applied_weight)
-       VALUES ($1, $2, $3, 'rule_only', $4, '{}'::jsonb, 'DISABLED', 0) RETURNING 1),
+         (transfer_id, event_id, rule_set_version, rule_score, feature_snapshot)
+       VALUES ($1, $2, $3, $4, '{}'::jsonb) RETURNING 1),
      f AS (
        INSERT INTO fraud_flags(transfer_id, score, risk_level, rule_set_version)
        VALUES ($1, $4, $5, $3) RETURNING 1),
@@ -59,8 +59,8 @@ export async function insertRuleOnlyDecision(
 ): Promise<void> {
   await runner.query(
     `INSERT INTO risk_decisions
-       (transfer_id, event_id, rule_set_version, mode, rule_score, feature_snapshot, ai_status, ai_applied_weight)
-     VALUES ($1, $2, $3, 'rule_only', $4, '{}'::jsonb, 'DISABLED', 0)`,
+       (transfer_id, event_id, rule_set_version, rule_score, feature_snapshot)
+     VALUES ($1, $2, $3, $4, '{}'::jsonb)`,
     [transferId, options.eventId ?? randomUUID(), options.version ?? 1, options.ruleScore ?? 0],
   );
 }

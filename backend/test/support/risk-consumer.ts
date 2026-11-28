@@ -13,7 +13,6 @@ import { TransferFacts } from '@modules/risk/features/transfer-facts';
 import { RiskMetrics } from '@modules/risk/risk.metrics';
 import { RiskScoringConsumer } from '@modules/risk/risk-scoring.consumer';
 import { ScoringService } from '@modules/risk/scoring.service';
-import { RiskAiService } from '@modules/risk/ai/risk-ai.service';
 import type { startDepositApp } from './deposit-app';
 import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 
@@ -48,7 +47,6 @@ export function buildRiskConsumer(
     redis?: RuleSetRedis;
     queueUrl?: string;
     sqs?: SqsClient;
-    ai?: RiskAiService;
     /** Real metrics service with a sink: the consumer then writes its EMF lines (BL-204). */
     metrics?: MetricsService;
     make?: (...args: ConstructorParameters<typeof RiskScoringConsumer>) => RiskScoringConsumer;
@@ -80,7 +78,6 @@ export function buildRiskConsumer(
     scoring,
     audit,
     source,
-    options.ai ?? new RiskAiService(),
     options.metrics,
   ];
   const consumer = options.make ? options.make(...args) : new RiskScoringConsumer(...args);
