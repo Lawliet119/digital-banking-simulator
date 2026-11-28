@@ -3,6 +3,7 @@ import request from 'supertest';
 import { startDepositApp, seedDepositTarget, type DepositApp } from '../support/deposit-app';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { expectLedgerInvariantsAfterEach } from '../support/ledger-invariants';
+import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 
 type Row = Record<string, unknown>;
 
@@ -103,7 +104,7 @@ describe('DBS-158 security boundaries on the real app and PostgreSQL', () => {
       ],
       ['/v1/operator/deposits', 'POST', { toAccountId: target.accountId, amount: '1000' }],
       ['/v1/accounts', 'POST', { type: 'CHECKING' }],
-      ['/v1/customers/me', 'POST', { fullName: 'Trần Văn An' }],
+      ['/v1/customers/me', 'POST', sampleSignUp('Trần Văn An')],
       [`/v1/operator/accounts/${target.accountId}/lock`, 'POST', { reason: 'CONFIRMED_FRAUD' }],
       [`/v1/operator/accounts/${target.accountId}/unlock`, 'POST', { reason: 'OPERATOR_UNLOCK' }],
       [`/v1/operator/fraud-flags/${randomUUID()}/review`, 'POST', { decision: 'FALSE_POSITIVE' }],

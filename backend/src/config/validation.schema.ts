@@ -64,6 +64,7 @@ export interface Env {
   COGNITO_USER_POOL_ID?: string;
   COGNITO_CLIENT_ID?: string;
   COGNITO_ISSUER?: string;
+  ID_CARD_HMAC_KEY?: string;
   AUTH_MODE: 'cognito' | 'local';
   AUTH_LOCAL_JWKS_PATH?: string;
   ACCESS_TOKEN_TTL_SECONDS: number;
@@ -92,6 +93,9 @@ export interface Env {
 }
 
 const isDeployed = Joi.valid('staging', 'production');
+
+/** Not a secret: only for development and test databases (see ID_CARD_HMAC_KEY). */
+export const DEVELOPMENT_ID_CARD_HMAC_KEY = 'development-only-id-card-hmac-key-not-secret';
 
 export const validationSchema = Joi.object<Env>({
   NODE_ENV: Joi.string()
@@ -217,6 +221,17 @@ export const validationSchema = Joi.object<Env>({
   ACCESS_TOKEN_TTL_SECONDS: Joi.number().integer().min(60).max(86_400).default(900),
   // Minimum time between JWKS refetches triggered by an unknown `kid` (DBS-50: at most 1/min).
   JWKS_REFETCH_COOLDOWN_MS: Joi.number().integer().min(1_000).max(300_000).default(60_000),
+
+  // Key of the HMAC that stands for a customer's ID card number (sign-up reads the card's QR). A
+  // deployed api must be given one (Secrets Manager); elsewhere a fixed, public development key is
+  // used, so local and test databases never hold an HMAC made with the deployed key.
+  ID_CARD_HMAC_KEY: Joi.string()
+    .min(32)
+    .when('NODE_ENV', {
+      is: isDeployed,
+      then: Joi.when('APP_ROLE', { is: Joi.valid('api', 'both'), then: Joi.required() }),
+      otherwise: Joi.string().min(32).default(DEVELOPMENT_ID_CARD_HMAC_KEY),
+    }),
 
   TRANSFER_LIMIT_PER_TX: Joi.string().custom(validatePositiveMoneyString).default('50000000'),
   TRANSFER_LIMIT_PER_DAY: Joi.string().custom(validatePositiveMoneyString).default('200000000'),

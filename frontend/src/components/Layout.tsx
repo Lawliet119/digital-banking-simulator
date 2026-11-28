@@ -20,6 +20,7 @@ const LINKS: Record<Role, Link[]> = {
     { to: '/accounts', label: 'Tổng quan', icon: 'home' },
     { to: '/transfer', label: 'Chuyển tiền', icon: 'send' },
     { to: '/notifications', label: 'Thông báo', icon: 'bell', badge: 'unread' },
+    { to: '/profile', label: 'Hồ sơ', icon: 'user' },
   ],
   operator: [
     { to: '/operator/accounts', label: 'Tìm tài khoản', icon: 'search' },

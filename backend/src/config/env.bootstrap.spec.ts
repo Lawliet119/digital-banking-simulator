@@ -151,6 +151,7 @@ describe('env.bootstrap (TC-67-06)', () => {
         COGNITO_USER_POOL_ID: 'ap-southeast-1_abc',
         COGNITO_CLIENT_ID: 'client-id',
         COGNITO_ISSUER: 'https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_abc',
+        ID_CARD_HMAC_KEY: 'test-id-card-hmac-key-at-least-32-chars',
       };
       bootstrap({ ...staging, ...parts, ...redisParts });
       expect(() => validateEnv({ ...process.env })).not.toThrow();

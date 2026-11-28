@@ -1,52 +1,135 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
+import { createHmac } from 'node:crypto';
 import type { EntityManager } from 'typeorm';
+import { idCardConfig } from '@config/id-card.config';
 import { TransactionService } from '@database/transaction.service';
+import { ErrorCode } from '@common/errors/error-code.enum';
+import { PgErrorCode } from '@common/utils/pg-error.util';
 import { AuditService, type AuditAction } from '@modules/audit';
 import { CustomerProfileDto } from './customer-profile.dto';
+import { parseIdCardQr, type IdCard, type IdCardProblem } from '@common/id-card/id-card';
+import { normalizePhoneNumber } from '@common/id-card/phone-number';
 
 interface ProfileRow {
   id: string;
   fullName: string;
+  dateOfBirth: string | null;
+  gender: 'MALE' | 'FEMALE' | null;
+  permanentAddress: string | null;
+  idIssuedOn: string | null;
+  idNumberLast4: string | null;
+  phoneNumber: string | null;
+  verifiedAt: Date | null;
   createdAt: Date;
 }
 
-const SELECT_PROFILE = `SELECT id, full_name AS "fullName", created_at AS "createdAt"
-  FROM customers WHERE user_id = $1`;
+const COLUMNS = `id, full_name AS "fullName", to_char(date_of_birth, 'YYYY-MM-DD') AS "dateOfBirth",
+  gender, permanent_address AS "permanentAddress",
+  to_char(id_issued_on, 'YYYY-MM-DD') AS "idIssuedOn", id_number_last4 AS "idNumberLast4",
+  phone_number AS "phoneNumber", verified_at AS "verifiedAt", created_at AS "createdAt"`;
+const SELECT_PROFILE = `SELECT ${COLUMNS} FROM customers WHERE user_id = $1`;
+const ID_NUMBER_UNIQUE = 'customers_id_number_hmac_key';
+
+/** Today's calendar day in Vietnam (UTC+7, no daylight saving), `YYYY-MM-DD`. */
+export function vietnamToday(now = Date.now()): string {
+  return new Date(now + 7 * 3_600_000).toISOString().slice(0, 10);
+}
+
+const PROBLEM: Record<IdCardProblem['kind'], { errorCode: ErrorCode; message: string }> = {
+  UNREADABLE: { errorCode: ErrorCode.ID_CARD_UNREADABLE, message: 'Not an ID card QR' },
+  INVALID: {
+    errorCode: ErrorCode.ID_CARD_INVALID,
+    message: 'A field of the ID card breaks a rule',
+  },
+  UNDERAGE: { errorCode: ErrorCode.ID_CARD_UNDERAGE, message: 'The card holder is under 18' },
+};
 
 @Injectable()
 export class CustomerProfileService {
   constructor(
     private readonly tx: TransactionService,
     private readonly audit: AuditService,
+    @Inject(idCardConfig.KEY) private readonly idCard: ConfigType<typeof idCardConfig>,
   ) {}
 
-  createOrGet(
+  /**
+   * Sign-up: creates the profile from the ID card QR, or returns the caller's existing profile
+   * unchanged. An existing profile is returned before the body is checked, so repeating the call
+   * after a success (a lost answer) is harmless.
+   */
+  async createOrGet(
     userId: string,
-    fullName: string,
+    input: { idCardQr: string; phoneNumber: string },
     correlationId: string,
   ): Promise<CustomerProfileDto> {
-    return this.tx.run(async manager => {
-      const inserted: ProfileRow[] = await manager.query(
-        `INSERT INTO customers (user_id, full_name) VALUES ($1, $2)
-         ON CONFLICT (user_id) DO NOTHING
-         RETURNING id, full_name AS "fullName", created_at AS "createdAt"`,
-        [userId, fullName],
-      );
-      // Separate statement sees the winner after the unique-conflict wait at READ COMMITTED.
-      const rows: ProfileRow[] = inserted.length
-        ? inserted
-        : await manager.query(SELECT_PROFILE, [userId]);
-      const profile = rows[0];
-      if (!profile) throw new Error('Customer conflict resolved without a profile');
-      await this.record(
-        manager,
-        userId,
-        profile.id,
-        correlationId,
-        inserted.length ? 'customer.created' : 'customer.read',
-      );
-      return this.response(profile);
-    });
+    const existing = await this.readOwn(userId, correlationId);
+    if (existing) return this.response(existing);
+
+    const card = this.readCard(input.idCardQr);
+    const phone = normalizePhoneNumber(input.phoneNumber);
+    if (!phone) {
+      throw new UnprocessableEntityException({
+        errorCode: ErrorCode.PHONE_NUMBER_INVALID,
+        message: 'Not a Vietnamese mobile number',
+      });
+    }
+    const hmac = this.hmac(card.idNumber);
+
+    try {
+      return await this.tx.run(async manager => {
+        const inserted: ProfileRow[] = await manager.query(
+          `INSERT INTO customers (user_id, full_name, date_of_birth, gender, permanent_address,
+             id_issued_on, id_number_hmac, id_number_last4, phone_number, verified_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+           ON CONFLICT (user_id) DO NOTHING
+           RETURNING ${COLUMNS}`,
+          [
+            userId,
+            card.fullName,
+            card.dateOfBirth,
+            card.gender,
+            card.permanentAddress,
+            card.issuedOn,
+            hmac,
+            card.idNumber.slice(-4),
+            phone,
+          ],
+        );
+        // Lost a race with our own second request: a separate statement sees the winner.
+        const rows: ProfileRow[] = inserted.length
+          ? inserted
+          : await manager.query(SELECT_PROFILE, [userId]);
+        const profile = rows[0];
+        if (!profile) throw new Error('Customer conflict resolved without a profile');
+        await this.record(
+          manager,
+          userId,
+          profile.id,
+          correlationId,
+          inserted.length ? 'customer.created' : 'customer.read',
+        );
+        return this.response(profile);
+      });
+    } catch (error) {
+      if (violates(error, ID_NUMBER_UNIQUE)) {
+        // Two first requests of the SAME user race: PostgreSQL may report the card index before the
+        // user_id arbiter. The winner's profile is then ours, so answer as a replay would.
+        const own = await this.readOwn(userId, correlationId);
+        if (own) return this.response(own);
+        throw new ConflictException({
+          errorCode: ErrorCode.ID_CARD_ALREADY_USED,
+          message: 'This ID card already belongs to another customer',
+        });
+      }
+      throw error;
+    }
   }
 
   get(userId: string, correlationId: string): Promise<CustomerProfileDto> {
@@ -56,6 +139,31 @@ export class CustomerProfileService {
       await this.record(manager, userId, rows[0].id, correlationId, 'customer.read');
       return this.response(rows[0]);
     });
+  }
+
+  /** The caller's profile with its read audit, or undefined (and no audit) when there is none. */
+  private readOwn(userId: string, correlationId: string): Promise<ProfileRow | undefined> {
+    return this.tx.run(async manager => {
+      const rows: ProfileRow[] = await manager.query(SELECT_PROFILE, [userId]);
+      if (!rows[0]) return undefined;
+      await this.record(manager, userId, rows[0].id, correlationId, 'customer.read');
+      return rows[0];
+    });
+  }
+
+  private readCard(qr: string): IdCard {
+    const result = parseIdCardQr(qr, vietnamToday());
+    if (result.ok) return result.card;
+    const { problem } = result;
+    throw new UnprocessableEntityException({
+      ...PROBLEM[problem.kind],
+      ...(problem.kind === 'INVALID' ? { field: problem.field } : {}),
+    });
+  }
+
+  private hmac(idNumber: string): Buffer {
+    if (!this.idCard.hmacKey) throw new Error('ID_CARD_HMAC_KEY is not configured');
+    return createHmac('sha256', this.idCard.hmacKey).update(idNumber).digest();
   }
 
   private record(
@@ -77,6 +185,32 @@ export class CustomerProfileService {
   }
 
   private response(row: ProfileRow): CustomerProfileDto {
-    return { id: row.id, fullName: row.fullName, createdAt: row.createdAt.toISOString() };
+    return {
+      id: row.id,
+      fullName: row.fullName,
+      dateOfBirth: row.dateOfBirth,
+      gender: row.gender,
+      permanentAddress: row.permanentAddress,
+      idIssuedOn: row.idIssuedOn,
+      idNumberLast4: row.idNumberLast4,
+      phoneNumber: row.phoneNumber,
+      verifiedAt: row.verifiedAt ? row.verifiedAt.toISOString() : null,
+      createdAt: row.createdAt.toISOString(),
+    };
   }
+}
+
+/** A unique violation of `constraint`, wherever TypeORM put the driver's error. */
+function violates(error: unknown, constraint: string): boolean {
+  for (let current: unknown = error; current;) {
+    const e = current as {
+      code?: string;
+      constraint?: string;
+      driverError?: unknown;
+      cause?: unknown;
+    };
+    if (e.code === PgErrorCode.UNIQUE_VIOLATION && e.constraint === constraint) return true;
+    current = e.driverError ?? e.cause;
+  }
+  return false;
 }

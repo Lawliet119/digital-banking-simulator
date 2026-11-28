@@ -3,6 +3,7 @@ import type { CloudSource, CloudStep } from '../auth/auth-source';
 import { useAuth } from '../auth/AuthProvider';
 import { describeCognitoError, passwordOk, PASSWORD_RULES } from '../auth/cognito-words';
 import { AuthFrame } from '../components/AuthFrame';
+import { normalizePhoneNumber } from '../lib/id-card';
 import { Field } from '../components/Field';
 
 export type Mode = 'sign-in' | 'sign-up' | 'confirm' | 'forgot' | 'reset' | 'new-password';
@@ -43,6 +44,7 @@ export function CloudLoginPage({ source, start }: { source: CloudSource; start: 
   const { notice, completeSignIn } = useAuth();
   const [mode, setMode] = useState<Mode>(start);
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [info, setInfo] = useState<string | undefined>();
@@ -51,6 +53,11 @@ export function CloudLoginPage({ source, start }: { source: CloudSource; start: 
 
   const emailError = email && !EMAIL.test(email.trim()) ? 'Email chưa đúng dạng.' : undefined;
   const codeError = code && !CODE.test(code.trim()) ? 'Mã gồm 6 chữ số.' : undefined;
+  const phoneNumber = normalizePhoneNumber(phone);
+  const phoneError =
+    phone && !phoneNumber
+      ? 'Số di động Việt Nam gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.'
+      : undefined;
   const address = email.trim().toLowerCase();
 
   function go(next: Mode, message?: string) {
@@ -90,7 +97,7 @@ export function CloudLoginPage({ source, start }: { source: CloudSource; start: 
         case 'sign-in':
           return after(await source.signIn(address, password));
         case 'sign-up':
-          if ((await source.signUp(address, password)) === 'done') {
+          if ((await source.signUp(address, password, phoneNumber ?? '')) === 'done') {
             return after(await source.signIn(address, password));
           }
           return go('confirm', `Mã xác nhận đã được gửi tới ${address}.`);
@@ -112,11 +119,13 @@ export function CloudLoginPage({ source, start }: { source: CloudSource; start: 
 
   const needsEmail = mode !== 'new-password';
   const needsCode = mode === 'confirm' || mode === 'reset';
+  const needsPhone = mode === 'sign-up';
   const needsPassword = mode !== 'forgot' && mode !== 'confirm';
   const newPassword = mode === 'sign-up' || mode === 'reset' || mode === 'new-password';
   const ready =
     (!needsEmail || (address && !emailError)) &&
     (!needsCode || (code && !codeError)) &&
+    (!needsPhone || phoneNumber !== null) &&
     (!needsPassword || (newPassword ? passwordOk(password) : password.length > 0));
 
   const links: ReactNode[] = [];
@@ -181,6 +190,19 @@ export function CloudLoginPage({ source, start }: { source: CloudSource; start: 
             error={emailError}
             autoComplete={mode === 'sign-up' ? 'email' : 'username'}
             readOnly={mode === 'confirm' || mode === 'reset'}
+            required
+          />
+        )}
+        {needsPhone && (
+          <Field
+            label="Số điện thoại"
+            type="tel"
+            value={phone}
+            onChange={event => setPhone(event.target.value)}
+            error={phoneError}
+            inputMode="tel"
+            autoComplete="tel-national"
+            placeholder="0912 345 678"
             required
           />
         )}

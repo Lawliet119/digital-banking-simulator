@@ -99,3 +99,9 @@ variable "sqs_ops_principal_arns" {
   type        = list(string)
   default     = []
 }
+
+variable "id_card_hmac_key_version" {
+  description = "Tăng để sinh khóa HMAC CCCD mới. Chỉ đổi khi đã có kế hoạch tính lại customers.id_number_hmac."
+  type        = number
+  default     = 1
+}

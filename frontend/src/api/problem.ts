@@ -15,6 +15,8 @@ export class ApiProblem extends Error {
     readonly errors: string[] = [],
     /** The transfer a 422 rejection was recorded as: its status page explains it. */
     readonly transferId?: string,
+    /** Which field of the ID card broke a rule (ID_CARD_INVALID). */
+    readonly field?: string,
   ) {
     super(detail ?? errorCode ?? `HTTP ${status}`);
     this.name = 'ApiProblem';
@@ -37,6 +39,7 @@ export function toProblem(response: Response, body: unknown): ApiProblem {
     Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
     errors,
     text('transferId'),
+    text('field'),
   );
 }
 
@@ -54,12 +57,28 @@ const MESSAGES: Record<string, string> = {
   SESSION_REVOKED: 'Phiên đã hết hạn hoặc bị thu hồi. Hãy đăng nhập lại.',
   FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
   FLAG_ALREADY_REVIEWED: 'Cờ này đã được review.',
+  ID_CARD_UNREADABLE: 'Mã QR này không phải mã trên CCCD gắn chip.',
+  ID_CARD_INVALID: 'Thông tin trên CCCD không hợp lệ.',
+  ID_CARD_UNDERAGE: 'Bạn cần đủ 18 tuổi để mở tài khoản.',
+  ID_CARD_ALREADY_USED: 'CCCD này đã được dùng để mở tài khoản khác.',
+  PHONE_NUMBER_INVALID: 'Số điện thoại không phải số di động Việt Nam.',
   RATE_LIMITED: 'Bạn thao tác quá nhanh. Hãy chờ một lát rồi thử lại.',
   SERVICE_TEMPORARILY_UNAVAILABLE: 'Hệ thống tạm thời bận. Hãy thử lại sau ít giây.',
 };
 
 /** A sentence for the person in front of the screen. Unknown codes get a generic sentence. */
+const ID_CARD_FIELD: Record<string, string> = {
+  idNumber: 'Số CCCD không hợp lệ hoặc không khớp ngày sinh, giới tính.',
+  fullName: 'Họ tên trên CCCD không hợp lệ.',
+  dateOfBirth: 'Ngày sinh trên CCCD không hợp lệ.',
+  gender: 'Giới tính trên CCCD không hợp lệ.',
+  permanentAddress: 'Nơi thường trú trên CCCD không hợp lệ.',
+  issuedOn: 'Ngày cấp CCCD không hợp lệ.',
+};
+
 export function describeProblem(problem: ApiProblem): string {
+  const cardField = problem.field ? ID_CARD_FIELD[problem.field] : undefined;
+  if (problem.errorCode === 'ID_CARD_INVALID' && cardField) return cardField;
   const known = problem.errorCode ? MESSAGES[problem.errorCode] : undefined;
   if (known) {
     if (problem.status === 429 && problem.retryAfterSeconds) {

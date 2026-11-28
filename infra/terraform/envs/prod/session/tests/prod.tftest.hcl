@@ -311,6 +311,8 @@ run "tc_152_03_04_container_env_and_secrets" {
       contains([for s in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : s.name], "DB_USER") &&
       contains([for s in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : s.name], "DB_PASSWORD") &&
       contains([for s in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : s.name], "REDIS_AUTH_TOKEN") &&
+      contains([for s in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : s.name], "ID_CARD_HMAC_KEY") &&
+      !contains([for s in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].secrets : s.name], "ID_CARD_HMAC_KEY") &&
       contains([for s in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].secrets : s.name], "DB_USER") &&
       contains([for s in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].secrets : s.name], "DB_PASSWORD") &&
       contains([for s in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].secrets : s.name], "REDIS_AUTH_TOKEN") &&

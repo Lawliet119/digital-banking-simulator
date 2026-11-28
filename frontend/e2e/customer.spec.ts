@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import QRCode from 'qrcode';
+import { sampleCardQr } from '../dev/id-card-qr';
 import { customerWithAccount, deposit, freshSub, signIn } from './support';
 
 test('stage E: a new customer onboards, opens an account and sees a zero balance', async ({
@@ -6,8 +8,25 @@ test('stage E: a new customer onboards, opens an account and sees a zero balance
 }) => {
   await signIn(page, 'customer', freshSub('customer'));
   await expect(page).toHaveURL(/\/onboarding$/);
-  await page.getByLabel('Họ và tên').fill('Lê Thị Mới');
-  await page.getByRole('button', { name: 'Tạo hồ sơ' }).click();
+  // Sign-up reads the person from the QR of their ID card: nothing about them is typed.
+  const qr = sampleCardQr({
+    fullName: 'Lê Thị Mới',
+    dateOfBirth: '1999-12-01',
+    gender: 'FEMALE',
+    permanentAddress: 'Số 9 Đường Mẫu, Phường Mẫu, Huế',
+  });
+  await page.getByLabel('Ảnh mã QR trên CCCD').setInputFiles({
+    name: 'cccd.png',
+    mimeType: 'image/png',
+    buffer: await QRCode.toBuffer(qr, { margin: 4, scale: 8 }),
+  });
+  const card = page.getByTestId('id-preview');
+  await expect(card.getByTestId('id-name')).toHaveText('LÊ THỊ MỚI');
+  await expect(card).toContainText('01/12/1999');
+  await expect(card).toContainText('Số 9 Đường Mẫu, Phường Mẫu, Huế');
+  await expect(card).toContainText(`•••• •••• ${qr.slice(8, 12)}`);
+  await page.getByLabel('Số điện thoại').fill('0912 345 678');
+  await page.getByRole('button', { name: 'Thông tin đúng, tạo hồ sơ' }).click();
 
   await expect(page).toHaveURL(/\/accounts$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Chào Lê Thị Mới');
@@ -18,6 +37,13 @@ test('stage E: a new customer onboards, opens an account and sees a zero balance
   await expect(row).toHaveCount(1);
   await expect(row.getByRole('link')).toHaveText(/^\d{12}$/);
   await expect(row.getByTestId('balance')).toHaveText('0 ₫');
+
+  await page.getByRole('link', { name: 'Hồ sơ' }).click();
+  await expect(page.getByTestId('profile-name')).toHaveText('Lê Thị Mới');
+  await expect(page.getByTestId('profile')).toContainText('Đã xác minh CCCD');
+  await expect(page.getByTestId('profile')).toContainText('Số 9 Đường Mẫu, Phường Mẫu, Huế');
+  await expect(page.getByTestId('profile-id-number')).toHaveText(`•••• •••• ${qr.slice(8, 12)}`);
+  await expect(page.getByText('0912 345 678')).toBeVisible();
 });
 
 test('stage E: transfer by account number, confirm the name, see COMPLETED and the history', async ({

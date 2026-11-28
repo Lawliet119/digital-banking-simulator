@@ -5,6 +5,7 @@ import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-
 import { startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
 import { toAccountView } from '../../src/modules/accounts/account-view.dto';
+import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 
 describe('DBS-64 own account reads over real HTTP/JWT/PostgreSQL', () => {
   let db: TempDatabase;
@@ -21,7 +22,7 @@ describe('DBS-64 own account reads over real HTTP/JWT/PostgreSQL', () => {
       await request(app.url)
         .post('/v1/customers/me')
         .auth(token, { type: 'bearer' })
-        .send({ fullName: 'Trần Thu Hà' })
+        .send(sampleSignUp('Trần Thu Hà'))
         .expect(200);
     const accounts: {
       id: string;

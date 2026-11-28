@@ -72,6 +72,8 @@ resource "aws_ecs_task_definition" "api" {
       { name = "DB_PASSWORD", valueFrom = "${aws_secretsmanager_secret.db_role["api"].arn}:password::" },
       # Token mới mỗi phiên, ghi bởi redis.tf; ECS đọc lúc task khởi động.
       { name = "REDIS_AUTH_TOKEN", valueFrom = local.base.redis_auth_secret_arn },
+      # Khóa HMAC của số CCCD (id_card.tf): api từ chối khởi động ở staging khi thiếu.
+      { name = "ID_CARD_HMAC_KEY", valueFrom = aws_secretsmanager_secret.id_card_hmac.arn },
     ]
 
     logConfiguration = {
@@ -84,8 +86,8 @@ resource "aws_ecs_task_definition" "api" {
     }
   }])
 
-  # Secret của dbs_api phải có giá trị trước khi ECS dựng task đầu tiên.
-  depends_on = [aws_secretsmanager_secret_version.db_role]
+  # Secret của dbs_api và khóa HMAC phải có giá trị trước khi ECS dựng task đầu tiên.
+  depends_on = [aws_secretsmanager_secret_version.db_role, aws_secretsmanager_secret_version.id_card_hmac]
 }
 
 # DBS-68: bước migration của pipeline. deploy.sh/migrate.sh đăng ký revision mới (chỉ đổi image) và chạy bằng

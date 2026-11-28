@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
+import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 type Row = Awaited<ReturnType<typeof seedDepositTarget>>;
@@ -167,7 +168,7 @@ describe('account number and recipient lookup', () => {
       await request(app.url)
         .post('/v1/customers/me')
         .auth(token, { type: 'bearer' })
-        .send({ fullName: 'Trần Thu Hà' })
+        .send(sampleSignUp('Trần Thu Hà'))
         .expect(200);
       const opened = await request(app.url)
         .post('/v1/accounts')

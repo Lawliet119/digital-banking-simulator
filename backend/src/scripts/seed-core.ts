@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { sampleIdCardQr, type SampleIdCard } from '@common/id-card/id-card-sample';
 
 /**
  * BL-252: phần lõi của seed, KHÔNG import `dev-auth` (công cụ ký token, bị loại khỏi image production theo ADR-06).
@@ -19,6 +20,9 @@ export interface SeedCustomerAccountPlan {
 export interface SeedCustomerPlan {
   sub: string;
   fullName: string;
+  /** The made-up ID card the customer signs up with (fixed, so a re-run sends the same card). */
+  idCard: Omit<SampleIdCard, 'fullName'>;
+  phoneNumber: string;
   accounts: SeedCustomerAccountPlan[];
 }
 
@@ -35,6 +39,14 @@ export const SEED_CUSTOMERS: readonly SeedCustomerPlan[] = [
   {
     sub: 'demo-customer-minh-anh',
     fullName: 'Nguyễn Minh Anh',
+    idCard: {
+      dateOfBirth: '1994-05-12',
+      gender: 'FEMALE',
+      province: '001',
+      serial: '700001',
+      permanentAddress: 'Số 12 Phố Mẫu, Phường Mẫu, Hà Nội',
+    },
+    phoneNumber: '0901000001',
     accounts: [
       {
         type: 'CHECKING',
@@ -51,6 +63,14 @@ export const SEED_CUSTOMERS: readonly SeedCustomerPlan[] = [
   {
     sub: 'demo-customer-thu-ha',
     fullName: 'Trần Thu Hà',
+    idCard: {
+      dateOfBirth: '1998-09-03',
+      gender: 'FEMALE',
+      province: '079',
+      serial: '700002',
+      permanentAddress: 'Số 34 Đường Mẫu, Phường Mẫu, TP Hồ Chí Minh',
+    },
+    phoneNumber: '0901000002',
     accounts: [
       {
         type: 'CHECKING',
@@ -62,6 +82,14 @@ export const SEED_CUSTOMERS: readonly SeedCustomerPlan[] = [
   {
     sub: 'demo-customer-van-binh',
     fullName: 'Nguyễn Văn Bình',
+    idCard: {
+      dateOfBirth: '1990-01-20',
+      gender: 'MALE',
+      province: '048',
+      serial: '700003',
+      permanentAddress: 'Số 56 Đường Mẫu, Phường Mẫu, Đà Nẵng',
+    },
+    phoneNumber: '0901000003',
     accounts: [
       {
         type: 'CHECKING',
@@ -377,12 +405,15 @@ export async function runSeed(
       throw new SeedError(`No token provided for customer ${plan.sub}`);
     }
 
-    // Onboarding: POST /v1/customers/me
+    // Sign-up: POST /v1/customers/me with the made-up ID card QR (the name comes from the card)
     const profileRes = await requestJson<RawCustomerProfileDto>(
       `${baseUrl}/v1/customers/me`,
       'POST',
       customerToken,
-      { fullName: plan.fullName },
+      {
+        idCardQr: sampleIdCardQr({ ...plan.idCard, fullName: plan.fullName }),
+        phoneNumber: plan.phoneNumber,
+      },
     );
     const customerId = profileRes.data.id;
 

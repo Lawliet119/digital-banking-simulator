@@ -18,6 +18,7 @@ import {
 import { startValkeyContainer, type StartedValkey } from './valkey.container';
 import { startLatencyProxy } from './latency-proxy';
 import { checkLedgerInvariants } from './invariants';
+import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 const docker = promisify(execFile);
@@ -279,9 +280,13 @@ export async function createSessionRevocationFixture() {
         const customer = await app.issuer.token('customer', { sub, iat: issuedAt });
         const operator = await app.issuer.token('operator', { sub: operatorSub });
         tokens.set(app, { customer, operator });
-        const profile = await send(app, customer, 'POST', '/v1/customers/me', {
-          fullName: 'Nguyễn Minh Anh',
-        });
+        const profile = await send(
+          app,
+          customer,
+          'POST',
+          '/v1/customers/me',
+          sampleSignUp('Nguyễn Minh Anh'),
+        );
         assert.equal(profile.status, 200);
         const account = await send(app, customer, 'POST', '/v1/accounts', { type: 'CHECKING' });
         assert.equal(account.status, 201);
@@ -316,9 +321,13 @@ export async function createSessionRevocationFixture() {
       async otherCustomer() {
         const app = current();
         const token = await app.issuer.token('customer', { sub: randomUUID() });
-        const profile = await send(app, token, 'POST', '/v1/customers/me', {
-          fullName: 'Trần Thu Hà',
-        });
+        const profile = await send(
+          app,
+          token,
+          'POST',
+          '/v1/customers/me',
+          sampleSignUp('Trần Thu Hà'),
+        );
         assert.equal(profile.status, 200);
         assert.equal(
           (await send(app, token, 'POST', '/v1/accounts', { type: 'CHECKING' })).status,

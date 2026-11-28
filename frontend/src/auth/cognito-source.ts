@@ -4,6 +4,7 @@ import {
   confirmSignIn,
   confirmSignUp,
   fetchAuthSession,
+  fetchUserAttributes,
   getCurrentUser,
   resendSignUpCode,
   resetPassword,
@@ -89,13 +90,21 @@ export class CognitoSource implements CloudSource {
     return stepOf(result.nextStep.signInStep);
   }
 
-  async signUp(email: string, password: string): Promise<CloudStep> {
+  async signUp(email: string, password: string, phoneNumber: string): Promise<CloudStep> {
     const result = await signUp({
       username: email,
       password,
-      options: { userAttributes: { email } },
+      options: { userAttributes: { email, phone_number: phoneNumber } },
     });
     return result.nextStep.signUpStep === 'CONFIRM_SIGN_UP' ? 'confirm-sign-up' : 'done';
+  }
+
+  async phoneNumber(): Promise<string | null> {
+    try {
+      return (await fetchUserAttributes()).phone_number ?? null;
+    } catch {
+      return null;
+    }
   }
 
   async confirmSignUp(email: string, code: string): Promise<void> {

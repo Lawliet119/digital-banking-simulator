@@ -14,6 +14,7 @@ import {
 import { migrate } from './temp-database';
 import { startDepositApp } from './deposit-app';
 import { checkLedgerInvariants } from './invariants';
+import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 
 export const DAY = 86_400_000;
 export class CleanupClock extends Clock {
@@ -110,7 +111,7 @@ export async function createDedupCleanupFixture() {
       assert.equal(response.status, status, `${path}: unexpected HTTP status`);
       return (await response.json()) as Record<string, string>;
     };
-    await http('POST', '/v1/customers/me', customerToken, { fullName: 'Nguyễn Minh Anh' }, 200);
+    await http('POST', '/v1/customers/me', customerToken, sampleSignUp('Nguyễn Minh Anh'), 200);
     const account = await http('POST', '/v1/accounts', customerToken, { type: 'CHECKING' }, 201);
     await http('GET', '/v1/identity/me', operatorToken, undefined, 200);
     const [{ id: actor }] = await owner.query<{ id: string }[]>(

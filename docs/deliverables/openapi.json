@@ -1332,7 +1332,7 @@
             }
           },
           "400": {
-            "description": "Invalid fullName or additional body fields",
+            "description": "Missing or malformed body fields, or additional fields",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1409,6 +1409,80 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ID_CARD_ALREADY_USED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "ID_CARD_ALREADY_USED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "The request conflicts with the current state",
+                      "errorCode": "ID_CARD_ALREADY_USED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ID_CARD_UNREADABLE, ID_CARD_INVALID (with field), ID_CARD_UNDERAGE or PHONE_NUMBER_INVALID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "ID_CARD_UNREADABLE": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unprocessable Entity",
+                      "status": 422,
+                      "detail": "The request was understood but refused",
+                      "errorCode": "ID_CARD_UNREADABLE",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ID_CARD_INVALID": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unprocessable Entity",
+                      "status": 422,
+                      "detail": "The request was understood but refused",
+                      "errorCode": "ID_CARD_INVALID",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ID_CARD_UNDERAGE": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unprocessable Entity",
+                      "status": 422,
+                      "detail": "The request was understood but refused",
+                      "errorCode": "ID_CARD_UNDERAGE",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "PHONE_NUMBER_INVALID": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unprocessable Entity",
+                      "status": 422,
+                      "detail": "The request was understood but refused",
+                      "errorCode": "PHONE_NUMBER_INVALID",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -1505,12 +1579,9 @@
             "access-token": []
           }
         ],
-        "summary": "Create own profile, or return the existing profile unchanged",
+        "summary": "Sign-up: create own profile from the ID card QR and the phone number, or return the existing profile unchanged",
         "tags": [
           "customers"
-        ],
-        "x-roles": [
-          "customer"
         ],
         "x-error-codes": {
           "401": [
@@ -1521,6 +1592,15 @@
           "403": [
             "FORBIDDEN"
           ],
+          "409": [
+            "ID_CARD_ALREADY_USED"
+          ],
+          "422": [
+            "ID_CARD_UNREADABLE",
+            "ID_CARD_INVALID",
+            "ID_CARD_UNDERAGE",
+            "PHONE_NUMBER_INVALID"
+          ],
           "429": [
             "RATE_LIMITED"
           ],
@@ -1528,7 +1608,10 @@
             "SERVICE_TEMPORARILY_UNAVAILABLE"
           ]
         },
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "x-roles": [
+          "customer"
+        ],
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       },
       "get": {
         "operationId": "CustomersController_get_v1",
@@ -6759,15 +6842,21 @@
       "CreateCustomerProfileDto": {
         "type": "object",
         "properties": {
-          "fullName": {
+          "idCardQr": {
             "type": "string",
-            "example": "Nguyễn Minh Anh",
-            "minLength": 1,
-            "maxLength": 200
+            "example": "001090012345||Nguyễn Văn Mẫu|15031990|Nam|Số 1 Đường Mẫu, Hà Nội|01072021",
+            "description": "Raw QR text: number|old number|full name|ddmmyyyy birth|Nam or Nữ|permanent address|ddmmyyyy issue",
+            "maxLength": 1000
+          },
+          "phoneNumber": {
+            "type": "string",
+            "example": "0912345678",
+            "description": "Vietnamese mobile number, any usual spelling"
           }
         },
         "required": [
-          "fullName"
+          "idCardQr",
+          "phoneNumber"
         ]
       },
       "CustomerProfileDto": {
@@ -6782,6 +6871,50 @@
             "type": "string",
             "example": "Nguyễn Minh Anh"
           },
+          "dateOfBirth": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "example": "1990-03-15"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "MALE",
+              "FEMALE"
+            ],
+            "nullable": true,
+            "example": "FEMALE"
+          },
+          "permanentAddress": {
+            "type": "string",
+            "nullable": true,
+            "example": "Số 1 Đường Mẫu, Hà Nội"
+          },
+          "idIssuedOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "example": "2021-07-01"
+          },
+          "idNumberLast4": {
+            "type": "string",
+            "nullable": true,
+            "example": "2345",
+            "description": "Last four digits of the ID number"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "+84912345678",
+            "description": "E.164, not verified"
+          },
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the ID card was read; null for profiles made before sign-up read cards"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -6791,6 +6924,13 @@
         "required": [
           "id",
           "fullName",
+          "dateOfBirth",
+          "gender",
+          "permanentAddress",
+          "idIssuedOn",
+          "idNumberLast4",
+          "phoneNumber",
+          "verifiedAt",
           "createdAt"
         ]
       },
@@ -8156,6 +8296,11 @@
               "TOKEN_EXPIRED",
               "FORBIDDEN",
               "SESSION_REVOKED",
+              "ID_CARD_UNREADABLE",
+              "ID_CARD_INVALID",
+              "ID_CARD_UNDERAGE",
+              "ID_CARD_ALREADY_USED",
+              "PHONE_NUMBER_INVALID",
               "FLAG_ALREADY_REVIEWED",
               "RATE_LIMITED",
               "SERVICE_TEMPORARILY_UNAVAILABLE"

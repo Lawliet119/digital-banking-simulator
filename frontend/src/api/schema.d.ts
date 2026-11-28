@@ -142,8 +142,8 @@ export interface paths {
     get: operations['CustomersController_get_v1'];
     put?: never;
     /**
-     * Create own profile, or return the existing profile unchanged
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * Sign-up: create own profile from the ID card QR and the phone number, or return the existing profile unchanged
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['CustomersController_create_v1'];
     delete?: never;
@@ -673,8 +673,16 @@ export interface components {
       };
     };
     CreateCustomerProfileDto: {
-      /** @example Nguyễn Minh Anh */
-      fullName: string;
+      /**
+       * @description Raw QR text: number|old number|full name|ddmmyyyy birth|Nam or Nữ|permanent address|ddmmyyyy issue
+       * @example 001090012345||Nguyễn Văn Mẫu|15031990|Nam|Số 1 Đường Mẫu, Hà Nội|01072021
+       */
+      idCardQr: string;
+      /**
+       * @description Vietnamese mobile number, any usual spelling
+       * @example 0912345678
+       */
+      phoneNumber: string;
     };
     CustomerProfileDto: {
       /**
@@ -684,6 +692,38 @@ export interface components {
       id: string;
       /** @example Nguyễn Minh Anh */
       fullName: string;
+      /**
+       * Format: date
+       * @example 1990-03-15
+       */
+      dateOfBirth: string | null;
+      /**
+       * @example FEMALE
+       * @enum {string|null}
+       */
+      gender: 'MALE' | 'FEMALE' | null;
+      /** @example Số 1 Đường Mẫu, Hà Nội */
+      permanentAddress: string | null;
+      /**
+       * Format: date
+       * @example 2021-07-01
+       */
+      idIssuedOn: string | null;
+      /**
+       * @description Last four digits of the ID number
+       * @example 2345
+       */
+      idNumberLast4: string | null;
+      /**
+       * @description E.164, not verified
+       * @example +84912345678
+       */
+      phoneNumber: string | null;
+      /**
+       * Format: date-time
+       * @description When the ID card was read; null for profiles made before sign-up read cards
+       */
+      verifiedAt: string | null;
       /**
        * Format: date-time
        * @example 2026-11-02T00:00:00.000Z
@@ -1412,6 +1452,11 @@ export interface components {
         | 'TOKEN_EXPIRED'
         | 'FORBIDDEN'
         | 'SESSION_REVOKED'
+        | 'ID_CARD_UNREADABLE'
+        | 'ID_CARD_INVALID'
+        | 'ID_CARD_UNDERAGE'
+        | 'ID_CARD_ALREADY_USED'
+        | 'PHONE_NUMBER_INVALID'
         | 'FLAG_ALREADY_REVIEWED'
         | 'RATE_LIMITED'
         | 'SERVICE_TEMPORARILY_UNAVAILABLE';
@@ -2064,7 +2109,7 @@ export interface operations {
           'application/json': components['schemas']['CustomerProfileDto'];
         };
       };
-      /** @description Invalid fullName or additional body fields */
+      /** @description Missing or malformed body fields, or additional fields */
       400: {
         headers: {
           [name: string]: unknown;
@@ -2088,6 +2133,24 @@ export interface operations {
        *     FORBIDDEN: customer role required
        */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description ID_CARD_ALREADY_USED */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description ID_CARD_UNREADABLE, ID_CARD_INVALID (with field), ID_CARD_UNDERAGE or PHONE_NUMBER_INVALID */
+      422: {
         headers: {
           [name: string]: unknown;
         };

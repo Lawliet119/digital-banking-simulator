@@ -8,6 +8,7 @@ import { AccountsPage } from './features/customer/AccountsPage';
 import { CustomerGate } from './features/customer/CustomerGate';
 import { NotificationsPage } from './features/customer/NotificationsPage';
 import { OnboardingPage } from './features/customer/OnboardingPage';
+import { ProfilePage } from './features/customer/ProfilePage';
 import { TransferPage } from './features/customer/TransferPage';
 import { TransferStatusPage } from './features/customer/TransferStatusPage';
 import { HomeRedirect } from './features/HomeRedirect';
@@ -40,6 +41,7 @@ export const router = createBrowserRouter([
       { path: 'transfer', element: customer(<TransferPage />) },
       { path: 'transfers/:id', element: customer(<TransferStatusPage />) },
       { path: 'notifications', element: customer(<NotificationsPage />) },
+      { path: 'profile', element: customer(<ProfilePage />) },
       { path: 'operator/accounts', element: only('operator', <OperatorAccountsPage />) },
       { path: 'operator/deposit', element: only('operator', <DepositPage />) },
       { path: 'operator/fraud-flags', element: only('operator', <FraudFlagsPage />) },

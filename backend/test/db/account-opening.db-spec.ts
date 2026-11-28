@@ -4,6 +4,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { startOnboardingApp } from '../support/onboarding-app';
 import { checkLedgerInvariants } from '../support/invariants';
+import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 
 describe('DBS-63 real HTTP account opening and parent-row serialization', () => {
   let db: TempDatabase;
@@ -19,7 +20,7 @@ describe('DBS-63 real HTTP account opening and parent-row serialization', () => 
       const res = await request(app.url)
         .post('/v1/customers/me')
         .auth(token, { type: 'bearer' })
-        .send({ fullName: 'Nguyễn Minh Anh' })
+        .send(sampleSignUp('Nguyễn Minh Anh'))
         .expect(200);
       id = res.body.id;
     }

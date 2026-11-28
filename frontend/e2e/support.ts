@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { sampleCardQr } from '../dev/id-card-qr';
 
 export type Role = 'customer' | 'operator' | 'auditor' | 'admin';
 
@@ -30,6 +31,14 @@ export interface Customer {
   accountNumber: string;
 }
 
+/** The sign-up body for a made-up person: a new ID card QR (random number) and a phone number. */
+export function signUpBody(fullName: string) {
+  return {
+    idCardQr: sampleCardQr({ fullName, dateOfBirth: '1990-06-15', gender: 'FEMALE' }),
+    phoneNumber: '0912345678',
+  };
+}
+
 /** A customer with a profile and one CHECKING account, made through the API. */
 export async function customerWithAccount(
   request: APIRequestContext,
@@ -37,7 +46,7 @@ export async function customerWithAccount(
 ): Promise<Customer> {
   const sub = freshSub('customer');
   const api = asUser(request, await tokenFor(request, 'customer', sub));
-  expect((await api.post('/v1/customers/me', { fullName })).status()).toBe(200);
+  expect((await api.post('/v1/customers/me', signUpBody(fullName))).status()).toBe(200);
   const opened = await api.post('/v1/accounts', { type: 'CHECKING' });
   expect(opened.status()).toBe(201);
   const body = (await opened.json()) as { id: string; accountNumber: string };
