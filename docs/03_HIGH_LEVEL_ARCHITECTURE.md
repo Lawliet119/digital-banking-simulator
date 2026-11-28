@@ -488,7 +488,7 @@ sequenceDiagram
 | Method | Path | Vai trò | UC | Ghi chú |
 |---|---|---|---|---|
 | GET | `/v1/identity/me` | mọi vai trò đã đăng nhập | — | Trả claims đã xác thực của caller (smoke test cho `JwtAuthGuard`, DBS-50); 401 `UNAUTHENTICATED`, `TOKEN_EXPIRED` hoặc `SESSION_REVOKED` |
-| POST | `/v1/customers/me` | customer | UC-1 | 200 tạo hoặc trả hồ sơ cũ; `fullName` NFC/trim, 1–200 ký tự; lần tạo đầu giữ nguyên tên. UNIQUE `customers.user_id`; audit cùng transaction, lỗi audit rollback |
+| POST | `/v1/customers/me` | customer | UC-1 | Bước cuối của đăng ký: 200 tạo hồ sơ từ `{idCardQr, phoneNumber}` (họ tên, ngày sinh, giới tính, nơi thường trú, ngày cấp lấy từ QR CCCD, API tự kiểm lại) hoặc trả hồ sơ cũ nguyên vẹn; 422 `ID_CARD_*`/`PHONE_NUMBER_INVALID`, 409 `ID_CARD_ALREADY_USED`. Số CCCD chỉ lưu HMAC (unique) và 4 số cuối. UNIQUE `customers.user_id`; audit cùng transaction, lỗi audit rollback |
 | GET | `/v1/customers/me` | customer | UC-1 | 200 hồ sơ của caller và audit đọc; 404 nếu chưa onboarding; lỗi audit trả 500 |
 | POST | `/v1/accounts` | customer | UC-2 | 201 CHECKING/SAVINGS, ACTIVE, balance chuỗi `"0"`; khóa hàng `customers` rồi COUNT/INSERT + audit SUCCESS cùng transaction; đủ 3 kể cả LOCKED → 409 ACCOUNT_LIMIT_REACHED (audit REJECTED commit trước khi trả 409); chưa onboarding → 404 (audit REJECTED cùng transaction); hết thời gian chờ khóa → 503 SERVICE_TEMPORARILY_UNAVAILABLE + `Retry-After` |
 | GET | `/v1/accounts` | customer | UC-4 | 200 mảng own accounts (ACTIVE/LOCKED), chưa có → []; balance chuỗi từ PostgreSQL, audit trước khi trả dữ liệu, không Redis |
@@ -548,6 +548,11 @@ sequenceDiagram
 | `RATE_LIMITED` | 429 | Vượt giới hạn tần suất | NFR-SEC-05 |
 | `SERVICE_TEMPORARILY_UNAVAILABLE` | 503 | Lỗi database tạm thời | Kèm `Retry-After`; gửi lại cùng `Idempotency-Key` |
 | `FLAG_ALREADY_REVIEWED` | 409 | Cờ gian lận đã có kết luận, không cho review lại | AC-10.1 |
+| `ID_CARD_UNREADABLE` | 422 | Nội dung gửi lên không phải QR của CCCD gắn chip | Đăng ký bằng QR CCCD |
+| `ID_CARD_INVALID` | 422 | Một trường của CCCD sai quy tắc (số, họ tên, ngày sinh, giới tính, nơi thường trú, ngày cấp) | Kèm `field` |
+| `ID_CARD_UNDERAGE` | 422 | Chủ thẻ chưa đủ 18 tuổi | Đăng ký bằng QR CCCD |
+| `ID_CARD_ALREADY_USED` | 409 | Thẻ đã mở một khách khác | Một CCCD một khách (HMAC số CCCD unique) |
+| `PHONE_NUMBER_INVALID` | 422 | Số điện thoại không phải số di động Việt Nam | Đăng ký bằng QR CCCD |
 
 Bốn mã đầu cũng là tập `RejectReason`: chuỗi lưu trong database và chuỗi trên đường truyền là một.
 

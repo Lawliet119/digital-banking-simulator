@@ -722,6 +722,7 @@ export interface components {
       /**
        * Format: date-time
        * @description When the ID card was read; null for profiles made before sign-up read cards
+       * @example 2026-11-28T08:30:00.000Z
        */
       verifiedAt: string | null;
       /**

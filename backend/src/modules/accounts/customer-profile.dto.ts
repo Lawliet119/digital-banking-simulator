@@ -64,6 +64,7 @@ export class CustomerProfileDto {
     format: 'date-time',
     nullable: true,
     type: String,
+    example: '2026-11-28T08:30:00.000Z',
     description: 'When the ID card was read; null for profiles made before sign-up read cards',
   })
   verifiedAt!: string | null;
