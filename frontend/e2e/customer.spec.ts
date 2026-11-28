@@ -3,10 +3,13 @@ import QRCode from 'qrcode';
 import { sampleCardQr } from '../dev/id-card-qr';
 import { customerWithAccount, deposit, freshSub, signIn } from './support';
 
-test('stage E: a new customer onboards, opens an account and sees a zero balance', async ({
+test('stage E: a new customer signs up with the ID card QR and lands on a first account with a zero balance', async ({
   page,
 }) => {
   await signIn(page, 'customer', freshSub('customer'));
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page.getByRole('link', { name: 'Chuyển tiền' })).toHaveCount(0);
+  await page.goto('/transfer');
   await expect(page).toHaveURL(/\/onboarding$/);
   // Sign-up reads the person from the QR of their ID card: nothing about them is typed.
   const qr = sampleCardQr({
@@ -26,16 +29,20 @@ test('stage E: a new customer onboards, opens an account and sees a zero balance
   await expect(card).toContainText('Số 9 Đường Mẫu, Phường Mẫu, Huế');
   await expect(card).toContainText(`•••• •••• ${qr.slice(8, 12)}`);
   await page.getByLabel('Số điện thoại').fill('0912 345 678');
-  await page.getByRole('button', { name: 'Thông tin đúng, tạo hồ sơ' }).click();
+  await page.getByRole('button', { name: 'Thông tin đúng, hoàn tất đăng ký' }).click();
+
+  // Sign-up ends on its own screen, with a first CHECKING account already opened.
+  const done = page.getByTestId('signup-done');
+  await expect(done.getByRole('heading', { level: 1 })).toHaveText('Chào Lê Thị Mới');
+  await expect(done.getByTestId('opened-account')).toHaveText(/^\d{4} \d{4} \d{4}$/);
+  const opened = (await done.getByTestId('opened-account').textContent())?.replace(/ /g, '');
+  await done.getByRole('button', { name: 'Vào trang tài khoản' }).click();
 
   await expect(page).toHaveURL(/\/accounts$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Chào Lê Thị Mới');
-  await expect(page.getByText('Bạn chưa có tài khoản nào.')).toBeVisible();
-  await page.getByRole('button', { name: 'Mở tài khoản' }).click();
-
   const row = page.getByTestId('account-row');
   await expect(row).toHaveCount(1);
-  await expect(row.getByRole('link')).toHaveText(/^\d{12}$/);
+  await expect(row.getByRole('link')).toHaveText(opened ?? '');
   await expect(row.getByTestId('balance')).toHaveText('0 ₫');
 
   await page.getByRole('link', { name: 'Hồ sơ' }).click();

@@ -32,10 +32,11 @@ export const router = createBrowserRouter([
   { path: '/welcome', element: <LandingPage /> },
   { path: '/login', element: <LoginPage /> },
   { path: '/signup', element: <LoginPage start="sign-up" /> },
+  // The last steps of sign-up (ID card, check, done): in the sign-up frame, outside the app's menu.
+  { path: '/onboarding', element: only('customer', <OnboardingPage />) },
   {
     element: <Layout />,
     children: [
-      { path: 'onboarding', element: only('customer', <OnboardingPage />) },
       { path: 'accounts', element: customer(<AccountsPage />) },
       { path: 'accounts/:id', element: customer(<AccountDetailPage />) },
       { path: 'transfer', element: customer(<TransferPage />) },

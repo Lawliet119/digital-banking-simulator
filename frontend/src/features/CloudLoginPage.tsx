@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import type { CloudSource, CloudStep } from '../auth/auth-source';
 import { useAuth } from '../auth/AuthProvider';
 import { describeCognitoError, passwordOk, PASSWORD_RULES } from '../auth/cognito-words';
-import { AuthFrame } from '../components/AuthFrame';
+import { AuthFrame, SIGN_UP_GREETING, SignUpSteps } from '../components/AuthFrame';
 import { normalizePhoneNumber } from '../lib/id-card';
 import { Field } from '../components/Field';
 
@@ -10,6 +10,9 @@ export type Mode = 'sign-in' | 'sign-up' | 'confirm' | 'forgot' | 'reset' | 'new
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CODE = /^\d{6}$/;
+
+/** sessionStorage flag: the email code was just confirmed in this tab (read once by /onboarding). */
+export const JUST_CONFIRMED = 'dbs.signup.confirmed';
 
 const TITLES: Record<Mode, string> = {
   'sign-in': 'Đăng nhập',
@@ -103,6 +106,8 @@ export function CloudLoginPage({ source, start }: { source: CloudSource; start: 
           return go('confirm', `Mã xác nhận đã được gửi tới ${address}.`);
         case 'confirm':
           await source.confirmSignUp(address, code.trim());
+          // The next screen (the ID card) knows sign-up is going on and does not greet a returning user.
+          window.sessionStorage.setItem(JUST_CONFIRMED, '1');
           if (password) return after(await source.signIn(address, password));
           return go('sign-in', 'Đã xác nhận email. Đăng nhập để tiếp tục.');
         case 'forgot':
@@ -117,6 +122,7 @@ export function CloudLoginPage({ source, start }: { source: CloudSource; start: 
     });
   }
 
+  const signingUp = mode === 'sign-up' || mode === 'confirm';
   const needsEmail = mode !== 'new-password';
   const needsCode = mode === 'confirm' || mode === 'reset';
   const needsPhone = mode === 'sign-up';
@@ -168,9 +174,13 @@ export function CloudLoginPage({ source, start }: { source: CloudSource; start: 
   }
 
   return (
-    <AuthFrame>
+    <AuthFrame greeting={signingUp ? SIGN_UP_GREETING : undefined}>
       <form className="col" onSubmit={submit} noValidate>
+        {signingUp && <SignUpSteps at={mode === 'sign-up' ? 1 : 2} />}
         <h1>{TITLES[mode]}</h1>
+        {mode === 'sign-up' && (
+          <p className="muted">Bạn cần email, số điện thoại và CCCD gắn chip.</p>
+        )}
         {notice && mode === 'sign-in' && !info && (
           <p role="status" className="notice">
             {notice}

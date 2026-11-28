@@ -3,12 +3,14 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { createHmac } from 'node:crypto';
 import type { EntityManager } from 'typeorm';
 import { idCardConfig } from '@config/id-card.config';
+import { DEVELOPMENT_ID_CARD_HMAC_KEY } from '@config/validation.schema';
 import { TransactionService } from '@database/transaction.service';
 import { ErrorCode } from '@common/errors/error-code.enum';
 import { PgErrorCode } from '@common/utils/pg-error.util';
@@ -56,7 +58,11 @@ export class CustomerProfileService {
   constructor(
     private readonly tx: TransactionService,
     private readonly audit: AuditService,
-    @Inject(idCardConfig.KEY) private readonly idCard: ConfigType<typeof idCardConfig>,
+    // Optional: test harnesses that assemble AccountsModule without the config group get the public
+    // development key, never in a deployed environment (validateEnv requires the key there anyway).
+    @Optional()
+    @Inject(idCardConfig.KEY)
+    private readonly idCard?: ConfigType<typeof idCardConfig>,
   ) {}
 
   /**
@@ -162,8 +168,10 @@ export class CustomerProfileService {
   }
 
   private hmac(idNumber: string): Buffer {
-    if (!this.idCard.hmacKey) throw new Error('ID_CARD_HMAC_KEY is not configured');
-    return createHmac('sha256', this.idCard.hmacKey).update(idNumber).digest();
+    const deployed = ['staging', 'production'].includes(process.env.NODE_ENV ?? '');
+    const key = this.idCard?.hmacKey ?? (deployed ? undefined : DEVELOPMENT_ID_CARD_HMAC_KEY);
+    if (!key) throw new Error('ID_CARD_HMAC_KEY is not configured');
+    return createHmac('sha256', key).update(idNumber).digest();
   }
 
   private record(
