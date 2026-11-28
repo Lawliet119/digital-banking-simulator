@@ -50,6 +50,10 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
     '422': ['ACCOUNT_NOT_ACTIVE', 'IDEMPOTENCY_KEY_REUSED'],
   },
   'POST /v1/accounts': { '409': ['ACCOUNT_LIMIT_REACHED'] },
+  'POST /v1/customers/me': {
+    '409': ['ID_CARD_ALREADY_USED'],
+    '422': ['ID_CARD_UNREADABLE', 'ID_CARD_INVALID', 'ID_CARD_UNDERAGE', 'PHONE_NUMBER_INVALID'],
+  },
   'POST /v1/operator/fraud-flags/{transferId}/review': { '409': ['FLAG_ALREADY_REVIEWED'] },
 };
 const IDEMPOTENT = ['POST /v1/transfers', 'POST /v1/operator/deposits'];

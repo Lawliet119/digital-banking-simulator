@@ -1,18 +1,28 @@
-import { Transform } from 'class-transformer';
-import { IsString, Length, Matches } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { IsString, Length } from 'class-validator';
 
+/**
+ * Sign-up: the raw text of the QR on the front of the ID card (CCCD) and the phone number typed at
+ * sign-up. The api parses the QR itself (`id-card/id-card.ts`); nothing the browser read is trusted.
+ */
 export class CreateCustomerProfileDto {
-  @ApiProperty({ example: 'Nguyễn Minh Anh', minLength: 1, maxLength: 200 })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.normalize('NFC').trim() : value,
-  )
+  @ApiProperty({
+    example: '001090012345||Nguyễn Văn Mẫu|15031990|Nam|Số 1 Đường Mẫu, Hà Nội|01072021',
+    description:
+      'Raw QR text: number|old number|full name|ddmmyyyy birth|Nam or Nữ|permanent address|ddmmyyyy issue',
+    maxLength: 1000,
+  })
   @IsString()
-  @Length(1, 200)
-  // Explicitly reject ASCII control characters in a human display name.
-  // eslint-disable-next-line no-control-regex
-  @Matches(/^[^\u0000-\u001f\u007f]*$/)
-  fullName!: string;
+  @Length(1, 1000)
+  idCardQr!: string;
+
+  @ApiProperty({
+    example: '0912345678',
+    description: 'Vietnamese mobile number, any usual spelling',
+  })
+  @IsString()
+  @Length(9, 20)
+  phoneNumber!: string;
 }
 
 export class CustomerProfileDto {
@@ -21,6 +31,43 @@ export class CustomerProfileDto {
 
   @ApiProperty({ example: 'Nguyễn Minh Anh' })
   fullName!: string;
+
+  @ApiProperty({ format: 'date', nullable: true, type: String, example: '1990-03-15' })
+  dateOfBirth!: string | null;
+
+  @ApiProperty({ enum: ['MALE', 'FEMALE'], nullable: true, type: String, example: 'FEMALE' })
+  gender!: 'MALE' | 'FEMALE' | null;
+
+  @ApiProperty({ nullable: true, type: String, example: 'Số 1 Đường Mẫu, Hà Nội' })
+  permanentAddress!: string | null;
+
+  @ApiProperty({ format: 'date', nullable: true, type: String, example: '2021-07-01' })
+  idIssuedOn!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: '2345',
+    description: 'Last four digits of the ID number',
+  })
+  idNumberLast4!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: '+84912345678',
+    description: 'E.164, not verified',
+  })
+  phoneNumber!: string | null;
+
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    example: '2026-11-28T08:30:00.000Z',
+    description: 'When the ID card was read; null for profiles made before sign-up read cards',
+  })
+  verifiedAt!: string | null;
 
   @ApiProperty({ format: 'date-time', example: '2026-11-02T00:00:00.000Z' })
   createdAt!: string;

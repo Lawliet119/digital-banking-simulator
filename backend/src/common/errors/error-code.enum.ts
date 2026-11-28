@@ -68,6 +68,18 @@ export enum ErrorCode {
    */
   SESSION_REVOKED = 'SESSION_REVOKED',
 
+  // ── Sign-up with the ID card QR ──
+  /** The QR text is not an ID card's QR at all (HTTP 422). */
+  ID_CARD_UNREADABLE = 'ID_CARD_UNREADABLE',
+  /** A field of the card breaks a rule (number, name, dates, sex, address); `field` names it (HTTP 422). */
+  ID_CARD_INVALID = 'ID_CARD_INVALID',
+  /** The holder is younger than 18 (HTTP 422). */
+  ID_CARD_UNDERAGE = 'ID_CARD_UNDERAGE',
+  /** Another customer already signed up with this card (HTTP 409). */
+  ID_CARD_ALREADY_USED = 'ID_CARD_ALREADY_USED',
+  /** The phone number is not a Vietnamese mobile number (HTTP 422). */
+  PHONE_NUMBER_INVALID = 'PHONE_NUMBER_INVALID',
+
   // ── Fraud review ──
   /** The fraud flag already has a conclusion; a second review is refused (HTTP 409). AC-10.1. */
   FLAG_ALREADY_REVIEWED = 'FLAG_ALREADY_REVIEWED',

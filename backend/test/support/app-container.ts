@@ -92,6 +92,7 @@ export async function startApp(
     COGNITO_USER_POOL_ID: 'ap-southeast-1_test',
     COGNITO_CLIENT_ID: 'testclient',
     COGNITO_ISSUER: 'https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_test',
+    ID_CARD_HMAC_KEY: 'test-id-card-hmac-key-at-least-32-chars',
     ...options.vars,
   };
   const envArgs = Object.entries(vars).flatMap(([key, value]) =>

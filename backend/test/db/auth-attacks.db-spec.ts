@@ -6,6 +6,7 @@ import { checkLedgerInvariants } from '../support/invariants';
 import { startDepositApp } from '../support/deposit-app';
 import { createDevTokenIssuer } from '../support/dev-tokens';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
+import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 
 /**
  * DBS-159: the obvious attacks on identity, run against the real money endpoints, real JWT checks
@@ -41,7 +42,7 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
     await request(app.url)
       .post('/v1/customers/me')
       .auth(token, { type: 'bearer' })
-      .send({ fullName })
+      .send(sampleSignUp(fullName))
       .expect(200);
     const accounts: string[] = [];
     for (const type of types) {

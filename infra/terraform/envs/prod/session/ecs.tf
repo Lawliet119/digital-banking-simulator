@@ -34,6 +34,7 @@ resource "aws_ecs_task_definition" "api" {
       { name = "DB_USER", valueFrom = "${aws_db_instance.main.master_user_secret[0].secret_arn}:username::" },
       { name = "DB_PASSWORD", valueFrom = "${aws_db_instance.main.master_user_secret[0].secret_arn}:password::" },
       { name = "REDIS_AUTH_TOKEN", valueFrom = aws_secretsmanager_secret.redis_auth.arn },
+      { name = "ID_CARD_HMAC_KEY", valueFrom = aws_secretsmanager_secret.id_card_hmac.arn },
     ]
 
     logConfiguration = {

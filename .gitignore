@@ -88,3 +88,5 @@ __pycache__/
 # ---------- Frontend ----------
 frontend/playwright-report/
 frontend/test-results/
+# Ảnh QR CCCD mẫu sinh bằng npm run id-card:samples (mỗi lần một số mới)
+id-card-samples/

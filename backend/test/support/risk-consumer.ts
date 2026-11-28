@@ -15,6 +15,7 @@ import { RiskScoringConsumer } from '@modules/risk/risk-scoring.consumer';
 import { ScoringService } from '@modules/risk/scoring.service';
 import { RiskAiService } from '@modules/risk/ai/risk-ai.service';
 import type { startDepositApp } from './deposit-app';
+import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 const unavailable = () => Promise.reject(new RedisUnavailableError('UNAVAILABLE'));
@@ -95,7 +96,7 @@ export function riskFixtures(app: App, operatorToken: string) {
       await request(app.url)
         .post('/v1/customers/me')
         .auth(token, { type: 'bearer' })
-        .send({ fullName })
+        .send(sampleSignUp(fullName))
         .expect(200);
       const accounts: string[] = [];
       for (const type of types) {

@@ -231,7 +231,7 @@ class FakeBackend {
     if (!groups.includes("customer")) return finish(403, { errorCode: "FORBIDDEN" });
     if (p === "/v1/customers/me" && req.method === "POST") {
       u.customer = true;
-      return finish(200, { id: randomUUID(), fullName: body.fullName, createdAt: new Date().toISOString() });
+      return finish(200, { id: randomUUID(), fullName: String(body.idCardQr ?? "").split("|")[2], createdAt: new Date().toISOString() });
     }
     if (p === "/v1/accounts" && req.method === "GET")
       return finish(200, this.accountsOf(sub).map((a) => ({ id: a.id, type: a.type, status: a.status, balance: "0", createdAt: a.createdAt })));

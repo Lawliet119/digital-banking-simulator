@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse } from 'dotenv';
-import { ConfigValidationError, validateEnv } from './validation.schema';
+import {
+  ConfigValidationError,
+  DEVELOPMENT_ID_CARD_HMAC_KEY,
+  validateEnv,
+} from './validation.schema';
 
 /** The smallest environment that is valid for the default role (`both`) in development. */
 const base = {
@@ -22,6 +26,7 @@ const production = {
   COGNITO_USER_POOL_ID: 'ap-southeast-1_abc',
   COGNITO_CLIENT_ID: 'client-id',
   COGNITO_ISSUER: 'https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_abc',
+  ID_CARD_HMAC_KEY: 'test-id-card-hmac-key-at-least-32-chars',
 };
 
 describe('validateEnv', () => {
@@ -296,6 +301,26 @@ describe('validateEnv', () => {
     it('requires Cognito settings', () => {
       const { COGNITO_ISSUER: _i, ...missing } = production;
       expect(() => validateEnv(missing)).toThrow(/COGNITO_ISSUER/);
+    });
+
+    it('requires the ID card HMAC key on a deployed api, not on a deployed worker', () => {
+      const { ID_CARD_HMAC_KEY: _k, ...missing } = production;
+      expect(() => validateEnv(missing)).toThrow(/ID_CARD_HMAC_KEY/);
+      expect(() => validateEnv({ ...missing, APP_ROLE: 'api' })).toThrow(/ID_CARD_HMAC_KEY/);
+      expect(() => validateEnv({ ...production, ID_CARD_HMAC_KEY: 'too-short' })).toThrow(
+        /ID_CARD_HMAC_KEY/,
+      );
+      const worker = validateEnv({
+        ...missing,
+        APP_ROLE: 'worker',
+        SQS_RISK_QUEUE_URL: 'https://sqs.test/risk',
+        SQS_NOTIFICATION_QUEUE_URL: 'https://sqs.test/notification',
+      });
+      expect(worker.ID_CARD_HMAC_KEY).toBeUndefined();
+    });
+
+    it('uses the public development key outside a deployed environment', () => {
+      expect(validateEnv(base).ID_CARD_HMAC_KEY).toBe(DEVELOPMENT_ID_CARD_HMAC_KEY);
     });
 
     it('does not demand any of this in development', () => {

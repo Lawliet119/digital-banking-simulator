@@ -6,6 +6,7 @@ import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-
 import { startDepositApp } from '../support/deposit-app';
 import { startValkeyContainer, type StartedValkey } from '../support/valkey.container';
 import { checkLedgerInvariants } from '../support/invariants';
+import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 
 const FUNDING = '00000000-0000-4000-8000-000000000001';
 type Customer = { token: string; userId: string; accountId: string };
@@ -99,7 +100,7 @@ describe('DBS-65 full HTTP/JWT money flow on real PostgreSQL and Valkey', () => 
   async function customer(fullName: string): Promise<Customer> {
     const sub = randomUUID(),
       token = await app!.issuer.token('customer', { sub });
-    const profile = await post('/v1/customers/me', token, { fullName }).expect(200);
+    const profile = await post('/v1/customers/me', token, sampleSignUp(fullName)).expect(200);
     const [user] = await q('SELECT id FROM users WHERE cognito_sub=$1', [sub]);
     await audit(
       profile,

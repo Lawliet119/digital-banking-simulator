@@ -33,7 +33,10 @@ export interface CloudSource extends Session {
   signIn(email: string, password: string): Promise<CloudStep>;
   /** The first sign-in of an account an administrator created asks for a new password. */
   confirmNewPassword(password: string): Promise<CloudStep>;
-  signUp(email: string, password: string): Promise<CloudStep>;
+  /** `phoneNumber` is E.164; it is kept on the user (not verified: codes go by email). */
+  signUp(email: string, password: string, phoneNumber: string): Promise<CloudStep>;
+  /** The phone number given at sign-up, E.164, or null. */
+  phoneNumber(): Promise<string | null>;
   confirmSignUp(email: string, code: string): Promise<void>;
   resendSignUpCode(email: string): Promise<void>;
   forgotPassword(email: string): Promise<void>;

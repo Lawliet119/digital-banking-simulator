@@ -25,7 +25,11 @@ import https from "node:https";
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
+
+/** QR CCCD tổng hợp: nam sinh 15/03/1990 tại mã tỉnh 001, sáu số cuối ngẫu nhiên. */
+const drillIdCardQr = (label) =>
+  `001090${String(randomInt(1_000_000)).padStart(6, "0")}||Khách Diễn Tập ${label}|15031990|Nam|Số 1 Đường Mẫu, Hà Nội|01072021`;
 
 export const EXIT = { PASS: 0, FAIL: 1, USAGE: 2, ENV: 3, INVARIANTS: 4 };
 
@@ -618,7 +622,8 @@ class Drill {
       };
       for (const who of ["a", "b"]) {
         const label = who.toUpperCase();
-        const profile = { fullName: `Drill ${label} ${this.cfg.runId}` }; // tên tổng hợp, không log
+        // Khách tổng hợp: CCCD giả theo định dạng QR thật (số ngẫu nhiên, mỗi lần chạy một thẻ), không log.
+        const profile = { idCardQr: drillIdCardQr(label), phoneNumber: `09${String(randomInt(100_000_000)).padStart(8, "0")}` };
         let me = await this.api("POST", "/v1/customers/me", { token: tokens[who].token, body: profile });
         if (me.errorCode === "SESSION_REVOKED") {
           // token mới nhưng iat không sau mốc của lần chạy trước: đợi rồi lấy token mới một lần

@@ -11,6 +11,7 @@ import {
   awaitContainerStart,
   STARTUP_TIMEOUT_MS,
 } from './postgres.container';
+import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 
 export const protectedMutations: [string, string, string][] = [
   ['UPDATE', 'ledger_entries', 'amount'],
@@ -270,7 +271,7 @@ export async function createRolePermissionsFixture(
     for (let i = 0; i < 2; i++) {
       const token = await app.issuer.token('customer', { sub: randomUUID() });
       tokens.push(token);
-      await post('/v1/customers/me', token, { fullName: 'Nguyen Minh Anh' }, 200);
+      await post('/v1/customers/me', token, sampleSignUp('Nguyen Minh Anh'), 200);
       const opened = await post('/v1/accounts', token, { type: 'CHECKING' }, 201);
       assert.match(opened.result.id, /^[0-9a-f-]{36}$/);
       accounts.push(opened.result.id);

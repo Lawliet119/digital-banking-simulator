@@ -61,6 +61,9 @@ describe('RSK-06 runtime of the AI gate on PostgreSQL', () => {
   }
 
   /** AC-9.1: 20 of 21 million from a new account to another owner, MEDIUM (R3 + R6) under the seed. */
+  // Names come from an ID card QR now, and a card name has no digits.
+  const LETTER = 'ABCDEFGHIJ';
+
   async function flaggable(label: string): Promise<Sale> {
     const sender = await fx.customer(`Gửi ${label}`);
     const recipient = await fx.customer(`Nhận ${label}`);
@@ -128,8 +131,8 @@ describe('RSK-06 runtime of the AI gate on PostgreSQL', () => {
     lowSale = await small('thấp');
     before = [];
     after = [];
-    for (let i = 0; i < 6; i++) before.push(await flaggable(`trước ${i}`));
-    for (let i = 0; i < 6; i++) after.push(await flaggable(`sau ${i}`));
+    for (let i = 0; i < 6; i++) before.push(await flaggable(`trước ${LETTER[i]}`));
+    for (let i = 0; i < 6; i++) after.push(await flaggable(`sau ${LETTER[i]}`));
 
     const parts = buildRiskConsumer(source, { ai });
     // A LOW transfer decided under rule_only before the switch (used by TC-RSK06-02).

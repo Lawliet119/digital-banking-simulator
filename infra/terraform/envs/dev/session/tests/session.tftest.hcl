@@ -665,6 +665,17 @@ run "db_connection" {
   }
 
   assert {
+    condition = (
+      { for s in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : s.name => s.valueFrom }["ID_CARD_HMAC_KEY"] == aws_secretsmanager_secret.id_card_hmac.arn
+      && [for s in jsondecode(aws_iam_role_policy.read_id_card_hmac_secret.policy).Statement : s.Resource] == [aws_secretsmanager_secret.id_card_hmac.arn]
+      && aws_iam_role_policy.read_id_card_hmac_secret.role == aws_iam_role.execution.id
+      && aws_secretsmanager_secret.id_card_hmac.recovery_window_in_days == 0
+      && !contains([for e in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].environment : e.name], "ID_CARD_HMAC_KEY")
+    )
+    error_message = "The api reads ID_CARD_HMAC_KEY from its own secret through the execution role, never from plain environment"
+  }
+
+  assert {
     condition = length([
       for e in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].environment : e.name
       if contains(["DB_USER", "DB_PASSWORD", "DATABASE_URL", "NODE_OPTIONS", "NODE_TLS_REJECT_UNAUTHORIZED"], e.name)
@@ -904,7 +915,7 @@ run "redis_connection" {
   assert {
     condition = (
       { for s in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : s.name => s.valueFrom }["REDIS_AUTH_TOKEN"] == "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
-      && length(jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets) == 3
+      && length(jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets) == 4
     )
     error_message = "REDIS_AUTH_TOKEN must come from the redis auth secret (whole value), next to the two DB secrets"
   }
@@ -1018,14 +1029,16 @@ run "dbs120_execution_roles" {
   # TC-120-05: tập secret mỗi execution role đọc được
   assert {
     condition = (
-      toset(flatten([for p in [aws_iam_role_policy.read_db_api_secret, aws_iam_role_policy.read_redis_auth_secret] : [for st in jsondecode(p.policy).Statement : flatten([st.Resource]) if st.Action == "secretsmanager:GetSecretValue"]])) == toset([
+      toset(flatten([for p in [aws_iam_role_policy.read_db_api_secret, aws_iam_role_policy.read_redis_auth_secret, aws_iam_role_policy.read_id_card_hmac_secret] : [for st in jsondecode(p.policy).Statement : flatten([st.Resource]) if st.Action == "secretsmanager:GetSecretValue"]])) == toset([
         "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-api-AbCdEf",
         "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf",
+        aws_secretsmanager_secret.id_card_hmac.arn,
       ])
       && aws_iam_role_policy.read_db_api_secret.role == aws_iam_role.execution.id
       && aws_iam_role_policy.read_redis_auth_secret.role == aws_iam_role.execution.id
+      && aws_iam_role_policy.read_id_card_hmac_secret.role == aws_iam_role.execution.id
     )
-    error_message = "the api execution role reads exactly the dbs_api secret and the redis auth secret"
+    error_message = "the api execution role reads exactly the dbs_api secret, the redis auth secret and the ID card HMAC key"
   }
 
   assert {
@@ -1104,7 +1117,7 @@ run "dbs120_task_definitions" {
   # TC-120-06: ARN secret (bỏ hậu tố :key::) của task def = tập GetSecretValue của execution role của nó
   assert {
     condition = (
-      toset([for x in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : replace(x.valueFrom, "/:[a-z_]+::$/", "")]) == toset(flatten([for p in [aws_iam_role_policy.read_db_api_secret, aws_iam_role_policy.read_redis_auth_secret] : [for st in jsondecode(p.policy).Statement : flatten([st.Resource]) if st.Action == "secretsmanager:GetSecretValue"]]))
+      toset([for x in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : replace(x.valueFrom, "/:[a-z_]+::$/", "")]) == toset(flatten([for p in [aws_iam_role_policy.read_db_api_secret, aws_iam_role_policy.read_redis_auth_secret, aws_iam_role_policy.read_id_card_hmac_secret] : [for st in jsondecode(p.policy).Statement : flatten([st.Resource]) if st.Action == "secretsmanager:GetSecretValue"]]))
       && toset([for x in jsondecode(aws_ecs_task_definition.migrate.container_definitions)[0].secrets : replace(x.valueFrom, "/:[a-z_]+::$/", "")]) == toset(flatten([for st in jsondecode(aws_iam_role_policy.migrate_read_db_migrator_secret.policy).Statement : flatten([st.Resource]) if st.Action == "secretsmanager:GetSecretValue"]))
     )
     error_message = "each task definition's secrets must match exactly what its execution role may read"

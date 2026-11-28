@@ -21,7 +21,7 @@ npm run dev        # http://127.0.0.1:5173
 
 Vite chuyển `/v1` và `/health` sang `http://127.0.0.1:3000` (đổi bằng `DBS_API_URL`), nên trình duyệt chỉ thấy một origin và API không cần CORS.
 
-Lúc khởi động, app đọc `/config.json` (`region`, `userPoolId`, `userPoolClientId`). Có file thì đăng nhập bằng user pool Cognito: email và mật khẩu qua SRP (AWS Amplify, tải thành chunk riêng), mở tài khoản kèm mã email, quên mật khẩu, đổi mật khẩu lần đầu cho tài khoản do quản trị tạo. Token chỉ nằm trong `sessionStorage`, Amplify tự làm mới access token bằng refresh token, API kiểm đúng app client đó. Một bản build dùng được cho mọi môi trường; `infra/scripts/deploy-web.sh` ghi `config.json` khi triển khai. Muốn `vite dev` dùng Cognito thì đặt một bản ở `public/config.json` (đã gitignore).
+Lúc khởi động, app đọc `/config.json` (`region`, `userPoolId`, `userPoolClientId`). Có file thì đăng nhập bằng user pool Cognito: email và mật khẩu qua SRP (AWS Amplify, tải thành chunk riêng), mở tài khoản (email, số điện thoại lưu vào thuộc tính `phone_number`, mã gửi qua email; xác nhận xong là tự đăng nhập rồi sang bước QR CCCD ở `/onboarding`), quên mật khẩu, đổi mật khẩu lần đầu cho tài khoản do quản trị tạo. Token chỉ nằm trong `sessionStorage`, Amplify tự làm mới access token bằng refresh token, API kiểm đúng app client đó. Một bản build dùng được cho mọi môi trường; `infra/scripts/deploy-web.sh` ghi `config.json` khi triển khai. Muốn `vite dev` dùng Cognito thì đặt một bản ở `public/config.json` (đã gitignore).
 
 Không có `config.json`: ở `vite dev` là form đăng nhập local bên dưới; ở bản build là thông báo "chưa cấu hình". Form local không có trong bản build, `npm run check:dist` kiểm điều đó và CI chạy lệnh này sau `build`.
 
@@ -29,22 +29,23 @@ Màn hình đăng nhập local chọn vai trò và mã người dùng (`sub`). C
 
 ## Màn hình
 
-| Vai trò        | Route                               | Việc                                                                                                |
-| -------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Khách vãng lai | `/welcome`                          | trang giới thiệu (GSAP, tắt khi người dùng chọn giảm chuyển động); `/` chưa đăng nhập về đây        |
-| Khách hàng     | `/onboarding`                       | tạo hồ sơ khi `GET /v1/customers/me` trả 404, xem trước tên                                         |
-| Khách hàng     | `/accounts`                         | tổng số dư, thẻ từng tài khoản, 5 giao dịch gần nhất, biểu đồ số dư, tiền vào/ra 30 ngày, hạn mức   |
-| Khách hàng     | `/accounts/:id`                     | số dư, hạn mức hôm nay, lịch sử lọc tiền vào/ra và theo ngày giờ Việt Nam, "Xem thêm"               |
-| Khách hàng     | `/transfer`                         | nhập (người nhận gần đây, số tiền chọn nhanh) → xác nhận (số dư sau chuyển) → biên lai              |
-| Khách hàng     | `/transfers/:id`                    | biên lai: trạng thái, số tiền, hai tài khoản, lý do nếu bị từ chối                                  |
-| Khách hàng     | `/notifications`                    | số tiền, người đối ứng, số dư sau; lọc vào/ra/tài khoản; đánh dấu đã đọc; tổng hôm nay              |
-| Nhân viên      | `/operator/accounts`                | tìm theo tên, số tài khoản hoặc mã; khóa và mở khóa kèm lý do bắt buộc ở khung bên                  |
-| Nhân viên      | `/operator/deposit`                 | nạp tiền tại quầy, cùng quy tắc `Idempotency-Key` như chuyển tiền                                   |
-| Nhân viên      | `/operator/fraud-flags`             | đếm cờ theo trạng thái review; danh sách có tên hai bên và số tiền; tự làm mới 10 giây              |
-| Nhân viên      | `/operator/fraud-flags/:transferId` | điểm do server trả, luật trúng (có thể rỗng), phần AI riêng, form review một lần                    |
-| Kiểm toán viên | `/audit`                            | tra nhật ký theo mã truy vết, người, hành động, khoảng thời gian; xem một bản ghi; không có nút ghi |
-| Quản trị viên  | `/admin/risk-config`                | trọng số và trạng thái từng luật, ngưỡng, các phiên bản                                             |
-| Quản trị viên  | `/admin/risk-config/new`            | thanh trượt trọng số ghi vào JSON gửi đi; cảnh báo đóng băng; lỗi lấy nguyên từ response 400        |
+| Vai trò        | Route                               | Việc                                                                                                                     |
+| -------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Khách vãng lai | `/welcome`                          | trang giới thiệu (GSAP, tắt khi người dùng chọn giảm chuyển động); `/` chưa đăng nhập về đây                             |
+| Khách hàng     | `/onboarding`                       | bước cuối của đăng ký khi `GET /v1/customers/me` trả 404: ảnh mã QR CCCD (đọc trên trình duyệt), thẻ xem trước, xác nhận |
+| Khách hàng     | `/profile`                          | hồ sơ lấy từ CCCD: họ tên, ngày sinh, giới tính, nơi thường trú, số CCCD che, số điện thoại                              |
+| Khách hàng     | `/accounts`                         | tổng số dư, thẻ từng tài khoản, 5 giao dịch gần nhất, biểu đồ số dư, tiền vào/ra 30 ngày, hạn mức                        |
+| Khách hàng     | `/accounts/:id`                     | số dư, hạn mức hôm nay, lịch sử lọc tiền vào/ra và theo ngày giờ Việt Nam, "Xem thêm"                                    |
+| Khách hàng     | `/transfer`                         | nhập (người nhận gần đây, số tiền chọn nhanh) → xác nhận (số dư sau chuyển) → biên lai                                   |
+| Khách hàng     | `/transfers/:id`                    | biên lai: trạng thái, số tiền, hai tài khoản, lý do nếu bị từ chối                                                       |
+| Khách hàng     | `/notifications`                    | số tiền, người đối ứng, số dư sau; lọc vào/ra/tài khoản; đánh dấu đã đọc; tổng hôm nay                                   |
+| Nhân viên      | `/operator/accounts`                | tìm theo tên, số tài khoản hoặc mã; khóa và mở khóa kèm lý do bắt buộc ở khung bên                                       |
+| Nhân viên      | `/operator/deposit`                 | nạp tiền tại quầy, cùng quy tắc `Idempotency-Key` như chuyển tiền                                                        |
+| Nhân viên      | `/operator/fraud-flags`             | đếm cờ theo trạng thái review; danh sách có tên hai bên và số tiền; tự làm mới 10 giây                                   |
+| Nhân viên      | `/operator/fraud-flags/:transferId` | điểm do server trả, luật trúng (có thể rỗng), phần AI riêng, form review một lần                                         |
+| Kiểm toán viên | `/audit`                            | tra nhật ký theo mã truy vết, người, hành động, khoảng thời gian; xem một bản ghi; không có nút ghi                      |
+| Quản trị viên  | `/admin/risk-config`                | trọng số và trạng thái từng luật, ngưỡng, các phiên bản                                                                  |
+| Quản trị viên  | `/admin/risk-config/new`            | thanh trượt trọng số ghi vào JSON gửi đi; cảnh báo đóng băng; lỗi lấy nguyên từ response 400                             |
 
 Màn hình khách không có trường nào về cờ gian lận, điểm rủi ro hay AI (AC-10.2). Tài khoản không thuộc mình và id bịa đều chỉ hiện "Không tìm thấy". Sau khi bấm "Chuyển" mà không biết kết quả (mất mạng, 5xx, 429), màn hình chỉ cho bấm "Chuyển" lại với cùng `Idempotency-Key`, không cho sửa để khỏi tạo lệnh thứ hai.
 
@@ -52,16 +53,17 @@ Giao diện dùng CSS thuần (`src/styles.css`), font Plus Jakarta Sans tự ho
 
 ## Lệnh
 
-| Lệnh                 | Việc                                                                     |
-| -------------------- | ------------------------------------------------------------------------ |
-| `npm run dev`        | dev server, có route ký token local                                      |
-| `npm run build`      | kiểm kiểu rồi build vào `dist/`                                          |
-| `npm run check:dist` | bản build không chứa đăng nhập local                                     |
-| `npm run lint`       | ESLint và Prettier                                                       |
-| `npm run typecheck`  | `tsc --noEmit`                                                           |
-| `npm test`           | Vitest: tiền, idempotency, lỗi, biểu đồ, cấu hình luật, plugin dev-auth  |
-| `npm run test:e2e`   | Playwright, cần backend đang chạy (bước 1); tự bật Vite nếu chưa có      |
-| `npm run api:types`  | sinh lại `src/api/schema.d.ts` từ OpenAPI; CI đỏ nếu file đã commit khác |
+| Lệnh                                | Việc                                                                                   |
+| ----------------------------------- | -------------------------------------------------------------------------------------- |
+| `npm run dev`                       | dev server, có route ký token local                                                    |
+| `npm run build`                     | kiểm kiểu rồi build vào `dist/`                                                        |
+| `npm run check:dist`                | bản build không chứa đăng nhập local                                                   |
+| `npm run id-card:samples [thư mục]` | ảnh QR CCCD mẫu để test đăng ký bằng tay (mỗi lần số mới), mặc định `id-card-samples/` |
+| `npm run lint`                      | ESLint và Prettier                                                                     |
+| `npm run typecheck`                 | `tsc --noEmit`                                                                         |
+| `npm test`                          | Vitest: tiền, idempotency, lỗi, biểu đồ, cấu hình luật, plugin dev-auth                |
+| `npm run test:e2e`                  | Playwright, cần backend đang chạy (bước 1); tự bật Vite nếu chưa có                    |
+| `npm run api:types`                 | sinh lại `src/api/schema.d.ts` từ OpenAPI; CI đỏ nếu file đã commit khác               |
 
 ## Test trên trình duyệt
 

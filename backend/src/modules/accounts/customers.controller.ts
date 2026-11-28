@@ -6,10 +6,14 @@ import {
   ApiInternalServerErrorResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiConflictResponse,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
+import { ApiErrorCodes } from '@common/openapi/api-error-codes.decorator';
+import { ErrorCode } from '@common/errors/error-code.enum';
 import { CurrentUser, type CurrentUserInfo, Roles } from '@modules/identity';
 import type { RequestWithCorrelationId } from '@common/middleware/correlation-id.middleware';
 import { CreateCustomerProfileDto, CustomerProfileDto } from './customer-profile.dto';
@@ -29,15 +33,32 @@ export class CustomersController {
 
   @Post('me')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Create own profile, or return the existing profile unchanged' })
+  @ApiOperation({
+    summary:
+      'Sign-up: create own profile from the ID card QR and the phone number, or return the existing profile unchanged',
+  })
   @ApiOkResponse({ type: CustomerProfileDto })
-  @ApiBadRequestResponse({ description: 'Invalid fullName or additional body fields' })
+  @ApiBadRequestResponse({ description: 'Missing or malformed body fields, or additional fields' })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'ID_CARD_UNREADABLE, ID_CARD_INVALID (with field), ID_CARD_UNDERAGE or PHONE_NUMBER_INVALID',
+  })
+  @ApiConflictResponse({ description: 'ID_CARD_ALREADY_USED' })
+  @ApiErrorCodes({
+    409: [ErrorCode.ID_CARD_ALREADY_USED],
+    422: [
+      ErrorCode.ID_CARD_UNREADABLE,
+      ErrorCode.ID_CARD_INVALID,
+      ErrorCode.ID_CARD_UNDERAGE,
+      ErrorCode.PHONE_NUMBER_INVALID,
+    ],
+  })
   create(
     @CurrentUser() user: CurrentUserInfo,
     @Body() body: CreateCustomerProfileDto,
     @Req() request: RequestWithCorrelationId,
   ): Promise<CustomerProfileDto> {
-    return this.profiles.createOrGet(user.userId, body.fullName, this.correlationId(request));
+    return this.profiles.createOrGet(user.userId, body, this.correlationId(request));
   }
 
   @Get('me')

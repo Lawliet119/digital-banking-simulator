@@ -3,6 +3,7 @@ import request from 'supertest';
 import { checkLedgerInvariants } from '../support/invariants';
 import { startDepositApp } from '../support/deposit-app';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
+import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 
 describe('DBS-115 same-second revocation through real JWT, HTTP and PostgreSQL', () => {
   let db: TempDatabase;
@@ -18,7 +19,7 @@ describe('DBS-115 same-second revocation through real JWT, HTTP and PostgreSQL',
     await request(app.url)
       .post('/v1/customers/me')
       .auth(token, { type: 'bearer' })
-      .send({ fullName: 'Nguyễn Minh Anh' })
+      .send(sampleSignUp('Nguyễn Minh Anh'))
       .expect(200);
     const accounts: string[] = [];
     for (const type of ['CHECKING', 'SAVINGS']) {

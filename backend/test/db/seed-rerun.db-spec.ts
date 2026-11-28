@@ -2,6 +2,7 @@ import { OPERATOR_SUB, runSeed, SEED_CUSTOMERS, type SeedTokens } from '../../sr
 import { startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
+import { sampleIdCardQr } from '../../src/common/id-card/id-card-sample';
 
 interface AccountRow {
   id: string;
@@ -132,7 +133,12 @@ describe('BL-213 seed.ts re-run after the idempotency_keys rows were cleaned up 
     for (const plan of SEED_CUSTOMERS) {
       const token = tokens.customers[plan.sub];
       expect(
-        (await call('POST', '/v1/customers/me', token, { fullName: plan.fullName })).status,
+        (
+          await call('POST', '/v1/customers/me', token, {
+            idCardQr: sampleIdCardQr({ ...plan.idCard, fullName: plan.fullName }),
+            phoneNumber: plan.phoneNumber,
+          })
+        ).status,
       ).toBe(200);
       for (const acc of plan.accounts) {
         const opened = await call('POST', '/v1/accounts', token, { type: acc.type });

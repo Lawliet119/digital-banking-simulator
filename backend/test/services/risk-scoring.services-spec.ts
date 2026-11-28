@@ -146,8 +146,9 @@ describe('DBS-111 transfer → flag through the real relay and consumer loops', 
   it('TC-111-13 AC-9.1 transfers arriving every 300 ms are flagged by the running loops; p95 transfer → flag < 5 s; audit carries the transfer correlationId; a redelivery adds nothing', async () => {
     const sources: { token: string; from: string; to: string }[] = [];
     for (let i = 0; i < SOURCES; i++) {
-      const an = await fx.customer(`Trần Văn An ${i + 1}`);
-      const binh = await fx.customer(`Nguyễn Thị Bình ${i + 1}`);
+      // A card name has no digits: a letter tells the customers apart.
+      const an = await fx.customer(`Trần Văn An ${String.fromCharCode(65 + i)}`);
+      const binh = await fx.customer(`Nguyễn Thị Bình ${String.fromCharCode(65 + i)}`);
       await fx.deposit(an.accounts[0], '21000000');
       sources.push({ token: an.token, from: an.accounts[0], to: binh.accounts[0] });
     }
