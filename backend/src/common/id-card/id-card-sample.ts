@@ -57,10 +57,29 @@ export function samplePhoneNumber(): string {
   return `09${pad(randomInt(100_000_000), 8)}`;
 }
 
-/** The body of `POST /v1/customers/me` for a made-up person: a fresh card and phone each call. */
+/**
+ * A name as a card prints it: tests often number their people ("Khách 3"), but a card name has no
+ * digits or punctuation, so each digit becomes a letter (0 → A … 9 → J) and anything else that is not
+ * a letter, space, dot, apostrophe or hyphen is dropped.
+ */
+export function cardName(name: string): string {
+  return name
+    .replace(/\d/g, digit => String.fromCharCode(65 + Number(digit)))
+    .replace(/[^\p{L}\s.'-]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * The body of `POST /v1/customers/me` for a made-up person: a fresh card and phone each call. The
+ * profile's name is `cardName(fullName)`.
+ */
 export function sampleSignUp(
   fullName: string,
   card: Omit<SampleIdCard, 'fullName'> = {},
 ): { idCardQr: string; phoneNumber: string } {
-  return { idCardQr: sampleIdCardQr({ ...card, fullName }), phoneNumber: samplePhoneNumber() };
+  return {
+    idCardQr: sampleIdCardQr({ ...card, fullName: cardName(fullName) }),
+    phoneNumber: samplePhoneNumber(),
+  };
 }
