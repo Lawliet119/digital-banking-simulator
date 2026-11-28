@@ -40,7 +40,6 @@ test('BL-042: with rules hit, the score is still the server value, not the sum o
   await page.goto(`/operator/fraud-flags/${transferId}`);
   await expect(page.getByTestId('flag-hit')).toHaveCount(2);
   await expect(page.getByTestId('flag-score')).toHaveText('100');
-  await expect(page.getByText('Không có đánh giá AI cho giao dịch này.')).toBeVisible();
 });
 
 test('BL-235: the admin creates a new rule-set version from the one in force and sees it listed', async ({

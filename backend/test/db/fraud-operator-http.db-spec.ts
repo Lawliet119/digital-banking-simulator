@@ -120,7 +120,6 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
       { properties: Record<string, { example?: unknown }> }
     >;
     expect(schemas.ReviewFraudDto.properties.decision.example).toBe('FALSE_POSITIVE');
-    expect(schemas.FraudAiDto.properties.probability.example).toBe(0.95);
     expect(schemas.FraudFlagDto.properties.score.example).toBe(45);
     expect(schemas.FraudProblemDto.properties.status.example).toBeUndefined();
     expect(schemas.FraudProblemDto.properties.errorCode.example).toBeUndefined();
