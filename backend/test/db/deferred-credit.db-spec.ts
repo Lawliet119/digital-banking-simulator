@@ -309,6 +309,27 @@ describe('ADR-17 deferred credit (donation account)', () => {
     expect((await checkLedgerInvariants(db.runner)).status).toBe('PASS');
   });
 
+  it('a settlement holding the fund row never makes donors wait', async () => {
+    const donors = await Promise.all([1, 2, 3].map(i => customer(`Nguoi Ung Ho ${i}`, '100000')));
+    const fund = await customer('Quy Tu Thien Mau');
+    await enable(fund.accountId).expect(200);
+    await donate(donors[0], fund, '1000').expect(201);
+    // Hold the row exactly as settle_pending_credits does, and keep the settlement open.
+    const holder = app.source.createQueryRunner();
+    await holder.connect();
+    await holder.startTransaction();
+    await holder.query('SELECT * FROM settle_pending_credits($1::uuid, 10)', [fund.accountId]);
+    const started = Date.now();
+    const results = await Promise.all(donors.map(d => donate(d, fund, '1000')));
+    expect(Date.now() - started).toBeLessThan(3000);
+    for (const res of results) expect(res.status).toBe(201);
+    await holder.commitTransaction();
+    await holder.release();
+    while ((await settle(fund.accountId)).settled_count > 0);
+    expect(await balanceOf(fund.accountId)).toBe('4000');
+    expect((await checkLedgerInvariants(db.runner)).status).toBe('PASS');
+  });
+
   it('the service settles in batches and asks to run again while a batch was full', async () => {
     const donor = await customer('Nguoi Ung Ho', '100000'),
       fund = await customer('Quy Tu Thien Mau');

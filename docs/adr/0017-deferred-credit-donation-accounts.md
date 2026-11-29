@@ -47,7 +47,7 @@ Chọn **C**, chỉ cho tài khoản có cờ `accounts.deferred_credit = true` 
    - Ghi `transfers` là `COMPLETED`, bút toán DEBIT của người gửi, đổi số dư người gửi, một dòng `pending_credits`; audit, outbox `TransferCompleted` và idempotency như cũ.
 2. **Job ghi có** ở worker (`DeferredCreditSettlementService`, mỗi `DEFERRED_CREDIT_INTERVAL_MS` = 1 giây, lô `DEFERRED_CREDIT_BATCH_SIZE` = 5.000) gọi hàm `settle_pending_credits(account, limit)`. Trong một transaction:
    - giữ khóa tư vấn theo tài khoản (gọi trùng thì trả 0 ngay);
-   - khóa dòng tài khoản **một lần**;
+   - khóa dòng tài khoản **một lần**, bằng `FOR NO KEY UPDATE`: đủ để đổi số dư và loại mọi lệnh ghi khác, nhưng không xung đột với khóa `KEY SHARE` mà lệnh ủng hộ lấy trên dòng quỹ khi ghi `transfers` (khóa ngoại), nên ghi có không bao giờ bắt người ủng hộ chờ;
    - lấy các dòng chờ cũ nhất, ghi bút toán CREDIT với `balance_after` lũy kế đúng thứ tự id;
    - cộng tổng vào số dư và đánh dấu `settled_at`.
 

@@ -93,7 +93,11 @@ export class AddDeferredCredit1795000018000 implements MigrationInterface {
           RETURN QUERY SELECT 0, 0::bigint, NULL::bigint;
           RETURN;
         END IF;
-        SELECT a.balance INTO v_balance FROM public.accounts a WHERE a.id = p_account FOR UPDATE;
+        -- FOR NO KEY UPDATE, not FOR UPDATE: enough to change the balance and to exclude every other
+        -- writer of the row, but it does not conflict with the FOR KEY SHARE that a donation's
+        -- INSERT INTO transfers takes on this row for its foreign key. A settlement therefore never
+        -- makes donors wait.
+        SELECT a.balance INTO v_balance FROM public.accounts a WHERE a.id = p_account FOR NO KEY UPDATE;
         IF NOT FOUND THEN
           RAISE EXCEPTION 'account % does not exist', p_account USING ERRCODE = '23503';
         END IF;
