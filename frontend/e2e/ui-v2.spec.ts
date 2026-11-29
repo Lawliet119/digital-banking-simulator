@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { groupAccountNumber } from '../src/lib/account-number';
 import { asUser, customerWithAccount, deposit, freshSub, signIn, tokenFor } from './support';
 
 /** New in UI v2: what the new screens show. Notices and flags need the worker (APP_ROLE=both). */
@@ -71,7 +72,7 @@ test('UI v2: both sides see amount and counterparty; summaries, limit and recent
   await expect(notices).toHaveCount(1);
   await expect(notices).toContainText('−250.000 ₫');
   await expect(notices).toContainText('Quách Nhận Tiền');
-  await expect(notices).toContainText(receiver.accountNumber);
+  await expect(notices).toContainText(groupAccountNumber(receiver.accountNumber));
   await page.getByRole('button', { name: 'Tất cả' }).click();
   await expect(notices).toHaveCount(2);
   await page.getByRole('button', { name: 'Đánh dấu đã đọc' }).click();

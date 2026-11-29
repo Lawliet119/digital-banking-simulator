@@ -5,7 +5,9 @@ import { call, type Schemas } from '../../api/client';
 import { ApiProblem } from '../../api/problem';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
-import { CopyButton, PageHead, Signed, Tag } from '../../components/ui';
+import { Icon } from '../../components/Icon';
+import { CopyButton, Money, PageHead, Signed, Tag } from '../../components/ui';
+import { groupAccountNumber } from '../../lib/account-number';
 import { formatDateTime, vietnamDayEnd, vietnamDayStart } from '../../lib/dates';
 import { formatVnd } from '../../lib/money';
 import { ACCOUNT_STATUS, ACCOUNT_TYPE, TRANSFER_TYPE } from './labels';
@@ -88,10 +90,9 @@ export function AccountDetailPage() {
   return (
     <>
       <PageHead
-        title={<span className="mono">{data?.accountNumber ?? '…'}</span>}
+        title={<span className="mono">{data ? groupAccountNumber(data.accountNumber) : '…'}</span>}
         sub={data ? `Tài khoản ${ACCOUNT_TYPE[data.type].toLowerCase()}` : undefined}
       >
-        {data && <CopyButton text={data.accountNumber} label="Sao chép số tài khoản" />}
         <Link to="/transfer" className="button">
           Chuyển khoản
         </Link>
@@ -101,16 +102,25 @@ export function AccountDetailPage() {
         {data && (
           <section className="balance-card">
             <div className="row between">
-              <b>{ACCOUNT_TYPE[data.type]}</b>
+              <span className="card-type">
+                <span className="card-icon">
+                  <Icon name={data.type === 'SAVINGS' ? 'piggy' : 'wallet'} size={18} />
+                </span>
+                <b>{ACCOUNT_TYPE[data.type]}</b>
+              </span>
               <Tag tone={data.status === 'ACTIVE' ? 'ok' : 'bad'}>
                 {ACCOUNT_STATUS[data.status]}
               </Tag>
             </div>
             <div>
-              <div>Số dư khả dụng</div>
+              <div className="card-label">Số dư khả dụng</div>
               <div className="big huge" data-testid="balance">
-                {formatVnd(data.balance)}
+                <Money amount={data.balance} />
               </div>
+            </div>
+            <div className="card-foot">
+              <span className="card-number">{groupAccountNumber(data.accountNumber)}</span>
+              <CopyButton text={data.accountNumber} label="Sao chép số tài khoản" iconOnly />
             </div>
           </section>
         )}
@@ -174,7 +184,11 @@ export function AccountDetailPage() {
                       </Link>
                     </td>
                     <td>{TRANSFER_TYPE[item.type]}</td>
-                    <td className="mono">{item.counterpartyAccountNumber ?? '—'}</td>
+                    <td className="mono">
+                      {item.counterpartyAccountNumber
+                        ? groupAccountNumber(item.counterpartyAccountNumber)
+                        : '—'}
+                    </td>
                     <td className="num">
                       <Signed direction={item.direction} amount={item.amount} />
                     </td>

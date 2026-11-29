@@ -4,8 +4,9 @@ import { Link } from 'react-router';
 import { call } from '../../api/client';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
-import { BalanceChart, Movement, PageHead, Tag } from '../../components/ui';
-import { formatVnd } from '../../lib/money';
+import { Icon } from '../../components/Icon';
+import { BalanceChart, CopyButton, Money, Movement, PageHead, Tag } from '../../components/ui';
+import { groupAccountNumber } from '../../lib/account-number';
 import { ACCOUNT_STATUS, ACCOUNT_TYPE, TRANSFER_TYPE } from './labels';
 import { FlowPanel, LimitPanel } from './Panels';
 import { useAccounts, useProfile, useRecentMovements } from './queries';
@@ -39,7 +40,7 @@ export function AccountsPage() {
           <section className="panel">
             <span className="eyebrow">Tổng số dư</span>
             <div className="big" data-testid="total-balance">
-              {formatVnd(total)}
+              <Money amount={total} />
             </div>
             <span className="muted">{list.length} tài khoản</span>
           </section>
@@ -50,16 +51,31 @@ export function AccountsPage() {
               data-testid="account-row"
             >
               <div className="row between">
-                <b>{ACCOUNT_TYPE[account.type]}</b>
-                <Tag tone="ok">{ACCOUNT_STATUS[account.status]}</Tag>
+                <span className="card-type">
+                  <span className="card-icon">
+                    <Icon name={account.type === 'SAVINGS' ? 'piggy' : 'wallet'} size={18} />
+                  </span>
+                  <b>{ACCOUNT_TYPE[account.type]}</b>
+                </span>
+                <Tag tone={account.status === 'ACTIVE' ? 'ok' : 'bad'}>
+                  {ACCOUNT_STATUS[account.status]}
+                </Tag>
               </div>
               <div>
-                <Link to={`/accounts/${account.id}`} className="mono">
-                  {account.accountNumber}
-                </Link>
+                <div className="card-label">Số dư khả dụng</div>
                 <div className="big" data-testid="balance">
-                  {formatVnd(account.balance)}
+                  <Money amount={account.balance} />
                 </div>
+              </div>
+              <div className="card-foot">
+                <Link
+                  to={`/accounts/${account.id}`}
+                  className="card-number"
+                  aria-label={account.accountNumber}
+                >
+                  {groupAccountNumber(account.accountNumber)}
+                </Link>
+                <CopyButton text={account.accountNumber} label="Sao chép số tài khoản" iconOnly />
               </div>
             </section>
           ))}
@@ -85,7 +101,10 @@ export function AccountsPage() {
                       <Movement
                         direction={item.direction}
                         title={TRANSFER_TYPE[item.type]}
-                        subtitle={item.counterpartyAccountNumber}
+                        subtitle={
+                          item.counterpartyAccountNumber &&
+                          groupAccountNumber(item.counterpartyAccountNumber)
+                        }
                         amount={item.amount}
                         balanceAfter={item.balanceAfter}
                         at={item.createdAt}

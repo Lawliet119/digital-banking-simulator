@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import QRCode from 'qrcode';
 import { sampleCardQr } from '../dev/id-card-qr';
+import { groupAccountNumber } from '../src/lib/account-number';
 import { customerWithAccount, deposit, freshSub, signIn } from './support';
 
 test('stage E: a new customer signs up with the ID card QR and lands on a first account with a zero balance', async ({
@@ -42,7 +43,7 @@ test('stage E: a new customer signs up with the ID card QR and lands on a first 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Chào Lê Thị Mới');
   const row = page.getByTestId('account-row');
   await expect(row).toHaveCount(1);
-  await expect(row.getByRole('link')).toHaveText(opened ?? '');
+  await expect(row.getByRole('link')).toHaveText(groupAccountNumber(opened ?? ''));
   await expect(row.getByTestId('balance')).toHaveText('0 ₫');
 
   await page.getByRole('link', { name: 'Hồ sơ' }).click();
@@ -81,7 +82,7 @@ test('stage E: transfer by account number, confirm the name, see COMPLETED and t
   await page.getByRole('link', { name: sender.accountNumber }).click();
   const rows = page.getByTestId('history-row');
   await expect(rows).toHaveCount(2);
-  await expect(rows.first()).toContainText(receiver.accountNumber);
+  await expect(rows.first()).toContainText(groupAccountNumber(receiver.accountNumber));
   await expect(rows.first()).toContainText('250.000 ₫');
 });
 

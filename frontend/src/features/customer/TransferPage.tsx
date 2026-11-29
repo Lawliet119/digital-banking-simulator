@@ -8,13 +8,18 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { Field } from '../../components/Field';
 import { Icon } from '../../components/Icon';
 import { initials, PageHead, Steps, Tag } from '../../components/ui';
+import {
+  accountNumberError,
+  cleanAccountNumber,
+  groupAccountNumber,
+  isAccountNumber,
+} from '../../lib/account-number';
 import { beginAttempt, endAttempt, settleAttempt } from '../../lib/idempotency';
 import { formatVnd, isPositive, parseVndInput } from '../../lib/money';
 import { LimitPanel } from './Panels';
 import { keys, useAccounts, useRecipients } from './queries';
 
 const FORM = 'transfer';
-const ACCOUNT_NUMBER = /^\d{12}$/;
 const PRESETS = ['100000', '500000', '1000000', '5000000'];
 
 type Recipient = Schemas['AccountLookupDto'];
@@ -56,14 +61,13 @@ export function TransferPage() {
     amountText && (amount === null || !isPositive(amount))
       ? 'Số tiền là số nguyên đồng lớn hơn 0, ví dụ 1.500.000.'
       : undefined;
-  const numberError =
-    number && !ACCOUNT_NUMBER.test(number) ? 'Số tài khoản gồm đúng 12 chữ số.' : undefined;
+  const numberError = accountNumberError(number);
   // Only a figure to show: the server decides whether the balance is enough.
   const after =
     source && amount && isPositive(amount) ? BigInt(source.balance) - BigInt(amount) : undefined;
 
   async function check(wanted = number) {
-    if (!ACCOUNT_NUMBER.test(wanted)) return;
+    if (!isAccountNumber(wanted)) return;
     setChecking(true);
     setLookupError(undefined);
     setRecipient(undefined);
@@ -150,11 +154,11 @@ export function TransferPage() {
           </div>
           <dl className="facts">
             <dt>Từ tài khoản</dt>
-            <dd className="mono">{source.accountNumber}</dd>
+            <dd className="mono">{groupAccountNumber(source.accountNumber)}</dd>
             <dt>Người nhận</dt>
             <dd data-testid="recipient-name">{recipient.ownerName}</dd>
             <dt>Số tài khoản nhận</dt>
-            <dd className="mono">{recipient.accountNumber}</dd>
+            <dd className="mono">{groupAccountNumber(recipient.accountNumber)}</dd>
             <dt>Số dư hiện tại</dt>
             <dd>{formatVnd(source.balance)}</dd>
             {after !== undefined && after >= 0n && (
@@ -223,7 +227,7 @@ export function TransferPage() {
               >
                 {active.map(account => (
                   <option key={account.id} value={account.id}>
-                    {account.accountNumber} · {formatVnd(account.balance)}
+                    {groupAccountNumber(account.accountNumber)} · {formatVnd(account.balance)}
                   </option>
                 ))}
               </select>
@@ -233,19 +237,19 @@ export function TransferPage() {
                 label="Số tài khoản nhận"
                 value={number}
                 onChange={event => {
-                  setNumber(event.target.value.trim());
+                  setNumber(cleanAccountNumber(event.target.value));
                   setRecipient(undefined);
                   setLookupError(undefined);
                 }}
                 error={numberError}
                 inputMode="numeric"
                 autoComplete="off"
-                maxLength={12}
+                maxLength={20}
               />
               <button
                 type="button"
                 className="secondary"
-                disabled={checking || !ACCOUNT_NUMBER.test(number)}
+                disabled={checking || !isAccountNumber(number)}
                 onClick={() => void check()}
               >
                 {checking ? 'Đang kiểm tra…' : 'Kiểm tra'}
@@ -256,7 +260,7 @@ export function TransferPage() {
                 <span className="tile in">{initials(recipient.ownerName)}</span>
                 <div className="grow">
                   <b>{recipient.ownerName}</b>
-                  <div className="muted mono">{recipient.accountNumber}</div>
+                  <div className="muted mono">{groupAccountNumber(recipient.accountNumber)}</div>
                 </div>
                 <Tag tone="ok">Đúng người nhận</Tag>
               </div>
@@ -304,7 +308,7 @@ export function TransferPage() {
                   <span className="tile">{initials(item.ownerName)}</span>
                   <div className="grow">
                     <b>{item.ownerName}</b>
-                    <div className="muted mono">{item.accountNumber}</div>
+                    <div className="muted mono">{groupAccountNumber(item.accountNumber)}</div>
                   </div>
                   <button
                     type="button"
