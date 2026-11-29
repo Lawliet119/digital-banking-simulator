@@ -1,13 +1,13 @@
 # P4 — Production Engineering: Digital Banking Simulator
 
-> **Status:** Bản ghép, **chưa nộp** (việc của người) · **Dẫn dắt:** #6 (ghép và nộp) · **Cập nhật:** 2026-11-22 (DBS-189)
+> **Status:** Bản ghép, **chưa nộp** (việc của người) · **Dẫn dắt:** #6 (ghép và nộp) · **Cập nhật:** 2026-11-29 (đợt đo lại sau giao diện v2 và ADR-16, [08](../components/load-tests/08-ket-qua-tai-giao-dien-v2-2026-11-29.md))
 > Bản này **trỏ về nguồn và chép số nguyên văn**, không viết lại báo cáo gốc: mỗi con số có link tới tài liệu sinh ra nó; khi nguồn đổi thì sửa nguồn trước rồi sửa ở đây. Số trong bản này được kiểm với nguồn bằng [`verify-numbers.py`](../features/screenshots/DBS-189/verify-numbers.py) (từng cặp «chuỗi trong bản ghép ↔ chuỗi trong nguồn»). Thực tế đo, giới hạn và việc chưa làm nằm ở [§7](#7-giới-hạn-nói-thẳng-và-việc-còn-lại).
 
 ## 1. Tóm tắt
 
 | Mục thầy yêu cầu | Kết quả ngắn | Nguồn |
 |---|---|---|
-| Load test | Ở 120 RPS trên AWS (RDS Multi-AZ, 2 task api, WAF bật): p95 chuyển tiền **91,9 ms** ở lượt mới nhất, lỗi 0,0083 % (`meetsDoD3` không đạt, chỉ do 1 dropped); p95 **từng phút** < 300 ms **chưa đạt trọn** (2/15 khung vượt); tài khoản nóng ≥ 40.000 dòng chưa đạt | [§2](#2-báo-cáo-tải) |
+| Load test | Ở 120 RPS trên AWS (RDS Multi-AZ, 2 task api): lượt mới nhất (29/11, WAF tắt vì bật web) p95 chuyển tiền **68,0 ms**, p99 242,9 ms, **0 lỗi, 0 dropped**, p95 **từng phút** < 300 ms ở **16/16 khung**; một lượt nên chưa đóng BL-419 (lượt 22/11: 91,9 ms, 2/15 khung vượt); tài khoản nóng ≥ 40.000 dòng chưa đạt | [§2](#2-báo-cáo-tải) |
 | Reliability (sự cố) | Redis tắt không làm hỏng giao dịch; Redis chậm vừa phải là ca xấu nhất; kill task, worker chết, DLQ, deploy lỗi, thu hồi phiên, failover RDS có bảng làm gì → phản ứng → phục hồi | [§3](#3-bảng-sự-cố-làm-gì--phản-ứng--thời-gian-phục-hồi) |
 | SLO chính thức | 9 SLI/SLO, alarm theo từng SLI | [§4](#4-slislo-chính-thức) |
 | Dashboard | `dbs-dev-overview` 33 widget, 25 ảnh chụp lúc 120 RPS mỗi lượt Redis bật và tắt | [§5](#5-dashboard) |
@@ -17,29 +17,29 @@
 
 Cấu hình đo chung ([02 §1](../components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md#1-cấu-hình-đo)): AWS `ap-southeast-1`; 2 task api (0,5 vCPU/1 GB), 1 worker (0,25 vCPU/0,5 GB); RDS PostgreSQL 17 `db.t4g.small` Multi-AZ; Valkey `cache.t4g.micro` 1 primary + 1 replica; WAF bật; máy tải `t3.medium` cùng VPC, k6 v2.3.0; xác thực Cognito thật; một DB mới, ba khách. Mỗi lượt có checker bất biến DBS-69 sau chạy.
 
-### 2.1 Bốn lần đo `baseline`, plateau 120 RPS (80 % đọc, 15 phút)
+### 2.1 Năm lần đo `baseline`, plateau 120 RPS (80 % đọc, 15 phút)
 
 Không lượt nào bị chạy lại để chọn lượt đẹp ([02 §2](../components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md#2-cách-đo-và-đọc-số)); hai lượt «trước» cùng cấu hình cho hai kết quả khác nhau.
 
-| | DBS-166 (lượt 1 «trước») | S1 (lượt 2 «trước») | Sau DBS-173 | Sau BL-418 |
-|---|---:|---:|---:|---:|
-| Chuyển p95 / p99 (ms) | 218,2 / 703,2 | 344,0 / 1.406,0 | 262,4 / 850,9 | **91,9 / 585,5** |
-| Lỗi hệ thống / dropped | 0 / 0 | 171 (0,158 %) / 54 | 1 (0,0009 %) / 0 | 9 (0,0083 %) / 1 |
-| `meetsDoD3` (lỗi < 0,1 % và 0 dropped) | đạt | **không đạt** | đạt | **không đạt** (chỉ do 1 dropped; tỉ lệ lỗi vẫn < 0,1 %) |
-| p95 theo phút > 300 ms | 3/15 khung (đỉnh 641 ms) | 7/16 khung (đỉnh 1.985 ms) | 5/16 khung (đỉnh 678 ms) | **2/15 khung** (442 và 377 ms) |
-| Nguồn | [03 §5.1](../components/load-tests/03-ket-qua-toi-uu-p95-2026-11-21.md#51-baseline-plateau-120-rps-80-đọc-15-phút) | [03 §5.1](../components/load-tests/03-ket-qua-toi-uu-p95-2026-11-21.md#51-baseline-plateau-120-rps-80-đọc-15-phút) | [03 §5.1](../components/load-tests/03-ket-qua-toi-uu-p95-2026-11-21.md#51-baseline-plateau-120-rps-80-đọc-15-phút) | [04 §0](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md) |
+| | DBS-166 (lượt 1 «trước») | S1 (lượt 2 «trước») | Sau DBS-173 | Sau BL-418 | v2, 29/11 (WAF tắt) |
+|---|---:|---:|---:|---:|---:|
+| Chuyển p95 / p99 (ms) | 218,2 / 703,2 | 344,0 / 1.406,0 | 262,4 / 850,9 | 91,9 / 585,5 | **68,0 / 242,9** |
+| Lỗi hệ thống / dropped | 0 / 0 | 171 (0,158 %) / 54 | 1 (0,0009 %) / 0 | 9 (0,0083 %) / 1 | **0 / 0** |
+| `meetsDoD3` (lỗi < 0,1 % và 0 dropped) | đạt | **không đạt** | đạt | **không đạt** (chỉ do 1 dropped; tỉ lệ lỗi vẫn < 0,1 %) | **đạt** |
+| p95 theo phút > 300 ms | 3/15 khung (đỉnh 641 ms) | 7/16 khung (đỉnh 1.985 ms) | 5/16 khung (đỉnh 678 ms) | 2/15 khung (442 và 377 ms) | **0/16 khung** (đỉnh 143 ms) |
+| Nguồn | [03 §5.1](../components/load-tests/03-ket-qua-toi-uu-p95-2026-11-21.md#51-baseline-plateau-120-rps-80-đọc-15-phút) | [03 §5.1](../components/load-tests/03-ket-qua-toi-uu-p95-2026-11-21.md#51-baseline-plateau-120-rps-80-đọc-15-phút) | [03 §5.1](../components/load-tests/03-ket-qua-toi-uu-p95-2026-11-21.md#51-baseline-plateau-120-rps-80-đọc-15-phút) | [04 §0](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md) | [08 §3.1](../components/load-tests/08-ket-qua-tai-giao-dien-v2-2026-11-29.md#31-baseline-mỗi-plateau-15-phút-80-đọc--20-chuyển) |
 
-p95 12 và 60 RPS ở lượt đầu: chuyển **42 / 60 ms** (p99 106 / 153 ms), đọc p95 ≤ 61 ms ([02 §0](../components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md)). Chờ khóa dòng tài khoản của api giảm 22,4 → **9,8 ms** nhờ BL-418 ([04 §0](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md)).
+p95 12 và 60 RPS ở lượt đầu: chuyển **42 / 60 ms** (p99 106 / 153 ms), đọc p95 ≤ 61 ms ([02 §0](../components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md)). Chờ khóa dòng tài khoản của api giảm 22,4 → **9,8 ms** nhờ BL-418 ([04 §0](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md)). Lượt v2 là **một lượt** trên image sau ADR-16 và WAF tắt: chưa đủ để nói mọi lượt đều đạt ([08 §0](../components/load-tests/08-ket-qua-tai-giao-dien-v2-2026-11-29.md)).
 
 ### 2.2 Tài khoản nóng, stress, trùng lặp
 
 | Bài | Kết quả | Nguồn |
 |---|---|---|
-| `hot-account` 20 lệnh/giây, 15 phút | DBS-166 (worker bật): p95 824 ms, 299 timeout (1,66 %); worker tắt: p95 52 ms, 0 lỗi. Sau DBS-173 lượt 1: p95 **121 ms**, 4 timeout (0,022 %); lượt 2 (tài khoản nóng ≥ 40.000 dòng): p95 **2.000 ms**, 1.881 timeout (10,4 %) **chưa đạt** | [02 §0](../components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md), [03 §5.3](../components/load-tests/03-ket-qua-toi-uu-p95-2026-11-21.md#53-hot-account-worker-bật-20-lệnhgiây-15-phút) |
-| `stress` plateau 120 | DBS-166: p95 784 ms, 43 lỗi (0,119 %); sau DBS-173: 304,1 ms (hụt 4 ms), 0 lỗi; sau BL-418: **119,9 ms**, 7 lỗi (0,019 %), 0 dropped | [03 §5.2](../components/load-tests/03-ket-qua-toi-uu-p95-2026-11-21.md), [04 §0](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md) |
-| Điểm gãy của `stress` | DBS-166: worker bật gãy 120 → 180 RPS, worker tắt gãy ở 240; sau BL-418: plateau 180 còn 71 lỗi (0,13 %) **nhưng 105 dropped, p95 493 ms** (p95 theo phút tới 1.275 ms), plateau 240 vẫn gãy (68,9 %, CPU api và worker 100 %) | [02 §0](../components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md), [04 §0](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md) |
-| `duplicate` (AC-5.3, 5.4, 5.5) | đúng 600 × 201 và 60 × 422 `IDEMPOTENCY_KEY_REUSED`, p95 81 ms | [03 §5.4](../components/load-tests/03-ket-qua-toi-uu-p95-2026-11-21.md) |
-| Bất biến (DBS-69) | `PASS` sau mọi lượt trên AWS (8 lượt ở DBS-166, 8 ở DBS-173, 2 ở BL-418, 4 ở DBS-167) | [02](../components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md), [03](../components/load-tests/03-ket-qua-toi-uu-p95-2026-11-21.md), [04](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md), [05](../components/load-tests/05-ket-qua-redis-2026-11-22.md) |
+| `hot-account` 20 lệnh/giây, 15 phút | DBS-166 (worker bật): p95 824 ms, 299 timeout (1,66 %); worker tắt: p95 52 ms, 0 lỗi. Sau DBS-173 lượt 1: p95 **121 ms**, 4 timeout (0,022 %); lượt 2 (tài khoản nóng ≥ 40.000 dòng): p95 **2.000 ms**, 1.881 timeout (10,4 %) **chưa đạt**. v2 (29/11, cuối lượt 29.535 dòng): p95 **86,4 ms**, **0 lỗi** | [02 §0](../components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md), [03 §5.3](../components/load-tests/03-ket-qua-toi-uu-p95-2026-11-21.md#53-hot-account-worker-bật-20-lệnhgiây-15-phút), [08 §3.2](../components/load-tests/08-ket-qua-tai-giao-dien-v2-2026-11-29.md) |
+| `stress` plateau 120 | DBS-166: p95 784 ms, 43 lỗi (0,119 %); sau DBS-173: 304,1 ms (hụt 4 ms), 0 lỗi; sau BL-418: 119,9 ms, 7 lỗi (0,019 %), 0 dropped; v2: **112,1 ms**, 0 lỗi | [03 §5.2](../components/load-tests/03-ket-qua-toi-uu-p95-2026-11-21.md), [04 §0](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md) |
+| Điểm gãy của `stress` | DBS-166: worker bật gãy 120 → 180 RPS, worker tắt gãy ở 240; sau BL-418: plateau 180 còn 71 lỗi (0,13 %) **nhưng 105 dropped, p95 493 ms** (p95 theo phút tới 1.275 ms), plateau 240 vẫn gãy (68,9 %, CPU api và worker 100 %); v2: plateau 180 **0 lỗi, 0 dropped** nhưng p95 591,5 ms (vượt ngưỡng) và quyết định chấm điểm p95 16 giây (worker 94 %), plateau 240 gãy (91,8 %, CPU api đỉnh 100 %) | [02 §0](../components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md), [04 §0](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md) |
+| `duplicate` (AC-5.3, 5.4, 5.5) | đúng 600 × 201 và 60 × 422 `IDEMPOTENCY_KEY_REUSED`, p95 81 ms; v2: 61 loạt, 610 × 201 và 61 × 422 | [03 §5.4](../components/load-tests/03-ket-qua-toi-uu-p95-2026-11-21.md) |
+| Bất biến (DBS-69) | `PASS` sau mọi lượt trên AWS (8 lượt ở DBS-166, 8 ở DBS-173, 2 ở BL-418, 4 ở DBS-167, 5 ở v2) | [02](../components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md), [03](../components/load-tests/03-ket-qua-toi-uu-p95-2026-11-21.md), [04](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md), [05](../components/load-tests/05-ket-qua-redis-2026-11-22.md) |
 
 Phân tích nút thắt và thay đổi (một câu SQL gộp thay 3 lượt quét, autovacuum, `keepAliveTimeout`, bộ đếm hạn mức ngày): [DBS-173](../features/DBS-173-p95-120rps.md), [BL-418](../features/BL-418-daily-limit-counter.md).
 
@@ -118,7 +118,7 @@ HA (RDS Multi-AZ 39,99 + Valkey replica 14,02 + task `api` thứ hai 26,13) thê
 
 | Giới hạn | Nguồn / BL |
 |---|---|
-| p95 theo phút ở 120 RPS **chưa dưới 300 ms trọn 15 phút** (2/15 khung vượt); đuôi 1–2 giây chưa tìm ra nguyên nhân (không do `SUM`, [04](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md); các lần đứng hình ở DBS-167 không do event loop hay GC, [05 §4.3](../components/load-tests/05-ket-qua-redis-2026-11-22.md)) | [BL-419](../BACKLOG.md), [04 §0](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md) |
+| p95 theo phút ở 120 RPS **chưa chứng minh luôn dưới 300 ms**: lượt 22/11 có 2/15 khung vượt, lượt v2 29/11 đạt 16/16 nhưng chỉ một lượt ([08 §6](../components/load-tests/08-ket-qua-tai-giao-dien-v2-2026-11-29.md)); đuôi 1–2 giây chưa tìm ra nguyên nhân (không do `SUM`, [04](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md); các lần đứng hình ở DBS-167 không do event loop hay GC, [05 §4.3](../components/load-tests/05-ket-qua-redis-2026-11-22.md)) | [BL-419](../BACKLOG.md), [04 §0](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md) |
 | Tài khoản nóng ≥ 40.000 dòng **không đạt** (10,4 % timeout): chi phí fraud O(cửa sổ 30 ngày) | [BL-413](../BACKLOG.md), [03 §5.3](../components/load-tests/03-ket-qua-toi-uu-p95-2026-11-21.md) |
 | Điểm gãy: plateau 240 gãy với CPU api và worker 100 % (cỡ task api và worker là quyết định của #5) | [BL-417](../BACKLOG.md), [04 §0](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md) |
 | Một lượt mỗi bài, ba khách, một IP nguồn, không có khoảng tin cậy; hai lượt «trước» khác nhau chứng minh phương sai lớn | [02 §3](../components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md#3-tính-đại-diện-đọc-trước-khi-trích-số) |

@@ -1,0 +1,66 @@
+{
+  "sloMs": 5000,
+  "settledAfterSeconds": 0.1,
+  "undecidedAfterSettle": 0,
+  "backlog": false,
+  "windows": [
+    {
+      "label": "run",
+      "from": "2026-11-29T01:32:04.202Z",
+      "to": "2026-11-29T01:33:04.250Z",
+      "transfers": 61,
+      "deposits": 0,
+      "decided": 61,
+      "undecided": 0,
+      "flagged": 0,
+      "decisionLagMs": {
+        "p50": 347.97,
+        "p95": 559.39,
+        "p99": 582.8,
+        "max": 590.54,
+        "mean": 340.43
+      },
+      "flagLagMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null,
+        "mean": null
+      },
+      "decisionP95UnderSlo": true,
+      "flagP95UnderSlo": null,
+      "modes": [
+        {
+          "mode": "rule_only",
+          "decisions": 61
+        }
+      ],
+      "perMinute": [
+        {
+          "minute": 0,
+          "transfers": 60,
+          "decided": 60,
+          "flagged": 0,
+          "decisionP95Ms": 560.27,
+          "decisionMaxMs": 590.54,
+          "flagP95Ms": null
+        },
+        {
+          "minute": 1,
+          "transfers": 1,
+          "decided": 1,
+          "flagged": 0,
+          "decisionP95Ms": 282.79,
+          "decisionMaxMs": 282.79,
+          "flagP95Ms": null
+        }
+      ],
+      "sourceAccountRows30d": [
+        {
+          "source": "nguon-1",
+          "rows30d": 29596
+        }
+      ]
+    }
+  ]
+}
