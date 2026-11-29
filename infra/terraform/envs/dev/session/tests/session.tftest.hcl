@@ -232,9 +232,10 @@ run "service_desired_count_variable" {
     desired_count = 1
   }
 
+  # BL-417: sau lần tạo, service bỏ qua desired_count; scalable target (autoscaling.tf) mới là nơi giữ số task.
   assert {
-    condition     = aws_ecs_service.api.desired_count == 1
-    error_message = "desired_count must follow the variable"
+    condition     = aws_appautoscaling_target.api.min_capacity == 1 && aws_appautoscaling_target.api.max_capacity == 1
+    error_message = "desired_count must follow the variable (through the api scalable target)"
   }
 }
 

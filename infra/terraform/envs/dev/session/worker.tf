@@ -161,7 +161,8 @@ resource "aws_ecs_service" "worker" {
   }
 
   lifecycle {
-    ignore_changes = [task_definition]
+    # BL-417: sau lần tạo, số task do scalable target giữ (autoscaling.tf: min = worker_desired_count).
+    ignore_changes = [task_definition, desired_count]
   }
 }
 

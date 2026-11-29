@@ -274,7 +274,8 @@ run "worker_off_api_unchanged" {
   }
 
   assert {
-    condition     = aws_ecs_service.worker.desired_count == 0 && aws_ecs_service.api.desired_count == 1
+    # BL-417: số task nằm ở scalable target; service chỉ dùng desired_count lúc tạo.
+    condition     = aws_appautoscaling_target.worker.max_capacity == 0 && aws_appautoscaling_target.api.min_capacity == 1 && aws_appautoscaling_target.api.max_capacity == 1
     error_message = "worker off must not change the api desired count"
   }
 }
@@ -288,7 +289,7 @@ run "worker_on_api_unchanged" {
   }
 
   assert {
-    condition     = aws_ecs_service.worker.desired_count == 1 && aws_ecs_service.api.desired_count == 1 && aws_ecs_service.api.task_definition == aws_ecs_task_definition.api.arn
+    condition     = aws_appautoscaling_target.worker.min_capacity == 1 && aws_appautoscaling_target.api.min_capacity == 1 && aws_appautoscaling_target.api.max_capacity == 1 && aws_ecs_service.api.task_definition == aws_ecs_task_definition.api.arn
     error_message = "worker on must not change the api service or its task definition"
   }
 }
