@@ -52,6 +52,7 @@ describe('DBS-63 real HTTP account opening and parent-row serialization', () => 
         type,
         status: 'ACTIVE',
         balance: '0',
+        donationAccount: false,
         createdAt: expect.stringMatching(/Z$/),
         updatedAt: expect.stringMatching(/Z$/),
       });

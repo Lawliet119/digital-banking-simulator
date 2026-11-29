@@ -392,6 +392,50 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/funds': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Customer: the donation accounts (funds) and what they received
+     * @description The ACTIVE accounts an operator made donation accounts (ADR-17), at most 50, ordered by name: number, owner name, total and count of completed transfers received, and how many in the last minute. Served from a 5-second cache per task. Not audited: public figures only.
+     *
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['FundsController_list_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/funds/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Customer: one fund, with its recent donations and payments
+     * @description The figures of the list plus the balance, donations per minute for 30 minutes, the 20 latest donations (donor name masked as "First ••• Last", amount, time) and the 10 latest payments of the fund. 404 for an account that is not an ACTIVE donation account. Served from a 5-second cache per task.
+     *
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['FundsController_detail_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/accounts/{id}/transactions': {
     parameters: {
       query?: never;
@@ -802,6 +846,11 @@ export interface components {
        */
       balance: string;
       /**
+       * @description A donation account (ADR-17): listed under Quỹ; the owner sees one balance as usual
+       * @example false
+       */
+      donationAccount: boolean;
+      /**
        * Format: date-time
        * @example 2026-11-04T00:00:00.000Z
        */
@@ -822,6 +871,11 @@ export interface components {
       accountNumber: string;
       /** @example Nguyễn Minh Anh */
       ownerName: string;
+      /**
+       * @description A donation account (ADR-17): shown as "Tài khoản nhận ủng hộ" and listed under Quỹ
+       * @example false
+       */
+      donationAccount: boolean;
     };
     CreateAccountDto: {
       /**
@@ -857,6 +911,11 @@ export interface components {
        */
       balance: string;
       /**
+       * @description Donation account (ADR-17); always false when opened
+       * @example false
+       */
+      donationAccount: boolean;
+      /**
        * Format: date-time
        * @example 2026-11-04T00:00:00.000Z
        */
@@ -890,6 +949,11 @@ export interface components {
       status: 'ACTIVE' | 'LOCKED';
       /** @example Nguyễn Minh Anh */
       ownerName: string;
+      /**
+       * @description Donation account (deferred credit, ADR-17)
+       * @example false
+       */
+      donationAccount: boolean;
     };
     OperatorAccountSearchDto: {
       /** @description At most 20, ordered by owner name */
@@ -1053,6 +1117,110 @@ export interface components {
        * @example 2026-03-15T02:30:00.123456Z
        */
       createdAt: string;
+    };
+    FundSummaryDto: {
+      /**
+       * Format: uuid
+       * @example 2e859a80-d4d0-471d-8cee-e9d0de9d4bc7
+       */
+      id: string;
+      /** @example 100000000999 */
+      accountNumber: string;
+      /**
+       * @description The account owner name
+       * @example Quỹ Từ thiện Mẫu
+       */
+      name: string;
+      /**
+       * @description Sum of the completed transfers received, in dong (decimal string)
+       * @example 40834176142
+       */
+      totalReceived: string;
+      /**
+       * @description Completed transfers received
+       * @example 309357
+       */
+      donations: number;
+      /**
+       * @description Completed transfers received in the last minute
+       * @example 15105
+       */
+      lastMinute: number;
+    };
+    FundListDto: {
+      /** @description At most 50, ordered by name */
+      items: components['schemas']['FundSummaryDto'][];
+    };
+    FundMinuteDto: {
+      /**
+       * Format: date-time
+       * @description Start of the minute
+       */
+      minute: string;
+      /** @example 18120 */
+      donations: number;
+    };
+    FundDonationDto: {
+      /**
+       * @description The sender name with every word but the first and the last hidden
+       * @example Nguyễn ••• Anh
+       */
+      donor: string;
+      /** @example 200000 */
+      amount: string;
+      /** Format: date-time */
+      at: string;
+    };
+    FundPaymentDto: {
+      /**
+       * @description The recipient name
+       * @example Điểm Cứu Trợ Mẫu
+       */
+      recipient: string;
+      /** @example 5000000000 */
+      amount: string;
+      /** Format: date-time */
+      at: string;
+    };
+    FundDetailDto: {
+      /**
+       * Format: uuid
+       * @example 2e859a80-d4d0-471d-8cee-e9d0de9d4bc7
+       */
+      id: string;
+      /** @example 100000000999 */
+      accountNumber: string;
+      /**
+       * @description The account owner name
+       * @example Quỹ Từ thiện Mẫu
+       */
+      name: string;
+      /**
+       * @description Sum of the completed transfers received, in dong (decimal string)
+       * @example 40834176142
+       */
+      totalReceived: string;
+      /**
+       * @description Completed transfers received
+       * @example 309357
+       */
+      donations: number;
+      /**
+       * @description Completed transfers received in the last minute
+       * @example 15105
+       */
+      lastMinute: number;
+      /**
+       * @description What the fund holds now (its balance); credits arrive about a second after the donor is debited
+       * @example 30724324602
+       */
+      balance: string;
+      /** @description Donations per minute, last 30 minutes, oldest first */
+      perMinute: components['schemas']['FundMinuteDto'][];
+      /** @description The 20 latest donations, newest first */
+      recent: components['schemas']['FundDonationDto'][];
+      /** @description The 10 latest payments of the fund, newest first */
+      payments: components['schemas']['FundPaymentDto'][];
     };
     TransactionItemDto: {
       /**
@@ -3267,6 +3435,144 @@ export interface operations {
       /** @description Internal server error; no data if audit fails */
       500: {
         headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  FundsController_list_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FundListDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED, TOKEN_EXPIRED, or SESSION_REVOKED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN; the caller is not a customer */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  FundsController_detail_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FundDetailDto'];
+        };
+      };
+      /** @description id is not a UUID */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED, TOKEN_EXPIRED, or SESSION_REVOKED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN; the caller is not a customer */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Not an ACTIVE donation account */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
           [name: string]: unknown;
         };
         content: {

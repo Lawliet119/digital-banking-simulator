@@ -7,7 +7,7 @@ import { AccountViewDto, type AccountReadRow, toAccountView } from './account-vi
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OWNED_SELECT = `SELECT a.id,a.account_number AS "accountNumber",a.type,a.status,a.balance::text,
-  a.created_at AS "createdAt",a.updated_at AS "updatedAt"
+  a.deferred_credit AS "donationAccount",a.created_at AS "createdAt",a.updated_at AS "updatedAt"
   FROM accounts a JOIN customers c ON c.id=a.customer_id WHERE c.user_id=$1`;
 
 @Injectable()
@@ -51,7 +51,8 @@ export class AccountQueryService {
   ): Promise<AccountLookupDto> {
     const found = await this.tx.run(async manager => {
       const rows: AccountLookupDto[] = await manager.query(
-        `SELECT a.id AS "accountId", a.account_number AS "accountNumber", c.full_name AS "ownerName"
+        `SELECT a.id AS "accountId", a.account_number AS "accountNumber", c.full_name AS "ownerName",
+                a.deferred_credit AS "donationAccount"
          FROM accounts a JOIN customers c ON c.id=a.customer_id WHERE a.account_number=$1`,
         [accountNumber],
       );
@@ -67,7 +68,12 @@ export class AccountQueryService {
       });
       // Field by field: only what is named here can leave the service.
       return row
-        ? { accountId: row.accountId, accountNumber: row.accountNumber, ownerName: row.ownerName }
+        ? {
+            accountId: row.accountId,
+            accountNumber: row.accountNumber,
+            ownerName: row.ownerName,
+            donationAccount: row.donationAccount,
+          }
         : undefined;
     });
     if (found) return found;

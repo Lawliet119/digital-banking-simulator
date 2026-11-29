@@ -19,6 +19,7 @@ const LINKS: Record<Role, Link[]> = {
   customer: [
     { to: '/accounts', label: 'Tổng quan', icon: 'home' },
     { to: '/transfer', label: 'Chuyển tiền', icon: 'send' },
+    { to: '/funds', label: 'Quỹ', icon: 'heart' },
     { to: '/notifications', label: 'Thông báo', icon: 'bell', badge: 'unread' },
     { to: '/profile', label: 'Hồ sơ', icon: 'user' },
   ],

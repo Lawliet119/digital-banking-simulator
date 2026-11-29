@@ -1,0 +1,170 @@
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
+import { startDepositApp, type DepositApp } from '../support/deposit-app';
+import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
+
+/**
+ * ADR-17 UI: the "Quỹ" menu reads donation accounts. Any customer may read them; donor names are
+ * masked, no donor account or balance leaks, a non-donation account is a 404. The flag also shows
+ * on the lookup, the owner's account and the operator search.
+ */
+type Customer = { token: string; accountId: string };
+
+describe('funds API (ADR-17 UI)', () => {
+  let db: TempDatabase;
+  let app: DepositApp;
+  let operator: string;
+  const post = (path: string, token: string, body: object, key: string | null = randomUUID()) => {
+    const req = request(app.url).post(path).auth(token, { type: 'bearer' });
+    if (key !== null) req.set('Idempotency-Key', key);
+    return req.send(body);
+  };
+  const get = (path: string, token: string) =>
+    request(app.url).get(path).auth(token, { type: 'bearer' });
+  async function customer(name: string, deposit = '0'): Promise<Customer> {
+    const token = await app.issuer.token('customer', { sub: randomUUID() });
+    await post('/v1/customers/me', token, sampleSignUp(name), null).expect(200);
+    const opened = await post('/v1/accounts', token, { type: 'CHECKING' }, null).expect(201);
+    if (deposit !== '0')
+      await post('/v1/operator/deposits', operator, {
+        toAccountId: opened.body.id,
+        amount: deposit,
+      }).expect(201);
+    return { token, accountId: opened.body.id };
+  }
+  const transfer = (from: Customer, to: Customer, amount: string) =>
+    post('/v1/transfers', from.token, {
+      fromAccountId: from.accountId,
+      toAccountId: to.accountId,
+      amount,
+    });
+
+  beforeEach(async () => {
+    db = await createTempDatabase();
+    await migrate(db.url);
+    app = await startDepositApp(db.url);
+    operator = await app.issuer.token('operator', { sub: randomUUID() });
+  }, 120000);
+  afterEach(async () => {
+    await app?.close();
+    await db?.drop();
+  });
+
+  it('lists donation accounts with their totals and shows one with masked donors', async () => {
+    const donor = await customer('Nguyen Thi Minh Anh', '1000000'),
+      other = await customer('Tran Ha', '1000000'),
+      fund = await customer('Quy Tu Thien Mau'),
+      relief = await customer('Diem Cuu Tro Mau'),
+      plain = await customer('Tai Khoan Thuong');
+    await post(
+      `/v1/operator/accounts/${fund.accountId}/deferred-credit/enable`,
+      operator,
+      {
+        reason: 'Quy tu thien',
+      },
+      null,
+    ).expect(200);
+    await transfer(donor, fund, '200000').expect(201);
+    await transfer(other, fund, '50000').expect(201);
+    await db.runner.query('SELECT * FROM settle_pending_credits($1::uuid, 100)', [fund.accountId]);
+    await transfer(fund, relief, '100000').expect(201);
+    await transfer(donor, plain, '1000').expect(201);
+
+    const list = await get('/v1/funds', other.token).expect(200);
+    expect(list.headers['cache-control']).toBe('no-store');
+    expect(list.body).toEqual({
+      items: [
+        {
+          id: fund.accountId,
+          accountNumber: expect.stringMatching(/^[0-9]{12}$/),
+          name: 'Quy Tu Thien Mau',
+          totalReceived: '250000',
+          donations: 2,
+          lastMinute: 2,
+        },
+      ],
+    });
+
+    const detail = await get(`/v1/funds/${fund.accountId}`, other.token).expect(200);
+    expect(detail.body).toMatchObject({
+      id: fund.accountId,
+      name: 'Quy Tu Thien Mau',
+      totalReceived: '250000',
+      donations: 2,
+      balance: '150000',
+    });
+    expect(detail.body.perMinute).toHaveLength(30);
+    expect(detail.body.perMinute.at(-1).donations).toBe(2);
+    expect(
+      detail.body.recent.map((r: { donor: string; amount: string }) => [r.donor, r.amount]),
+    ).toEqual([
+      ['Tran ••• Ha', '50000'],
+      ['Nguyen ••• Anh', '200000'],
+    ]);
+    expect(detail.body.payments).toEqual([
+      { recipient: 'Diem Cuu Tro Mau', amount: '100000', at: expect.any(String) },
+    ]);
+    // Nothing about the donors' accounts or balances leaves the API.
+    const text = JSON.stringify(detail.body);
+    expect(text).not.toContain(donor.accountId);
+    expect(text).not.toContain('Minh');
+
+    await get(`/v1/funds/${plain.accountId}`, other.token).expect(404);
+    await get(`/v1/funds/${randomUUID()}`, other.token).expect(404);
+    await get('/v1/funds/not-a-uuid', other.token).expect(400);
+    await get('/v1/funds', operator).expect(403);
+  });
+
+  it('the flag shows on lookup, on the owner account and in the operator search', async () => {
+    const asker = await customer('Nguoi Hoi'),
+      fund = await customer('Quy Hoc Bong Mau');
+    await post(
+      `/v1/operator/accounts/${fund.accountId}/deferred-credit/enable`,
+      operator,
+      {
+        reason: 'Quy hoc bong',
+      },
+      null,
+    ).expect(200);
+    const [{ number }] = (await db.runner.query(
+      'SELECT account_number AS number FROM accounts WHERE id=$1',
+      [fund.accountId],
+    )) as { number: string }[];
+    const lookup = await get(`/v1/accounts/lookup?accountNumber=${number}`, asker.token).expect(
+      200,
+    );
+    expect(lookup.body).toMatchObject({ accountId: fund.accountId, donationAccount: true });
+    const own = await get('/v1/accounts', fund.token).expect(200);
+    expect(own.body[0]).toMatchObject({ id: fund.accountId, donationAccount: true });
+    const search = await get(`/v1/operator/accounts?q=${fund.accountId}`, operator).expect(200);
+    expect(search.body.items[0]).toMatchObject({ id: fund.accountId, donationAccount: true });
+  });
+
+  it('a locked fund leaves the list; the list is served from a 5-second cache', async () => {
+    const fund = await customer('Quy Tam Thoi'),
+      viewer = await customer('Nguoi Xem');
+    await post(
+      `/v1/operator/accounts/${fund.accountId}/deferred-credit/enable`,
+      operator,
+      {
+        reason: 'Thu nghiem',
+      },
+      null,
+    ).expect(200);
+    expect((await get('/v1/funds', viewer.token).expect(200)).body.items).toHaveLength(1);
+    await post(
+      `/v1/operator/accounts/${fund.accountId}/lock`,
+      operator,
+      {
+        reason: 'OPERATOR_LOCK',
+      },
+      null,
+    ).expect(200);
+    // Within 5 s the cached list still shows it; the detail of a locked fund is a 404 once fresh.
+    expect((await get('/v1/funds', viewer.token).expect(200)).body.items).toHaveLength(1);
+    await get(`/v1/funds/${fund.accountId}`, viewer.token).expect(404);
+    await new Promise(resolve => setTimeout(resolve, 5200));
+    expect((await get('/v1/funds', viewer.token).expect(200)).body.items).toHaveLength(0);
+  }, 30000);
+});

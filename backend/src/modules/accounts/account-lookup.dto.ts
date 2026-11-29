@@ -11,6 +11,13 @@ export class AccountLookupDto {
 
   @ApiProperty({ type: String, example: 'Nguyễn Minh Anh' })
   ownerName!: string;
+
+  @ApiProperty({
+    example: false,
+    description:
+      'A donation account (ADR-17): shown as "Tài khoản nhận ủng hộ" and listed under Quỹ',
+  })
+  donationAccount!: boolean;
 }
 
 const ACCOUNT_NUMBER = /^[0-9]{12}$/;

@@ -4806,6 +4806,404 @@
         }
       }
     },
+    "/v1/funds": {
+      "get": {
+        "description": "The ACTIVE accounts an operator made donation accounts (ADR-17), at most 50, ordered by name: number, owner name, total and count of completed transfers received, and how many in the last minute. Served from a 5-second cache per task. Not audited: public figures only.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "operationId": "FundsController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED, TOKEN_EXPIRED, or SESSION_REVOKED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "UNAUTHENTICATED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "TOKEN_EXPIRED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "TOKEN_EXPIRED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "SESSION_REVOKED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "SESSION_REVOKED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN; the caller is not a customer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests (errorCode RATE_LIMITED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests, retry later",
+                      "errorCode": "RATE_LIMITED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "SERVICE_TEMPORARILY_UNAVAILABLE": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "Temporarily unavailable, retry with the same Idempotency-Key where one applies",
+                      "errorCode": "SERVICE_TEMPORARILY_UNAVAILABLE",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Customer: the donation accounts (funds) and what they received",
+        "tags": [
+          "funds"
+        ],
+        "x-roles": [
+          "customer"
+        ],
+        "x-error-codes": {
+          "401": [
+            "UNAUTHENTICATED",
+            "TOKEN_EXPIRED",
+            "SESSION_REVOKED"
+          ],
+          "403": [
+            "FORBIDDEN"
+          ],
+          "429": [
+            "RATE_LIMITED"
+          ],
+          "503": [
+            "SERVICE_TEMPORARILY_UNAVAILABLE"
+          ]
+        }
+      }
+    },
+    "/v1/funds/{id}": {
+      "get": {
+        "description": "The figures of the list plus the balance, donations per minute for 30 minutes, the 20 latest donations (donor name masked as \"First ••• Last\", amount, time) and the 10 latest payments of the fund. 404 for an account that is not an ACTIVE donation account. Served from a 5-second cache per task.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "operationId": "FundsController_detail_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "The request is invalid",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED, TOKEN_EXPIRED, or SESSION_REVOKED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "UNAUTHENTICATED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "TOKEN_EXPIRED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "TOKEN_EXPIRED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "SESSION_REVOKED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "SESSION_REVOKED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN; the caller is not a customer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not an ACTIVE donation account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Not Found",
+                      "status": 404,
+                      "detail": "The resource was not found",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests (errorCode RATE_LIMITED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests, retry later",
+                      "errorCode": "RATE_LIMITED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "SERVICE_TEMPORARILY_UNAVAILABLE": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "Temporarily unavailable, retry with the same Idempotency-Key where one applies",
+                      "errorCode": "SERVICE_TEMPORARILY_UNAVAILABLE",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Customer: one fund, with its recent donations and payments",
+        "tags": [
+          "funds"
+        ],
+        "x-roles": [
+          "customer"
+        ],
+        "x-error-codes": {
+          "401": [
+            "UNAUTHENTICATED",
+            "TOKEN_EXPIRED",
+            "SESSION_REVOKED"
+          ],
+          "403": [
+            "FORBIDDEN"
+          ],
+          "429": [
+            "RATE_LIMITED"
+          ],
+          "503": [
+            "SERVICE_TEMPORARILY_UNAVAILABLE"
+          ]
+        }
+      }
+    },
     "/v1/accounts/{id}/transactions": {
       "get": {
         "description": "Completed transfers and deposits that moved money in or out of the account (one ledger line each). Rejected transfers are not part of the history: read them by transferId. No OFFSET: pass nextCursor back as cursor. A cursor only works with the filters it was issued for.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
@@ -7440,6 +7838,11 @@
             "example": "0",
             "description": "Exact decimal VND balance from PostgreSQL"
           },
+          "donationAccount": {
+            "type": "boolean",
+            "example": false,
+            "description": "A donation account (ADR-17): listed under Quỹ; the owner sees one balance as usual"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -7457,6 +7860,7 @@
           "type",
           "status",
           "balance",
+          "donationAccount",
           "createdAt",
           "updatedAt"
         ]
@@ -7477,12 +7881,18 @@
           "ownerName": {
             "type": "string",
             "example": "Nguyễn Minh Anh"
+          },
+          "donationAccount": {
+            "type": "boolean",
+            "example": false,
+            "description": "A donation account (ADR-17): shown as \"Tài khoản nhận ủng hộ\" and listed under Quỹ"
           }
         },
         "required": [
           "accountId",
           "accountNumber",
-          "ownerName"
+          "ownerName",
+          "donationAccount"
         ]
       },
       "CreateAccountDto": {
@@ -7535,6 +7945,11 @@
             "example": "0",
             "description": "Exact decimal string in VND"
           },
+          "donationAccount": {
+            "type": "boolean",
+            "example": false,
+            "description": "Donation account (ADR-17); always false when opened"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -7552,6 +7967,7 @@
           "type",
           "status",
           "balance",
+          "donationAccount",
           "createdAt",
           "updatedAt"
         ]
@@ -7589,6 +8005,11 @@
           "ownerName": {
             "type": "string",
             "example": "Nguyễn Minh Anh"
+          },
+          "donationAccount": {
+            "type": "boolean",
+            "example": false,
+            "description": "Donation account (deferred credit, ADR-17)"
           }
         },
         "required": [
@@ -7596,7 +8017,8 @@
           "accountNumber",
           "type",
           "status",
-          "ownerName"
+          "ownerName",
+          "donationAccount"
         ]
       },
       "OperatorAccountSearchDto": {
@@ -7862,6 +8284,201 @@
           "status",
           "amount",
           "createdAt"
+        ]
+      },
+      "FundSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "2e859a80-d4d0-471d-8cee-e9d0de9d4bc7"
+          },
+          "accountNumber": {
+            "type": "string",
+            "pattern": "^[0-9]{12}$",
+            "example": "100000000999"
+          },
+          "name": {
+            "type": "string",
+            "example": "Quỹ Từ thiện Mẫu",
+            "description": "The account owner name"
+          },
+          "totalReceived": {
+            "type": "string",
+            "example": "40834176142",
+            "description": "Sum of the completed transfers received, in dong (decimal string)"
+          },
+          "donations": {
+            "type": "number",
+            "example": 309357,
+            "description": "Completed transfers received"
+          },
+          "lastMinute": {
+            "type": "number",
+            "example": 15105,
+            "description": "Completed transfers received in the last minute"
+          }
+        },
+        "required": [
+          "id",
+          "accountNumber",
+          "name",
+          "totalReceived",
+          "donations",
+          "lastMinute"
+        ]
+      },
+      "FundListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "At most 50, ordered by name",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FundSummaryDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "FundMinuteDto": {
+        "type": "object",
+        "properties": {
+          "minute": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the minute"
+          },
+          "donations": {
+            "type": "number",
+            "example": 18120
+          }
+        },
+        "required": [
+          "minute",
+          "donations"
+        ]
+      },
+      "FundDonationDto": {
+        "type": "object",
+        "properties": {
+          "donor": {
+            "type": "string",
+            "example": "Nguyễn ••• Anh",
+            "description": "The sender name with every word but the first and the last hidden"
+          },
+          "amount": {
+            "type": "string",
+            "example": "200000"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "donor",
+          "amount",
+          "at"
+        ]
+      },
+      "FundPaymentDto": {
+        "type": "object",
+        "properties": {
+          "recipient": {
+            "type": "string",
+            "example": "Điểm Cứu Trợ Mẫu",
+            "description": "The recipient name"
+          },
+          "amount": {
+            "type": "string",
+            "example": "5000000000"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "recipient",
+          "amount",
+          "at"
+        ]
+      },
+      "FundDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "2e859a80-d4d0-471d-8cee-e9d0de9d4bc7"
+          },
+          "accountNumber": {
+            "type": "string",
+            "pattern": "^[0-9]{12}$",
+            "example": "100000000999"
+          },
+          "name": {
+            "type": "string",
+            "example": "Quỹ Từ thiện Mẫu",
+            "description": "The account owner name"
+          },
+          "totalReceived": {
+            "type": "string",
+            "example": "40834176142",
+            "description": "Sum of the completed transfers received, in dong (decimal string)"
+          },
+          "donations": {
+            "type": "number",
+            "example": 309357,
+            "description": "Completed transfers received"
+          },
+          "lastMinute": {
+            "type": "number",
+            "example": 15105,
+            "description": "Completed transfers received in the last minute"
+          },
+          "balance": {
+            "type": "string",
+            "example": "30724324602",
+            "description": "What the fund holds now (its balance); credits arrive about a second after the donor is debited"
+          },
+          "perMinute": {
+            "description": "Donations per minute, last 30 minutes, oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FundMinuteDto"
+            }
+          },
+          "recent": {
+            "description": "The 20 latest donations, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FundDonationDto"
+            }
+          },
+          "payments": {
+            "description": "The 10 latest payments of the fund, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FundPaymentDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "accountNumber",
+          "name",
+          "totalReceived",
+          "donations",
+          "lastMinute",
+          "balance",
+          "perMinute",
+          "recent",
+          "payments"
         ]
       },
       "TransactionItemDto": {

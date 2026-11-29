@@ -77,6 +77,7 @@ describe('account number and recipient lookup', () => {
         accountId: target.accountId,
         accountNumber: number,
         ownerName: 'Phạm Thị Hồng',
+        donationAccount: false,
       });
       expect(
         await q(
@@ -203,6 +204,7 @@ describe('account number and recipient lookup', () => {
           type: 'CHECKING',
           status: 'ACTIVE',
           ownerName: 'Đặng Quốc Bảo',
+          donationAccount: false,
         },
       ]);
       const rows = await q(

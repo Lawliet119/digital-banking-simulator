@@ -7,6 +7,7 @@ describe('DBS-64 exact money DTO boundary (not a ledger/API nonzero fixture)', (
     type: 'CHECKING',
     status: 'ACTIVE',
     balance,
+    donationAccount: false,
     createdAt: new Date('2026-11-04T00:00:00.000Z'),
     updatedAt: new Date('2026-11-04T00:00:00.000Z'),
   });
@@ -33,6 +34,7 @@ describe('DBS-64 exact money DTO boundary (not a ledger/API nonzero fixture)', (
       type: 'CHECKING',
       status: 'LOCKED',
       balance: '0',
+      donationAccount: false,
       createdAt: '2026-11-04T00:00:00.000Z',
       updatedAt: '2026-11-04T00:00:00.000Z',
     });

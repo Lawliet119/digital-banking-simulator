@@ -262,7 +262,13 @@ export function TransferPage() {
                   <b>{recipient.ownerName}</b>
                   <div className="muted mono">{groupAccountNumber(recipient.accountNumber)}</div>
                 </div>
-                <Tag tone="ok">Đúng người nhận</Tag>
+                {recipient.donationAccount ? (
+                  <Tag tone="info" data-testid="donation-account">
+                    Tài khoản nhận ủng hộ
+                  </Tag>
+                ) : (
+                  <Tag tone="ok">Đúng người nhận</Tag>
+                )}
               </div>
             )}
             <ErrorBanner error={lookupError} />

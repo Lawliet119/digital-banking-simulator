@@ -86,7 +86,16 @@ describe('DBS-64 own account reads over real HTTP/JWT/PostgreSQL', () => {
     for (const account of res.body) {
       expect(typeof account.balance).toBe('string');
       expect(Object.keys(account).sort()).toEqual(
-        ['id', 'accountNumber', 'type', 'status', 'balance', 'createdAt', 'updatedAt'].sort(),
+        [
+          'id',
+          'accountNumber',
+          'type',
+          'status',
+          'balance',
+          'donationAccount',
+          'createdAt',
+          'updatedAt',
+        ].sort(),
       );
     }
   });
@@ -226,6 +235,7 @@ describe('DBS-64 own account reads over real HTTP/JWT/PostgreSQL', () => {
         type: 'CHECKING',
         status: 'ACTIVE',
         balance,
+        donationAccount: false,
         createdAt: new Date(),
         updatedAt: new Date(),
       }).balance,
@@ -253,7 +263,16 @@ describe('DBS-64 own account reads over real HTTP/JWT/PostgreSQL', () => {
     expect(schema.properties.balance.type).toBe('string');
     expect(schema.properties.status.enum).toEqual(['ACTIVE', 'LOCKED']);
     expect(Object.keys(schema.properties).sort()).toEqual(
-      ['id', 'accountNumber', 'type', 'status', 'balance', 'createdAt', 'updatedAt'].sort(),
+      [
+        'id',
+        'accountNumber',
+        'type',
+        'status',
+        'balance',
+        'donationAccount',
+        'createdAt',
+        'updatedAt',
+      ].sort(),
     );
   });
 

@@ -38,6 +38,7 @@ export class OperatorAccountSearchService {
         type: row.type,
         status: row.status,
         ownerName: row.ownerName,
+        donationAccount: row.donationAccount,
       }));
       await this.audit.record(manager, {
         actor: operatorId,
