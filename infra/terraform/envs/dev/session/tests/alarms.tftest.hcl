@@ -110,6 +110,7 @@ run "all_alarms_notify_the_topic" {
         values(aws_cloudwatch_metric_alarm.queue_age),
         [
           aws_cloudwatch_metric_alarm.outbox_age,
+          aws_cloudwatch_metric_alarm.deferred_credit_age,
           aws_cloudwatch_metric_alarm.outbox_quarantined,
           aws_cloudwatch_metric_alarm.risk_rule_error,
           aws_cloudwatch_metric_alarm.risk_flag_rate,
@@ -131,7 +132,7 @@ run "all_alarms_notify_the_topic" {
 
   assert {
     condition     = length(aws_cloudwatch_metric_alarm.queue_age) == 2
-    error_message = "18 session alarms: 2 queue age + 16 others (22 with the 4 DLQ alarms of base)"
+    error_message = "19 session alarms: 2 queue age + 17 others (23 with the 4 DLQ alarms of base)"
   }
 }
 
@@ -157,6 +158,27 @@ run "queue_age_alarms" {
       a.treat_missing_data == "notBreaching"
     )])
     error_message = "queue age: AWS/SQS ApproximateAgeOfOldestMessage, Maximum, 60 s x 1, > 120, notBreaching"
+  }
+}
+
+# BL-451 (ADR-17): tuổi tiền ủng hộ chờ ghi có. Gauge của worker, như outbox_age: bộ dimension [], Maximum, thiếu dữ liệu là
+# vi phạm, > 30 giây 3 trên 5 phút.
+run "deferred_credit_age_alarm" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.deferred_credit_age.alarm_name == "dbs-dev-deferred-credit-age" &&
+      aws_cloudwatch_metric_alarm.deferred_credit_age.namespace == "DBS/Backend" &&
+      aws_cloudwatch_metric_alarm.deferred_credit_age.metric_name == "deferred_credit_oldest_pending_age_seconds" &&
+      length(coalesce(aws_cloudwatch_metric_alarm.deferred_credit_age.dimensions, {})) == 0 &&
+      aws_cloudwatch_metric_alarm.deferred_credit_age.statistic == "Maximum" &&
+      aws_cloudwatch_metric_alarm.deferred_credit_age.threshold == 30 &&
+      aws_cloudwatch_metric_alarm.deferred_credit_age.datapoints_to_alarm == 3 &&
+      aws_cloudwatch_metric_alarm.deferred_credit_age.evaluation_periods == 5 &&
+      aws_cloudwatch_metric_alarm.deferred_credit_age.treat_missing_data == "breaching"
+    )
+    error_message = "deferred credit age: DBS/Backend gauge, no dimension, Maximum > 30 s for 3 of 5 minutes, missing is breaching"
   }
 }
 

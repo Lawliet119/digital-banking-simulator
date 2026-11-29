@@ -51,7 +51,11 @@ async function main(): Promise<void> {
   const service = new ReconciliationService(tx, new SystemClock(), {
     reconciliationIntervalMs: 60_000,
     deferredCredit: { intervalMs: 1000, batchSize: 5000 },
-    transfer: { perTx: parsePositiveMoney('50000000'), perDay: parsePositiveMoney('200000000') },
+    transfer: {
+      perTx: parsePositiveMoney('50000000'),
+      perDay: parsePositiveMoney('200000000'),
+      accountConcurrency: 4,
+    },
   } as never);
   const outcome = await service.reconcileOnce();
   console.error(

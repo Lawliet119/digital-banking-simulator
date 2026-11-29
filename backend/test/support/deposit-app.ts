@@ -44,7 +44,8 @@ const settings = {
 };
 /** Mutable on purpose: a test that moves more than the real limits allow raises them and restores. */
 export interface FixtureLimits {
-  transfer: { perTx: bigint; perDay: bigint };
+  /** accountConcurrency: the bulkhead; the fixture default is 1000, so it never refuses by surprise. */
+  transfer: { perTx: bigint; perDay: bigint; accountConcurrency: number };
   rateLimit: {
     transfersPerMinute: number;
     requestsPerIpPerMinute: number;
@@ -125,6 +126,8 @@ export async function startDepositApp(
     audit?: boolean;
     /** UI plan, stage B: mount `GET /v1/notifications`, as `AppModule` does on the API. */
     notifications?: boolean;
+    /** Bulkhead (TRANSFER_ACCOUNT_CONCURRENCY); default 1000 so concurrency tests are not refused. */
+    accountConcurrency?: number;
   } = {},
 ): Promise<DepositApp> {
   const issuer = await createDevTokenIssuer(),
@@ -133,7 +136,11 @@ export async function startDepositApp(
     jwksPath = join(dir, 'jwks.json');
   writeFileSync(jwksPath, JSON.stringify(issuer.jwks));
   const limits: FixtureLimits = {
-    transfer: { perTx: 50_000_000n, perDay: 200_000_000n },
+    transfer: {
+      perTx: 50_000_000n,
+      perDay: 200_000_000n,
+      accountConcurrency: options.accountConcurrency ?? 1000,
+    },
     rateLimit: {
       transfersPerMinute: options.rateLimit?.transfersPerMinute ?? 10,
       requestsPerIpPerMinute: options.rateLimit?.requestsPerIpPerMinute ?? 100,

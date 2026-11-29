@@ -475,7 +475,11 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
       idleInTransactionTimeoutMs: 10000,
     } as never);
     const reconciliation = new ReconciliationService(tx, new SystemClock(), {
-      transfer: { perTx: parsePositiveMoney('50000000'), perDay: parsePositiveMoney('200000000') },
+      transfer: {
+        perTx: parsePositiveMoney('50000000'),
+        perDay: parsePositiveMoney('200000000'),
+        accountConcurrency: 4,
+      },
       idempotencyKeyRetentionDays: 7,
       outbox: { retentionDays: 7, processedEventsRetentionDays: 7 },
       rateLimit: { transfersPerMinute: 10, requestsPerIpPerMinute: 100, lookupsPerMinute: 20 },

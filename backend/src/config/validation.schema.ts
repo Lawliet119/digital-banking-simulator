@@ -72,6 +72,7 @@ export interface Env {
 
   TRANSFER_LIMIT_PER_TX: string;
   TRANSFER_LIMIT_PER_DAY: string;
+  TRANSFER_ACCOUNT_CONCURRENCY: number;
   IDEMPOTENCY_KEY_RETENTION_DAYS: number;
   OUTBOX_RETENTION_DAYS: number;
   PROCESSED_EVENTS_RETENTION_DAYS: number;
@@ -231,6 +232,9 @@ export const validationSchema = Joi.object<Env>({
 
   TRANSFER_LIMIT_PER_TX: Joi.string().custom(validatePositiveMoneyString).default('50000000'),
   TRANSFER_LIMIT_PER_DAY: Joi.string().custom(validatePositiveMoneyString).default('200000000'),
+  // Bulkhead: transfers that may wait at once on the same account row, per api task. More are
+  // refused with 503 at once, so one hot account cannot take the whole connection pool.
+  TRANSFER_ACCOUNT_CONCURRENCY: Joi.number().integer().min(1).max(1000).default(4),
   // ADR-05 guarantees at least seven days of payment retry protection.
   IDEMPOTENCY_KEY_RETENTION_DAYS: Joi.number().integer().min(7).max(3650).default(7),
   // DBS-92. Published outbox rows are deleted after this many days. 3650 stops make_interval from

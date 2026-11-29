@@ -10,6 +10,7 @@ import type { Response } from 'express';
 import { ErrorCode } from '../errors/error-code.enum';
 import type { RequestWithCorrelationId } from '../middleware/correlation-id.middleware';
 import { isTransientDbError } from '../utils/pg-error.util';
+import { TemporarilyBusyError } from '../errors/temporarily-busy.error';
 import { safeErrorMetadata } from '../logging/logging.options';
 
 export const PROBLEM_JSON = 'application/problem+json';
@@ -70,6 +71,8 @@ function isPayloadTooLargeError(exception: unknown): boolean {
  *  - PayloadTooLargeError    → 413 Payload Too Large (body-parser `entity.too.large`, BL-023).
  *  - transient database error → 503 + `Retry-After`; the request made no change, so the client
  *                               may retry with the same Idempotency-Key.
+ *  - TemporarilyBusyError     → the same 503 (bulkhead: refused before any change); not logged
+ *                               as a warning, since under a burst it is the expected answer.
  *  - anything else            → 500 with a generic detail; only safe technical error metadata
  *                               goes to logs, never raw SQL, credentials or stack text.
  */
@@ -110,9 +113,10 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       };
     }
 
-    if (isTransientDbError(exception)) {
+    const busy = exception instanceof TemporarilyBusyError;
+    if (busy || isTransientDbError(exception)) {
       // The request logger already binds correlationId; repeating it here would write it twice.
-      this.logger.warn(safeErrorMetadata(exception), 'Transient database error');
+      if (!busy) this.logger.warn(safeErrorMetadata(exception), 'Transient database error');
       return {
         problem: {
           type: 'about:blank',

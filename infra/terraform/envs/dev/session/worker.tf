@@ -7,13 +7,13 @@
 # message (BL-161), không qua ECS.
 
 variable "worker_desired_count" {
-  description = "Số task worker. Mặc định 0 (như api: chưa chạy được khi thiếu DB, Valkey, image). Tối đa 2 (docs/03 mục 13.1); tổng với api không quá trần theo cỡ RDS (db_capacity.tf: micro 6, số task × 10 + 5 ≤ kết nối dùng được, docs/03 mục 13.2)."
+  description = "Số task worker. Mặc định 0 (như api: chưa chạy được khi thiếu DB, Valkey, image). Tối đa 4 (docs/03 mục 13.1; nâng từ 2 sau đo fan-in 2026-11-29: 2 worker 100% CPU, tồn 32 nghìn quyết định); tổng với api không quá trần theo cỡ RDS (db_capacity.tf: micro 6, số task × 10 + 5 ≤ kết nối dùng được, docs/03 mục 13.2)."
   type        = number
   default     = 0
 
   validation {
-    condition     = var.worker_desired_count >= 0 && var.worker_desired_count <= 2
-    error_message = "worker_desired_count must be between 0 and 2 (docs/03 section 13.1)."
+    condition     = var.worker_desired_count >= 0 && var.worker_desired_count <= 4
+    error_message = "worker_desired_count must be between 0 and 4 (docs/03 section 13.1)."
   }
 
   validation {

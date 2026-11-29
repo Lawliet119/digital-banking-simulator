@@ -304,11 +304,11 @@ run "worker_default_is_zero" {
   }
 }
 
-run "rejects_three_workers" {
+run "rejects_five_workers" {
   command = plan
 
   variables {
-    worker_desired_count = 3
+    worker_desired_count = 5
   }
 
   expect_failures = [var.worker_desired_count]
@@ -613,4 +613,31 @@ run "relay_rejects_fractional_batch" {
   }
 
   expect_failures = [var.relay_batch_size]
+}
+
+# Đo fan-in 2026-11-29: trần worker nâng 2 → 4 (docs/03 §13.1), vẫn nằm trong trần kết nối theo cỡ RDS.
+run "accepts_four_workers_on_xlarge" {
+  command = plan
+
+  variables {
+    db_instance_class    = "db.m7g.xlarge"
+    desired_count        = 6
+    worker_desired_count = 4
+  }
+
+  assert {
+    condition     = aws_appautoscaling_target.worker.min_capacity == 4
+    error_message = "4 workers are allowed when the RDS class has room"
+  }
+}
+
+run "four_workers_still_count_toward_micro_cap" {
+  command = plan
+
+  variables {
+    desired_count        = 3
+    worker_desired_count = 4
+  }
+
+  expect_failures = [var.worker_desired_count]
 }

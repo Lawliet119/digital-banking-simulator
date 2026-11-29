@@ -90,6 +90,27 @@ resource "aws_cloudwatch_metric_alarm" "queue_age" {
 #   trống vì lệch nhịp: một phút trống không đủ để kêu.
 # Hệ quả: alarm có độ trễ phát hiện cỡ 3 phút, không phải 30 giây; SLO 10 s xem trên dashboard.
 # Khi session dựng với worker_desired_count = 0, alarm này kêu sau ≈ 3 phút (không có worker là không có dữ liệu).
+# BL-451 (ADR-17): tiền ủng hộ chờ ghi có. Worker ghi có mỗi giây; dòng chờ cũ nhất quá 30 giây là worker dừng, kẹt hoặc
+# không theo kịp. Gauge của worker, bộ dimension `[]` như outbox_age; không có số đo (worker chết) cũng là vi phạm.
+resource "aws_cloudwatch_metric_alarm" "deferred_credit_age" {
+  alarm_name        = "dbs-dev-deferred-credit-age"
+  alarm_description = "Tiền vào tài khoản nhận ủng hộ chờ ghi có > 30 giây trong 3 trên 5 phút, hoặc không có số đo (ADR-17). Xem service worker, log DeferredCreditSettlementService và bảng pending_credits (settled_at IS NULL)."
+
+  namespace   = var.metrics_namespace
+  metric_name = "deferred_credit_oldest_pending_age_seconds"
+
+  statistic           = "Maximum"
+  period              = 60
+  evaluation_periods  = 5
+  datapoints_to_alarm = 3
+  threshold           = 30
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "breaching"
+
+  alarm_actions = local.alarm_actions
+  ok_actions    = local.alarm_actions
+}
+
 resource "aws_cloudwatch_metric_alarm" "outbox_age" {
   alarm_name        = "dbs-dev-outbox-age"
   alarm_description = "Tuổi outbox chưa gửi cũ nhất > 30 giây trong 3 trên 5 phút, hoặc không có số đo: relay hoặc worker kẹt/chết (SLO 10 giây, docs/03 §14). Một lô relay bình thường chỉ tới 25 giây. Xem service worker, log /dbs/dev/worker và lỗi UPDATE/COMMIT của relay (DBS-91)."
