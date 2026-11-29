@@ -1,0 +1,1 @@
+[{"minute":0,"scenario":"boundary","name":"POST /v1/transfers","count":11,"systemErrors":0,"p50":35.691,"p90":57.425,"p95":72.528,"p99":84.61,"max":87.631},{"minute":1,"scenario":"boundary","name":"GET /v1/accounts/:id","count":101,"systemErrors":0,"p50":18.41,"p90":33.138,"p95":36.841,"p99":90.305,"max":168.206}]

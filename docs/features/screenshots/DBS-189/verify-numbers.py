@@ -12,6 +12,7 @@ BUNDLE = os.environ.get('P4_BUNDLE', 'docs/deliverables/P4-production-engineerin
 L = 'docs/components/load-tests/'
 R02, R03, R04, R05 = (L + '02-ket-qua-tai-cloud-2026-11-21.md', L + '03-ket-qua-toi-uu-p95-2026-11-21.md',
                       L + '04-ket-qua-bl-418-2026-11-22.md', L + '05-ket-qua-redis-2026-11-22.md')
+R08 = L + '08-ket-qua-tai-giao-dien-v2-2026-11-29.md'
 INC = 'docs/deliverables/P4-incident-table.md'
 CAP = 'docs/components/platform-infra/02-capacity-cost.md'
 REP = 'docs/components/platform-infra/cost-reports/2026-11-22.md'
@@ -25,8 +26,10 @@ CHECKS = [
     ('218,2 / 703,2', R03, '36,7 / 218,2 / 703,2'),
     ('344,0 / 1.406,0', R03, '36,5 / 344,0 / 1.406,0'),
     ('262,4 / 850,9', R03, '31,9 / **262,4** / **850,9**'),
-    ('**91,9 / 585,5**', R04, 'p95 **91,9 ms**'),
-    ('**91,9 / 585,5**', R04, 'p99 585,5 ms'),
+    ('| 91,9 / 585,5 |', R04, 'p95 **91,9 ms**'),
+    ('| 91,9 / 585,5 |', R04, 'p99 585,5 ms'),
+    ('**68,0 / 242,9**', R08, 'p95 **68,0 ms**, p99 242,9 ms'),
+    ('**0/16 khung** (đỉnh 143 ms)', R08, '**Đạt: 16 trên 16 khung dưới 300 ms** (cao nhất 143 ms)'),
     ('171 (0,158 %) / 54', R03, '171 / 0,158% / 54'),
     ('1 (0,0009 %) / 0', R03, '**1 / 0,0009% / 0**'),
     ('9 (0,0083 %) / 1', R04, '9 lỗi timeout (0,0083%) và 1 dropped iteration'),
@@ -34,7 +37,7 @@ CHECKS = [
     ('3/15 khung (đỉnh 641 ms)', R03, '3 / 15 (đỉnh 641)'),
     ('7/16 khung (đỉnh 1.985 ms)', R03, '7 / 16 (đỉnh 1.985)'),
     ('5/16 khung (đỉnh 678 ms)', R03, '**5 / 16 (đỉnh 678)**'),
-    ('**2/15 khung** (442 và 377 ms)', R04, '(442 và 377 ms)'),
+    ('| 2/15 khung (442 và 377 ms) |', R04, '(442 và 377 ms)'),
     ('chuyển **42 / 60 ms** (p99 106 / 153 ms)', R02, 'chuyển p95 42 / 60 / 218 ms, p99 106 / 153 / 703 ms'),
     ('đọc p95 ≤ 61 ms', R02, 'đọc p95 ≤ 61 ms'),
     ('22,4 → **9,8 ms**', R04, '22,4 → **9,8 ms**'),
@@ -49,7 +52,10 @@ CHECKS = [
     ('p95 784 ms', R03, '784 / 1.770'),
     ('43 lỗi (0,119 %)', R03, '43 / 0,119% / 0'),
     ('304,1 ms (hụt 4 ms)', R03, '**304,1 / 996,8**'),
-    ('**119,9 ms**', R04, 'p95 **119,9 ms**'),
+    ('sau BL-418: 119,9 ms', R04, 'p95 **119,9 ms**'),
+    ('v2: **112,1 ms**, 0 lỗi', R08, '| 120 | 120,0 RPS | 0 / 0 | 112,1 / 483,6 |'),
+    ('p95 **86,4 ms**, **0 lỗi**', R08, 'p95 **86,4 ms**, p99 154,7 ms'),
+    ('plateau 240 gãy (91,8 %', R08, '**gãy** (91,8% lỗi'),
     ('7 lỗi (0,019 %)', R04, '7 lỗi (0,019%)'),
     ('71 lỗi (0,13 %) **nhưng 105 dropped', R04, '71 (**0,13%**) / 105'),
     ('p95 493 ms** (p95 theo phút tới 1.275 ms)', R04, '493 (p95 theo phút: 226 186 1.275 337 1.245 745)'),
@@ -84,9 +90,10 @@ CHECKS = [
     ('**14,7 s và 12,7 s**', D181, 'Outage window (first 503 -> last 503): 12.7s'),
     ('thêm hàng Redis dưới tải 120 RPS và failover RDS', INC, '| DBS-181 / AWS dev'),
     # §1 tóm tắt và các số còn lại của §3, §6
-    ('**91,9 ms** ở lượt mới nhất, lỗi 0,0083 %', R04, 'p95 **91,9 ms**'),
-    ('**91,9 ms** ở lượt mới nhất, lỗi 0,0083 %', R04, '9 lỗi timeout (0,0083%)'),
-    ('(2/15 khung vượt)', R04, '**2 khung vượt** (442 và 377 ms)'),
+    ('lượt 22/11: 91,9 ms, 2/15 khung vượt', R04, 'p95 **91,9 ms**'),
+    ('lượt 22/11: 91,9 ms, 2/15 khung vượt', R04, '**2 khung vượt** (442 và 377 ms)'),
+    ('p95 chuyển tiền **68,0 ms**, p99 242,9 ms, **0 lỗi, 0 dropped**', R08, 'chuyển p95 **68,0 ms**, p99 242,9 ms'),
+    ('**16/16 khung**', R08, '16 trên 16 khung dưới 300 ms'),
     ('8,2642 USD đã tiêu', REP, '**8,2642**'),
     ('credit còn ≈ 191,29 USD', REP, 'Credit còn lại: 191,2947 USD'),
     ('24/7 dev ≈ 113,23, production ≈ 203,55 USD/tháng; HA thêm 80,14 USD/tháng', CAP, '**113,23** | **203,55**'),

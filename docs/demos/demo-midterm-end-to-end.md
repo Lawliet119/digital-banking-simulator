@@ -2,6 +2,8 @@
 
 > **Status:** Active (đã chạy trọn local và cloud ngày 2026-11-14, chưa quay: [DBS-138 §8](../features/DBS-138-midterm-demo-script.md)) · **Owner:** Dev · **Nguồn:** [DBS-138](../features/DBS-138-midterm-demo-script.md) · **Cập nhật:** 2026-11-14
 
+> **Từ 2026-11-29:** demo cuối kỳ dùng giao diện web, xem [demo-v2-web.md](demo-v2-web.md). Kịch bản này (API bằng `curl`) vẫn chạy được và hữu ích khi cần chỉ ra từng request.
+
 Một kịch bản duy nhất cho cả nhóm, chạy trọn luồng nghiệp vụ chính: khách đăng ký, mở tài khoản, được nạp tiền, chuyển một khoản lớn, hệ thống gắn cờ gian lận, nhân viên review, kiểm toán viên truy ra cả chuỗi bằng một mã. Mỗi bước có lệnh và kết quả mong đợi (đã thấy khi chạy thật). Các demo bắt buộc khác giữ ở [Demo 3](demo-3-failure-recovery.md) (lỗi và phục hồi) và [Demo 4](demo-4-security-audit.md) (an ninh và audit); kịch bản này nối các luồng đó lại cho buổi giữa kỳ.
 
 | Bước | Nội dung | Vai | AC / tài liệu |
@@ -91,14 +93,14 @@ export AN=$(tok customer "demo-an-$RUN") BINH=$(tok customer "demo-binh-$RUN") O
 
 ### Bước 1 · Đăng ký
 
-Onboard hai khách mới (lần đầu một token hợp lệ tạo bản ghi khách).
+Onboard hai khách mới (lần đầu một token hợp lệ tạo bản ghi khách). Từ giao diện v2 (PR #262) khách đăng ký bằng chuỗi trong mã QR trên CCCD gắn chip và số điện thoại, không gửi họ tên: tên lấy từ thẻ. Hai chuỗi QR dưới đây là thẻ mẫu hợp lệ (không phải người thật). Một số CCCD chỉ mở được một khách: chạy lại trên cùng DB với `sub` khác sẽ nhận 409, khi đó đổi 6 số cuối của số thẻ.
 
 ```bash
-curl -sS -X POST $API/v1/customers/me -H "Authorization: Bearer $AN" -H 'Content-Type: application/json' -d '{"fullName":"Tran Van An"}'
-curl -sS -X POST $API/v1/customers/me -H "Authorization: Bearer $BINH" -H 'Content-Type: application/json' -d '{"fullName":"Nguyen Thi Binh"}'
+curl -sS -X POST $API/v1/customers/me -H "Authorization: Bearer $AN" -H 'Content-Type: application/json' -d '{"idCardQr":"001090012345||Trần Văn An|15031990|Nam|Số 1 Đường Mẫu, Hà Nội|01072021","phoneNumber":"0912345678"}'
+curl -sS -X POST $API/v1/customers/me -H "Authorization: Bearer $BINH" -H 'Content-Type: application/json' -d '{"idCardQr":"001195067890||Nguyễn Thị Bình|20081995|Nữ|Số 2 Đường Mẫu, Hà Nội|01072021","phoneNumber":"0987654321"}'
 ```
 
-Mong đợi: 200 `{"id":"<uuid>","fullName":"Tran Van An","createdAt":"…"}` cho mỗi khách.
+Mong đợi: 200 với `fullName` lấy từ thẻ (`"Trần Văn An"`), `idNumberLast4` `"2345"`, `phoneNumber` `"+84912345678"`, `verifiedAt` cho mỗi khách.
 
 ### Bước 2 · Mở tài khoản
 
@@ -269,7 +271,7 @@ AN_ACC=$(curl -sS -X POST $API/v1/accounts -H "Authorization: Bearer $AN" -H 'Co
 BINH_ACC=$(curl -sS $API/v1/accounts -H "Authorization: Bearer $BINH" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);console.log((Array.isArray(a)?a:a.items).find(x=>x.type==="CHECKING").id)})')
 ```
 
-(đặt `field` như ở phần local; `curl -sS -X POST $API/v1/customers/me … -d '{"fullName":"Tran Van An"}'` với `$AN` là bước 1 của An).
+(đặt `field` như ở phần local; `curl -sS -X POST $API/v1/customers/me … -d '<thân QR CCCD của An ở bước 1>'` với `$AN` là bước 1 của An).
 
 An (nguồn mới, nạp 21.000.000đ) chuyển 20.000.000đ cho CHECKING của Bình (khác chủ): R3 + R6 = 65, giống local. Thứ tự hai dòng audit của worker (`fraud.flagged`, `notification.sent`) có thể đảo giữa các lần chạy; ba dòng còn lại cố định.
 

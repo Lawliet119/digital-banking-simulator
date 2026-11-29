@@ -1,6 +1,6 @@
 # Digital Banking Simulator
 
-Backend của một ngân hàng số mô phỏng: sổ cái bút toán kép, chuyển tiền idempotent, phát hiện gian lận theo luật và nhật ký kiểm toán chỉ cho ghi thêm. Công nghệ: NestJS, PostgreSQL, Redis (Valkey), AWS (ECS Fargate, SQS), Terraform.
+Ngân hàng số mô phỏng: sổ cái bút toán kép, chuyển tiền idempotent, phát hiện gian lận theo luật, nhật ký kiểm toán chỉ cho ghi thêm và giao diện web cho bốn vai trò (khách đăng ký bằng QR trên CCCD gắn chip). Công nghệ: NestJS, PostgreSQL, Redis (Valkey), React + Vite, AWS (ECS Fargate, SQS, Cognito, S3 + CloudFront), Terraform.
 
 > **Mô phỏng phục vụ học tập.** Đồ án môn *Cloud Application Development* (đề tài #4). Không xử lý tiền thật, không dùng dữ liệu cá nhân thật.
 
@@ -13,13 +13,15 @@ Hệ thống tập trung vào bốn điều mà một ngân hàng không đượ
 | **Tiền không bao giờ sai** | Sổ cái bút toán kép; mọi thay đổi số dư nằm trong một transaction PostgreSQL |
 | **Không trừ tiền hai lần** | Mã yêu cầu (`Idempotency-Key`) lưu cùng transaction với giao dịch |
 | **Truy vết được mọi thao tác** | Nhật ký kiểm toán chỉ cho ghi thêm, ghi cùng transaction với nghiệp vụ |
-| **Phát hiện gian lận trong vài giây** | Sáu luật (R1–R6) chạy bất đồng bộ sau mỗi giao dịch; nhân viên review và quyết định. Tín hiệu từ API AI bên ngoài là phần bổ sung có điều kiện, không thay luật ([ADR-14](docs/adr/0014-fraud-rules-external-ai.md)) |
+| **Phát hiện gian lận trong vài giây** | Sáu luật (R1–R6) chạy bất đồng bộ sau mỗi giao dịch; nhân viên review và quyết định. Không gọi API bên ngoài: dữ liệu giao dịch không rời hệ thống ([ADR-16](docs/adr/0016-rules-only-scoring.md)) |
 
 ## Kiến trúc
 
 ```mermaid
 flowchart LR
-    C[Client] --> EDGE[WAF + ALB] --> API["API · APP_ROLE=api"]
+    B[Trình duyệt] --> CF[CloudFront] --> S3[(S3: web tĩnh)]
+    CF -->|/v1, /health| EDGE
+    C[Client API] --> EDGE[ALB, WAF khi không bật web] --> API["API · APP_ROLE=api"]
     API -->|1 ACID transaction| PG[(PostgreSQL)]
     API --> RD[(Redis)]
     WRK["Worker · APP_ROLE=worker<br/>(cùng image)"] -->|outbox| PG
@@ -106,11 +108,12 @@ Bản đồ đầy đủ và quy tắc "một sự thật ở một chỗ": [doc
 |---|---|
 | [BRD](docs/BRD.md) | Bài toán, mục tiêu, stakeholder, quy tắc nghiệp vụ; use case, FR, NFR, tiêu chí chấp nhận; mô hình miền |
 | [Kiến trúc tổng thể](docs/03_HIGH_LEVEL_ARCHITECTURE.md) | Kiến trúc, luồng chuyển tiền, dữ liệu, Redis, sự kiện, bảo mật, triển khai |
-| [ADR](docs/adr/README.md) | 14 quyết định kiến trúc (ADR-01…14, đều Accepted), kèm lý do và phương án đã loại |
+| [ADR](docs/adr/README.md) | 16 quyết định kiến trúc (ADR-01…16; ADR-14 đã bị ADR-16 thay thế), kèm lý do và phương án đã loại |
 | [Threat model](docs/security/threat-model.md) | Mối đe dọa STRIDE của luồng tiền và biện pháp |
 | [Components](docs/components/index.md) | Mục lục từng module và thành phần hạ tầng, kèm concept brief |
 | [Feature docs](docs/features/README.md) | Mỗi task một file: thiết kế, test case, kết quả |
-| [Runbooks](docs/runbooks/rollback.md) | Quy trình vận hành: rollback, redrive DLQ, bật bộ luật fraud mới, kịch bản sự cố bất đồng bộ |
+| [Runbooks](docs/runbooks/rollback.md) | Quy trình vận hành: [checklist demo](docs/runbooks/demo-checklist.md), rollback, redrive DLQ, bật bộ luật fraud mới, kịch bản sự cố bất đồng bộ |
+| [Kịch bản demo giao diện v2](docs/demos/demo-v2-web.md) | Demo trên AWS qua web: đăng ký bằng QR CCCD, chuyển tiền, nhân viên, cờ gian lận, kiểm toán, quản trị luật |
 | [Backlog](docs/BACKLOG.md) | Việc còn tồn sau các task |
 | [Deliverables P1–P5](docs/deliverables/README.md) | Năm bản nộp và nguồn của từng bản |
 

@@ -193,20 +193,30 @@ Khi lỗi do `ValidationPipe` (400), phản hồi có thêm mảng `errors: stri
 - **Request Body ([`CreateCustomerProfileDto`](../../../backend/src/modules/accounts/customer-profile.dto.ts)):**
   ```json
   {
-    "fullName": "Nguyễn Minh Anh"
+    "idCardQr": "001090012345||Nguyễn Văn Mẫu|15031990|Nam|Số 1 Đường Mẫu, Hà Nội|01072021",
+    "phoneNumber": "0912345678"
   }
   ```
-  - `fullName`: chuỗi được tự động chuẩn hóa Unicode `NFC` và `trim()`, độ dài `1..200` ký tự, cấm ký tự điều khiển ASCII (`\u0000-\u001f`, `\u007f`).
-- **Hành vi:** Idempotent theo `userId`. Nếu khách chưa có hồ sơ thì tạo mới (`INSERT INTO customers`) và ghi audit `customer.created`; nếu đã có hồ sơ thì giữ nguyên `fullName` lần đầu, trả về hồ sơ hiện có và ghi audit `customer.read` trong cùng transaction.
+  - `idCardQr`: nguyên văn chuỗi trong mã QR mặt trước CCCD gắn chip (`số|CMND cũ|họ tên|ddmmyyyy|Nam/Nữ|thường trú|ddmmyyyy`). Trình duyệt đọc QR từ ảnh, API kiểm lại: 12 chữ số, mã tỉnh, chữ số thế kỷ và giới tính khớp ngày sinh, đủ 18 tuổi, ngày cấp không ở tương lai và không trước ngày sinh. Không còn trường `fullName`: họ tên lấy từ thẻ.
+  - `phoneNumber`: số di động Việt Nam (`0xxxxxxxxx` hoặc `+84xxxxxxxxx`), lưu dạng E.164.
+- **Hành vi:** Idempotent theo `userId`. Nếu khách chưa có hồ sơ thì tạo mới (`INSERT INTO customers ... ON CONFLICT (user_id) DO NOTHING`) và ghi audit `customer.created`; nếu đã có hồ sơ thì trả hồ sơ hiện có trước khi kiểm thân request (gọi lại an toàn) và ghi audit `customer.read`. Số CCCD chỉ lưu HMAC-SHA-256 (khóa `ID_CARD_HMAC_KEY`, unique: một thẻ một khách) và 4 số cuối.
 - **Response `200 OK` ([`CustomerProfileDto`](../../../backend/src/modules/accounts/customer-profile.dto.ts)):**
   ```json
   {
     "id": "c747b4f1-7a29-45e3-8538-b7639ce6cd23",
-    "fullName": "Nguyễn Minh Anh",
-    "createdAt": "2026-11-02T00:00:00.000Z"
+    "fullName": "Nguyễn Văn Mẫu",
+    "dateOfBirth": "1990-03-15",
+    "gender": "MALE",
+    "permanentAddress": "Số 1 Đường Mẫu, Hà Nội",
+    "idIssuedOn": "2021-07-01",
+    "idNumberLast4": "2345",
+    "phoneNumber": "+84912345678",
+    "verifiedAt": "2026-11-29T00:00:00.000Z",
+    "createdAt": "2026-11-29T00:00:00.000Z"
   }
   ```
-- **Mã lỗi:** `400` (tên rỗng/quá dài/có ký tự điều khiển/thừa trường lạ), `401`, `403 FORBIDDEN`, `500`, `503 SERVICE_TEMPORARILY_UNAVAILABLE`.
+  Tên trường chính xác theo `CustomerProfileDto` và [OpenAPI](../../deliverables/openapi.json).
+- **Mã lỗi:** `400` (thiếu trường, thừa trường lạ), `401`, `403 FORBIDDEN`, `409` (thẻ đã mở cho khách khác), `422` (QR không phải CCCD, trường sai quy tắc, chưa đủ 18 tuổi, số điện thoại sai; kèm `field`), `500`, `503 SERVICE_TEMPORARILY_UNAVAILABLE`. Mã lỗi cụ thể: [docs/03 §7.1](../../03_HIGH_LEVEL_ARCHITECTURE.md).
 
 #### `GET /v1/customers/me` (UC-1: Xem hồ sơ khách hàng)
 - **Auth:** `@Roles('customer')`.

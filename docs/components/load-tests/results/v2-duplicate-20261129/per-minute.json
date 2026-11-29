@@ -1,0 +1,1 @@
+[{"minute":0,"scenario":"duplicates","name":"POST /v1/transfers","count":616,"systemErrors":0,"p50":27.3,"p90":41.447,"p95":59.804,"p99":175.359,"max":185.609},{"minute":1,"scenario":"duplicates","name":"POST /v1/transfers","count":55,"systemErrors":0,"p50":30.155,"p90":48.354,"p95":50.548,"p99":51.366,"max":51.675}]

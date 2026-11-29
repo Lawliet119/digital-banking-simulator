@@ -401,6 +401,8 @@ Rủi ro chấp nhận cho môi trường test: đoạn CloudFront tới ALB đi
 | 10 | Token demo | `bash infra/scripts/demo-token.sh --role operator\|auditor\|admin` | **đo: 3–4 giây mỗi vai** (operator và `customer1..3`, chạy trong container Linux) |
 | 11 | Bất biến sổ cái | `npm run check:invariants` | **đo: PASS, thoát 0** bằng task ECS chạy một lần `node dist/scripts/invariants/invariants.js` trên RDS (BL-128) |
 
+**Lần đo mới nhất (2026-11-29, có web, image `3e076adb`, biến mặc định):** `plan` 75 thêm (4 giây), `apply` **8 phút 52 giây**, `db-roles.sh` 54 giây, `migrate.sh` 53 giây, nâng lên 1 api + 1 worker 10 giây và `/health/ready` 200 sau 37 giây, token + `seed-cloud.sh` 60 giây, `deploy-web.sh` 51 giây: **khoảng 13 phút 30 giây** từ `apply` tới web dùng được; `destroy` có web 8 phút 9 giây. Từng bước và cạm bẫy Windows: [demo-checklist](../../docs/runbooks/demo-checklist.md).
+
 **Tổng.** Đo trọn một phiên ngày 2026-11-14 (BL-251): từ `apply` session tới dữ liệu demo và token đọc được route thật mất **khoảng 12 phút** (9 phút 24 giây `apply`, 58 giây migration, 44 giây nâng service và chờ `ready`, vài giây seed Cognito, 6 giây seed dữ liệu, vài giây token), dưới DoD «≤ 30 phút» của DBS-139. `destroy` mất 8 phút 4 giây (43 tài nguyên) và `verify-clean.sh` thoát 0. Lần đo này chạy khi task còn nối bằng credential master; từ BL-103 có thêm bước 4b (`db-roles.sh`, 55 giây đo 2026-11-14) trước migration. **Dựng lại trên một phiên cũ** (state còn service): `terraform apply` thay task definition nhưng service giữ revision cũ (`ignore_changes = [task_definition]`); revision cũ trước BL-103 tham chiếu secret master mà execution role không còn đọc được, nên task không khởi động cho tới khi chạy `deploy.sh` (đã gặp và xử lý như vậy ngày 2026-11-14).
 
 **Ngoại lệ có chủ ý khi chỉ kiểm hạ tầng.** `image_tag` bắt buộc là SHA 40 ký tự hex; khi ECR chưa có image, dùng SHA của HEAD làm giá trị giữ chỗ cùng `desired_count=0` và `worker_desired_count=0`: an toàn vì không task nào chạy (Terraform không kiểm image tồn tại). Đây là ngoại lệ của quy tắc «tag phải có trên ECR»; đừng dùng khi nâng service lên 1 task.
@@ -506,11 +508,9 @@ Stack `envs/prod/session` (state key `prod/session.tfstate`) dùng lại VPC, su
   (Nếu `apply` lỗi giữa chừng, chạy `destroy -var termination_protection=false` rồi `verify-clean.sh`. Nếu ai đó tắt bảo vệ ngoài Terraform để lại snapshot `dbs-prod-final`, cần xóa snapshot thủ công trước lần `destroy` sau.)
 - **Chi phí ước tính:** ≈ 0,30 USD/giờ khi bật ([ADR-11](../../docs/adr/0011-aws-managed-session-based.md)); kiểm tra cấu hình ngoại tuyến bằng `node infra/scripts/check-prod-config.mjs <plan.json | --self-test>`.
 
-## Hạ tầng API AI cho worker (`RSK-03`, tắt mặc định)
+## Chấm điểm gian lận không gọi API bên ngoài (ADR-16)
 
-- `dev/base/ai_secret.tf` giữ vỏ secret `dbs/dev/openai-api-key` (mã hóa CMK `alias/dbs-dev`, `recovery_window_in_days = 0`); giá trị nạp ngoài băng dạng raw string (`sk-...`), không nằm trong Terraform state.
-- `dev/session` tắt AI mặc định (`risk_ai_egress_approved = false`, 4 biến hạn mức `default = null`): khi tắt, `dbs-worker` không gắn `OPENAI_API_KEY` và `dbs-dev-worker-execution` không có policy đọc secret. Khi bật (`risk_ai_egress_approved = true`, sau `RSK-05`), Terraform `check` ép đủ 4 biến hạn mức và tổng kết nối PostgreSQL `desired_count * 10 + worker_desired_count * (10 + risk_ai_concurrency) + 5 <= 74`.
-- Tắt mềm AI: tạo phiên bản `rule_only` qua `POST /v1/admin/risk-config/versions` (có hiệu lực sau ≤ 60 s TTL cache, không dừng worker). Tắt cứng: đặt `risk_ai_egress_approved = false`, `terraform apply`, rồi chạy ngay `aws ecs update-service --force-new-deployment` vì `aws_ecs_service.worker` có `ignore_changes = [task_definition]`.
+Worker chỉ chấm điểm bằng sáu luật R1..R6; không còn secret `dbs/dev/openai-api-key`, biến `risk_ai_*` hay egress tới API AI (đã gỡ ở PR #263). Hạ tầng cho API AI của `RSK-03` chỉ còn là lịch sử trong [docs/features/RSK-03-ai-api-infra.md](../../docs/features/RSK-03-ai-api-infra.md).
 
 ## Kiểm tra trước khi push
 

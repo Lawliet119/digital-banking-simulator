@@ -1,0 +1,24 @@
+role          calls  delta_s  mean_ms  buf/call  query
+dbs_worker    35025    335.1     9.57     242.8  WITH w AS ( SELECT created_at, amount, to_account_id FROM v_transfer_f
+dbs_api       35036    114.8     3.28       5.4  SELECT a.id, a.customer_id AS "customerId", c.user_id AS "userId", a.t
+dbs_worker    35025     64.2     1.83     235.7  SELECT count(*)::int AS n FROM (SELECT w.to_account_id AS recipient, (
+dbs_api       35026     20.0     0.57      42.7  INSERT INTO ledger_entries(transfer_id,account_id,direction,amount,bal
+dbs_api       69120     16.5     0.24      80.8  SELECT e.id::text AS "entryId", e.transfer_id AS "transferId", t.type,
+dbs_worker    70034     12.2     0.17      15.1  INSERT INTO notification_log(event_id,kind,user_id,message,correlation
+dbs_api       35026     10.0     0.28      25.4  INSERT INTO transfers(type,from_account_id,to_account_id,amount,status
+dbs_api       70052      8.0     0.11       7.5  UPDATE accounts SET balance=balance+$2::bigint, updated_at=clock_times
+dbs_worker    35015      7.0     0.20      19.5  INSERT INTO risk_decisions (transfer_id, event_id, rule_set_version, r
+dbs_api       35027      6.8     0.20      15.3  INSERT INTO idempotency_keys(user_id,idem_key,request_hash) VALUES($1,
+dbs_worker    70032      5.7     0.08       9.3  INSERT INTO processed_events(consumer,event_id) VALUES($1,$2) ON CONFL
+dbs_api       35026      5.3     0.15      18.3  UPDATE idempotency_keys SET transfer_id=$3,response_code=$4,response_b
+dbs_api      104157      4.6     0.04       4.0  SELECT a.id, a.customer_id AS "customerId", c.user_id AS "userId", a.t
+dbs_worker    35017      4.3     0.12      14.0  INSERT INTO audit_log (actor_user_id, actor_role, action, outcome, tar
+dbs_api      173270      3.5     0.02       2.0  SELECT sessions_revoked_at FROM users WHERE id = $1
+dbs_worker       47      3.0    64.37   24991.7  WITH entry_by_account AS ( SELECT account_id, COALESCE(SUM(amount::num
+dbs_api       35026      2.9     0.08       8.9  INSERT INTO outbox_events(event_id,event_type,aggregate_id,payload,cor
+dbs_api       69123      2.8     0.04       4.0  SELECT a.id,a.account_number AS "accountNumber",a.type,a.status,a.bala
+dbs_api      173276      2.4     0.01       0.0  SELECT set_config($4, $1, $5), set_config($6, $2, $7), set_config($8, 
+dbs_api       69120      1.4     0.02       2.0  SELECT id, account_number AS "accountNumber" FROM accounts WHERE id = 
+dbs_worker    75764      1.2     0.02       1.0  SET TRANSACTION ISOLATION LEVEL READ COMMITTED
+dbs_worker    35025      1.1     0.03       4.6  SELECT EXISTS (SELECT $4 FROM processed_events WHERE consumer = $1 AND
+dbs_worker     4291      1.1     0.25      95.8  UPDATE outbox_events SET published_at = clock_timestamp() WHERE id = A

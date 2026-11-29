@@ -140,4 +140,4 @@ Chi tiết: [docs/03_HIGH_LEVEL_ARCHITECTURE.md](docs/03_HIGH_LEVEL_ARCHITECTURE
 
 ## 7. ADR
 
-Mỗi quyết định kiến trúc quan trọng là một file trong `docs/adr/`, theo [mẫu](docs/adr/0000-template.md). ADR-01…13 đã `Accepted`; ADR-14 đang `Proposed`. Muốn đổi một quyết định thì viết ADR mới thay thế (trạng thái cũ thành `Superseded`), không sửa nội dung ADR cũ. Người duyệt gate phụ trong phiên làm task (skill, mục Extra gate) chấp nhận việc đổi quyết định, và một Dev khác review PR.
+Mỗi quyết định kiến trúc quan trọng là một file trong `docs/adr/`, theo [mẫu](docs/adr/0000-template.md). ADR-01…13, 15 và 16 đã `Accepted`; ADR-14 đã bị ADR-16 thay thế (`Superseded`). Muốn đổi một quyết định thì viết ADR mới thay thế (trạng thái cũ thành `Superseded`), không sửa nội dung ADR cũ. Người duyệt gate phụ trong phiên làm task (skill, mục Extra gate) chấp nhận việc đổi quyết định, và một Dev khác review PR.
