@@ -173,8 +173,9 @@ resource "aws_ecs_service" "api" {
   deployment_minimum_healthy_percent = var.desired_count <= 1 ? 0 : 50
 
   # deploy.sh (DBS-38) đăng ký revision mới và đổi task_definition của service; Terraform không kéo về.
+  # BL-417: sau lần tạo, số task do scalable target giữ (autoscaling.tf: min = desired_count); Terraform không kéo về.
   lifecycle {
-    ignore_changes = [task_definition]
+    ignore_changes = [task_definition, desired_count]
   }
 
   deployment_circuit_breaker {

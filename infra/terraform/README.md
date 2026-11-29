@@ -308,6 +308,21 @@ Kiểm tra nhanh trên AWS bằng script chỉ đọc: `AWS_PROFILE=dbs-admin ba
 
 Redrive DLQ về queue chính: `aws sqs start-message-move-task --source-arn <arn-dlq>`, theo dõi bằng `list-message-move-tasks`. Redrive cấp `MessageId` mới và tính lại hạn giữ từ lúc chuyển, nên message được redrive phải được xử lý xong trong vòng 24 giờ, mỗi message chỉ redrive một lần (quy tắc đầy đủ: [DBS-73 §2](../../docs/features/DBS-73-terraform-sqs.md), runbook ở BL-051). **Tuổi tính từ lần gửi gốc (BL-210):** consumer của app chuyển DLQ bằng `SendMessage` nên hạn DLQ tính lại từ lúc chuyển; bản sao mang `OriginalSentTimestamp`, và trước mỗi redrive Ops chạy `npm run --silent dlq:age-check -- --queue-url <url DLQ>` (từ `backend/`) để loại message gửi gốc quá 6 ngày ([runbook](../../docs/runbooks/dlq-redrive.md) mục 3). Với queue standard và `maxReceiveCount > 3`, `ApproximateAgeOfOldestMessage` bỏ qua message đã nhận từ 3 lần trở lên (ghi chú cho alarm DBS-163). Alarm DLQ > 0 (`base/alarms.tf`) và alarm tuổi message > 120 giây (`session/alarms.tf`): xem mục «Alarm CloudWatch» ở trên.
 
+### Tự co giãn api và worker theo CPU (BL-417)
+
+`session/autoscaling.tf`, tắt mặc định (`autoscaling_enabled = false`). Mỗi service luôn có một scalable target của Application Auto Scaling: `min` = `desired_count` (hoặc `worker_desired_count`), `max` = `min` khi tắt, = `api_max_count` (mặc định 4) hoặc `worker_max_count` (mặc định 2) khi bật. Bật thì thêm hai policy target tracking theo `ECSServiceAverageCPUUtilization`: api giữ 60% (`api_cpu_target`), worker 70% (`worker_cpu_target`), tăng sau 60 giây, giảm sau 300 giây. Service đang dừng (`desired_count = 0`) không bao giờ được co giãn lên.
+
+```bash
+terraform -chdir=infra/terraform/envs/dev/session apply -var-file=<file biến> -var autoscaling_enabled=true   # cùng các biến khác lúc dựng
+aws application-autoscaling describe-scalable-targets --service-namespace ecs --query 'ScalableTargets[].[ResourceId,MinCapacity,MaxCapacity]'
+aws application-autoscaling describe-scaling-activities --service-namespace ecs --max-items 10   # lần tăng, giảm và lý do
+```
+
+- **Ai giữ số task:** sau lần tạo, service bỏ qua `desired_count` (`ignore_changes`); Terraform đổi số task bằng `min`/`max` của scalable target và Application Auto Scaling đưa số task về trong khoảng đó. Lệnh `apply -var desired_count=…` của checklist và của đợt đo tải dùng như cũ. Đổi số task bằng tay (`aws ecs update-service --desired-count`) ngoài khoảng `[min, max]` sẽ bị kéo về.
+- **Trần kết nối DB:** khi bật, `api_max_count + worker_max_count ≤ 6` (validation), cùng lý do với `desired_count + worker_desired_count ≤ 6`: (task) × `DATABASE_POOL_MAX` 10 + 5 ≤ 74 kết nối của `db.t4g.micro`. Deploy không vượt số task hiện tại (`deployment_maximum_percent = 100`, BL-234).
+- **Lần đầu trên một tài khoản:** AWS tự tạo service-linked role `AWSServiceRoleForApplicationAutoScaling_ECSService` (cần `iam:CreateServiceLinkedRole`, profile admin có). Role này không thuộc Terraform, không tính tiền, không bị `destroy` gỡ và `verify-clean.sh` không coi là tồn dư.
+- **Giới hạn đã biết:** RDS ở 180 RPS đã 73–81% CPU ([08 §3.3](../../docs/components/load-tests/08-ket-qua-tai-giao-dien-v2-2026-11-29.md)), nên thêm task api chỉ dời điểm gãy tới khi RDS hoặc khóa dòng tài khoản thành nút thắt; task mới cần khoảng 60–90 giây để vào ALB, nên một đợt tăng đột ngột vẫn chạm task cũ trước. Worker có thêm task thì relay và consumer chia việc (an toàn với 2 task, docs/03 mục 13.1). Test: `session/tests/autoscaling.tftest.hcl`.
+
 ### Service worker (DBS-121)
 
 `envs/dev/session/worker.tf` dựng task definition `dbs-worker` (0,25 vCPU / 0,5 GB, cùng image `dbs-api:<image_tag>`, `APP_ROLE=worker`) và service `worker` trong cluster `dbs-dev`; thuộc nhóm xóa hằng ngày. `envs/dev/base/worker.tf` giữ log group `/dbs/dev/worker` (7 ngày) và SG `dbs-dev-worker`.
