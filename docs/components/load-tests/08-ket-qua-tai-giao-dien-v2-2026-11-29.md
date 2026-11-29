@@ -103,7 +103,7 @@ Từ đợt 04 đến đợt này, các thay đổi chạm đường chuyển ti
 
 ## 7. Dọn dẹp
 
-Sau lượt cuối: kéo kết quả về, `terraform destroy` stack `session` (cùng bộ biến lúc đo) rồi `loadgen` (máy tải, bucket tạm, client Cognito `dbs-loadgen`, luật ingress 5432); token tải đã bị `prepare` xóa khỏi máy tải và bucket. Kiểm sạch ghi ở [demo-checklist](../../runbooks/demo-checklist.md) và PR của đợt này.
+Sau lượt cuối: kéo kết quả về, `terraform destroy` stack `session` (cùng bộ biến lúc đo) rồi `loadgen` (máy tải, bucket tạm, client Cognito `dbs-loadgen`, luật ingress 5432); token tải đã bị `prepare` xóa khỏi máy tải và bucket. `destroy` session 75 tài nguyên trong 8 phút 9 giây, `loadgen` 14 tài nguyên trong 41 giây; `verify-clean.sh` thoát 0 (13 loại sạch); `list-user-pool-clients` chỉ còn `dbs-app`.
 
 ## 8. Kết quả thô
 
