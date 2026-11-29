@@ -30,13 +30,13 @@ variable "image_tag" {
 }
 
 variable "desired_count" {
-  description = "Số task api. Mặc định 0: task chưa chạy được khi thiếu DB, Redis, Cognito (DBS-66, 67, 54); đặt 1 khi các thứ đó đã có."
+  description = "Số task api. Mặc định 0: task chưa chạy được khi thiếu DB, Redis, Cognito (DBS-66, 67, 54); đặt 1 khi các thứ đó đã có. Tối đa theo cỡ RDS (db_capacity.tf: micro 6, small 17, m7g.large 19, m7g.xlarge 39 cho tổng api + worker)."
   type        = number
   default     = 0
 
   validation {
-    condition     = var.desired_count >= 0 && var.desired_count <= 6
-    error_message = "desired_count must be between 0 and 6 (connection pool limit, docs/03 section 13.2)."
+    condition     = var.desired_count >= 0 && var.desired_count <= local.db_task_cap
+    error_message = "desired_count must be between 0 and the task cap of db_instance_class (connection pool limit, db_capacity.tf, docs/03 section 13.2)."
   }
 }
 
@@ -52,9 +52,14 @@ variable "node_env" {
 }
 
 variable "db_instance_class" {
-  description = "Cỡ instance RDS. Dev dùng db.t4g.micro; production đổi qua biến (db.t4g.small, docs/03 mục 13.1)."
+  description = "Cỡ instance RDS: db.t4g.micro (mặc định dev), db.t4g.small (production, docs/03 mục 13.1), db.m7g.large, db.m7g.xlarge (đo tải). Cỡ quyết định trần số task (db_capacity.tf)."
   type        = string
   default     = "db.t4g.micro"
+
+  validation {
+    condition     = contains(keys(merge(local.db_max_connections_default, local.db_max_connections_pinned)), var.db_instance_class)
+    error_message = "db_instance_class must be one of db.t4g.micro, db.t4g.small, db.m7g.large, db.m7g.xlarge (max_connections known, db_capacity.tf)."
+  }
 }
 
 variable "db_multi_az" {

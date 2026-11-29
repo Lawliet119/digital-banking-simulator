@@ -7,7 +7,7 @@
 # message (BL-161), không qua ECS.
 
 variable "worker_desired_count" {
-  description = "Số task worker. Mặc định 0 (như api: chưa chạy được khi thiếu DB, Valkey, image). Tối đa 2 (docs/03 mục 13.1); tổng với api không quá 6 (74 kết nối dùng được của db.t4g.micro, số task × 10 + 5, docs/03 mục 13.2)."
+  description = "Số task worker. Mặc định 0 (như api: chưa chạy được khi thiếu DB, Valkey, image). Tối đa 2 (docs/03 mục 13.1); tổng với api không quá trần theo cỡ RDS (db_capacity.tf: micro 6, số task × 10 + 5 ≤ kết nối dùng được, docs/03 mục 13.2)."
   type        = number
   default     = 0
 
@@ -17,13 +17,10 @@ variable "worker_desired_count" {
   }
 
   validation {
-    condition     = var.desired_count + var.worker_desired_count <= 6
-    error_message = "desired_count + worker_desired_count must not exceed 6 (connection pool limit, docs/03 section 13.2)."
+    condition     = var.desired_count + var.worker_desired_count <= local.db_task_cap
+    error_message = "desired_count + worker_desired_count must not exceed the task cap of db_instance_class (connection pool limit, db_capacity.tf, docs/03 section 13.2)."
   }
 }
-
-# RSK-03: hai ràng buộc bật AI (đủ biến; tổng kết nối PostgreSQL ≤ 74) nằm ở `lifecycle.precondition` của
-# aws_ecs_task_definition.worker bên dưới. Không dùng khối `check`: nó chỉ in cảnh báo, `plan`/`apply` thật vẫn chạy.
 
 # DBS-123: chu kỳ job đối soát sổ cái. Mặc định của ứng dụng là 300 s: lệch xảy ra ngay sau một lần chạy thì lần chạy
 # kế tới sau 300 s, cộng ≤ 60 s ghi metric và chu kỳ đánh giá alarm, vượt 5 phút của DoD. 60 s: ≤ 60 + 60 + 60 s. Mỗi lần

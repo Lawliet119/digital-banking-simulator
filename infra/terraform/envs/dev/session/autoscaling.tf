@@ -8,9 +8,10 @@
 # vì thế bỏ qua `desired_count` sau lần tạo (`ignore_changes` ở ecs.tf, worker.tf): nếu không, mỗi `apply` giữa lúc
 # tải cao sẽ kéo số task về `desired_count` rồi bộ co giãn lại đẩy lên, hai bên giành nhau.
 #
-# Trần kết nối. (api tối đa + worker tối đa) × DATABASE_POOL_MAX (10) + 5 ≤ 74 kết nối dùng được của db.t4g.micro:
-# tổng hai trần không quá 6, đúng như ràng buộc của desired_count (docs/03 mục 13.2). Lúc deploy ECS không vượt số
-# task hiện tại (`deployment_maximum_percent = 100`, BL-234), nên trần vẫn giữ khi đang lăn bản mới.
+# Trần kết nối. (api tối đa + worker tối đa) × DATABASE_POOL_MAX (10) + 5 ≤ kết nối dùng được của RDS: tổng hai trần
+# không quá trần số task theo cỡ RDS (db_capacity.tf; micro 6), đúng như ràng buộc của desired_count (docs/03 mục 13.2).
+# Lúc deploy ECS không vượt số task hiện tại (`deployment_maximum_percent = 100`, BL-234), nên trần vẫn giữ khi đang lăn
+# bản mới.
 #
 # Vì sao CPU. Số đo DBS-166..29/11 (docs/components/load-tests/08 §3.3): ở 240 RPS hai task api 0,5 vCPU chạm 100% CPU
 # rồi sập; ở 180 RPS worker 0,25 vCPU 87–94% và quyết định chấm điểm trễ tới 16 giây. Cả hai là nút thắt CPU. RDS cũng
@@ -27,18 +28,18 @@ variable "autoscaling_enabled" {
 }
 
 variable "api_max_count" {
-  description = "Số task api tối đa khi bật tự co giãn (1..6). Tổng với worker_max_count không quá 6 (trần kết nối DB)."
+  description = "Số task api tối đa khi bật tự co giãn (1..trần theo cỡ RDS). Tổng với worker_max_count không quá trần số task (db_capacity.tf; micro 6)."
   type        = number
   default     = 4
 
   validation {
-    condition     = var.api_max_count >= 1 && var.api_max_count <= 6
-    error_message = "api_max_count must be between 1 and 6 (connection pool limit, docs/03 section 13.2)."
+    condition     = var.api_max_count >= 1 && var.api_max_count <= local.db_task_cap
+    error_message = "api_max_count must be between 1 and the task cap of db_instance_class (connection pool limit, db_capacity.tf, docs/03 section 13.2)."
   }
 }
 
 variable "worker_max_count" {
-  description = "Số task worker tối đa khi bật tự co giãn (1..2, docs/03 mục 13.1). Tổng với api_max_count không quá 6."
+  description = "Số task worker tối đa khi bật tự co giãn (1..2, docs/03 mục 13.1). Tổng với api_max_count không quá trần số task (db_capacity.tf)."
   type        = number
   default     = 2
 
@@ -48,8 +49,8 @@ variable "worker_max_count" {
   }
 
   validation {
-    condition     = !var.autoscaling_enabled || var.api_max_count + var.worker_max_count <= 6
-    error_message = "api_max_count + worker_max_count must not exceed 6 when autoscaling is enabled (connection pool limit, docs/03 section 13.2)."
+    condition     = !var.autoscaling_enabled || var.api_max_count + var.worker_max_count <= local.db_task_cap
+    error_message = "api_max_count + worker_max_count must not exceed the task cap of db_instance_class when autoscaling is enabled (connection pool limit, db_capacity.tf, docs/03 section 13.2)."
   }
 }
 
