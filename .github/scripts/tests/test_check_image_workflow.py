@@ -74,7 +74,7 @@ class ScanGates(unittest.TestCase):
     # TC-248-10: service worker phải có ignore_changes (deploy.sh lăn worker, BL-248)
     def test_worker_service_without_ignore_changes(self):
         t = self.tree()
-        t.edit("infra/terraform/envs/dev/session/worker.tf", "ignore_changes = [task_definition]", "ignore_changes = [desired_count]")
+        t.edit("infra/terraform/envs/dev/session/worker.tf", "ignore_changes = [task_definition, desired_count]", "ignore_changes = [desired_count]")
         self.assertRed(t, "worker.tf")
 
     # BL-105: job deploy phải gắn environment dev (sub OIDC của role deploy là `...:environment:dev`)
