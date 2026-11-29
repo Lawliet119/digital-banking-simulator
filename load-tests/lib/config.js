@@ -5,6 +5,7 @@ export const SCENARIOS = [
   "stress",
   "rate-limit",
   "redis-fault",
+  "fan-in",
 ];
 export const AMOUNT = "1000";
 /**
@@ -38,6 +39,59 @@ export function sameCompletedBodies(bodies) {
         b.status === "COMPLETED",
     )
   );
+}
+
+/**
+ * Hot-account plan, stage 0b: many donors, ONE receiving account (a charity fund after a livestream call). Each phase
+ * is its own k6 scenario `fanin_<label>` so latency, errors and dropped iterations are read per phase. The 300/s phase
+ * is the stop rule of stage 0c ("ceiling >= 300: stop and discuss"). The bursts add 500/s on top of the 100/s recovery
+ * scenario for 10 s each (600/s in total); they are separate scenarios tagged `phase:burst` so they never mix into the
+ * 400/s statistics. Times are seconds from the start of the run.
+ */
+export function fanInPlan(smoke = false) {
+  if (smoke)
+    return {
+      phases: [
+        { label: "p300", rate: 5, start: 0, seconds: 10, phase: "p300" },
+        { label: "rec", rate: 2, start: 10, seconds: 10, phase: "rec" },
+        { label: "burst1", rate: 8, start: 12, seconds: 5, phase: "burst" },
+      ],
+      seconds: 20,
+      background: 5,
+      spend: { every: 5, start: 5, amount: AMOUNT },
+      ownerReadEvery: 2,
+    };
+  const phases = [
+    { label: "p50", rate: 50, start: 0, seconds: 180, phase: "p50" },
+    { label: "p100", rate: 100, start: 180, seconds: 420, phase: "p100" },
+    { label: "p200", rate: 200, start: 600, seconds: 300, phase: "p200" },
+    { label: "p300", rate: 300, start: 900, seconds: 300, phase: "p300" },
+    { label: "p400", rate: 400, start: 1200, seconds: 300, phase: "p400" },
+    { label: "rec", rate: 100, start: 1500, seconds: 300, phase: "rec" },
+  ];
+  for (let i = 0; i < 5; i += 1)
+    phases.push({
+      label: `burst${i + 1}`,
+      rate: 500,
+      start: 1520 + i * 60,
+      seconds: 10,
+      phase: "burst",
+    });
+  return {
+    phases,
+    seconds: 1800,
+    background: 120,
+    // The fund pays a relief point once a minute while donations pour in: it takes the fund row lock.
+    spend: { every: 60, start: 60, amount: "100000" },
+    // Stand-in for the public fund page (not built yet): the owner's history every 2 s.
+    ownerReadEvery: 2,
+  };
+}
+
+/** Donations of the plan, plus one per scenario for an iteration released on the duration boundary. */
+export function fanInTransfers(smoke = false) {
+  const { phases } = fanInPlan(smoke);
+  return phases.reduce((n, p) => n + p.rate * p.seconds + 1, 0);
 }
 
 export function workload(kind, smoke = false) {
@@ -117,6 +171,62 @@ export function workload(kind, smoke = false) {
           "p(99)<1000",
         ];
       });
+    } else if (kind === "fan-in") {
+      const plan = fanInPlan(smoke);
+      for (const p of plan.phases) {
+        options.scenarios[`fanin_${p.label}`] = {
+          executor: "constant-arrival-rate",
+          rate: p.rate,
+          timeUnit: "1s",
+          duration: `${p.seconds}s`,
+          exec: "donate",
+          startTime: `${p.start}s`,
+          // The fan-in client waits up to 10 s (FANIN_TIMEOUT): size VUs for a few seconds of latency, so a dropped
+          // iteration means the system could not keep up, not that k6 ran out of VUs at the first slow second.
+          preAllocatedVUs: Math.max(10, Math.ceil(p.rate / 2)),
+          maxVUs: Math.max(20, p.rate * 3),
+          gracefulStop: "15s",
+          tags: { plateau: `fanin_${p.label}`, phase: p.phase, profile },
+        };
+      }
+      // Ordinary traffic in parallel: the baseline 120 RPS mix (80% reads / 20% transfers among the 3 customers).
+      const bg = plan.background;
+      options.scenarios[`read_${bg}`] = arrival(bg * 4, "5s", `${plan.seconds}s`, "read", bg);
+      options.scenarios[`write_${bg}`] = arrival(bg, "5s", `${plan.seconds}s`, "write", bg);
+      options.scenarios.fanin_spend = {
+        executor: "constant-arrival-rate",
+        rate: 1,
+        timeUnit: `${plan.spend.every}s`,
+        duration: `${plan.seconds - plan.spend.start}s`,
+        exec: "spend",
+        startTime: `${plan.spend.start}s`,
+        preAllocatedVUs: 2,
+        maxVUs: 4,
+        gracefulStop: "15s",
+        tags: { plateau: "fanin_spend", phase: "spend", profile },
+      };
+      options.scenarios.fanin_owner_read = {
+        executor: "constant-arrival-rate",
+        rate: 1,
+        timeUnit: `${plan.ownerReadEvery}s`,
+        duration: `${plan.seconds}s`,
+        exec: "ownerRead",
+        preAllocatedVUs: 2,
+        maxVUs: 6,
+        gracefulStop: "15s",
+        tags: { plateau: "fanin_owner_read", phase: "owner_read", profile },
+      };
+      // Targets of the plan (docs: PLAN-hot-account §2): steady phases up to 300/s keep the NFR transfer latency;
+      // the bursts may be slow but complete. 400/s is the probe for the ceiling: measured, no latency threshold.
+      for (const phase of ["p50", "p100", "p200", "p300"].filter((ph) =>
+        plan.phases.some((p) => p.phase === ph),
+      ))
+        thresholds[`transfer_latency{phase:${phase}}`] = ["p(95)<300", "p(99)<1000"];
+      thresholds["transfer_latency{phase:burst}"] = ["p(99)<2000"];
+      thresholds[`transfer_latency{plateau:${bg}}`] = ["p(95)<300", "p(99)<1000"];
+      for (const operation of ["balance", "history"])
+        thresholds[`read_latency{plateau:${bg},operation:${operation}}`] = ["p(95)<150"];
+      thresholds.fanin_completed = ["count>0"];
     } else if (kind === "hot-account") {
       options.scenarios.hot = arrival(
         smoke ? 2 : 20,
@@ -142,6 +252,7 @@ export function workload(kind, smoke = false) {
 
 export function durationSeconds(kind, smoke = false) {
   if (kind === "rate-limit") return 180;
+  if (kind === "fan-in") return fanInPlan(smoke).seconds + 30;
   if (smoke) return 30;
   return kind === "baseline"
     ? 2750
@@ -153,6 +264,7 @@ export function durationSeconds(kind, smoke = false) {
 }
 
 export function maxTransfers(kind, smoke = false) {
+  if (smoke && kind === "fan-in") return 5 * 20 / 5 + 1;
   if (smoke) return kind === "rate-limit" ? 10 : 12;
   // Arrival executors may release a final iteration on the duration boundary.
   return {
@@ -162,6 +274,8 @@ export function maxTransfers(kind, smoke = false) {
     duplicate: 61,
     "rate-limit": 10,
     "redis-fault": 21601,
+    // fan-in: the background transfers among the 3 customers; donations are budgeted per sender (fanInTransfers).
+    "fan-in": 120 * 1800 / 5 + 1,
   }[kind];
 }
 
@@ -230,5 +344,34 @@ export function validateFixture(fixture, baseUrl) {
     ids.add(c.accountId);
   }
   if (ids.size !== 3) throw new Error("Fixture must contain distinct accounts");
+  return fixture;
+}
+
+/** Senders per run: each stays at <= 5 donations/s even in the 600/s burst (plan stage 0b). */
+export const FANIN_MIN_SENDERS = 120;
+
+/**
+ * The fan-in part of a fixture: a fund (the one receiving account), a relief point the fund pays, and the donors. The
+ * three ordinary customers of `validateFixture` stay for the background traffic.
+ */
+export function validateFanIn(fixture, minSenders = FANIN_MIN_SENDERS) {
+  const f = fixture && fixture.fanIn;
+  if (!f || !Array.isArray(f.senders) || f.senders.length < minSenders)
+    throw new Error("Invalid fan-in fixture: too few senders");
+  const parties = [f.fund, f.relief, ...f.senders];
+  const ids = new Set();
+  for (const c of parties) {
+    if (
+      !c ||
+      !/^[0-9a-f-]{36}$/i.test(c.accountId || "") ||
+      !c.sub ||
+      !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(c.token || "")
+    )
+      throw new Error("Invalid fan-in account/token");
+    ids.add(c.accountId);
+  }
+  for (const c of fixture.customers || []) ids.add(c.accountId);
+  if (ids.size !== parties.length + (fixture.customers || []).length)
+    throw new Error("Fan-in accounts must be distinct from each other and from the customers");
   return fixture;
 }

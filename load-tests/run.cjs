@@ -59,6 +59,8 @@ async function main(argv = process.argv.slice(2)) {
     maxTransfers,
     requireBudget,
     cleanUrl,
+    validateFanIn,
+    fanInTransfers,
   } = await import("./lib/config.js");
   const kind = argv[0],
     smoke = argv.includes("--smoke");
@@ -85,6 +87,9 @@ async function main(argv = process.argv.slice(2)) {
       process.env.LOAD_FIXTURE || join(results, "fixture.json"),
     ),
   };
+  const fanIn = kind === "fan-in";
+  // The smoke runs with a handful of senders; the full run needs >= 120 (5 donations/s each at the 600/s burst).
+  if (fanIn) env.LOAD_FANIN_MIN_SENDERS = smoke ? "5" : "120";
   const spawn = (cmd, args, opts = {}) => {
     const r = spawnSync(cmd, args, {
       cwd: backend,
@@ -95,19 +100,46 @@ async function main(argv = process.argv.slice(2)) {
     });
     return r.status ?? 1;
   };
-  const { snapshot, verifyDuplicate } = require("./postflight.cjs");
+  const {
+    snapshot,
+    verifyDuplicate,
+    snapshotFanIn,
+    verifyFanIn,
+  } = require("./postflight.cjs");
   const code = await runChecked({
     load: async () => {
       if (!existsSync(env.LOAD_FIXTURE)) {
         if (spawn(process.execPath, tsArgs(join(__dirname, "prepare.cjs"))))
           return 1;
       }
+      if (
+        fanIn &&
+        !JSON.parse(readFileSync(env.LOAD_FIXTURE, "utf8")).fanIn &&
+        spawn(process.execPath, tsArgs(join(__dirname, "prepare-fan-in.cjs")))
+      )
+        return 1;
       const fixture = validateFixture(
         JSON.parse(readFileSync(env.LOAD_FIXTURE, "utf8")),
         baseUrl,
       );
       assertTokensOutliveRun(fixture, durationSeconds(kind, smoke));
       const before = await snapshot(fixture);
+      let fanInBefore = null;
+      if (fanIn) {
+        validateFanIn(fixture, Number(env.LOAD_FANIN_MIN_SENDERS));
+        const f = fixture.fanIn;
+        assertTokensOutliveRun(
+          { customers: [f.fund, f.relief, ...f.senders] },
+          durationSeconds(kind, smoke),
+        );
+        fanInBefore = await snapshotFanIn(fixture);
+        const perSender = Math.ceil(fanInTransfers(smoke) / f.senders.length);
+        for (const c of f.senders)
+          requireBudget(
+            fanInBefore.accounts.find((a) => a.id === c.accountId),
+            perSender,
+          );
+      }
       const total = maxTransfers(kind, smoke);
       const sources = ["hot-account", "duplicate", "rate-limit"].includes(kind)
         ? [fixture.customers[0]]
@@ -138,6 +170,17 @@ async function main(argv = process.argv.slice(2)) {
         ],
         { cwd: __dirname, timeout: (durationSeconds(kind, smoke) + 60) * 1000 },
       );
+      if (fanIn) {
+        const summary = JSON.parse(
+          readFileSync(join(results, "summary.json"), "utf8"),
+        );
+        await verifyFanIn(
+          fanInBefore,
+          fixture,
+          runId,
+          summary.metrics.fanin_completed?.count,
+        );
+      }
       if (kind === "duplicate") {
         const summary = JSON.parse(
           readFileSync(join(results, "summary.json"), "utf8"),

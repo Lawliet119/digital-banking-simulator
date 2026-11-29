@@ -2,7 +2,13 @@ import http from "k6/http";
 import { check } from "k6";
 import exec from "k6/execution";
 import { Counter, Rate, Trend } from "k6/metrics";
-import { AMOUNT, validateFixture, validStatuses } from "./config.js";
+import {
+  AMOUNT,
+  fanInPlan,
+  validateFanIn,
+  validateFixture,
+  validStatuses,
+} from "./config.js";
 
 export const fixture = validateFixture(
   JSON.parse(open(__ENV.LOAD_FIXTURE)),
@@ -12,6 +18,12 @@ export const errors = new Rate("system_errors");
 export const readLatency = new Trend("read_latency", true);
 export const transferLatency = new Trend("transfer_latency", true);
 export const bursts = new Counter("duplicate_bursts");
+// fan-in: donations answered 201 COMPLETED; postflight checks every one of them is in the database (verifyFanIn).
+export const faninCompleted = new Counter("fanin_completed");
+const FANIN = __ENV.LOAD_SCENARIO === "fan-in";
+if (FANIN) validateFanIn(fixture, Number(__ENV.LOAD_FANIN_MIN_SENDERS || 120));
+// fan-in measures slow answers instead of cutting them at 2 s: a cut request may still commit (verifyFanIn counts them).
+const TIMEOUT = FANIN ? "10s" : "2s";
 const VALID_STATUSES = validStatuses(__ENV.LOAD_SCENARIO);
 http.setResponseCallback(http.expectedStatuses(...VALID_STATUSES));
 
@@ -26,7 +38,7 @@ export function params(customer, name, idempotencyKey) {
       ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
     },
     tags: { name },
-    timeout: "2s",
+    timeout: TIMEOUT,
     redirects: 0,
   };
 }
@@ -109,5 +121,40 @@ export function read() {
       (operation === "history"
         ? Array.isArray(json(r).items)
         : typeof json(r).balance === "string"),
+  });
+}
+
+/** fan-in: one donation from the next sender into the fund (1.000 đ, like every load scenario). */
+export function donate() {
+  const senders = fixture.fanIn.senders;
+  const from = senders[exec.scenario.iterationInTest % senders.length];
+  const response = transfer(from, fixture.fanIn.fund);
+  const ok =
+    response.status === 201 &&
+    json(response).status === "COMPLETED" &&
+    typeof json(response).transferId === "string";
+  if (ok) faninCompleted.add(1);
+  check(response, { "donation201 COMPLETED": () => ok });
+}
+
+/** fan-in: the fund pays its relief point while donations pour in (takes the fund row lock). */
+export function spend() {
+  const amount = fanInPlan(__ENV.SMOKE === "1").spend.amount;
+  completed(transfer(fixture.fanIn.fund, fixture.fanIn.relief, key(), amount));
+}
+
+/** fan-in: stand-in for the public fund page, the owner's latest 20 lines every 2 s. */
+export function ownerRead() {
+  const fund = fixture.fanIn.fund;
+  const response = record(
+    http.get(
+      `${fixture.baseUrl}/v1/accounts/${fund.accountId}/transactions?limit=20`,
+      params(fund, "GET /v1/accounts/:id/transactions"),
+    ),
+    false,
+    "fund_history",
+  );
+  check(response, {
+    "fund history200": (r) => r.status === 200 && Array.isArray(json(r).items),
   });
 }
