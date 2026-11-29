@@ -33,7 +33,6 @@ Chỉ redrive **sau khi đã sửa nguyên nhân**: deploy bản sửa, gỡ c�
   1. Xem log `/dbs/dev/worker` để xác định `Rule` lỗi; **nghiêm cấm redrive** khi chưa deploy bản sửa code (redrive sớm sẽ lỗi lại 5 lần và bị `list-message-move-tasks` chặn redrive tiếp trong 6 ngày).
   2. Deploy hotfix mã nguồn; chờ worker mới ổn định.
   3. Chạy `npm run --silent dlq:age-check` (từ chối message gốc quá 6 ngày) rồi mới redrive.
-- **Cấu hình `ai.*` hỏng (`dbs-dev-risk-config-invalid`):** worker chấm tiếp `R1–R6`, ghi `ai_status = CONFIG_INVALID` và **không đẩy DLQ**; không redrive — tạo phiên bản cấu hình đúng qua `POST /v1/admin/risk-config` (UC-12).
 
 ## Quyền
 

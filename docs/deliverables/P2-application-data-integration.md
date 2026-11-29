@@ -3,6 +3,8 @@
 > **Status:** Draft — đã có OpenAPI từ code, chờ rubric và nộp · **Dẫn dắt:** #1 · **Verified against code:** API artifact và module registration · **Cập nhật:** 2026-11-08
 > Bản này **tóm tắt và trỏ về nguồn**. Nguồn: [docs/03](../03_HIGH_LEVEL_ARCHITECTURE.md) §4–10, [database-design](../components/_shared/database-design.md), [event-contract](../components/_shared/event-contract.md), [ADR](../adr/README.md).
 
+> **Ghi chú 2026-11-29 (sau khi nộp):** đường API AI bên ngoài của ADR-14 ở bản này đã bỏ theo [ADR-16](../adr/0016-rules-only-scoring.md); `risk_decisions` đã có migration và chỉ giữ điểm luật, `feature_snapshot`. Các dòng nói về adapter AI dưới đây là trạng thái lúc nộp.
+
 ## 1. Component (C4 mức 2 và 3)
 
 | Container | Trách nhiệm | Công nghệ |

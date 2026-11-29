@@ -42,10 +42,12 @@ export OP=$(tok operator) AUD=$(tok auditor)
 
 | Việc | Lệnh | Kết quả mong đợi |
 |---|---|---|
-| Onboard hai khách | `curl -sS -X POST $API/v1/customers/me -H "Authorization: Bearer $AN" -H 'Content-Type: application/json' -d '{"fullName":"Trần Văn An"}'`; tương tự với `$BINH` và `"Nguyễn Thị Bình"` | 200 |
+| Onboard hai khách | `curl -sS -X POST $API/v1/customers/me -H "Authorization: Bearer $AN" -H 'Content-Type: application/json' -d '{"idCardQr":"001090012345||Trần Văn An|15031990|Nam|Số 1 Đường Mẫu, Hà Nội|01072021","phoneNumber":"0912345678"}'`; tương tự với `$BINH` và `-d '{"idCardQr":"001195067890||Nguyễn Thị Bình|20081995|Nữ|Số 2 Đường Mẫu, Hà Nội|01072021","phoneNumber":"0987654321"}'` (đăng ký bằng QR CCCD, xem ghi chú dưới bảng) | 200, `fullName` lấy từ thẻ |
 | Mở tài khoản | `curl -sS -X POST $API/v1/accounts -H "Authorization: Bearer $AN" -H 'Content-Type: application/json' -d '{"type":"CHECKING"}'`; tương tự với `$BINH` | 201; ghi `id` thành `AN_ACC`, `BINH_ACC` |
 | Nạp tiền cho An | `curl -sS -X POST $API/v1/operator/deposits -H "Authorization: Bearer $OP" -H 'Idempotency-Key: demo4-dep-1' -H 'Content-Type: application/json' -d "{\"toAccountId\":\"$AN_ACC\",\"amount\":\"21000000\"}"` | 201 `COMPLETED` |
 | An chuyển cho Bình | `curl -sS -i -X POST $API/v1/transfers -H "Authorization: Bearer $AN" -H 'Idempotency-Key: demo4-K1' -H 'Content-Type: application/json' -d "{\"fromAccountId\":\"$AN_ACC\",\"toAccountId\":\"$BINH_ACC\",\"amount\":\"20000000\"}"` | 201 `COMPLETED`; ghi `transferId` thành `T` và header `X-Correlation-Id` thành `C` |
+
+Từ giao diện v2 (PR #262) khách đăng ký bằng chuỗi trong mã QR trên CCCD gắn chip và số điện thoại, không gửi họ tên: tên lấy từ thẻ. Hai chuỗi QR dưới đây là thẻ mẫu hợp lệ (không phải người thật). Một số CCCD chỉ mở được một khách: chạy lại trên cùng DB với `sub` khác sẽ nhận 409, khi đó đổi 6 số cuối của số thẻ.
 
 Chuyển 20.000.000đ từ nguồn mới tới người nhận mới đạt ngưỡng R3 + R6 = 65 điểm (MEDIUM), nên worker tạo cờ vài trăm ms sau ([Demo 3 phần B](demo-3-failure-recovery.md#b-worker-chết-cờ-vẫn-xuất-hiện-dbs-124)).
 

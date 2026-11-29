@@ -1000,7 +1000,7 @@ flowchart LR
 
 ## 18. Architecture Decision Records
 
-Tối thiểu 3 ADR theo đề bài; nhóm có 14 ADR Accepted (bảng dưới; [ADR-14](adr/0014-fraud-rules-external-ai.md) thay thế phần học tham số `v2` / ONNX `v3` của [ADR-08](adr/0008-fraud-detection-architecture.md)).
+Tối thiểu 3 ADR theo đề bài; nhóm có 16 ADR: 15 Accepted và ADR-14 Superseded bởi ADR-16 (bảng dưới; [ADR-14](adr/0014-fraud-rules-external-ai.md) thay thế phần học tham số `v2` / ONNX `v3` của [ADR-08](adr/0008-fraud-detection-architecture.md)).
 
 | # | Quyết định | Phương án so sánh | Driver |
 |---|---|---|---|
@@ -1017,7 +1017,7 @@ Tối thiểu 3 ADR theo đề bài; nhóm có 14 ADR Accepted (bảng dưới; 
 | [ADR-11](adr/0011-aws-managed-session-based.md) | Cloud managed services | VPS tự quản · Kết hợp | D-7, D-8 |
 | [ADR-12](adr/0012-redis-valkey-node.md) | Redis (Valkey) cho rate limit, mốc thu hồi, bộ đếm, cấu hình; **không** cache số dư | Không cache · Bộ nhớ từng task · Cache cả số dư; Serverless vs node | D-6, D-4 |
 | [ADR-13](adr/0013-one-app-app-role.md) | **Một ứng dụng, một image, chạy theo `APP_ROLE`** (`api` / `worker` / `both`) | Hai app riêng (`apps/api`, `apps/worker`) · Hai repo | D-8 |
-| [ADR-14](adr/0014-fraud-rules-external-ai.md) | **Luật R1–R6 kết hợp API AI ngoài tiến trình có kiểm soát** (`rule_only` / `rules_with_external_ai`, bỏ hướng ONNX `v3`) | Giữ ONNX in-process · Chỉ luật tĩnh · Gọi LLM đồng bộ | D-4 |
+| [ADR-14](adr/0014-fraud-rules-external-ai.md) | ~~Luật R1–R6 kết hợp API AI ngoài tiến trình~~ **Superseded bởi ADR-16 (2026-11-28)**: Luật R1–R6 kết hợp API AI ngoài tiến trình có kiểm soát (`rule_only` / `rules_with_external_ai`, bỏ hướng ONNX `v3`) | Giữ ONNX in-process · Chỉ luật tĩnh · Gọi LLM đồng bộ | D-4 |
 | [ADR-15](adr/0015-web-frontend.md) | Giao diện web là app tĩnh React + Vite gọi `/v1` có sẵn | Render phía server · Giữ dòng lệnh | Giao diện |
 | [ADR-16](adr/0016-rules-only-scoring.md) | **Chấm điểm chỉ bằng R1–R6**, bỏ API AI bên ngoài (thay ADR-14) | Giữ AI tắt mặc định | D-4 |
 

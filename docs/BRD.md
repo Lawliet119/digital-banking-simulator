@@ -509,7 +509,7 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 
 | ID | Đầu vào | Đầu ra | Quy tắc chính |
 |---|---|---|---|
-| UC-1 | Danh tính sau khi đăng ký, họ tên | Mã khách hàng | Mỗi danh tính gắn đúng một khách hàng; gọi lại lần hai trả khách hàng cũ |
+| UC-1 | Danh tính sau khi đăng ký (email, số điện thoại, mật khẩu, mã xác nhận email), mã QR trên CCCD gắn chip | Mã khách hàng, hồ sơ lấy từ thẻ, một tài khoản thanh toán mở sẵn | Mỗi danh tính gắn đúng một khách hàng; một số CCCD chỉ mở một khách; đủ 18 tuổi; gọi lại lần hai trả khách hàng cũ |
 | UC-2 | Loại tài khoản | Mã tài khoản, trạng thái `ACTIVE`, số dư 0 | Chỉ mở cho chính mình; tối đa 3 tài khoản |
 | UC-4 | Mã tài khoản | Số dư hiện tại | Chỉ chủ tài khoản; luôn là số mới nhất |
 | UC-6 | Mã tài khoản, khoảng thời gian, trang | Danh sách giao dịch vào/ra, mới nhất trước | Chỉ chủ tài khoản |
@@ -752,6 +752,8 @@ classDiagram
     class Customer {
         +CustomerId id
         +String fullName
+        +IdCard idCard
+        +PhoneNumber phone
         +openAccount() Account
     }
     class Account {
