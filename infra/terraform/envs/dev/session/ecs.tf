@@ -148,8 +148,9 @@ resource "aws_ecs_task_definition" "migrate" {
 
 # BL-234: lăn tối đa 100%, tối thiểu khỏe 50%. Lúc deploy số task api không bao giờ vượt `desired_count`
 # (mặc định của ECS là 200%: 6 task thành 12, `2 × 6 × 10 + 5 = 125 > 74` kết nối dùng được của
-# db.t4g.micro). Vì thế (api + worker) × DATABASE_POOL_MAX + 5 ≤ 74 giữ cả lúc deploy, chỉ cần tổng
-# `desired_count + worker_desired_count ≤ 6` (worker.tf) như ở trạng thái ổn định.
+# db.t4g.micro). Vì thế (api + worker) × DATABASE_POOL_MAX + 5 ≤ kết nối dùng được giữ cả lúc deploy, chỉ
+# cần tổng `desired_count + worker_desired_count` ≤ trần theo cỡ RDS (worker.tf, db_capacity.tf) như ở
+# trạng thái ổn định.
 #
 # Cái giá: không còn task "mới chạy trước, cũ tắt sau". ECS tắt tối đa `desired_count − min` task cũ
 # rồi mới bật task mới, nên lúc đó còn khoảng `min` task phục vụ (có ALB health check và grace 60 giây).

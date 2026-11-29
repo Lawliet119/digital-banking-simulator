@@ -339,6 +339,125 @@ run "accepts_five_plus_one" {
   }
 }
 
+# Trần số task theo cỡ RDS (db_capacity.tf): micro 6, small 17, m7g.large 19, m7g.xlarge 39.
+run "task_cap_micro_is_six" {
+  command = plan
+
+  assert {
+    condition     = output.db_task_cap == 6
+    error_message = "db.t4g.micro keeps the old cap of 6 tasks ((74 - 5) / 10)"
+  }
+
+  assert {
+    condition     = length([for p in aws_db_parameter_group.postgres17.parameter : p if p.name == "max_connections"]) == 0
+    error_message = "measured classes keep the AWS default max_connections"
+  }
+}
+
+run "task_cap_small_is_seventeen" {
+  command = plan
+
+  variables {
+    db_instance_class    = "db.t4g.small"
+    desired_count        = 15
+    worker_desired_count = 2
+  }
+
+  assert {
+    condition     = output.db_task_cap == 17
+    error_message = "db.t4g.small (181 measured, 176 usable) allows 17 tasks"
+  }
+
+  assert {
+    condition     = aws_appautoscaling_target.worker.min_capacity == 2
+    error_message = "the worker scalable target follows worker_desired_count (the service ignores desired_count after creation, BL-417)"
+  }
+}
+
+run "task_cap_xlarge_accepts_cap" {
+  command = plan
+
+  variables {
+    db_instance_class    = "db.m7g.xlarge"
+    desired_count        = 37
+    worker_desired_count = 2
+  }
+
+  assert {
+    condition     = output.db_task_cap == 39
+    error_message = "db.m7g.xlarge (max_connections 400, 395 usable) allows 39 tasks"
+  }
+
+  assert {
+    condition     = aws_appautoscaling_target.worker.min_capacity == 2
+    error_message = "the worker scalable target follows worker_desired_count (the service ignores desired_count after creation, BL-417)"
+  }
+
+  assert {
+    condition     = anytrue([for p in aws_db_parameter_group.postgres17.parameter : p.name == "max_connections" && p.value == "400" && p.apply_method == "pending-reboot"])
+    error_message = "db.m7g.xlarge pins max_connections = 400 in the parameter group"
+  }
+}
+
+run "task_cap_xlarge_rejects_above_cap" {
+  command = plan
+
+  variables {
+    db_instance_class    = "db.m7g.xlarge"
+    desired_count        = 38
+    worker_desired_count = 2
+  }
+
+  expect_failures = [var.worker_desired_count]
+}
+
+run "task_cap_large_rejects_above_cap" {
+  command = plan
+
+  variables {
+    db_instance_class    = "db.m7g.large"
+    desired_count        = 18
+    worker_desired_count = 2
+  }
+
+  expect_failures = [var.worker_desired_count]
+}
+
+run "task_cap_large_pins_two_hundred" {
+  command = plan
+
+  variables {
+    db_instance_class    = "db.m7g.large"
+    desired_count        = 17
+    worker_desired_count = 2
+  }
+
+  assert {
+    condition     = output.db_task_cap == 19 && anytrue([for p in aws_db_parameter_group.postgres17.parameter : p.name == "max_connections" && p.value == "200"])
+    error_message = "db.m7g.large pins max_connections = 200 and allows 19 tasks"
+  }
+}
+
+run "api_above_micro_cap_rejected" {
+  command = plan
+
+  variables {
+    desired_count = 7
+  }
+
+  expect_failures = [var.desired_count]
+}
+
+run "unknown_db_class_rejected" {
+  command = plan
+
+  variables {
+    db_instance_class = "db.r7g.large"
+  }
+
+  expect_failures = [var.db_instance_class]
+}
+
 # Chấm điểm chỉ bằng 6 luật: worker không còn biến, secret hay quyền nào cho dịch vụ AI bên ngoài.
 run "worker_has_no_external_ai" {
   command = apply

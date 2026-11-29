@@ -36,6 +36,10 @@ Công thức chuẩn (docs/03 §13.2): `số task × DATABASE_POOL_MAX + 5 ≤ m
 | TC-172-03 | DoD 1 | unit | thông báo lỗi của biến Terraform trỏ về docs/03 §13.2 |
 | TC-172-04 | DoD 1 | unit | chỗ còn lại sau các pool ≥ 0 cho kết nối ngoài pool của cổng AI |
 | TC-172-05 | DoD 3 | quy trình | PR merge, CI xanh, Dev review |
+| TC-172-06 | DoD 1, 2 | unit | (kế hoạch tài khoản nóng 0a, 2026-11-29) mọi cỡ RDS trong `session/db_capacity.tf` (micro 79, small 181, m7g.large 200, m7g.xlarge 400): trần `floor((max − 5 − 5) / 10)` task vừa đủ, thêm 1 task là vượt; công thức trong Terraform đúng công thức này |
+| TC-172-07 | DoD 1 | unit | hai cỡ m7g đặt `max_connections` tường minh trong parameter group (`rds.tf`) |
+
+TC-172-04 đã bỏ cùng cổng AI (ADR-16, #263). TC-172-01 nay đọc 79 của micro từ `db_capacity.tf` thay vì đọc số 6 trong `variables.tf`: các validation tham chiếu `local.db_task_cap` (TC-121-15 kiểm điều đó).
 
 ## 5. Test thủ công
 

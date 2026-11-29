@@ -267,6 +267,24 @@ run "autoscaling_connection_budget" {
   expect_failures = [var.worker_max_count]
 }
 
+run "autoscaling_budget_follows_db_class" {
+  command = plan
+
+  variables {
+    db_instance_class    = "db.m7g.xlarge"
+    autoscaling_enabled  = true
+    desired_count        = 2
+    worker_desired_count = 1
+    api_max_count        = 16
+    worker_max_count     = 2
+  }
+
+  assert {
+    condition     = aws_appautoscaling_target.api.max_capacity == 16 && aws_appautoscaling_target.worker.max_capacity == 2
+    error_message = "db.m7g.xlarge lets api scale to 16 tasks"
+  }
+}
+
 run "autoscaling_budget_only_when_enabled" {
   command = plan
 

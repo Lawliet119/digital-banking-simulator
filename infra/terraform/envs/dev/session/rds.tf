@@ -16,6 +16,17 @@ resource "aws_db_parameter_group" "postgres17" {
     value        = "UTC"
     apply_method = "pending-reboot"
   }
+
+  # Cỡ lớn chưa đo: đặt max_connections tường minh để trần số task chắc chắn đúng (db_capacity.tf). Tham số tĩnh,
+  # áp khi instance khởi động lại; đổi cỡ trên instance đang chạy cũng khởi động lại nên giá trị đi cùng cỡ mới.
+  dynamic "parameter" {
+    for_each = contains(keys(local.db_max_connections_pinned), var.db_instance_class) ? [local.db_max_connections_pinned[var.db_instance_class]] : []
+    content {
+      name         = "max_connections"
+      value        = tostring(parameter.value)
+      apply_method = "pending-reboot"
+    }
+  }
 }
 
 resource "aws_db_instance" "main" {
