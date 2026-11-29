@@ -74,9 +74,9 @@ Chọn **C**, chỉ cho tài khoản có cờ `accounts.deferred_credit = true` 
 - **Số dư quỹ chậm khoảng 1 giây** so với lúc người gửi thấy "Thành công". Câu trên trang chủ "Tiền chỉ rời tài khoản khi người nhận được cộng đủ" không còn đúng cho mọi tài khoản, nên đổi thành "Mỗi đồng rời tài khoản đều được ghi sổ và đến đúng người nhận".
 - **Quỹ bị khóa giữa chừng:** lệnh mới bị từ chối ngay (`ACCOUNT_NOT_ACTIVE`). Lệnh đã nhận trước lúc khóa vẫn được ghi có, vì tiền đã rời người gửi. Trạng thái đích đọc không khóa, nên một lệnh đọc `ACTIVE` ngay trước lúc khóa vẫn qua và vẫn được ghi có.
 - **Tắt cờ:** lệnh mới khóa quỹ như cũ; các dòng đang chờ vẫn được job ghi có.
-- **Worker ngừng:** tiền chờ dồn lại. Chỉ số `deferred_credit_oldest_pending_age_seconds` báo tuổi dòng chờ cũ nhất; alarm cho chỉ số này làm cùng PR Terraform kế tiếp.
-- **Dữ liệu:** dòng đã ghi của `pending_credits` chưa có job dọn (backlog).
-- **Thông báo:** chủ quỹ vẫn nhận một thông báo cho mỗi lệnh vào; gộp mỗi phút làm ở PR giao diện.
+- **Worker ngừng:** tiền chờ dồn lại. Chỉ số `deferred_credit_oldest_pending_age_seconds` báo tuổi dòng chờ cũ nhất; alarm cho chỉ số này là BL-451, làm cùng PR Terraform kế tiếp.
+- **Dữ liệu:** dòng đã ghi của `pending_credits` chưa có job dọn (BL-450).
+- **Thông báo:** chủ quỹ vẫn nhận một thông báo cho mỗi lệnh vào; gộp là BL-452, làm ở PR giao diện.
 - **Chưa giải quyết ở đây:** tranh chấp ở dòng người gửi nóng, và việc một tài khoản chưa bật cờ bị dồn tiền. Vách ngăn (giới hạn số lệnh đồng thời theo tài khoản) là PR riêng.
 
 ## Cách kiểm chứng

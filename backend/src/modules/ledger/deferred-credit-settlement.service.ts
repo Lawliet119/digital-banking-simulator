@@ -42,6 +42,8 @@ const READ_STATEMENT_TIMEOUT_MS = 2000;
 export interface SettlementRun {
   accounts: number;
   settled: number;
+  /** Accounts whose settlement failed this pass; the others were still settled. */
+  failed: number;
   /** Some account had more waiting than one batch: run again at once. */
   full: boolean;
 }
@@ -105,13 +107,25 @@ export class DeferredCreditSettlementService
       { statementTimeoutMs: READ_STATEMENT_TIMEOUT_MS, maxRetries: 0 },
     );
     let settled = 0;
+    let failed = 0;
     let full = accounts.length === 100;
     for (const { accountId } of accounts) {
-      const count = await this.settleAccount(accountId, batch);
-      settled += count;
-      if (count >= batch) full = true;
+      // One account that fails (its row held by a payment past the lock timeout, or anything
+      // persistent) must not stop the others: the list starts with the oldest account, so a throw
+      // here would starve every donation account behind it on each pass.
+      try {
+        const count = await this.settleAccount(accountId, batch);
+        settled += count;
+        if (count >= batch) full = true;
+      } catch (error) {
+        failed += 1;
+        this.logger.warn(
+          { ...safeErrorMetadata(error), accountId },
+          'Deferred credit settlement of one account failed; the others go on',
+        );
+      }
     }
-    return { accounts: accounts.length, settled, full };
+    return { accounts: accounts.length, settled, failed, full };
   }
 
   /** Settles up to `limit` pending credits of one account; returns how many were settled. */

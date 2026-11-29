@@ -284,7 +284,7 @@ describe('ADR-17 deferred credit (donation account)', () => {
       { registerGauge: () => undefined } as never,
       { deferredCredit: { intervalMs: 1000, batchSize: 5000 } } as never,
     );
-    expect(await service.settleOnce()).toEqual({ accounts: 1, settled: 1, full: false });
+    expect(await service.settleOnce()).toEqual({ accounts: 1, settled: 1, failed: 0, full: false });
     expect(await balanceOf(fund.accountId)).toBe('5000');
     expect(await service.oldestPendingAge()).toBe(0);
     expect((await checkLedgerInvariants(db.runner)).status).toBe('PASS');
@@ -320,10 +320,10 @@ describe('ADR-17 deferred credit (donation account)', () => {
       { deferredCredit: { intervalMs: 1000, batchSize: 2 } } as never,
     );
     expect(await service.oldestPendingAge()).toBeGreaterThanOrEqual(0);
-    expect(await service.settleOnce()).toEqual({ accounts: 1, settled: 2, full: true });
-    expect(await service.settleOnce()).toEqual({ accounts: 1, settled: 2, full: true });
-    expect(await service.settleOnce()).toEqual({ accounts: 1, settled: 1, full: false });
-    expect(await service.settleOnce()).toEqual({ accounts: 0, settled: 0, full: false });
+    expect(await service.settleOnce()).toEqual({ accounts: 1, settled: 2, failed: 0, full: true });
+    expect(await service.settleOnce()).toEqual({ accounts: 1, settled: 2, failed: 0, full: true });
+    expect(await service.settleOnce()).toEqual({ accounts: 1, settled: 1, failed: 0, full: false });
+    expect(await service.settleOnce()).toEqual({ accounts: 0, settled: 0, failed: 0, full: false });
     expect(await balanceOf(fund.accountId)).toBe('5000');
   });
 

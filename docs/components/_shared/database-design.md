@@ -151,7 +151,7 @@ CREATE INDEX pending_credits_unsettled_idx ON pending_credits (account_id, creat
   WHERE settled_at IS NULL;
 ```
 
-- Trigger `pending_credits_guard`: không `DELETE`; `UPDATE` chỉ cho `settled_at` đi từ NULL sang có giá trị. Dòng đã ghi chưa có job dọn (backlog).
+- Trigger `pending_credits_guard`: không `DELETE`; `UPDATE` chỉ cho `settled_at` đi từ NULL sang có giá trị. Dòng đã ghi chưa có job dọn (BL-450).
 - `accounts.deferred_credit boolean NOT NULL DEFAULT false`, CHECK không bật cho SYSTEM; API nhân viên chỉ bật cho CHECKING.
 - Quyền: `dbs_api` `INSERT` trên `pending_credits` và `UPDATE (deferred_credit)` trên `accounts`; `dbs_worker` `SELECT` trên `pending_credits` và `EXECUTE` hàm ghi có (không có quyền ghi `ledger_entries`, `accounts`).
 
