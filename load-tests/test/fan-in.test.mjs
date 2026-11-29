@@ -1,0 +1,175 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import {
+  workload,
+  fanInPlan,
+  fanInTransfers,
+  validateFanIn,
+  durationSeconds,
+  maxTransfers,
+  SCENARIOS,
+  FANIN_MIN_SENDERS,
+} from "../lib/config.js";
+
+const require = createRequire(import.meta.url);
+const { assertFanIn } = require("../postflight.cjs");
+const { aggregateLines } = require("../aggregate-raw.cjs");
+
+const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const token = "aaa.bbb.ccc";
+const party = (n) => ({ accountId: uuid(n), sub: `s${n}`, token });
+const fixture = (senders = FANIN_MIN_SENDERS) => ({
+  baseUrl: "http://127.0.0.1:3000",
+  customers: [party(1), party(2), party(3)],
+  fanIn: {
+    fund: party(10),
+    relief: party(11),
+    senders: Array.from({ length: senders }, (_, i) => party(100 + i)),
+  },
+});
+
+test("fan-in is a scenario with the plan phases 50, 100, 200, 300, 400 and five 600/s bursts in 30 minutes", () => {
+  assert(SCENARIOS.includes("fan-in"));
+  const plan = fanInPlan();
+  assert.deepEqual(
+    plan.phases.filter((p) => !p.label.startsWith("burst")).map((p) => [p.label, p.rate, p.seconds]),
+    [
+      ["p50", 50, 180],
+      ["p100", 100, 420],
+      ["p200", 200, 300],
+      ["p300", 300, 300],
+      ["p400", 400, 300],
+      ["rec", 100, 300],
+    ],
+  );
+  const bursts = plan.phases.filter((p) => p.phase === "burst");
+  assert.equal(bursts.length, 5);
+  const rec = plan.phases.find((p) => p.label === "rec");
+  for (const b of bursts) {
+    // 500 on top of the 100/s recovery = 600/s, entirely inside the recovery window and never inside 400/s.
+    assert.equal(b.rate + rec.rate, 600);
+    assert.equal(b.seconds, 10);
+    assert(b.start >= rec.start && b.start + b.seconds <= rec.start + rec.seconds);
+  }
+  // Phases follow each other without overlap up to the recovery section.
+  const steady = plan.phases.filter((p) => p.phase !== "burst");
+  for (let i = 1; i < steady.length; i += 1)
+    assert.equal(steady[i].start, steady[i - 1].start + steady[i - 1].seconds);
+  assert.equal(plan.seconds, 1800);
+  assert.equal(durationSeconds("fan-in"), 1830);
+  assert.equal(fanInTransfers(), 376011);
+});
+
+test("fan-in workload: one k6 scenario per phase, background 120 RPS, a spend a minute, owner reads", () => {
+  const w = workload("fan-in");
+  for (const p of fanInPlan().phases) {
+    const s = w.scenarios[`fanin_${p.label}`];
+    assert.equal(s.executor, "constant-arrival-rate");
+    assert.equal(s.rate, p.rate);
+    assert.equal(s.duration, `${p.seconds}s`);
+    assert.equal(s.startTime, `${p.start}s`);
+    assert.equal(s.exec, "donate");
+    assert.equal(s.tags.phase, p.phase);
+    // Enough VUs for ~3 s of latency at the phase rate (the fan-in client waits up to 10 s).
+    assert(s.maxVUs >= p.rate * 3);
+  }
+  assert.equal(w.scenarios.read_120.rate + w.scenarios.write_120.rate, 600); // per 5 s = 120 RPS
+  assert.equal(w.scenarios.read_120.duration, "1800s");
+  assert.equal(w.scenarios.fanin_spend.exec, "spend");
+  assert.equal(w.scenarios.fanin_spend.timeUnit, "60s");
+  assert.equal(w.scenarios.fanin_owner_read.timeUnit, "2s");
+  for (const ph of ["p50", "p100", "p200", "p300"])
+    assert.deepEqual(w.thresholds[`transfer_latency{phase:${ph}}`], ["p(95)<300", "p(99)<1000"]);
+  assert.equal(w.thresholds["transfer_latency{phase:p400}"], undefined); // the ceiling probe is measured only
+  assert.deepEqual(w.thresholds["transfer_latency{phase:burst}"], ["p(99)<2000"]);
+  assert.deepEqual(w.thresholds["transfer_latency{plateau:120}"], ["p(95)<300", "p(99)<1000"]);
+  assert.deepEqual(w.thresholds.dropped_iterations, ["count==0"]);
+  assert.deepEqual(w.thresholds.system_errors, ["rate<0.001"]);
+  assert.equal(maxTransfers("fan-in"), 43201);
+});
+
+test("fan-in smoke is short and keeps the same structure", () => {
+  const w = workload("fan-in", true);
+  assert(w.scenarios.fanin_p300 && w.scenarios.fanin_burst1 && w.scenarios.fanin_spend);
+  assert(durationSeconds("fan-in", true) <= 60);
+  assert(fanInTransfers(true) < 200);
+});
+
+test("validateFanIn needs enough distinct senders, a fund and a relief point", () => {
+  assert.doesNotThrow(() => validateFanIn(fixture()));
+  assert.throws(() => validateFanIn(fixture(FANIN_MIN_SENDERS - 1)), /too few senders/);
+  assert.doesNotThrow(() => validateFanIn(fixture(5), 5));
+  const dup = fixture();
+  dup.fanIn.senders[3] = party(10); // the fund as a sender
+  assert.throws(() => validateFanIn(dup), /distinct/);
+  const overlap = fixture();
+  overlap.fanIn.relief = party(1); // a background customer
+  assert.throws(() => validateFanIn(overlap), /distinct/);
+  const bad = fixture();
+  bad.fanIn.fund.token = "not-a-jwt";
+  assert.throws(() => validateFanIn(bad), /account\/token/);
+  assert.throws(() => validateFanIn({ customers: [] }), /too few senders/);
+});
+
+const totals = (over = {}) => ({
+  fundBefore: "0",
+  fundAfter: "370000",
+  inCount: 400,
+  inSum: "400000",
+  outSum: "30000",
+  badDonations: 0,
+  outCount: 30,
+  fundLines: 430,
+  clientCompleted: 398,
+  ...over,
+});
+
+test("assertFanIn: the fund matches donations minus payments to the dong", () => {
+  assert.equal(assertFanIn(totals()).committedNotSeen, 2);
+  assert.throws(() => assertFanIn(totals({ fundAfter: "369999" })), /fund balance delta/);
+  assert.throws(() => assertFanIn(totals({ clientCompleted: 401 })), /missing from the database/);
+  assert.throws(() => assertFanIn(totals({ fundLines: 431 })), /not from this run/);
+  assert.throws(() => assertFanIn(totals({ fundLines: 429 })), /not from this run/);
+  assert.throws(() => assertFanIn(totals({ badDonations: 1 })), /two ledger lines/);
+  // Above the 2^53 range the comparison stays exact (bigint).
+  assert.doesNotThrow(() =>
+    assertFanIn(totals({ fundBefore: "9007199254740993", fundAfter: "9007199255110993" })),
+  );
+});
+
+test("aggregateLines gives each fan-in phase its own plateau with its own dropped iterations", async () => {
+  const T0 = Date.parse("2026-11-29T10:00:00.000Z");
+  const http = (scenario, status, ms) =>
+    JSON.stringify({
+      type: "Point",
+      metric: "http_req_duration",
+      data: { time: new Date(T0 + ms).toISOString(), value: 50, tags: { scenario, name: "POST /v1/transfers", status: String(status) } },
+    });
+  const dropped = (scenario, n) =>
+    JSON.stringify({
+      type: "Point",
+      metric: "dropped_iterations",
+      data: { time: new Date(T0).toISOString(), value: n, tags: { scenario } },
+    });
+  const lines = [
+    http("fanin_p300", 201, 0),
+    http("fanin_p300", 201, 1000),
+    http("fanin_p400", 201, 2000),
+    http("fanin_p400", 503, 3000),
+    http("read_120", 200, 0),
+    http("write_120", 201, 500),
+    dropped("fanin_p400", 3),
+  ];
+  async function* gen() {
+    yield* lines;
+  }
+  const agg = await aggregateLines(gen());
+  assert.equal(agg.plateaus.fanin_p300.requests, 2);
+  assert.equal(agg.plateaus.fanin_p300.meetsDoD3, true);
+  assert.equal(agg.plateaus.fanin_p400.systemErrors, 1);
+  assert.equal(agg.plateaus.fanin_p400.droppedIterations, 3);
+  assert.equal(agg.plateaus.fanin_p400.meetsDoD3, false);
+  assert.equal(agg.plateaus["120"].requests, 2);
+  assert.equal(agg.plateaus["120"].droppedIterations, 0);
+});

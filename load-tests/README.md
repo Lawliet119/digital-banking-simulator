@@ -26,7 +26,7 @@ TC-79-07/TC-97-01…03 nạp 1.000.000 đồng cho A qua deposit API, B bắt đ
 
 Suite dùng DB tạm PostgreSQL 17, giữ seed qua deposit API. Lệnh bỏ DATABASE_URL chỉ trong process con để ép Testcontainers. Đây là demo correctness local/CI, không thay báo cáo hiệu năng k6 hoặc nghiệm thu AWS. CI job db hiện hữu chạy file này, nên một CI run chạy đủ 10 round. Ghi link CI thật khi có PR được phép tạo.
 
-## Năm kịch bản k6
+## Các kịch bản k6
 
 > **Status:** Implemented; đã chạy trên AWS ngày 2026-11-21 ([DBS-166](../docs/features/DBS-166-load-report.md), [kết quả](../docs/components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md)): đạt ngưỡng NFR ở 12, 60, 120 RPS trên DB mới, không đạt `hot-account` và `stress` khi worker bật. Dev viết script, Platform & Ops chạy tải cùng region. [Thiết kế và bằng chứng DBS-165](../docs/features/DBS-165-k6-scenarios.md).
 
@@ -37,6 +37,7 @@ Suite dùng DB tạm PostgreSQL 17, giữ seed qua deposit API. Lệnh bỏ DATA
 | `duplicate` | 1 burst/giây trong60s;10 POST song song cùng user/key/body, rồi đổi amount | AC-5.4: 10 response201 cùng JSON; đổi amount422 IDEMPOTENCY_KEY_REUSED; DB đúng1transfer/2entries mỗi burst |
 | `stress` | 120/180/240 RPS, mỗi plateau5 phút, 80/20 | Giữ thresholds NFR để tìm điểm gãy, không tự nới ngưỡng |
 | `rate-limit` | 11 chuyển trong một phút,101 GET trong phút mới, luân phiên2URL API | 10 chuyển201 rồi429;100 GET200 rồi429; RATE_LIMITED/problem+json/Retry-After1..60 |
+| `fan-in` | Nhiều người gửi vào **một** tài khoản (quỹ từ thiện): 50 → 100 → 200 → 300 → 400 lệnh/giây rồi 5 đợt dồn 600/giây × 10 giây, 30 phút; song song `baseline` 120 RPS | Tài khoản nóng chặng 0b: 50..300/giây p95<300ms, p99<1s; dồn cục p99<2s; 400/giây chỉ đo; quỹ khớp từng đồng (mục «Bài `fan-in`») |
 
 Sau mỗi lần chạy phải kiểm tra bất biến: tổng Nợ = tổng Có, tổng số dư = 0, không tài khoản khách nào âm.
 
@@ -76,6 +77,31 @@ Runner tự seed nếu chưa có fixture. Local token dùng helper DBS-53, hạn
 ### Chạy trên AWS (DBS-166)
 
 Máy tải EC2 cùng region, token Cognito 240 phút và `LOAD_FIXTURE` tái dùng cho năm bài: `infra/terraform/README.md` mục «Máy chạy tải và đợt đo k6». Sau mỗi lượt, `load-tests/aggregate-raw.cjs <thư mục kết quả>` rút gọn `raw.json` thành `aggregate.json` (phán quyết từng plateau: lỗi < 0,1% và 0 dropped iteration; 429 ngoài bài `rate-limit` tính là lỗi), `per-minute.json` và `requests.csv.gz`.
+
+### Bài `fan-in` (tài khoản nóng, chặng 0b)
+
+Mô hình «chiến dịch kêu gọi»: một quỹ công bố số tài khoản, rất nhiều người cùng chuyển vào. Mục đích là tìm trần lệnh/giây vào **một** tài khoản trước khi sửa luồng tiền (chặng 0c đo trên AWS: trần ≥ 300 thì dừng lại bàn).
+
+| Pha (scenario k6) | Lệnh vào quỹ/giây | Thời lượng | Ngưỡng |
+|---|---|---|---|
+| `fanin_p50`, `fanin_p100`, `fanin_p200`, `fanin_p300` | 50, 100, 200, 300 | 3, 7, 5, 5 phút | p95 < 300 ms, p99 < 1 s (theo `phase`) |
+| `fanin_p400` | 400 | 5 phút | chỉ đo, không ngưỡng độ trễ (mốc tìm trần) |
+| `fanin_rec` + `fanin_burst1..5` | 100, cộng 500 trong 10 giây mỗi phút = 600 | 5 phút | dồn cục p99 < 2 s (`phase:burst`) |
+| `read_120`, `write_120` | `baseline` 120 RPS giữa 3 khách thường, suốt 30 phút | 30 phút | như `baseline` |
+| `fanin_spend` | quỹ chi 100.000 đ cho điểm cứu trợ mỗi phút (khóa dòng quỹ giữa lúc tiền đổ vào) | | phải 201 |
+| `fanin_owner_read` | chủ quỹ đọc 20 dòng lịch sử mỗi 2 giây (thay cho trang công khai, chưa có) | | |
+
+- **Người gửi:** mặc định 200 (`LOAD_FANIN_SENDERS`), tối thiểu 120 để mỗi người ≤ 5 lệnh/giây ngay cả lúc dồn 600/giây. Kế hoạch ban đầu ghi 1.000; số người gửi không đổi việc của DB (mỗi lệnh vẫn khóa một dòng người gửi và dòng quỹ), chỉ thêm việc tạo người dùng.
+- **Số tiền:** cố định 1.000 đ như mọi bài tải (khoảng 376.000 lệnh). Số tiền thật 10k–500k sẽ vượt số dư và hạn mức ngày 200 triệu của người gửi mà không đổi gì ở DB.
+- **Chờ lâu hơn:** client chờ tới 10 giây (bài khác 2 giây) để đo được độ trễ lúc dồn cục thay vì cắt; VU tính cho khoảng 3 giây trễ ở mỗi pha (bản đầy đủ tối đa 2.710 VU, nên dùng máy tải `t3.large`).
+- **Chuẩn bị:** `run.cjs fan-in` gọi `prepare.cjs` như mọi bài (3 khách), rồi `prepare-fan-in.cjs` tạo quỹ, điểm cứu trợ và N người gửi qua API (đăng ký bằng QR CCCD mẫu, mở CHECKING, nạp qua quầy). Cần DB mới (BL-213) và giới hạn tốc độ đã nâng ngay từ lúc chuẩn bị. Local ký token bằng khóa dev; trên AWS dùng `LOAD_FANIN_TOKENS_FILE` do `infra/scripts/loadgen-fanin-users.mjs create <N> <file>` tạo (người dùng Cognito tạm `load-fanin-…@loadtest.dbs.invalid`); cuối phiên `… delete` xóa đúng tiền tố đó và kiểm pool còn đúng 7 người.
+- **Đối soát sau lượt** (`postflight.cjs` `verifyFanIn`): số dư quỹ thay đổi đúng bằng tổng lệnh vào trừ tổng lệnh chi của lượt (theo khóa idempotency mang `runId`); mọi lệnh 201 phía client có trong DB; mỗi lệnh vào đủ hai bút toán; không có bút toán lạ trên quỹ. Lệnh client đã bỏ chờ nhưng vẫn commit được báo là `committedNotSeen`, không tính lỗi. Sau đó vẫn chạy kiểm bất biến như mọi bài.
+- **Kết quả theo pha:** `aggregate-raw.cjs` coi mỗi `fanin_<pha>` là một plateau riêng (lỗi, dropped iteration, RPS đạt), cạnh plateau `120` của lưu lượng thường.
+- **Đọc phán quyết theo pha, không theo mã thoát.** `system_errors` và `dropped_iterations` là ngưỡng toàn lượt, gồm cả pha dò 400/giây, nên k6 có thể thoát đỏ dù 50..300 đều đạt. Chặng 0c kết luận từ `aggregate.json`: `plateaus.fanin_<pha>` (lỗi, dropped, RPS đạt) và `byScenario.fanin_<pha>` (phân vị, đếm theo mã HTTP; ở bài này 422 cũng là bất thường vì ngân sách đã kiểm trước).
+- **Trần hiện ra thành lỗi, không thành độ trễ.** Chờ khóa dòng quỹ quá `DATABASE_LOCK_TIMEOUT_MS` (mặc định 2 giây) thì API trả 503 (`55P03`, lỗi tạm), nên khi quá tải độ trễ dừng quanh 2 giây và tỉ lệ 503 của pha tăng. Đối soát vẫn đúng vì lệnh 503 không ghi gì.
+- **Máy chạy tải và token cho 0c:** `instance_type = "t3.large"`. Thứ tự: `loadgen-fanin-users.mjs create 2` rồi `delete` (kiểm pool còn 7) trước khi tạo 200; token Cognito phải còn hạn qua cả chuẩn bị và 30 phút chạy cộng 60 giây (`assertTokensOutliveRun` từ chối nếu không). Sau lượt, `fan-in-before.json` trong thư mục kết quả giữ số dư quỹ và mốc thời gian, đủ để chạy lại đối soát bằng tay.
+
+Smoke local (2026-11-29, Docker, 20 người gửi): `node load-tests/run.cjs fan-in --smoke` với `LOAD_FANIN_SENDERS=20` thoát 0. 113 lệnh vào quỹ đều 201; đối soát `PASS` (quỹ 0 → 109.000 = 113.000 vào − 4.000 chi); bất biến `PASS`; mọi pha 0 lỗi, 0 dropped iteration.
 
 ### Bài `redis-fault` (DBS-167)
 

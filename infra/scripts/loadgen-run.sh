@@ -4,6 +4,9 @@
 #   prepare                    tạo fixture một lần (seed qua API + nạp bù CHECKING lên 50 triệu bằng deposit API; BL-213:
 #                              một DB, một đợt đo). Chỉ lệnh này tải token từ S3 (operator tạo được tiền) và xóa chúng ngay
 #                              sau khi xong, cả trên máy lẫn trong bucket.
+#   prepare-fan-in             (tài khoản nóng 0c) sau `prepare`: thêm quỹ, điểm cứu trợ và LOAD_FANIN_SENDERS người gửi
+#                              (mặc định 200) vào fixture qua API. Token Cognito tạm của họ (loadgen-fanin-users.mjs create)
+#                              tải từ s3://$BUCKET/$FANIN_TOKENS_S3_KEY rồi xóa ngay, cả trên máy lẫn trong bucket.
 #   quiesce                    đợi hệ thống lặng: hai lần đếm bảng transfers cách nhau 30 giây phải bằng nhau (chạy trước
 #                              `duplicate`, vì postflight của nó so delta chính xác toàn bảng)
 #   run <kịch bản> [--smoke]   chạy `node load-tests/run.cjs` (luôn kèm checker bất biến DBS-69), rút gọn raw.json bằng
@@ -53,6 +56,25 @@ case "${1:-}" in
     shred -u "$LOAD_TOKENS_FILE" 2>/dev/null || rm -f "$LOAD_TOKENS_FILE"
     aws s3 rm "s3://$BUCKET/$TOKENS_S3_KEY" --only-show-errors
     echo "prepare exit=$status (token đã xóa khỏi máy và bucket)"
+    exit "$status"
+    ;;
+  prepare-fan-in)
+    : "${FANIN_TOKENS_S3_KEY:?}"
+    [ -s "$LOAD_FIXTURE" ] || { echo "chạy prepare trước (fixture chưa có)" >&2; exit 2; }
+    if grep -q '"fanIn"' "$LOAD_FIXTURE"; then
+      aws s3 rm "s3://$BUCKET/$FANIN_TOKENS_S3_KEY" --only-show-errors || true
+      echo "fixture đã có phần fan-in (BL-213: không seed lại trên DB đã đo)"
+      exit 0
+    fi
+    export LOAD_FANIN_TOKENS_FILE="$HOME_DIR/fanin-tokens.json"
+    aws s3 cp "s3://$BUCKET/$FANIN_TOKENS_S3_KEY" "$LOAD_FANIN_TOKENS_FILE" --only-show-errors
+    chmod 600 "$LOAD_FANIN_TOKENS_FILE"
+    status=0
+    (cd backend && NODE_TLS_REJECT_UNAUTHORIZED=0 LOAD_FANIN_SENDERS="${LOAD_FANIN_SENDERS:-200}" \
+      node -r ts-node/register -r tsconfig-paths/register ../load-tests/prepare-fan-in.cjs) || status=$?
+    shred -u "$LOAD_FANIN_TOKENS_FILE" 2>/dev/null || rm -f "$LOAD_FANIN_TOKENS_FILE"
+    aws s3 rm "s3://$BUCKET/$FANIN_TOKENS_S3_KEY" --only-show-errors
+    echo "prepare-fan-in exit=$status (token đã xóa khỏi máy và bucket)"
     exit "$status"
     ;;
   quiesce)
@@ -118,7 +140,7 @@ case "${1:-}" in
     exit "$code"
     ;;
   *)
-    echo "Dùng: loadgen-run.sh prepare | quiesce | run <scenario> [--smoke]" >&2
+    echo "Dùng: loadgen-run.sh prepare | prepare-fan-in | quiesce | run <scenario> [--smoke]" >&2
     exit 2
     ;;
 esac

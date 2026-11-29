@@ -18,7 +18,9 @@ const VALID_STATUS = new Set([200, 201, 422, 429]);
 // The rate-limit scenario (k6 scenario name "boundary") expects 429 from the application limiter. Everywhere else the
 // application limits are raised, so a 429 comes from the WAF or the ALB path and counts as an error (DBS-166 review #2).
 const RATE_LIMIT_SCENARIO = "boundary";
-const PLATEAU = /^(?:read|write)_([0-9]+)$/;
+// read_N/write_N of baseline, stress, redis-fault; fanin_<label> is one phase of the fan-in scenario (one k6 scenario each).
+const PLATEAU = /^(?:(?:read|write)_([0-9]+)|(fanin_[a-z0-9_]+))$/;
+const plateauScenarios = (n) => (n.startsWith("fanin_") ? [n] : [`read_${n}`, `write_${n}`]);
 const ERROR_BUDGET = 0.001;
 function isSystemError(status, scenario) {
   if (status === 429 && scenario !== RATE_LIMIT_SCENARIO) return true;
@@ -67,15 +69,14 @@ function summarizePlateaus(plateaus, dropped) {
       buckets.set(m, b);
     }
     const seconds = Math.max(1, (p.last - p.first) / 1000);
+    const droppedIterations = plateauScenarios(n).reduce((sum, sc) => sum + (dropped.get(sc) || 0), 0);
     out[n] = {
       requests: p.requests,
       systemErrors: p.systemErrors,
       errorRate: p.systemErrors / p.requests,
       meetsErrorBudget: p.systemErrors / p.requests < ERROR_BUDGET,
-      droppedIterations: (dropped.get(`read_${n}`) || 0) + (dropped.get(`write_${n}`) || 0),
-      meetsDoD3:
-        p.systemErrors / p.requests < ERROR_BUDGET &&
-        (dropped.get(`read_${n}`) || 0) + (dropped.get(`write_${n}`) || 0) === 0,
+      droppedIterations,
+      meetsDoD3: p.systemErrors / p.requests < ERROR_BUDGET && droppedIterations === 0,
       windowSeconds: round(seconds),
       // DBS-174: mốc thật của plateau (k6 xếp plateau cách nhau seconds + 10 giây), để công cụ đo độ trễ tới cờ không đoán cửa sổ.
       startedAt: new Date(p.first).toISOString(),
@@ -124,10 +125,11 @@ async function aggregateLines(lines, onRequest = null) {
       if (status === 429 && isError) unexpected429 += 1;
       const plateau = PLATEAU.exec(scenario);
       if (plateau) {
-        let p = plateaus.get(plateau[1]);
+        const id = plateau[1] ?? plateau[2];
+        let p = plateaus.get(id);
         if (!p) {
           p = { requests: 0, systemErrors: 0, first: Infinity, last: -Infinity, minutes: new Map() };
-          plateaus.set(plateau[1], p);
+          plateaus.set(id, p);
         }
         p.requests += 1;
         if (isError) p.systemErrors += 1;
