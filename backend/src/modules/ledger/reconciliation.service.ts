@@ -37,11 +37,25 @@ const DEFAULT_RECONCILIATION_STATEMENT_TIMEOUT_MS = 60_000;
  *    kept by the trigger of BL-418) equals the latest Vietnam day with a `DEBIT` line and that day's
  *    sum: the same rule as check 6 (`daily_debit_totals`) of `invariants.sql`, written in one pass.
  *
+ * ADR-17: a transfer into a deferred-credit account has its DEBIT line at once and its CREDIT line
+ * when the settlement job runs; the unsettled `pending_credits` rows are the money in flight. So
+ * check 1 is "DEBIT − CREDIT = in flight", check 3 "sum of balances = −in flight", and check 4
+ * expects no CREDIT line (instead of one) exactly for the transfers with an unsettled row. All read
+ * in this one statement, so the in-flight total and the ledger come from the same snapshot.
+ *
  * Uses `public.v_transfer_facts` (never `public.transfers`) so the least-privilege `dbs_worker`
  * role (`database-design.md` §8.1) can execute it without `SELECT` on `transfers`.
  */
 export const RECONCILIATION_CHECK_SQL = `
 WITH
+  unsettled AS (
+    SELECT transfer_id, amount
+    FROM public.pending_credits
+    WHERE settled_at IS NULL
+  ),
+  in_flight AS (
+    SELECT COALESCE(SUM(amount::numeric), 0) AS amount FROM unsettled
+  ),
   entry_by_account AS (
     SELECT
       account_id,
@@ -100,10 +114,11 @@ WITH
     SELECT t.id
     FROM public.v_transfer_facts t
     LEFT JOIN public.ledger_entries e ON e.transfer_id = t.id
+    LEFT JOIN unsettled u ON u.transfer_id = t.id
     WHERE t.status = 'COMPLETED'
-    GROUP BY t.id, t.amount, t.from_account_id, t.to_account_id
+    GROUP BY t.id, t.amount, t.from_account_id, t.to_account_id, u.transfer_id
     HAVING
-      COUNT(e.id) <> 2
+      COUNT(e.id) <> CASE WHEN u.transfer_id IS NULL THEN 2 ELSE 1 END
       OR COUNT(e.id) FILTER (
         WHERE e.direction = 'DEBIT'
           AND e.amount = t.amount
@@ -113,15 +128,15 @@ WITH
         WHERE e.direction = 'CREDIT'
           AND e.amount = t.amount
           AND e.account_id = t.to_account_id
-      ) <> 1
+      ) <> CASE WHEN u.transfer_id IS NULL THEN 1 ELSE 0 END
     LIMIT 1
   )
 SELECT
   et.debit::text AS total_debit,
   et.credit::text AS total_credit,
   bs.total_balance::text AS total_balance,
-  (et.debit = et.credit) AS debit_equals_credit,
-  (bs.total_balance = 0) AS total_balance_is_zero,
+  (et.debit - et.credit = fl.amount) AS debit_equals_credit,
+  (bs.total_balance = -fl.amount) AS total_balance_is_zero,
   NOT EXISTS (SELECT 1 FROM invalid_completed_transfers) AS completed_pairs_valid,
   NOT EXISTS (SELECT 1 FROM counter_diffs) AS daily_counters_valid,
   COALESCE(
@@ -140,6 +155,7 @@ SELECT
   ) AS mismatched_details
 FROM entry_totals et
 CROSS JOIN balance_sum bs
+CROSS JOIN in_flight fl
 `;
 
 const INSERT_RECONCILIATION_RUN_SQL = `

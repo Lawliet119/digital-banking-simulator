@@ -282,6 +282,50 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/operator/accounts/{id}/deferred-credit/enable': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Operator: make a CHECKING account a donation account (deferred credit, ADR-17)
+     * @description Transfers into the account then lock only their source; the worker credits the account in batches about a second later, so thousands of people can pay into it at once. The account still shows one balance. Mandatory reason, fingerprinted in a fail-closed audit row; idempotent.
+     *
+     *     Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    post: operations['OperatorAccountsController_enableDeferredCredit_v1'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/operator/accounts/{id}/deferred-credit/disable': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Operator: make a donation account an ordinary account again (ADR-17)
+     * @description New transfers lock the account again as usual. Credits already pending are still settled by the worker. Mandatory reason, fingerprinted in a fail-closed audit row; idempotent.
+     *
+     *     Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    post: operations['OperatorAccountsController_disableDeferredCredit_v1'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/operator/deposits': {
     parameters: {
       query?: never;
@@ -877,6 +921,28 @@ export interface components {
       /**
        * Format: date-time
        * @example 2026-11-08T05:10:00.123Z
+       */
+      updatedAt: string;
+    };
+    OperatorDeferredCreditResponseDto: {
+      /**
+       * Format: uuid
+       * @example 2e859a80-d4d0-471d-8cee-e9d0de9d4bc7
+       */
+      id: string;
+      /**
+       * @example ACTIVE
+       * @enum {string}
+       */
+      status: 'ACTIVE' | 'LOCKED';
+      /**
+       * @description Donation account (ADR-17): transfers into it lock only their source and are credited in batches by the worker, about a second later.
+       * @example true
+       */
+      deferredCredit: boolean;
+      /**
+       * Format: date-time
+       * @example 2026-11-29T05:10:00.123Z
        */
       updatedAt: string;
     };
@@ -2762,6 +2828,172 @@ export interface operations {
       /** @description Internal server error; rolls back if audit or outbox fails */
       500: {
         headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  OperatorAccountsController_enableDeferredCredit_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OperatorAccountStatusBodyDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OperatorDeferredCreditResponseDto'];
+        };
+      };
+      /** @description Invalid account UUID, invalid/missing reason, or not a CHECKING account */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED, TOKEN_EXPIRED, or SESSION_REVOKED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN; the caller is not an operator */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Account does not exist or is a SYSTEM account */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  OperatorAccountsController_disableDeferredCredit_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OperatorAccountStatusBodyDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OperatorDeferredCreditResponseDto'];
+        };
+      };
+      /** @description Invalid account UUID, invalid/missing reason, or not a CHECKING account */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED, TOKEN_EXPIRED, or SESSION_REVOKED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN; the caller is not an operator */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Account does not exist or is a SYSTEM account */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
           [name: string]: unknown;
         };
         content: {

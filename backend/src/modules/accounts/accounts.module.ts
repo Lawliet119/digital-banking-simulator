@@ -12,6 +12,7 @@ import { AccountNumberReader } from './account-number.reader';
 import { AccountQueryService } from './account-query.service';
 import { OperatorAccountSearchService } from './operator-account-search.service';
 import { OperatorAccountStatusService } from './operator-account-status.service';
+import { OperatorDeferredCreditService } from './operator-deferred-credit.service';
 import { OperatorAccountsController } from './operator-accounts.controller';
 
 @Module({
@@ -26,6 +27,7 @@ import { OperatorAccountsController } from './operator-accounts.controller';
     AccountHolderReader,
     OperatorAccountSearchService,
     OperatorAccountStatusService,
+    OperatorDeferredCreditService,
   ],
   exports: [AccountsService, AccountNumberReader, AccountHolderReader],
 })

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { Clock, SystemClock } from '@common/clock';
+import { DeferredCreditSettlementService } from './deferred-credit-settlement.service';
 import { ReconciliationService } from './reconciliation.service';
 
 /**
@@ -10,7 +11,12 @@ import { ReconciliationService } from './reconciliation.service';
  * reconciliation scheduler.
  */
 @Module({
-  providers: [{ provide: Clock, useClass: SystemClock }, ReconciliationService],
-  exports: [ReconciliationService],
+  providers: [
+    { provide: Clock, useClass: SystemClock },
+    ReconciliationService,
+    // ADR-17: credits donation accounts in batches; worker-only like reconciliation.
+    DeferredCreditSettlementService,
+  ],
+  exports: [ReconciliationService, DeferredCreditSettlementService],
 })
 export class LedgerReconciliationModule {}

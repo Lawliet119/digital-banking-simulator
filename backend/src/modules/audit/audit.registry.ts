@@ -35,6 +35,9 @@ export const AUDIT_ACTIONS = [
   'operator.account.search',
   'account.lock',
   'account.unlock',
+  // ADR-17: an operator turns deferred credit (donation account) on or off.
+  'account.deferred_credit.enable',
+  'account.deferred_credit.disable',
   'deposit',
   'fraud_flag.search',
   'fraud_flag.view',

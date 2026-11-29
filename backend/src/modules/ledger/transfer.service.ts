@@ -74,14 +74,24 @@ export class TransferService {
       const outcome = await this.tx.run<Outcome>(async manager => {
         const stored = await this.posting.claimKey(manager, actor, key, hash);
         if (stored) return { kind: 'replay', stored };
+        // ADR-17: a deferred-credit (donation) destination is never locked. Thousands of donors would
+        // otherwise queue on its row; its CREDIT line is written in batches by the settlement job.
+        const found =
+          toId === FUNDING_ACCOUNT_ID
+            ? undefined
+            : await this.accounts.findDeferredCreditTarget(toId, manager);
+        const deferred =
+          found && found.type !== 'SYSTEM' && found.customerId !== null && found.userId !== null
+            ? found
+            : undefined;
         // The funding account (ADR-09) is the only SYSTEM account and has a fixed, guessable id. A
         // customer may name it as destination, so never lock it here: that would queue behind every
         // deposit, which holds this row for its whole transaction, and end in a 503 instead of the
         // 422 this destination always gets. If another SYSTEM account is ever added, extend this check.
-        const lockIds = toId === FUNDING_ACCOUNT_ID ? [fromId] : [fromId, toId];
+        const lockIds = toId === FUNDING_ACCOUNT_ID || deferred ? [fromId] : [fromId, toId];
         const locked = await this.accounts.lockForUpdate(lockIds, manager);
         const source = locked.find(a => a.id === fromId),
-          target = locked.find(a => a.id === toId);
+          target = deferred ?? locked.find(a => a.id === toId);
         // Authorization reads never supply the money snapshot; check ownership again under lock.
         if (
           !source ||
@@ -96,12 +106,21 @@ export class TransferService {
             : undefined;
         const fromBefore = parseBalance(source.balance);
         // Always awaited: a Promise is truthy and would refuse every transfer (SyncGuardService).
-        const reason = await this.guard.checkGuards(manager, source, customerTarget, amount);
+        const reason = deferred
+          ? await this.guard.checkDeferredCreditGuards(manager, source, deferred, amount)
+          : await this.guard.checkGuards(
+              manager,
+              source,
+              customerTarget && locked.find(a => a.id === customerTarget.id),
+              amount,
+            );
         // Overflow is a capacity/invariant error, never a business rejection after a failed SQL write.
         const fromAfter = reason ? undefined : debitBalance(fromBefore, amount);
-        const toAfter = reason
-          ? undefined
-          : creditBalance(parseBalance(customerTarget!.balance), amount);
+        // A deferred credit has no destination balance yet: the settlement job computes it.
+        const toAfter =
+          reason || deferred
+            ? undefined
+            : creditBalance(parseBalance(customerTarget!.balance), amount);
         const transfer = await this.posting.insertTransfer(manager, {
           type: 'TRANSFER',
           fromAccountId: fromId,
@@ -111,7 +130,15 @@ export class TransferService {
           actor,
           correlationId,
         });
-        if (!reason && customerTarget && fromAfter !== undefined && toAfter !== undefined) {
+        if (!reason && deferred && fromAfter !== undefined) {
+          await this.posting.postDeferredCredit(manager, {
+            transferId: transfer.id,
+            debitAccountId: fromId,
+            creditAccountId: deferred.id,
+            amount,
+            debitBalanceAfter: fromAfter,
+          });
+        } else if (!reason && customerTarget && fromAfter !== undefined && toAfter !== undefined) {
           await this.posting.postDoubleEntry(manager, {
             transferId: transfer.id,
             debitAccountId: fromId,

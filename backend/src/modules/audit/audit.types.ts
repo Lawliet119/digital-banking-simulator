@@ -23,6 +23,8 @@ export enum AuditReason {
   CUSTOMER_REQUEST = 'CUSTOMER_REQUEST',
   COMPLIANCE_HOLD = 'COMPLIANCE_HOLD',
   FRAUD_FALSE_POSITIVE = 'FRAUD_FALSE_POSITIVE',
+  /** ADR-17: deferred credit switched on or off; the operator's note is only fingerprinted. */
+  OPERATOR_DEFERRED_CREDIT = 'OPERATOR_DEFERRED_CREDIT',
 }
 
 /**

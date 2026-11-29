@@ -12,6 +12,7 @@ const config = {
   outbox: { retentionDays: 7, processedEventsRetentionDays: 7 },
   rateLimit: { transfersPerMinute: 10, requestsPerIpPerMinute: 100, lookupsPerMinute: 20 },
   reconciliationIntervalMs: 300_000,
+  deferredCredit: { intervalMs: 1000, batchSize: 5000 },
 };
 const clock: Clock = { now: () => new Date('2026-11-14T00:00:00.000Z') };
 
