@@ -1,14 +1,14 @@
 const { readFileSync } = require("node:fs");
 const { Client } = require("../backend/node_modules/pg");
 
-async function withDb(work) {
+async function withDb(work, queryTimeout = 15000) {
   const ssl = process.env.DATABASE_SSL === "true";
   if (["staging", "production"].includes(process.env.NODE_ENV) && !ssl)
     throw new Error("TLS required");
   const client = new Client({
     connectionString: process.env.DATABASE_URL,
     connectionTimeoutMillis: 5000,
-    query_timeout: 15000,
+    query_timeout: queryTimeout,
     ssl: ssl
       ? {
           rejectUnauthorized: true,
@@ -110,15 +110,18 @@ async function snapshotFanIn(fixture) {
 
 /**
  * "Tổng quỹ khớp từng đồng": the fund moved by exactly (donations − payments) of this run, every 201 the client saw is
- * a COMPLETED transfer in the database, and nothing else touched the fund. Requests that timed out on the client may
- * still have committed: they show up as `committedNotSeen` (reported, not an error).
+ * a COMPLETED transfer in the database, and nothing else touched the fund: each COMPLETED transfer of the run that
+ * touches the fund writes exactly one fund line, so the fund's lines since the snapshot equal inCount + outCount.
+ * Requests that timed out on the client may still have committed: they show up as `committedNotSeen` (reported, not
+ * an error).
  */
 function assertFanIn(t) {
   const failures = [];
   if (BigInt(t.fundAfter) - BigInt(t.fundBefore) !== BigInt(t.inSum) - BigInt(t.outSum))
     failures.push("fund balance delta differs from donations minus payments");
   if (t.inCount < t.clientCompleted) failures.push("a 201 donation is missing from the database");
-  if (t.otherFundLines !== 0) failures.push("the fund has ledger lines that are not from this run");
+  if (t.fundLines !== t.inCount + t.outCount)
+    failures.push("the fund has ledger lines that are not from this run");
   if (t.badDonations !== 0) failures.push("a donation is not COMPLETED with two ledger lines");
   if (failures.length) throw new Error(`Fan-in reconciliation failed: ${failures.join("; ")}`);
   return { ...t, committedNotSeen: t.inCount - t.clientCompleted };
@@ -137,16 +140,18 @@ async function verifyFanIn(before, fixture, runId, clientCompleted) {
            (SELECT count(*)::int FROM run WHERE to_account_id = $2 AND status = 'COMPLETED') AS "inCount",
            (SELECT COALESCE(sum(amount), 0)::text FROM run WHERE to_account_id = $2 AND status = 'COMPLETED') AS "inSum",
            (SELECT COALESCE(sum(amount), 0)::text FROM run WHERE from_account_id = $2 AND status = 'COMPLETED') AS "outSum",
+           (SELECT count(*)::int FROM run WHERE from_account_id = $2 AND status = 'COMPLETED') AS "outCount",
            (SELECT count(*)::int FROM run r WHERE r.to_account_id = $2 AND (r.status <> 'COMPLETED'
               OR (SELECT count(*) FROM ledger_entries l WHERE l.transfer_id = r.id) <> 2)) AS "badDonations",
-           (SELECT count(*)::int FROM ledger_entries l WHERE l.account_id = $2 AND l.created_at >= $3::timestamptz
-              AND l.transfer_id NOT IN (SELECT id FROM run)) AS "otherFundLines",
+           (SELECT count(*)::int FROM ledger_entries l
+              WHERE l.account_id = $2 AND l.created_at >= $3::timestamptz) AS "fundLines",
            (SELECT balance::text FROM accounts WHERE id = $2) AS "fundAfter"`,
         [`${runId}:`, fund, before.at],
       )
     ).rows[0];
     return row;
-  });
+    // ~376k transfers of a full run: a scan of the run's idempotency keys, far above the 15 s of the other checks.
+  }, 300000);
   const result = assertFanIn({
     ...totals,
     fundBefore: before.fund,

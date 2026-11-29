@@ -119,7 +119,8 @@ const totals = (over = {}) => ({
   inSum: "400000",
   outSum: "30000",
   badDonations: 0,
-  otherFundLines: 0,
+  outCount: 30,
+  fundLines: 430,
   clientCompleted: 398,
   ...over,
 });
@@ -128,7 +129,8 @@ test("assertFanIn: the fund matches donations minus payments to the dong", () =>
   assert.equal(assertFanIn(totals()).committedNotSeen, 2);
   assert.throws(() => assertFanIn(totals({ fundAfter: "369999" })), /fund balance delta/);
   assert.throws(() => assertFanIn(totals({ clientCompleted: 401 })), /missing from the database/);
-  assert.throws(() => assertFanIn(totals({ otherFundLines: 1 })), /not from this run/);
+  assert.throws(() => assertFanIn(totals({ fundLines: 431 })), /not from this run/);
+  assert.throws(() => assertFanIn(totals({ fundLines: 429 })), /not from this run/);
   assert.throws(() => assertFanIn(totals({ badDonations: 1 })), /two ledger lines/);
   // Above the 2^53 range the comparison stays exact (bigint).
   assert.doesNotThrow(() =>

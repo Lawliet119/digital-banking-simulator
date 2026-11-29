@@ -133,6 +133,10 @@ async function main(argv = process.argv.slice(2)) {
           durationSeconds(kind, smoke),
         );
         fanInBefore = await snapshotFanIn(fixture);
+        writeFileSync(
+          join(results, "fan-in-before.json"),
+          JSON.stringify({ runId, fund: fanInBefore.fund, at: fanInBefore.at }),
+        );
         const perSender = Math.ceil(fanInTransfers(smoke) / f.senders.length);
         for (const c of f.senders)
           requireBudget(

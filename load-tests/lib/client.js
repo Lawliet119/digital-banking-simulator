@@ -1,5 +1,6 @@
 import http from "k6/http";
 import { check } from "k6";
+import { SharedArray } from "k6/data";
 import exec from "k6/execution";
 import { Counter, Rate, Trend } from "k6/metrics";
 import {
@@ -10,18 +11,22 @@ import {
   validStatuses,
 } from "./config.js";
 
-export const fixture = validateFixture(
-  JSON.parse(open(__ENV.LOAD_FIXTURE)),
-  __ENV.BASE_URL,
-);
+const FANIN = __ENV.LOAD_SCENARIO === "fan-in";
+const raw = JSON.parse(open(__ENV.LOAD_FIXTURE));
+if (FANIN) validateFanIn(raw, Number(__ENV.LOAD_FANIN_MIN_SENDERS || 120));
+// fan-in runs up to 2,710 VUs: the ~200 sender tokens live once in shared memory, not once per VU. Each access to an
+// element decodes that one sender only. The VU keeps the fund and relief point (two tokens) in its own fixture.
+const fanInSenders = FANIN
+  ? new SharedArray("fanin-senders", () => JSON.parse(open(__ENV.LOAD_FIXTURE)).fanIn.senders)
+  : [];
+if (FANIN) raw.fanIn = { fund: raw.fanIn.fund, relief: raw.fanIn.relief };
+export const fixture = validateFixture(raw, __ENV.BASE_URL);
 export const errors = new Rate("system_errors");
 export const readLatency = new Trend("read_latency", true);
 export const transferLatency = new Trend("transfer_latency", true);
 export const bursts = new Counter("duplicate_bursts");
 // fan-in: donations answered 201 COMPLETED; postflight checks every one of them is in the database (verifyFanIn).
 export const faninCompleted = new Counter("fanin_completed");
-const FANIN = __ENV.LOAD_SCENARIO === "fan-in";
-if (FANIN) validateFanIn(fixture, Number(__ENV.LOAD_FANIN_MIN_SENDERS || 120));
 // fan-in measures slow answers instead of cutting them at 2 s: a cut request may still commit (verifyFanIn counts them).
 const TIMEOUT = FANIN ? "10s" : "2s";
 const VALID_STATUSES = validStatuses(__ENV.LOAD_SCENARIO);
@@ -126,8 +131,7 @@ export function read() {
 
 /** fan-in: one donation from the next sender into the fund (1.000 đ, like every load scenario). */
 export function donate() {
-  const senders = fixture.fanIn.senders;
-  const from = senders[exec.scenario.iterationInTest % senders.length];
+  const from = fanInSenders[exec.scenario.iterationInTest % fanInSenders.length];
   const response = transfer(from, fixture.fanIn.fund);
   const ok =
     response.status === 201 &&
