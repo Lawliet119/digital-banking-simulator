@@ -1,0 +1,90 @@
+# ADR-17: Ghi có trễ theo lô cho tài khoản nhận ủng hộ
+
+| | |
+|---|---|
+| Trạng thái | Accepted |
+| Ngày | 2026-11-29 |
+| Người viết | Dev |
+| Người duyệt | Techlead |
+| Quan hệ | Ngoại lệ có giới hạn của [ADR-02](0002-postgresql-ledger.md) và [ADR-03](0003-sync-transfer-async-outbox-sqs.md) (bút toán kép trong một transaction) cho riêng tài khoản bật `deferred_credit`; giữ thứ tự khóa của [ADR-04](0004-row-locking-read-committed.md) |
+| Liên quan | UC-5, BR-02, NFR-SCAL-02, `CONTRIBUTING.md` §5, báo cáo tải fan-in (đo 2026-11-29) |
+
+## Bối cảnh
+
+Một quỹ từ thiện công bố số tài khoản; sau một buổi kêu gọi, hàng nghìn người chuyển vào **cùng một tài khoản** trong vài phút. Mỗi lệnh chuyển khóa `FOR UPDATE` cả hai dòng `accounts` trong suốt transaction, nên mọi lệnh vào quỹ xếp một hàng ở dòng của quỹ.
+
+Đo thật trên AWS ngày 2026-11-29 (bài k6 `fan-in`, RDS `db.m7g.xlarge` Multi-AZ, 200 người gửi):
+
+| Tải đặt (lệnh/giây vào quỹ) | Thành công/giây | p50 |
+|---|---|---|
+| 50 | ≈ 50 | 23 ms (p95 724 ms) |
+| 100 | ≈ 77 | 3,5 s |
+| 200 | ≈ 72 | 7,2 s |
+| 300 / 400 | ≈ 26 | ≈ 9 s, 75–81% lỗi |
+
+- RDS chỉ 12–25% CPU. Câu khóa dòng tài khoản chờ trung bình 222 ms, mọi câu ghi khác dưới 1 ms: nút thắt là **khóa dòng quỹ**, không phải phần cứng.
+- Hàng chờ khóa giữ hết pool kết nối của api, nên lưu lượng thường 120 RPS chạy song song cũng có khoảng 20% lỗi.
+- Mục tiêu của kế hoạch: ≥ 300 lệnh/giây vào một tài khoản.
+
+## Các phương án
+
+| Tiêu chí | A. Chia số dư thành ngăn | B. N tài khoản thu hộ + quét về tài khoản chính | **C. Ghi có trễ theo lô** |
+|---|---|---|---|
+| Khóa trên lệnh ủng hộ | Một ngăn ngẫu nhiên | Một tài khoản thu hộ | **Chỉ người gửi** |
+| Sửa chỗ đọc số dư | Mọi chỗ (chính + tổng ngăn) | Màn của quỹ | **Không** |
+| Cột "Số dư sau" của quỹ | Mất (là số dư của ngăn) | Giữ | **Giữ** (tính lũy kế trong lô) |
+| Sửa bất biến | Công thức số dư | Không | Thêm vế "tiền đang chờ" |
+| Trần vào một tài khoản | ≈ số ngăn × trần một dòng | ≈ N × trần một dòng; dồn lệch nếu băm kém | Gần như chỉ phụ thuộc sức ghi của DB |
+| Mức độ hiểu được | Trung bình | Người dùng thấy rủi ro dồn lệch | Gần với cách ngân hàng làm (số dư tạm + ghi sổ theo lô) |
+
+## Quyết định
+
+Chọn **C**, chỉ cho tài khoản có cờ `accounts.deferred_credit = true` (nhân viên bật hoặc tắt, có lý do và audit; chỉ tài khoản CHECKING của khách):
+
+1. **Lệnh chuyển vào tài khoản bật cờ** (`TransferService`):
+   - Đọc tài khoản đích **không khóa** (`findDeferredCreditTarget`); chỉ khóa dòng người gửi.
+   - Kiểm tra như cũ, cùng thứ tự (`checkDeferredCreditGuards`): trạng thái hai bên (đích đọc không khóa), hạn mức lệnh, hạn mức ngày, số dư.
+   - Ghi `transfers` là `COMPLETED`, bút toán DEBIT của người gửi, đổi số dư người gửi, một dòng `pending_credits`; audit, outbox `TransferCompleted` và idempotency như cũ.
+2. **Job ghi có** ở worker (`DeferredCreditSettlementService`, mỗi `DEFERRED_CREDIT_INTERVAL_MS` = 1 giây, lô `DEFERRED_CREDIT_BATCH_SIZE` = 5.000) gọi hàm `settle_pending_credits(account, limit)`. Trong một transaction:
+   - giữ khóa tư vấn theo tài khoản (gọi trùng thì trả 0 ngay);
+   - khóa dòng tài khoản **một lần**;
+   - lấy các dòng chờ cũ nhất, ghi bút toán CREDIT với `balance_after` lũy kế đúng thứ tự id;
+   - cộng tổng vào số dư và đánh dấu `settled_at`.
+
+   Hàm là `SECURITY DEFINER`: role `dbs_worker` chỉ có `EXECUTE` và `SELECT` trên `pending_credits`, không có quyền ghi `ledger_entries` hay `accounts`.
+3. **Bất biến** (`invariants.sql`, job đối soát): tiền đang chờ = tổng các dòng `pending_credits` chưa ghi.
+   - Tổng nợ − tổng có = tiền đang chờ.
+   - Tổng số dư = −tiền đang chờ.
+   - Lệnh `COMPLETED` có đúng một DEBIT; có một CREDIT, trừ khi còn dòng chờ chưa ghi thì không có CREDIT nào.
+   - Báo cáo có thêm `totals.inFlight`.
+4. **Ràng buộc dữ liệu:**
+   - `pending_credits` có khóa ngoại kép tới `transfers(id, amount, status, to_account_id)`, cùng khóa mà bút toán CREDIT dùng: dòng chờ chỉ tồn tại cho lệnh `COMPLETED`, đúng số tiền, đúng tài khoản đích.
+   - Trigger chỉ cho `settled_at` đi từ NULL sang có giá trị, không cho xóa.
+   - `accounts.deferred_credit` không được bật cho tài khoản SYSTEM (CHECK).
+
+## Lý do
+
+- Lệnh cộng tiền không bao giờ bị từ chối vì số dư, nên được ghi trễ và gom lô. Lệnh trừ tiền vẫn tuần tự và kiểm chặt như cũ. Đây là cách core banking làm với tài khoản thu hộ (số dư tạm + ghi sổ theo lô).
+- Dòng quỹ chỉ bị khóa khoảng một lần mỗi giây thay vì mỗi lệnh. Hàng chờ ở quỹ biến mất, nên pool kết nối không còn bị một tài khoản chiếm hết.
+- Không có trạng thái lệnh mới: `transfers` vẫn chỉ thêm, chấm điểm gian lận và thông báo chạy ngay khi lệnh hoàn tất. Mọi chỗ đọc số dư giữ nguyên.
+
+## Đánh đổi và hệ quả
+
+- **Lệch `CONTRIBUTING.md` §5 (techlead đã duyệt):** với tài khoản bật cờ, bút toán kép của một lệnh trải qua **hai** transaction. Mỗi transaction vẫn đi qua sổ cái và nhất quán; khoảng giữa được bất biến và đối soát tính là tiền đang chờ.
+- **Số dư quỹ chậm khoảng 1 giây** so với lúc người gửi thấy "Thành công". Câu trên trang chủ "Tiền chỉ rời tài khoản khi người nhận được cộng đủ" không còn đúng cho mọi tài khoản, nên đổi thành "Mỗi đồng rời tài khoản đều được ghi sổ và đến đúng người nhận".
+- **Quỹ bị khóa giữa chừng:** lệnh mới bị từ chối ngay (`ACCOUNT_NOT_ACTIVE`). Lệnh đã nhận trước lúc khóa vẫn được ghi có, vì tiền đã rời người gửi. Trạng thái đích đọc không khóa, nên một lệnh đọc `ACTIVE` ngay trước lúc khóa vẫn qua và vẫn được ghi có.
+- **Tắt cờ:** lệnh mới khóa quỹ như cũ; các dòng đang chờ vẫn được job ghi có.
+- **Worker ngừng:** tiền chờ dồn lại. Chỉ số `deferred_credit_oldest_pending_age_seconds` báo tuổi dòng chờ cũ nhất; alarm cho chỉ số này làm cùng PR Terraform kế tiếp.
+- **Dữ liệu:** dòng đã ghi của `pending_credits` chưa có job dọn (backlog).
+- **Thông báo:** chủ quỹ vẫn nhận một thông báo cho mỗi lệnh vào; gộp mỗi phút làm ở PR giao diện.
+- **Chưa giải quyết ở đây:** tranh chấp ở dòng người gửi nóng, và việc một tài khoản chưa bật cờ bị dồn tiền. Vách ngăn (giới hạn số lệnh đồng thời theo tài khoản) là PR riêng.
+
+## Cách kiểm chứng
+
+- `test/db/deferred-credit.db-spec.ts` (PostgreSQL 17 thật, HTTP thật):
+  - bật/tắt cờ, chỉ CHECKING, audit có dấu vân tay lý do;
+  - bút toán và tiền đang chờ trước/sau khi ghi có, bất biến và câu đối soát PASS trong khoảng chờ;
+  - 300 lệnh ủng hộ song song xen lệnh chi của quỹ và các lần ghi có, bất biến PASS sau mỗi lần ghi có, quỹ khớp từng đồng, `balance_after` liên tục;
+  - replay cùng khóa idempotency; tắt cờ khi còn dòng chờ; khóa quỹ giữa chừng; ghi có theo lô và chạy lại ngay khi lô đầy;
+  - hai lần ghi có cùng lúc không ghi trùng; khóa ngoại và trigger của bảng chờ; migration down từ chối khi còn dòng chờ.
+- Đo lại bài `fan-in` trên AWS với quỹ bật cờ.

@@ -9,7 +9,9 @@ const PROMISES: { icon: IconName; tone: string; title: string; text: string }[] 
     icon: 'scale',
     tone: 'in',
     title: 'Số dư luôn chính xác',
-    text: 'Tiền chỉ rời tài khoản khi người nhận được cộng đủ.',
+    // ADR-17: a donation account is credited about a second after the sender is debited, so the
+    // promise is that every dong reaches the recipient, not that both happen in the same instant.
+    text: 'Mỗi đồng rời tài khoản đều được ghi sổ và đến đúng người nhận.',
   },
   {
     icon: 'shield',

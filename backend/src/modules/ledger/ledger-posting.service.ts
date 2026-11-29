@@ -164,6 +164,39 @@ export class LedgerPostingService {
     await this.accounts.applyBalanceChange(entry.creditAccountId, entry.amount, manager);
   }
 
+  /**
+   * ADR-17: a transfer into a deferred-credit account. Writes the DEBIT line and the source balance
+   * change now, and the `pending_credits` row the settlement job turns into the CREDIT line later
+   * (`settle_pending_credits`). Only the source must be locked; the destination row is not touched.
+   * The pending row's foreign key ties it to this COMPLETED transfer, its amount and destination.
+   */
+  async postDeferredCredit(
+    manager: EntityManager,
+    entry: {
+      transferId: string;
+      debitAccountId: string;
+      creditAccountId: string;
+      amount: Money;
+      debitBalanceAfter: Balance;
+    },
+  ): Promise<void> {
+    await manager.query(
+      `INSERT INTO ledger_entries(transfer_id,account_id,direction,amount,balance_after)
+       VALUES($1,$2,'DEBIT',$3,$4)`,
+      [
+        entry.transferId,
+        entry.debitAccountId,
+        formatMoney(entry.amount),
+        formatBalance(entry.debitBalanceAfter),
+      ],
+    );
+    await this.accounts.applyBalanceChange(entry.debitAccountId, 0n - entry.amount, manager);
+    await manager.query(
+      'INSERT INTO pending_credits(transfer_id,account_id,amount) VALUES($1,$2,$3)',
+      [entry.transferId, entry.creditAccountId, formatMoney(entry.amount)],
+    );
+  }
+
   async storeResult(
     manager: EntityManager,
     actor: string,

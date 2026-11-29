@@ -3,7 +3,7 @@ import { type ConfigType } from '@nestjs/config';
 import type { EntityManager } from 'typeorm';
 import { limitsConfig } from '@config/limits.config';
 import { Clock } from '@common/clock';
-import { AccountsService, type LockedAccount } from '@modules/accounts';
+import { AccountsService, type Account, type LockedAccount } from '@modules/accounts';
 import { ErrorCode } from '@common/errors/error-code.enum';
 import type { RejectReason } from '@common/errors/reject-reason';
 import { parseBalance, type Money } from '@common/money';
@@ -80,6 +80,35 @@ export class SyncGuardService {
     if (lockedFrom.status !== 'ACTIVE' || !lockedTo || lockedTo.status !== 'ACTIVE') {
       return ErrorCode.ACCOUNT_NOT_ACTIVE;
     }
+    return this.limitsAndFunds(manager, lockedFrom, amount);
+  }
+
+  /**
+   * ADR-17: the same rules, in the same order, for a transfer into a deferred-credit account. Only
+   * the source is locked; `target` comes from an unlocked read (AccountsService
+   * .findDeferredCreditTarget), which is enough for its status since nothing about the target is
+   * written by this transfer. Everything the limits and the balance rely on is about the source,
+   * whose lock is still checked here.
+   */
+  async checkDeferredCreditGuards(
+    manager: EntityManager,
+    lockedFrom: LockedAccount,
+    target: Account,
+    amount: Money,
+  ): Promise<RejectReason | null> {
+    this.accounts.assertLocked([lockedFrom.id], manager);
+    if (lockedFrom.status !== 'ACTIVE' || target.status !== 'ACTIVE') {
+      return ErrorCode.ACCOUNT_NOT_ACTIVE;
+    }
+    return this.limitsAndFunds(manager, lockedFrom, amount);
+  }
+
+  /** Rules 2 to 4 of `checkGuards`, all about the locked source. */
+  private async limitsAndFunds(
+    manager: EntityManager,
+    lockedFrom: LockedAccount,
+    amount: Money,
+  ): Promise<RejectReason | null> {
     // Read at call time, not copied in the constructor: the limits are configuration.
     const { perTx, perDay } = this.limits.transfer;
     if (amount > perTx) return ErrorCode.LIMIT_PER_TX_EXCEEDED;

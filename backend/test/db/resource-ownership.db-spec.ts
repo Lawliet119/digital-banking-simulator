@@ -31,7 +31,7 @@ describe('DBS-86 service ownership on real PostgreSQL', () => {
     expect(await ownershipInvariants(fixture.observer)).toMatchObject({
       status: 'PASS',
       violations: [],
-      totals: { debit: '0', credit: '0', balance: '0' },
+      totals: { debit: '0', credit: '0', balance: '0', inFlight: '0' },
     });
     const [{ transfers, entries }] = await fixture.observer.query<
       { transfers: string; entries: string }[]

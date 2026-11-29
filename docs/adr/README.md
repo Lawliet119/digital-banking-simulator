@@ -22,6 +22,7 @@ Mỗi quyết định kiến trúc quan trọng được ghi thành một ADR th
 | [ADR-14](0014-fraud-rules-external-ai.md) | Giữ R1–R6 (`rule_only`), dùng API AI bổ sung (`rules_with_external_ai`), bỏ tự train/ONNX; có gate chất lượng/dữ liệu/vận hành | Chỉ rules · Tự train/host · Rules + API hosted | Fraud | Superseded bởi ADR-16 |
 | [ADR-15](0015-web-frontend.md) | Giao diện web là app tĩnh React + Vite gọi `/v1` có sẵn; không thêm service, phân quyền vẫn ở server | Render phía server (service web mới) · Giữ dòng lệnh | Dev | Accepted |
 | [ADR-16](0016-rules-only-scoring.md) | Chấm điểm gian lận chỉ bằng sáu luật R1–R6; bỏ API AI bên ngoài (gate, secret, cột AI, metric AI), giữ `feature_snapshot` cho model tự train sau này | Giữ AI tắt mặc định · Bỏ hẳn | Dev | Accepted |
+| [ADR-17](0017-deferred-credit-donation-accounts.md) | Tài khoản nhận ủng hộ (`deferred_credit`): lệnh vào chỉ khóa người gửi, worker ghi có theo lô qua `settle_pending_credits`; bất biến tính tiền đang chờ | Chia số dư thành ngăn · N tài khoản thu hộ | Dev | Accepted |
 
 ADR-14 thay thế riêng phần học tham số `v2` và ONNX `v3` của ADR-08; phần 6 luật `R1–R6` của ADR-08 giữ nguyên làm mặc định (`rule_only`).
 

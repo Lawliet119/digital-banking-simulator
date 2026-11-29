@@ -35,6 +35,10 @@ import {
   OperatorAccountStatusResponseDto,
 } from './operator-account-status.dto';
 import { OperatorAccountStatusService } from './operator-account-status.service';
+import {
+  OperatorDeferredCreditResponseDto,
+  OperatorDeferredCreditService,
+} from './operator-deferred-credit.service';
 
 @ApiTags('operator')
 @ApiBearerAuth('access-token')
@@ -44,6 +48,7 @@ export class OperatorAccountsController {
   constructor(
     private readonly search: OperatorAccountSearchService,
     private readonly status: OperatorAccountStatusService,
+    private readonly deferredCredit: OperatorDeferredCreditService,
   ) {}
 
   @Get()
@@ -137,5 +142,65 @@ export class OperatorAccountsController {
   ): Promise<OperatorAccountStatusResponseDto> {
     if (!request.correlationId) throw new Error('Missing server correlation context');
     return this.status.unlock(user.userId, id, body, request.correlationId);
+  }
+
+  @Post(':id/deferred-credit/enable')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Operator: make a CHECKING account a donation account (deferred credit, ADR-17)',
+    description:
+      'Transfers into the account then lock only their source; the worker credits the account in batches about a second later, so thousands of people can pay into it at once. The account still shows one balance. Mandatory reason, fingerprinted in a fail-closed audit row; idempotent.',
+  })
+  @ApiParam({ name: 'id', required: true, schema: { type: 'string', format: 'uuid' } })
+  @ApiBody({ type: OperatorAccountStatusBodyDto })
+  @ApiOkResponse({ type: OperatorDeferredCreditResponseDto })
+  @ApiBadRequestResponse({
+    description: 'Invalid account UUID, invalid/missing reason, or not a CHECKING account',
+  })
+  @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED, TOKEN_EXPIRED, or SESSION_REVOKED' })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN; the caller is not an operator' })
+  @ApiNotFoundResponse({ description: 'Account does not exist or is a SYSTEM account' })
+  @ApiServiceUnavailableResponse({
+    description: 'SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds',
+  })
+  enableDeferredCredit(
+    @Param('id') id: string,
+    @Body() body: OperatorAccountStatusBodyDto,
+    @CurrentUser() user: CurrentUserInfo,
+    @Req() request: RequestWithCorrelationId,
+  ): Promise<OperatorDeferredCreditResponseDto> {
+    if (!request.correlationId) throw new Error('Missing server correlation context');
+    return this.deferredCredit.set(user.userId, id, body, request.correlationId, true);
+  }
+
+  @Post(':id/deferred-credit/disable')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Operator: make a donation account an ordinary account again (ADR-17)',
+    description:
+      'New transfers lock the account again as usual. Credits already pending are still settled by the worker. Mandatory reason, fingerprinted in a fail-closed audit row; idempotent.',
+  })
+  @ApiParam({ name: 'id', required: true, schema: { type: 'string', format: 'uuid' } })
+  @ApiBody({ type: OperatorAccountStatusBodyDto })
+  @ApiOkResponse({ type: OperatorDeferredCreditResponseDto })
+  @ApiBadRequestResponse({
+    description: 'Invalid account UUID, invalid/missing reason, or not a CHECKING account',
+  })
+  @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED, TOKEN_EXPIRED, or SESSION_REVOKED' })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN; the caller is not an operator' })
+  @ApiNotFoundResponse({ description: 'Account does not exist or is a SYSTEM account' })
+  @ApiServiceUnavailableResponse({
+    description: 'SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds',
+  })
+  disableDeferredCredit(
+    @Param('id') id: string,
+    @Body() body: OperatorAccountStatusBodyDto,
+    @CurrentUser() user: CurrentUserInfo,
+    @Req() request: RequestWithCorrelationId,
+  ): Promise<OperatorDeferredCreditResponseDto> {
+    if (!request.correlationId) throw new Error('Missing server correlation context');
+    return this.deferredCredit.set(user.userId, id, body, request.correlationId, false);
   }
 }

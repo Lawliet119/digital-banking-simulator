@@ -92,6 +92,13 @@ Bảng không tự chạy hoặc tính đối soát; job nằm ở mục dưới
 - **Giới hạn hiện tại:** chưa có job dọn `reconciliation_runs` quá 90 ngày, chưa có đối soát gia tăng; quyền production của `dbs_worker` chưa kiểm trên ECS thật.
 - Bằng chứng: [DBS-117](../../../../docs/features/DBS-117-reconciliation-worker-job.md), bộ đếm: [DBS-142](../../../../docs/features/DBS-142-ledger-tech-debt.md) (BL-421).
 
+## Tài khoản nhận ủng hộ: ghi có trễ theo lô (ADR-17)
+
+- Lệnh chuyển vào tài khoản có `deferred_credit` (`AccountsService.findDeferredCreditTarget`, đọc không khóa) chỉ khóa người gửi, kiểm bằng `SyncGuardService.checkDeferredCreditGuards` (cùng luật, cùng thứ tự), rồi `LedgerPostingService.postDeferredCredit`: dòng `DEBIT`, số dư người gửi, một dòng `pending_credits`. Lệnh là `COMPLETED` ngay; outbox, audit, idempotency như mọi lệnh.
+- `DeferredCreditSettlementService` (worker, `LedgerReconciliationModule`) mỗi `DEFERRED_CREDIT_INTERVAL_MS` (1 s) gọi `settle_pending_credits(account, DEFERRED_CREDIT_BATCH_SIZE)` cho từng tài khoản còn dòng chờ, cũ nhất trước; lô đầy thì chạy lại ngay. Gauge `deferred_credit_oldest_pending_age_seconds`.
+- Bất biến (`invariants.sql`) và job đối soát tính tiền đang chờ; báo cáo có `totals.inFlight`.
+- Test: `test/db/deferred-credit.db-spec.ts`.
+
 ## Điều kiện nghiệm thu AC-5.x → test
 
 Tên test không luôn mang nhãn AC; bảng này là chỗ tra (chạy từng file bằng `npm run test:db -- <file>` với `DATABASE_URL` bỏ trống, thư mục `backend/test/db`).

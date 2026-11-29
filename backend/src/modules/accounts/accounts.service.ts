@@ -61,6 +61,29 @@ export class AccountsService {
   }
 
   /**
+   * ADR-17: the destination of a transfer when it is a deferred-credit (donation) account, read
+   * WITHOUT a row lock; `undefined` for any other account. A transfer into such an account locks
+   * only its source: the credit is written later by the settlement job, so the destination row is
+   * never touched here. Its status comes from this unlocked read (READ COMMITTED): an operator who
+   * locks the account concurrently is honoured by the next transfer, and a transfer that read ACTIVE
+   * just before still settles, since the money has already left the sender (ADR-17).
+   */
+  async findDeferredCreditTarget(
+    accountId: string,
+    manager: EntityManager,
+  ): Promise<Account | undefined> {
+    this.requireOutermostTransaction(manager);
+    const id = this.normalizeId(accountId);
+    const [row] = await manager.query<Account[]>(
+      `SELECT ${SNAPSHOT_COLUMNS} FROM accounts a
+       LEFT JOIN customers c ON c.id=a.customer_id
+       WHERE a.id=$1::uuid AND a.deferred_credit`,
+      [id],
+    );
+    return row;
+  }
+
+  /**
    * Throws AccountNotLockedError unless every id was locked with `lockForUpdate` by THIS
    * transaction. For code that reads what only a held lock makes trustworthy (a daily total, a
    * balance snapshot) and must refuse to answer without it. It asks no question of the database:

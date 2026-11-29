@@ -1,6 +1,18 @@
 -- One statement gives every check the same MVCC snapshot, including during concurrent writes.
 -- SUM(bigint) is numeric: keep it numeric until text encoding, even above the int64 limit.
+-- ADR-17: a transfer into a deferred-credit account is COMPLETED with its DEBIT line first; its CREDIT
+-- line comes when a worker settles the `pending_credits` row. Until then the money is in flight:
+-- total DEBIT − total CREDIT = in flight, the sum of balances = −in flight, and such a transfer has
+-- one DEBIT line and no CREDIT line. Every other rule is unchanged.
 WITH
+unsettled AS (
+  SELECT transfer_id, account_id::text AS account_id, amount::numeric AS amount
+  FROM public.pending_credits
+  WHERE settled_at IS NULL
+),
+in_flight AS (
+  SELECT COALESCE(SUM(amount), 0) AS amount FROM unsettled
+),
 entry_totals AS (
   SELECT COALESCE(SUM(amount::numeric) FILTER (WHERE direction = 'DEBIT'), 0) AS debit,
          COALESCE(SUM(amount::numeric) FILTER (WHERE direction = 'CREDIT'), 0) AS credit
@@ -28,11 +40,13 @@ pair_values AS (
          COALESCE(SUM(e.amount::numeric) FILTER (WHERE e.direction = 'DEBIT'), 0) AS debit_amount,
          COALESCE(SUM(e.amount::numeric) FILTER (WHERE e.direction = 'CREDIT'), 0) AS credit_amount,
          MIN(e.account_id::text) FILTER (WHERE e.direction = 'DEBIT') AS debit_account_id,
-         MIN(e.account_id::text) FILTER (WHERE e.direction = 'CREDIT') AS credit_account_id
+         MIN(e.account_id::text) FILTER (WHERE e.direction = 'CREDIT') AS credit_account_id,
+         u.transfer_id IS NOT NULL AS pending
   FROM public.transfers t
   LEFT JOIN public.ledger_entries e ON e.transfer_id = t.id
+  LEFT JOIN unsettled u ON u.transfer_id = t.id
   WHERE t.status = 'COMPLETED'
-  GROUP BY t.id, t.amount, t.from_account_id, t.to_account_id
+  GROUP BY t.id, t.amount, t.from_account_id, t.to_account_id, u.transfer_id
 ),
 -- BL-418: accounts.sent_today / sent_day are derived from the DEBIT lines (the trigger
 -- ledger_entries_daily_debit_counter). sent_day is the latest Vietnam day with a DEBIT line of the
@@ -66,8 +80,8 @@ violations AS (
            'check', 'ledger_totals', 'accountId', NULL, 'transferId', NULL,
            'actual', jsonb_build_object('debit', debit::text, 'credit', credit::text,
                                         'difference', (debit - credit)::text),
-           'expected', jsonb_build_object('difference', '0')) AS finding
-  FROM entry_totals WHERE debit <> credit
+           'expected', jsonb_build_object('difference', (SELECT amount FROM in_flight)::text)) AS finding
+  FROM entry_totals WHERE debit - credit <> (SELECT amount FROM in_flight)
   UNION ALL
   SELECT 2, id::text,
          jsonb_build_object(
@@ -80,8 +94,8 @@ violations AS (
          jsonb_build_object(
            'check', 'total_balances', 'accountId', NULL, 'transferId', NULL,
            'actual', jsonb_build_object('balance', balance::text),
-           'expected', jsonb_build_object('balance', '0'))
-  FROM account_total WHERE balance <> 0
+           'expected', jsonb_build_object('balance', (-(SELECT amount FROM in_flight))::text))
+  FROM account_total WHERE balance <> -(SELECT amount FROM in_flight)
   UNION ALL
   SELECT 4, id::text,
          jsonb_build_object(
@@ -98,13 +112,15 @@ violations AS (
              'debitAmount', debit_amount::text, 'creditAmount', credit_amount::text,
              'debitAccountId', debit_account_id, 'creditAccountId', credit_account_id),
            'expected', jsonb_build_object(
-             'debitCount', '1', 'creditCount', '1', 'amount', amount::text,
-             'fromAccountId', from_account_id, 'toAccountId', to_account_id))
+             'debitCount', '1', 'creditCount', CASE WHEN pending THEN '0' ELSE '1' END,
+             'amount', amount::text,
+             'fromAccountId', from_account_id,
+             'toAccountId', CASE WHEN pending THEN NULL ELSE to_account_id END))
   FROM pair_values
-  WHERE debit_count <> 1 OR credit_count <> 1
-     OR debit_amount <> amount OR credit_amount <> amount
+  WHERE debit_count <> 1 OR credit_count <> CASE WHEN pending THEN 0 ELSE 1 END
+     OR debit_amount <> amount OR credit_amount <> CASE WHEN pending THEN 0 ELSE amount END
      OR debit_account_id IS DISTINCT FROM from_account_id
-     OR credit_account_id IS DISTINCT FROM to_account_id
+     OR credit_account_id IS DISTINCT FROM CASE WHEN pending THEN NULL ELSE to_account_id END
   UNION ALL
   SELECT 6, id::text,
          jsonb_build_object(
@@ -117,8 +133,8 @@ violations AS (
 SELECT jsonb_build_object(
   'status', CASE WHEN EXISTS (SELECT 1 FROM violations) THEN 'FAIL' ELSE 'PASS' END,
   'totals', jsonb_build_object('debit', e.debit::text, 'credit', e.credit::text,
-                              'balance', a.balance::text),
+                              'balance', a.balance::text, 'inFlight', f.amount::text),
   'violations', COALESCE(
     (SELECT jsonb_agg(finding ORDER BY ordinal, identifier) FROM violations), '[]'::jsonb)
 ) AS report
-FROM entry_totals e CROSS JOIN account_total a;
+FROM entry_totals e CROSS JOIN account_total a CROSS JOIN in_flight f;

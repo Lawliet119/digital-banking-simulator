@@ -133,6 +133,19 @@ BEGIN
   END IF;
 END $$;
 
+-- ADR-17 (migration 1795000018000): deferred credit of donation accounts. The api inserts the
+-- pending row and flips the account flag (operator toggle); the worker lists unsettled rows and runs
+-- the SECURITY DEFINER settlement function, without INSERT on ledger_entries or UPDATE on accounts.
+DO $$
+BEGIN
+  IF to_regclass('public.pending_credits') IS NOT NULL THEN
+    GRANT INSERT ON public.pending_credits TO dbs_api;
+    GRANT UPDATE (deferred_credit) ON public.accounts TO dbs_api;
+    GRANT SELECT ON public.pending_credits TO dbs_worker;
+    GRANT EXECUTE ON FUNCTION public.settle_pending_credits(uuid, integer) TO dbs_worker;
+  END IF;
+END $$;
+
 -- RSK-02: gate functions only; no gate-table privileges and no API execution.
 DO $$
 BEGIN

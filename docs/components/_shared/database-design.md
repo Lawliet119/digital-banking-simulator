@@ -132,6 +132,29 @@ Ngoại lệ đáng chú ý: `risk` cần **đọc** lịch sử chuyển tiền
 
 Viết dưới dạng SQL để người viết migration chép được; mọi tên đã theo quy ước ở [§11](#11-migration-và-dữ-liệu-khởi-tạo).
 
+**Ngoại lệ thứ ba (ADR-17): ghi có trễ cho tài khoản nhận ủng hộ.** Với tài khoản bật `accounts.deferred_credit`, lệnh chuyển vào chỉ khóa người gửi, ghi dòng `DEBIT` và một dòng `pending_credits`; vế `CREDIT` và số dư của tài khoản nhận do hàm `public.settle_pending_credits(account, limit)` (`SECURITY DEFINER`, worker gọi mỗi giây) ghi theo lô, trong transaction thứ hai. Trong khoảng giữa, tiền nằm trong `pending_credits` chưa `settled_at`: các bất biến tính nó là tiền đang chờ (tổng nợ − tổng có = đang chờ; tổng số dư = −đang chờ; lệnh `COMPLETED` còn dòng chờ thì chưa có `CREDIT`). Xem [ADR-17](../../adr/0017-deferred-credit-donation-accounts.md).
+
+#### `pending_credits` (migration `AddDeferredCredit1795000018000`)
+
+```sql
+CREATE TABLE pending_credits (
+  transfer_id     uuid        PRIMARY KEY,
+  account_id      uuid        NOT NULL,
+  amount          bigint      NOT NULL CHECK (amount > 0),
+  created_at      timestamptz NOT NULL DEFAULT clock_timestamp(),
+  settled_at      timestamptz,                               -- NULL: còn chờ ghi có
+  transfer_status text GENERATED ALWAYS AS ('COMPLETED') STORED,
+  FOREIGN KEY (transfer_id, amount, transfer_status, account_id)
+    REFERENCES transfers (id, amount, status, to_account_id)   -- cùng khóa với dòng CREDIT
+);
+CREATE INDEX pending_credits_unsettled_idx ON pending_credits (account_id, created_at, transfer_id)
+  WHERE settled_at IS NULL;
+```
+
+- Trigger `pending_credits_guard`: không `DELETE`; `UPDATE` chỉ cho `settled_at` đi từ NULL sang có giá trị. Dòng đã ghi chưa có job dọn (backlog).
+- `accounts.deferred_credit boolean NOT NULL DEFAULT false`, CHECK không bật cho SYSTEM; API nhân viên chỉ bật cho CHECKING.
+- Quyền: `dbs_api` `INSERT` trên `pending_credits` và `UPDATE (deferred_credit)` trên `accounts`; `dbs_worker` `SELECT` trên `pending_credits` và `EXECUTE` hàm ghi có (không có quyền ghi `ledger_entries`, `accounts`).
+
 ### 4.1 `users`, `customers`
 
 ```sql

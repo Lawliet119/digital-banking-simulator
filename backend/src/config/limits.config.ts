@@ -25,5 +25,10 @@ export const limitsConfig = registerAs('limits', () => {
       lookupsPerMinute: env.RATE_LIMIT_LOOKUPS_PER_MINUTE,
     },
     reconciliationIntervalMs: env.RECONCILIATION_INTERVAL_MS,
+    /** ADR-17: settlement of deferred credits (donation accounts) by the worker. */
+    deferredCredit: {
+      intervalMs: env.DEFERRED_CREDIT_INTERVAL_MS,
+      batchSize: env.DEFERRED_CREDIT_BATCH_SIZE,
+    },
   };
 });

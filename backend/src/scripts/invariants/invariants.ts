@@ -26,7 +26,8 @@ export interface InvariantViolation {
 
 export interface LedgerInvariantReport {
   status: 'PASS' | 'FAIL';
-  totals: { debit: string; credit: string; balance: string };
+  /** inFlight (ADR-17): unsettled deferred credits, the expected DEBIT − CREDIT and −balance. */
+  totals: { debit: string; credit: string; balance: string; inFlight: string };
   violations: InvariantViolation[];
 }
 
@@ -38,7 +39,7 @@ function validReport(value: unknown): value is LedgerInvariantReport {
   if (!record(value) || !record(value.totals) || !Array.isArray(value.violations)) return false;
   if (value.status !== 'PASS' && value.status !== 'FAIL') return false;
   if ((value.status === 'PASS') !== (value.violations.length === 0)) return false;
-  for (const key of ['debit', 'credit', 'balance']) {
+  for (const key of ['debit', 'credit', 'balance', 'inFlight']) {
     const total = value.totals[key];
     if (typeof total !== 'string' || !/^-?\d+$/.test(total)) return false;
   }

@@ -117,7 +117,7 @@ describe('DBS-69 ledger invariant checks (real PostgreSQL)', () => {
   it('TC-69-01 accepts fresh migrated funding and an empty ledger', async () => {
     expect(await checkLedgerInvariants(db.runner)).toEqual({
       status: 'PASS',
-      totals: { debit: '0', credit: '0', balance: '0' },
+      totals: { debit: '0', credit: '0', balance: '0', inFlight: '0' },
       violations: [],
     });
   });
@@ -125,7 +125,7 @@ describe('DBS-69 ledger invariant checks (real PostgreSQL)', () => {
     await seedInvariantLedger(db.runner);
     expect(await checkLedgerInvariants(db.runner)).toEqual({
       status: 'PASS',
-      totals: { debit: '1250000', credit: '1250000', balance: '0' },
+      totals: { debit: '1250000', credit: '1250000', balance: '0', inFlight: '0' },
       violations: [],
     });
   });
@@ -319,7 +319,7 @@ describe('DBS-69 ledger invariant checks (real PostgreSQL)', () => {
     });
     const report = await checkLedgerInvariants(db.runner);
     expect(report.status).toBe('FAIL');
-    expect(report.totals).toEqual({ debit: '0', credit: '0', balance: '0' });
+    expect(report.totals).toEqual({ debit: '0', credit: '0', balance: '0', inFlight: '0' });
     expect(report.violations).toHaveLength(1);
     expect(report.violations[0]).toMatchObject({
       check: 'completed_pairs',
@@ -387,7 +387,12 @@ describe('DBS-69 ledger invariant checks (real PostgreSQL)', () => {
       );
     }
     const report = await checkLedgerInvariants(db.runner);
-    expect(report.totals).toEqual({ debit: '1250199', credit: '1250199', balance: '0' });
+    expect(report.totals).toEqual({
+      debit: '1250199',
+      credit: '1250199',
+      balance: '0',
+      inFlight: '0',
+    });
     expect(report.violations).toHaveLength(2);
     expect(report.violations.map(v => v.transferId).sort()).toEqual(ids.sort());
     expect(report.violations.every(v => v.check === 'completed_pairs')).toBe(true);
@@ -406,7 +411,7 @@ describe('DBS-69 ledger invariant checks (real PostgreSQL)', () => {
       const total = (BigInt(amount) * 3n).toString();
       expect(await checkLedgerInvariants(db.runner)).toEqual({
         status: 'PASS',
-        totals: { debit: total, credit: total, balance: '0' },
+        totals: { debit: total, credit: total, balance: '0', inFlight: '0' },
         violations: [],
       });
       await db.runner.query('UPDATE accounts SET balance=balance+1 WHERE id=$1', [
@@ -414,7 +419,7 @@ describe('DBS-69 ledger invariant checks (real PostgreSQL)', () => {
       ]);
       const report = await checkLedgerInvariants(db.runner);
       expect(report.status).toBe('FAIL');
-      expect(report.totals).toEqual({ debit: total, credit: total, balance: '1' });
+      expect(report.totals).toEqual({ debit: total, credit: total, balance: '1', inFlight: '0' });
     },
   );
   it('TC-69-11 reads committed snapshots while a real concurrent writer holds uncommitted changes', async () => {
@@ -436,11 +441,17 @@ describe('DBS-69 ledger invariant checks (real PostgreSQL)', () => {
         debit: '1250000',
         credit: '1250000',
         balance: '0',
+        inFlight: '0',
       });
       await writer.commitTransaction();
       const report = await checkLedgerInvariants(db.runner);
       expect(report.status).toBe('PASS');
-      expect(report.totals).toEqual({ debit: '1250100', credit: '1250100', balance: '0' });
+      expect(report.totals).toEqual({
+        debit: '1250100',
+        credit: '1250100',
+        balance: '0',
+        inFlight: '0',
+      });
     } finally {
       if (writer.isTransactionActive) await writer.rollbackTransaction();
       await writer.release();
@@ -461,7 +472,7 @@ describe('DBS-69 ledger invariant checks (real PostgreSQL)', () => {
     await db.runner.rollbackTransaction();
     expect(await checkLedgerInvariants(db.runner)).toEqual({
       status: 'PASS',
-      totals: { debit: '0', credit: '0', balance: '0' },
+      totals: { debit: '0', credit: '0', balance: '0', inFlight: '0' },
       violations: [],
     });
   });
@@ -496,7 +507,7 @@ describe('DBS-69 ledger invariant checks (real PostgreSQL)', () => {
   it('TC-69-14 works SELECT-only and READ ONLY without changing rows or exposing identity', async () => {
     await seedInvariantLedger(db.runner);
     const role = await roleWith([
-      'GRANT SELECT ON public.accounts,public.transfers,public.ledger_entries',
+      'GRANT SELECT ON public.accounts,public.transfers,public.ledger_entries,public.pending_credits',
     ]);
     await db.runner.commitTransaction();
     const before = await invariantState(db.runner);
@@ -726,7 +737,7 @@ describe('DBS-69 ledger invariant checks (real PostgreSQL)', () => {
     );
     roles.push(role);
     await db.runner.query(`GRANT USAGE ON SCHEMA public TO "${role}"`);
-    for (const table of ['accounts', 'transfers', 'ledger_entries']) {
+    for (const table of ['accounts', 'transfers', 'ledger_entries', 'pending_credits']) {
       await db.runner.query(`GRANT SELECT ON public.${table} TO "${role}"`);
     }
     return role;

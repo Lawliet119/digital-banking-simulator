@@ -115,7 +115,7 @@ Một Pull Request chỉ được merge khi:
 ## 5. Quy tắc bắt buộc khi làm với tiền
 
 - Tiền là `bigint`/string (đơn vị đồng), **không bao giờ** dùng `number` có phần thập phân.
-- Mọi thay đổi số dư đi qua `ledger`, trong **một transaction** do `TransactionService.run(...)` mở, kèm bút toán kép và nhật ký.
+- Mọi thay đổi số dư đi qua `ledger`, trong **một transaction** do `TransactionService.run(...)` mở, kèm bút toán kép và nhật ký. Ngoại lệ duy nhất: tài khoản nhận ủng hộ (`deferred_credit`, [ADR-17](docs/adr/0017-deferred-credit-donation-accounts.md)), vế có được worker ghi theo lô trong transaction thứ hai qua `settle_pending_credits`; không thêm ngoại lệ khác nếu không có ADR.
 - **Không gọi Redis, HTTP, SQS bên trong transaction.** Deadlock làm callback bị chạy lại, và lời gọi ngoài sẽ bị lặp; sự kiện đi qua bảng outbox. Ngoại lệ duy nhất: outbox relay (docs/03 §10).
 - Không sửa, không xóa `ledger_entries` và `audit_log`.
 - Không đưa số dư vào Redis.
