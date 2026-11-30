@@ -116,6 +116,69 @@ describe('funds API (ADR-17 UI)', () => {
     await get('/v1/funds', operator).expect(403);
   });
 
+  it('a donor may leave a message and hide their name; replays and other destinations', async () => {
+    const donor = await customer('Le Van Tam', '1000000'),
+      fund = await customer('Quy Loi Nhan Mau'),
+      plain = await customer('Nguoi Nhan Thuong');
+    await post(
+      `/v1/operator/accounts/${fund.accountId}/deferred-credit/enable`,
+      operator,
+      { reason: 'Quy tu thien' },
+      null,
+    ).expect(200);
+    const donate = (extra: object, key = randomUUID()) =>
+      post(
+        '/v1/transfers',
+        donor.token,
+        { fromAccountId: donor.accountId, toAccountId: fund.accountId, amount: '1000', ...extra },
+        key,
+      );
+    const key = randomUUID();
+    await donate({ message: '  Ủng hộ đồng bào  ' }, key).expect(201);
+    // Same key, same request: the stored answer. Same key, another message: a different request.
+    await donate({ message: 'Ủng hộ đồng bào' }, key).expect(201);
+    await donate({ message: 'Khác' }, key).expect(422);
+    await donate({ showName: false }).expect(201);
+    await donate({ message: 'Ẩn tên', showName: false }).expect(201);
+    await donate({ message: '   ', showName: true }).expect(201);
+    // 141 code points, a line break, a wrong type: 400 and nothing written.
+    await donate({ message: 'a'.repeat(141) }).expect(400);
+    await donate({ message: 'dòng 1\ndòng 2' }).expect(400);
+    await donate({ showName: 'no' }).expect(400);
+    // 140 emoji are 140 characters (280 UTF-16 units): allowed, like the database counts them.
+    await donate({ message: '❤'.repeat(140) }).expect(201);
+    // A plain destination ignores both fields and stores nothing.
+    const toPlain = await post('/v1/transfers', donor.token, {
+      fromAccountId: donor.accountId,
+      toAccountId: plain.accountId,
+      amount: '1000',
+      message: 'Không lưu',
+      showName: false,
+    }).expect(201);
+
+    const notes = (await db.runner.query('SELECT transfer_id FROM donation_notes')) as {
+      transfer_id: string;
+    }[];
+    expect(notes).toHaveLength(4);
+    expect(notes.map(n => n.transfer_id)).not.toContain(toPlain.body.transferId);
+
+    const detail = await get(`/v1/funds/${fund.accountId}`, plain.token).expect(200);
+    expect(
+      detail.body.recent.map((r: { donor: string; message: string | null }) => [
+        r.donor,
+        r.message,
+      ]),
+    ).toEqual([
+      ['Le ••• Tam', '❤'.repeat(140)],
+      ['Le ••• Tam', null],
+      ['Người ủng hộ ẩn danh', 'Ẩn tên'],
+      ['Người ủng hộ ẩn danh', null],
+      ['Le ••• Tam', 'Ủng hộ đồng bào'],
+    ]);
+    // A hidden name does not leave the database at all.
+    expect(JSON.stringify(detail.body.recent.slice(2, 4))).not.toContain('Le ');
+  });
+
   it('the flag shows on lookup, on the owner account and in the operator search', async () => {
     const asker = await customer('Nguoi Hoi'),
       fund = await customer('Quy Hoc Bong Mau');

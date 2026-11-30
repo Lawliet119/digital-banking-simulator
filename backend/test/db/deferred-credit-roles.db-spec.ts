@@ -42,7 +42,13 @@ describe('ADR-17 deferred credit with the real dbs_api and dbs_worker grants', (
       .post('/v1/transfers')
       .auth(donor, { type: 'bearer' })
       .set('Idempotency-Key', randomUUID())
-      .send({ fromAccountId: fixture.accounts[0], toAccountId: fund, amount: '7000' })
+      .send({
+        fromAccountId: fixture.accounts[0],
+        toAccountId: fund,
+        amount: '7000',
+        message: 'Ung ho quy',
+        showName: false,
+      })
       .expect(201);
     transferId = res.body.transferId as string;
   }, 600000);
@@ -61,6 +67,28 @@ describe('ADR-17 deferred credit with the real dbs_api and dbs_worker grants', (
       [transferId],
     );
     expect(pending).toEqual([{ account_id: fund, settled_at: null }]);
+    const notes = await fixture.owner.query<{ message: string; show_name: boolean }[]>(
+      'SELECT message, show_name FROM donation_notes WHERE transfer_id=$1',
+      [transferId],
+    );
+    expect(notes).toEqual([{ message: 'Ung ho quy', show_name: false }]);
+  });
+
+  it.each([
+    ['change a message', "UPDATE donation_notes SET message='x' WHERE transfer_id=$1"],
+    ['delete a message', 'DELETE FROM donation_notes WHERE transfer_id=$1'],
+  ])('dbs_api may not %s', async (_name, sql) => {
+    expect(await expectAclDenied(fixture.api, sql, [transferId])).toBe('42501');
+  });
+
+  it('dbs_worker may not read donation messages', async () => {
+    expect(
+      await expectAclDenied(
+        fixture.worker,
+        'SELECT message FROM donation_notes WHERE transfer_id=$1',
+        [transferId],
+      ),
+    ).toBe('42501');
   });
 
   it.each([

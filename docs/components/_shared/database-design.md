@@ -155,6 +155,20 @@ CREATE INDEX pending_credits_unsettled_idx ON pending_credits (account_id, creat
 - `accounts.deferred_credit boolean NOT NULL DEFAULT false`, CHECK không bật cho SYSTEM; API nhân viên chỉ bật cho CHECKING.
 - Quyền: `dbs_api` `INSERT` trên `pending_credits` và `UPDATE (deferred_credit)` trên `accounts`; `dbs_worker` `SELECT` trên `pending_credits` và `EXECUTE` hàm ghi có (không có quyền ghi `ledger_entries`, `accounts`).
 
+#### `donation_notes` (migration `AddDonationNotes1795000020000`)
+
+```sql
+CREATE TABLE donation_notes (
+  transfer_id uuid PRIMARY KEY REFERENCES transfers (id) ON DELETE RESTRICT,
+  message     text NULL,      -- 1..140 ký tự, đã cắt khoảng trắng, không ký tự điều khiển
+  show_name   boolean NOT NULL DEFAULT true,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  CHECK (message IS NOT NULL OR NOT show_name)   -- chỉ ghi khi khác mặc định
+);
+```
+
+- Lời nhắn và lựa chọn hiện tên của một lệnh ủng hộ (ADR-17), do api ghi cùng transaction của lệnh. Quyền: `dbs_api` `SELECT, INSERT`; không ai có `UPDATE` hay `DELETE`, worker không đọc được. `down` từ chối khi bảng đã có dòng.
+
 ### 4.1 `users`, `customers`
 
 ```sql

@@ -15,9 +15,10 @@ import {
   isAccountNumber,
 } from '../../lib/account-number';
 import { beginAttempt, endAttempt, settleAttempt } from '../../lib/idempotency';
+import { ANONYMOUS_DONOR, DONATION_MESSAGE_MAX, maskName } from '../../lib/mask-name';
 import { formatVnd, isPositive, parseVndInput } from '../../lib/money';
 import { LimitPanel } from './Panels';
-import { keys, useAccounts, useRecipients } from './queries';
+import { keys, useAccounts, useProfile, useRecipients } from './queries';
 
 const FORM = 'transfer';
 const PRESETS = ['100000', '500000', '1000000', '5000000'];
@@ -54,6 +55,16 @@ export function TransferPage() {
   const [step, setStep] = useState<'enter' | 'confirm'>('enter');
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'none' });
+  // ADR-17: only for a donation account. Line breaks and control characters become spaces.
+  const [message, setMessage] = useState('');
+  const [showName, setShowName] = useState(true);
+  const profile = useProfile();
+  const donation = recipient?.donationAccount === true;
+  const note = message.normalize('NFC').trim();
+  const noteLength = [...note].length;
+  const messageError =
+    noteLength > DONATION_MESSAGE_MAX ? `Tối đa ${DONATION_MESSAGE_MAX} ký tự` : undefined;
+  const shownName = showName ? maskName(profile.data?.fullName) : ANONYMOUS_DONOR;
 
   const source = active.find(account => account.id === fromId) ?? active[0];
   const amount = parseVndInput(amountText);
@@ -85,7 +96,7 @@ export function TransferPage() {
 
   function toConfirm(event: FormEvent) {
     event.preventDefault();
-    if (!source || !recipient || !amount || !isPositive(amount)) return;
+    if (!source || !recipient || !amount || !isPositive(amount) || messageError) return;
     endAttempt(FORM); // a new transfer starts here: never reuse the key of an earlier one
     setOutcome({ kind: 'none' });
     setStep('confirm');
@@ -100,7 +111,14 @@ export function TransferPage() {
       const { data } = await callWithMeta(
         api.POST('/v1/transfers', {
           params: { header: { 'Idempotency-Key': key } },
-          body: { fromAccountId: source.id, toAccountId: recipient.accountId, amount },
+          body: {
+            fromAccountId: source.id,
+            toAccountId: recipient.accountId,
+            amount,
+            ...(donation && note ? { message: note } : {}),
+            // Only `false` changes anything (and the idempotency hash); other destinations ignore it.
+            showName: !donation || showName,
+          },
         }),
       );
       status = 201;
@@ -159,6 +177,18 @@ export function TransferPage() {
             <dd data-testid="recipient-name">{recipient.ownerName}</dd>
             <dt>Số tài khoản nhận</dt>
             <dd className="mono">{groupAccountNumber(recipient.accountNumber)}</dd>
+            {donation && note && (
+              <>
+                <dt>Lời nhắn</dt>
+                <dd data-testid="confirm-message">{note}</dd>
+              </>
+            )}
+            {donation && (
+              <>
+                <dt>Tên hiển thị ở trang quỹ</dt>
+                <dd data-testid="confirm-display-name">{shownName}</dd>
+              </>
+            )}
             <dt>Số dư hiện tại</dt>
             <dd>{formatVnd(source.balance)}</dd>
             {after !== undefined && after >= 0n && (
@@ -296,7 +326,40 @@ export function TransferPage() {
                 </button>
               ))}
             </div>
-            <button type="submit" disabled={!recipient || !amount || Boolean(amountError)}>
+            {donation && (
+              <>
+                <div className="field">
+                  <label htmlFor="donation-message">Lời nhắn</label>
+                  <textarea
+                    id="donation-message"
+                    rows={2}
+                    value={message}
+                    aria-invalid={messageError ? true : undefined}
+                    aria-describedby="donation-message-hint"
+                    onChange={event => setMessage(event.target.value.replace(/\p{Cc}+/gu, ' '))}
+                  />
+                  <small id="donation-message-hint" className="muted">
+                    Hiện ở trang của quỹ trong mục «Quỹ». {noteLength}/{DONATION_MESSAGE_MAX} ký tự.
+                  </small>
+                  {messageError && <small className="field-error">{messageError}</small>}
+                </div>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={showName}
+                    onChange={event => setShowName(event.target.checked)}
+                  />
+                  <span>
+                    Hiện tên tôi ở trang của quỹ, đã che: <b>{maskName(profile.data?.fullName)}</b>.
+                    Bỏ chọn thì hiện "{ANONYMOUS_DONOR}".
+                  </span>
+                </label>
+              </>
+            )}
+            <button
+              type="submit"
+              disabled={!recipient || !amount || Boolean(amountError) || Boolean(messageError)}
+            >
               Tiếp tục <Icon name="arrow" size={18} />
             </button>
           </form>

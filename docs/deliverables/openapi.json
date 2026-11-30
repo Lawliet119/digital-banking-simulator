@@ -8181,6 +8181,18 @@
             "type": "string",
             "example": "300000",
             "description": "Positive canonical whole VND string, at most 9223372036854775807"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 140,
+            "example": "Ủng hộ đồng bào vùng lũ",
+            "description": "Donation accounts only (ADR-17): shown on the fund page. Trimmed and NFC-normalized; 1..140 characters, no control characters (no line breaks). Ignored for other destinations."
+          },
+          "showName": {
+            "type": "boolean",
+            "default": true,
+            "example": true,
+            "description": "Donation accounts only (ADR-17): false shows \"Người ủng hộ ẩn danh\" instead of the masked name on the fund page. Ignored for other destinations."
           }
         },
         "required": [
@@ -8369,7 +8381,13 @@
           "donor": {
             "type": "string",
             "example": "Nguyễn ••• Anh",
-            "description": "The sender name with every word but the first and the last hidden"
+            "description": "The sender name with every word but the first and the last hidden, or \"Người ủng hộ ẩn danh\" when the donor chose not to show it"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true,
+            "example": "Ủng hộ đồng bào vùng lũ",
+            "description": "What the donor wrote, or null"
           },
           "amount": {
             "type": "string",
@@ -8383,6 +8401,7 @@
         },
         "required": [
           "donor",
+          "message",
           "amount",
           "at"
         ]

@@ -34,9 +34,19 @@ export class FundDonationDto {
   @ApiProperty({
     type: String,
     example: 'Nguyễn ••• Anh',
-    description: 'The sender name with every word but the first and the last hidden',
+    description:
+      'The sender name with every word but the first and the last hidden, or ' +
+      '"Người ủng hộ ẩn danh" when the donor chose not to show it',
   })
   donor!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Ủng hộ đồng bào vùng lũ',
+    description: 'What the donor wrote, or null',
+  })
+  message!: string | null;
 
   @ApiProperty({ type: String, example: '200000' })
   amount!: string;

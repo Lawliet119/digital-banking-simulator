@@ -146,6 +146,15 @@ BEGIN
   END IF;
 END $$;
 
+-- ADR-17 (migration 1795000020000): the donor's message and name choice. The api writes it with the
+-- donation and reads it for the fund page; nothing updates or deletes it.
+DO $$
+BEGIN
+  IF to_regclass('public.donation_notes') IS NOT NULL THEN
+    GRANT SELECT, INSERT ON public.donation_notes TO dbs_api;
+  END IF;
+END $$;
+
 -- RSK-02: gate functions only; no gate-table privileges and no API execution.
 DO $$
 BEGIN

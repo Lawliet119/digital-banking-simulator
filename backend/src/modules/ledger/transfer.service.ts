@@ -68,10 +68,19 @@ export class TransferService {
       action: DENIED_ACTION,
       correlationId,
     });
+    // ADR-17: the donor's choices for the fund page. Absent keys keep the hash of a plain transfer
+    // unchanged, so keys stored before these fields existed still replay; a different message under
+    // the same key is a different request (422 IDEMPOTENCY_KEY_REUSED).
+    const note =
+      body.message !== undefined || body.showName === false
+        ? { message: body.message ?? null, showName: body.showName !== false }
+        : undefined;
     const hash = this.posting.hashRequest('/v1/transfers', {
       amount: formatMoney(amount),
       fromAccountId: fromId,
       toAccountId: toId,
+      ...(note?.message != null && { message: note.message }),
+      ...(note && !note.showName && { showName: 'false' }),
     });
     // Bulkhead slots of the attempt in flight; held until the transaction has ended (commit included).
     let release: (() => void) | undefined;
@@ -150,6 +159,7 @@ export class TransferService {
             creditAccountId: deferred.id,
             amount,
             debitBalanceAfter: fromAfter,
+            note,
           });
         } else if (!reason && customerTarget && fromAfter !== undefined && toAfter !== undefined) {
           await this.posting.postDoubleEntry(manager, {
