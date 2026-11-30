@@ -26,6 +26,8 @@ import {
   type StoredResponse,
 } from './ledger-posting.service';
 import { SyncGuardService } from './sync-guard.service';
+import { AccountConcurrencyLimiter } from './account-concurrency.limiter';
+import { TemporarilyBusyError } from '@common/errors/temporarily-busy.error';
 
 class SourceOwnershipChangedError extends Error {}
 
@@ -45,6 +47,7 @@ export class TransferService {
     private readonly outbox: OutboxWriter,
     private readonly posting: LedgerPostingService,
     private readonly guard: SyncGuardService,
+    private readonly limiter: AccountConcurrencyLimiter,
   ) {}
 
   async transfer(
@@ -70,8 +73,13 @@ export class TransferService {
       fromAccountId: fromId,
       toAccountId: toId,
     });
+    // Bulkhead slots of the attempt in flight; held until the transaction has ended (commit included).
+    let release: (() => void) | undefined;
     try {
       const outcome = await this.tx.run<Outcome>(async manager => {
+        // A retried attempt (deadlock) starts again from here and takes its slots again.
+        release?.();
+        release = undefined;
         const stored = await this.posting.claimKey(manager, actor, key, hash);
         if (stored) return { kind: 'replay', stored };
         // ADR-17: a deferred-credit (donation) destination is never locked. Thousands of donors would
@@ -89,6 +97,11 @@ export class TransferService {
         // deposit, which holds this row for its whole transaction, and end in a 503 instead of the
         // 422 this destination always gets. If another SYSTEM account is ever added, extend this check.
         const lockIds = toId === FUNDING_ACCOUNT_ID || deferred ? [fromId] : [fromId, toId];
+        // Bulkhead: refuse before queueing on a row that already has too many transfers waiting in
+        // this task. The throw rolls back the claimed key, so the client may retry with the same one.
+        release = this.limiter.tryAcquire(lockIds);
+        if (!release)
+          throw new TemporarilyBusyError('Too many transfers on this account right now');
         const locked = await this.accounts.lockForUpdate(lockIds, manager);
         const source = locked.find(a => a.id === fromId),
           target = deferred ?? locked.find(a => a.id === toId);
@@ -195,6 +208,8 @@ export class TransferService {
       if (error instanceof SourceOwnershipChangedError)
         return this.deny(actor, fromId, correlationId);
       throw error;
+    } finally {
+      release?.();
     }
   }
 

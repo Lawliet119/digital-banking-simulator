@@ -101,7 +101,11 @@ describe('DBS-118: intentional mismatch and concurrent transfers lifecycle', () 
       idleInTransactionTimeoutMs: 10000,
     });
     service = new ReconciliationService(tx, new SystemClock(), {
-      transfer: { perTx: parsePositiveMoney('50000000'), perDay: parsePositiveMoney('200000000') },
+      transfer: {
+        perTx: parsePositiveMoney('50000000'),
+        perDay: parsePositiveMoney('200000000'),
+        accountConcurrency: 4,
+      },
       idempotencyKeyRetentionDays: 7,
       outbox: { retentionDays: 7, processedEventsRetentionDays: 7 },
       rateLimit: { transfersPerMinute: 10, requestsPerIpPerMinute: 100, lookupsPerMinute: 20 },
@@ -328,7 +332,11 @@ describe('DBS-118: boundary case - large signed integer precision', () => {
       idleInTransactionTimeoutMs: 10000,
     });
     service = new ReconciliationService(tx, new SystemClock(), {
-      transfer: { perTx: parsePositiveMoney('50000000'), perDay: parsePositiveMoney('200000000') },
+      transfer: {
+        perTx: parsePositiveMoney('50000000'),
+        perDay: parsePositiveMoney('200000000'),
+        accountConcurrency: 4,
+      },
       idempotencyKeyRetentionDays: 7,
       outbox: { retentionDays: 7, processedEventsRetentionDays: 7 },
       rateLimit: { transfersPerMinute: 10, requestsPerIpPerMinute: 100, lookupsPerMinute: 20 },

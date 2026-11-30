@@ -39,13 +39,13 @@ variable "api_max_count" {
 }
 
 variable "worker_max_count" {
-  description = "Số task worker tối đa khi bật tự co giãn (1..2, docs/03 mục 13.1). Tổng với api_max_count không quá trần số task (db_capacity.tf)."
+  description = "Số task worker tối đa khi bật tự co giãn (1..4, docs/03 mục 13.1). Tổng với api_max_count không quá trần số task (db_capacity.tf)."
   type        = number
   default     = 2
 
   validation {
-    condition     = var.worker_max_count >= 1 && var.worker_max_count <= 2
-    error_message = "worker_max_count must be between 1 and 2 (docs/03 section 13.1)."
+    condition     = var.worker_max_count >= 1 && var.worker_max_count <= 4
+    error_message = "worker_max_count must be between 1 and 4 (docs/03 section 13.1)."
   }
 
   validation {

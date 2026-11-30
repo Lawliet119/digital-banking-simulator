@@ -11,6 +11,8 @@ export const limitsConfig = registerAs('limits', () => {
       perTx: parsePositiveMoney(env.TRANSFER_LIMIT_PER_TX),
       /** Maximum total a source account may send per day (Vietnam time), in dong. */
       perDay: parsePositiveMoney(env.TRANSFER_LIMIT_PER_DAY),
+      /** Bulkhead: transfers in flight on one account row, per api task (AccountConcurrencyLimiter). */
+      accountConcurrency: env.TRANSFER_ACCOUNT_CONCURRENCY,
     },
     idempotencyKeyRetentionDays: env.IDEMPOTENCY_KEY_RETENTION_DAYS,
     outbox: {

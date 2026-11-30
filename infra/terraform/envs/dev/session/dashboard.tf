@@ -20,6 +20,7 @@ locals {
   # Test `load-tests/test/dashboard-snapshot.test.mjs` (TC-178-20) và `tests/dashboard.tftest.hcl` kiểm danh sách này khớp alarms.tf.
   dash_alarm_names = concat(
     [
+      "dbs-dev-deferred-credit-age",
       "dbs-dev-outbox-age",
       "dbs-dev-outbox-quarantined",
       "dbs-dev-risk-rule-error",

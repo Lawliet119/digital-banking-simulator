@@ -10,6 +10,7 @@ import { DepositService } from './deposit.service';
 import { LedgerPostingService } from './ledger-posting.service';
 import { OperatorDepositsController } from './operator-deposits.controller';
 import { SyncGuardService } from './sync-guard.service';
+import { AccountConcurrencyLimiter } from './account-concurrency.limiter';
 import { TransactionHistoryService } from './transaction-history.service';
 import { TransferQueryService } from './transfer-query.service';
 import { TransferService } from './transfer.service';
@@ -22,6 +23,7 @@ import { TransfersController } from './transfers.controller';
     LedgerPostingService,
     DepositService,
     SyncGuardService,
+    AccountConcurrencyLimiter,
     TransferService,
     TransactionHistoryService,
     TransferQueryService,

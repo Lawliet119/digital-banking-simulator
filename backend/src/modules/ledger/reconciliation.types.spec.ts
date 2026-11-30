@@ -251,6 +251,7 @@ describe('reconciliation.types & ReconciliationService lifecycle (DBS-117)', () 
         transfer: {
           perTx: parsePositiveMoney('50000000'),
           perDay: parsePositiveMoney('200000000'),
+          accountConcurrency: 4,
         },
         idempotencyKeyRetentionDays: 7,
         outbox: { retentionDays: 7, processedEventsRetentionDays: 7 },

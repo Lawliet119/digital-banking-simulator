@@ -108,7 +108,7 @@ flowchart LR
 | **Web client** | Giao diện cho bốn vai trò; chỉ gọi các endpoint `/v1` có sẵn, không có logic nghiệp vụ | React + Vite, file tĩnh ở `frontend/` ([ADR-15](adr/0015-web-frontend.md)); local qua Vite proxy, đợt cloud host sau Edge (Static Web Hosting, chưa dựng) | Token trong bộ nhớ và `sessionStorage` | Không có service mới |
 | **WAF + ALB** | TLS, chặn request độc hại, chia tải, health check | AWS WAF, ALB | — | Managed |
 | **API** | Toàn bộ use case đồng bộ; ghi DB trong transaction | NestJS (Node.js, TypeScript), `APP_ROLE=api` | Stateless | Ngang: 1 → N task |
-| **Worker** | Đưa sự kiện từ outbox ra hàng đợi; chấm điểm rủi ro; gửi thông báo | **Cùng image với API**, `APP_ROLE=worker`, không mở cổng HTTP | Stateless | 1–2 task |
+| **Worker** | Đưa sự kiện từ outbox ra hàng đợi; chấm điểm rủi ro; gửi thông báo | **Cùng image với API**, `APP_ROLE=worker`, không mở cổng HTTP | Stateless | 1–4 task |
 | **PostgreSQL** | Dữ liệu nghiệp vụ, sổ cái, mã yêu cầu, nhật ký, outbox | Amazon RDS for PostgreSQL | **Nguồn sự thật** | Dọc; Multi-AZ ở production |
 | **Redis** | Rate limit, mốc thu hồi phiên, bộ đếm gian lận, cache cấu hình | ElastiCache for Valkey | Tạm, dựng lại được | Managed |
 | **SQS + DLQ** | Mỗi consumer một queue (`risk-events`, `notification-events`), mỗi queue một DLQ giữ message lỗi | Amazon SQS | Bền vững | Managed |
@@ -236,6 +236,7 @@ sequenceDiagram
 | Không lưu trạng thái lỗi hệ thống | Rollback thì không có gì để lưu; client gửi lại cùng mã (AC-5.10) |
 | READ COMMITTED + `FOR UPDATE`, không dùng SERIALIZABLE | Đủ an toàn nhờ khóa hàng. Retry có giới hạn (3 lần, backoff gấp đôi có jitter) khi deadlock `40P01` hoặc lỗi tuần tự hóa `40001`; lỗi tạm thời khác (mất kết nối, hết thời gian lệnh hoặc khóa, hết kết nối) **không** retry mà trả 503 kèm `Retry-After` |
 | Redis chỉ đứng trước cửa | Mọi kiểm tra quyết định đúng-sai của tiền nằm trong Postgres; tắt Redis thì luồng vẫn đúng |
+| Vách ngăn theo tài khoản (`TRANSFER_ACCOUNT_CONCURRENCY`, mặc định 4) | Mỗi task api đếm trong bộ nhớ số lệnh đang chờ trên từng dòng sẽ khóa; vượt thì trả 503 + `Retry-After` ngay, trước khi xếp hàng ở dòng đó, và rollback cả mã yêu cầu. Đo fan-in 2026-11-29: không có vách ngăn, hàng chờ khóa ở một tài khoản nóng giữ hết pool kết nối và kéo sập cả lưu lượng thường. Tài khoản nhận ủng hộ (ADR-17) không bị khóa nên không bị đếm |
 
 **Nạp tiền (UC-3)** dùng cùng luồng với `type = DEPOSIT`: tài khoản nguồn là tài khoản SYSTEM `funding`, chỉ vai trò `operator` gọi được, bỏ qua kiểm tra số dư và hạn mức của tài khoản SYSTEM nhưng vẫn có idempotency, bút toán kép, nhật ký và outbox. Script tạo dữ liệu demo cũng gọi API này thay vì sửa số dư trực tiếp, để bất biến luôn đúng.
 
@@ -858,7 +859,7 @@ flowchart TB
 | PostgreSQL | Container `postgres:17` | RDS `db.t4g.micro` Single-AZ | RDS `db.t4g.small` Multi-AZ |
 | Redis | Container Valkey | 1 node `cache.t4g.micro` | 1 primary + 1 replica, Multi-AZ |
 | API (`APP_ROLE=api`) | cùng 1 process với worker | 1 task (0,5 vCPU / 1 GB) | ≥ 2 task trên 2 AZ |
-| Worker (`APP_ROLE=worker`) | cùng 1 process với API | 1 task (0,25 vCPU / 0,5 GB) | 1–2 task |
+| Worker (`APP_ROLE=worker`) | cùng 1 process với API | 1 task (0,25 vCPU / 0,5 GB) | 1–4 task (đo fan-in 2026-11-29: 2 worker 100% CPU, tồn 32 nghìn quyết định; tối đa 4 nằm trong trần kết nối theo cỡ RDS) |
 | Hàng đợi | ElasticMQ (tương thích SQS) | SQS | SQS |
 | Mục tiêu availability | — | Không cam kết | 99,9% |
 
@@ -873,7 +874,7 @@ Stack Terraform cấu hình production nằm ở `infra/terraform/envs/prod/sess
 | Dev khi đang bật | ≈ 0,14 USD/giờ (`ap-southeast-1`, ước tính) | Bảng chi tiết ở phụ lục [ADR-11](adr/0011-aws-managed-session-based.md) |
 | Dựng/xóa theo phiên, 10 tuần | ≈ 80–100 USD (gồm WAF tuần 6–8 ≈ 0,5 USD/tuần theo phiên hoặc ≈ 1,85 USD/tuần 24/7, tắt từ `2026-11-26`, [DBS-153](features/DBS-153-waf-alb.md) §3; và ~20 giờ cấu hình production) | Nằm trong credit AWS 200 USD; chạy 24/7 sẽ ≈ 230–250 USD |
 
-**Connection pool:** `DATABASE_POOL_MAX = 10` mỗi task, và `số task × 10 + 5 (migration, quản trị) ≤ max_connections`. `db.t4g.micro` có `max_connections` khoảng 80–110 (kiểm bằng `SHOW max_connections;`) nên dev chạy tối đa 6 task (api + worker, worker tối đa 2: `envs/dev/session/worker.tf`, DBS-121); `db.t4g.small` của cấu hình production gấp khoảng đôi. Số đo thật của micro là 79, ứng dụng dùng được 74 (trừ phần dành cho superuser và reserved). Stack `envs/dev/session` tính trần tổng số task theo cỡ RDS (`db_capacity.tf`): micro 6, small 17 (181 đo thật), `db.m7g.large` 19 và `db.m7g.xlarge` 39 (hai cỡ này chưa đo nên parameter group đặt tường minh `max_connections` 200 và 400); cỡ khác bị chặn ở `plan`. Khi bật AI, cộng thêm `số task worker × RISK_AI_CONCURRENCY` (mỗi lần gọi AI mở một kết nối ngoài pool), và không cần nhân đôi lúc rolling deploy vì service `api` đặt `deployment_maximum_percent = 100` (BL-234; mặc định của ECS là 200%). Chi tiết ở [database-design §6.4](components/_shared/database-design.md).
+**Connection pool:** `DATABASE_POOL_MAX = 10` mỗi task, và `số task × 10 + 5 (migration, quản trị) ≤ max_connections`. `db.t4g.micro` có `max_connections` khoảng 80–110 (kiểm bằng `SHOW max_connections;`) nên dev chạy tối đa 6 task (api + worker, worker tối đa 4: `envs/dev/session/worker.tf`, DBS-121); `db.t4g.small` của cấu hình production gấp khoảng đôi. Số đo thật của micro là 79, ứng dụng dùng được 74 (trừ phần dành cho superuser và reserved). Stack `envs/dev/session` tính trần tổng số task theo cỡ RDS (`db_capacity.tf`): micro 6, small 17 (181 đo thật), `db.m7g.large` 19 và `db.m7g.xlarge` 39 (hai cỡ này chưa đo nên parameter group đặt tường minh `max_connections` 200 và 400); cỡ khác bị chặn ở `plan`. Khi bật AI, cộng thêm `số task worker × RISK_AI_CONCURRENCY` (mỗi lần gọi AI mở một kết nối ngoài pool), và không cần nhân đôi lúc rolling deploy vì service `api` đặt `deployment_maximum_percent = 100` (BL-234; mặc định của ECS là 200%). Chi tiết ở [database-design §6.4](components/_shared/database-design.md).
 
 ### 13.3 Deploy và rollback
 
