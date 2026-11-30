@@ -31,8 +31,15 @@ interface Notice {
  * reason cannot reach a customer (BR-13). Beside the text, each notice keeps ids only (which
  * transfer, which account, which side); amounts stay in the ledger. Whoever owns both ends of a
  * transfer is told once, on the side that sent.
+ *
+ * BL-452 (ADR-17): a donation (the transfer has a `pending_credits` row, `deferredCredit`) tells
+ * the sender only. The owner of the donation account gets one summary a minute instead
+ * (`DonationSummaryService`), not one notice per donation.
  */
-export function noticesFor(event: DomainEvent): Notice[] {
+export function noticesFor(
+  event: DomainEvent,
+  options: { deferredCredit?: boolean } = {},
+): Notice[] {
   if (event.eventType === 'AccountStatusChanged') {
     return [
       {
@@ -72,7 +79,7 @@ export function noticesFor(event: DomainEvent): Notice[] {
     counterpartyAccountId: event.toAccountId,
     direction: 'DEBIT',
   };
-  return event.fromUserId === event.toUserId ? [sent] : [sent, received];
+  return event.fromUserId === event.toUserId || options.deferredCredit ? [sent] : [sent, received];
 }
 
 /**
@@ -99,7 +106,16 @@ export class NotificationConsumer extends ConsumerBase {
   }
 
   protected async apply(event: DomainEvent, manager: EntityManager): Promise<void> {
-    const notices = noticesFor(event);
+    // BL-452: a donation (deferred credit, ADR-17) is summarized for the fund owner, not told one by one.
+    const deferredCredit =
+      event.eventType === 'TransferCompleted' &&
+      event.type === 'TRANSFER' &&
+      (
+        await manager.query<unknown[]>('SELECT 1 FROM pending_credits WHERE transfer_id = $1', [
+          event.transferId,
+        ])
+      ).length > 0;
+    const notices = noticesFor(event, { deferredCredit });
     for (const notice of notices) {
       await manager.query(
         // occurred_at is the time of the event, not of this processing (BL-211): delivery is not

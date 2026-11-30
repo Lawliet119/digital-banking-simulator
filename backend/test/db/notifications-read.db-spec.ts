@@ -74,6 +74,7 @@ describe('GET /v1/notifications', () => {
           read: false,
           accountNumber: null,
           transfer: null,
+          donations: null,
         },
         {
           id: older,
@@ -83,6 +84,7 @@ describe('GET /v1/notifications', () => {
           read: false,
           accountNumber: null,
           transfer: null,
+          donations: null,
         },
       ],
       nextCursor: null,

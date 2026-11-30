@@ -83,6 +83,7 @@ export interface Env {
   RECONCILIATION_INTERVAL_MS: number;
   DEFERRED_CREDIT_INTERVAL_MS: number;
   DEFERRED_CREDIT_BATCH_SIZE: number;
+  DONATION_SUMMARY_INTERVAL_MS: number;
   OUTBOX_RELAY_IDLE_DELAY_MS: number;
   OUTBOX_RELAY_BATCH_SIZE: number;
   METRICS_EMF?: boolean;
@@ -253,6 +254,8 @@ export const validationSchema = Joi.object<Env>({
   // credits one settlement writes at most (the bound of settle_pending_credits is 20000).
   DEFERRED_CREDIT_INTERVAL_MS: Joi.number().integer().min(100).max(60_000).default(1000),
   DEFERRED_CREDIT_BATCH_SIZE: Joi.number().integer().min(1).max(20_000).default(5000),
+  // BL-452: how often the worker checks for a donation summary to write (at most one a minute each).
+  DONATION_SUMMARY_INTERVAL_MS: Joi.number().integer().min(1000).max(600_000).default(15_000),
   // DBS-175: poll and batch of the outbox relay (docs/03 §10, bounds and defaults in relay.defaults.ts). The poll stays within the 1 s of ADR-03.
   OUTBOX_RELAY_IDLE_DELAY_MS: Joi.number()
     .integer()

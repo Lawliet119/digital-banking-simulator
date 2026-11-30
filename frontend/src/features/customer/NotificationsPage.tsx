@@ -106,6 +106,7 @@ export function NotificationsPage() {
 }
 
 function NoticeBody({ item }: { item: Notice }) {
+  if (item.donations) return <DonationsBody item={item} donations={item.donations} />;
   const transfer = item.transfer;
   const out = transfer?.direction === 'DEBIT';
   return (
@@ -141,6 +142,44 @@ function NoticeBody({ item }: { item: Notice }) {
         </div>
       </div>
       {transfer && <Signed direction={transfer.direction} amount={transfer.amount} />}
+    </>
+  );
+}
+
+/**
+ * BL-452: the owner of a donation account gets one notice a minute at most, "+N lượt ủng hộ, +X đ",
+ * instead of one per donation. The movements themselves are in the account's history.
+ */
+function DonationsBody({
+  item,
+  donations,
+}: {
+  item: Notice;
+  donations: NonNullable<Notice['donations']>;
+}) {
+  return (
+    <>
+      <span className="tile in">
+        <Icon name="heart" />
+      </span>
+      <div className="grow">
+        <div className="row">
+          <b>{item.message}</b>
+          {!item.read && <Tag tone="info">Mới</Tag>}
+        </div>
+        <div data-testid="donation-summary">
+          +{donations.count.toLocaleString('vi-VN')} lượt ủng hộ
+        </div>
+        {item.accountNumber && (
+          <div className="muted">
+            Tài khoản <span className="mono">{groupAccountNumber(item.accountNumber)}</span>
+          </div>
+        )}
+        <div className="muted">
+          {formatDateTime(donations.from)} – {formatDateTime(donations.to)}
+        </div>
+      </div>
+      <Signed direction="CREDIT" amount={donations.amount} />
     </>
   );
 }

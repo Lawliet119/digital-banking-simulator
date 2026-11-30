@@ -101,6 +101,19 @@ export class NotificationQueryService {
                 counterpartyAccountNumber: other?.ownerName ? other.accountNumber : null,
               }
             : null,
+        donations:
+          row.kind === 'donations_received' &&
+          row.donationCount !== null &&
+          row.donationAmount !== null &&
+          row.periodStart !== null &&
+          row.periodEnd !== null
+            ? {
+                count: row.donationCount,
+                amount: row.donationAmount,
+                from: row.periodStart,
+                to: row.periodEnd,
+              }
+            : null,
       };
     });
   }

@@ -9265,6 +9265,37 @@
           "counterpartyAccountNumber"
         ]
       },
+      "NotificationDonationsDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "example": 1250,
+            "description": "How many donations"
+          },
+          "amount": {
+            "type": "string",
+            "example": "48500000",
+            "description": "Their sum, whole VND string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-29T10:14:00.000Z"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-29T10:15:00.000Z"
+          }
+        },
+        "required": [
+          "count",
+          "amount",
+          "from",
+          "to"
+        ]
+      },
       "NotificationItemDto": {
         "type": "object",
         "properties": {
@@ -9277,8 +9308,10 @@
             "type": "string",
             "enum": [
               "transfer_completed",
-              "account_status_changed"
-            ]
+              "account_status_changed",
+              "donations_received"
+            ],
+            "description": "donations_received: a summary for the owner of a donation account (BL-452)"
           },
           "message": {
             "type": "string",
@@ -9311,6 +9344,16 @@
                 "$ref": "#/components/schemas/NotificationTransferDto"
               }
             ]
+          },
+          "donations": {
+            "nullable": true,
+            "description": "Only for donations_received",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationDonationsDto"
+              }
+            ]
           }
         },
         "required": [
@@ -9320,7 +9363,8 @@
           "occurredAt",
           "read",
           "accountNumber",
-          "transfer"
+          "transfer",
+          "donations"
         ]
       },
       "NotificationPageDto": {
