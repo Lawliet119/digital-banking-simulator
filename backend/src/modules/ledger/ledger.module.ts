@@ -11,6 +11,8 @@ import { LedgerPostingService } from './ledger-posting.service';
 import { OperatorDepositsController } from './operator-deposits.controller';
 import { SyncGuardService } from './sync-guard.service';
 import { AccountConcurrencyLimiter } from './account-concurrency.limiter';
+import { FundsController } from './funds.controller';
+import { FundsService } from './funds.service';
 import { TransactionHistoryService } from './transaction-history.service';
 import { TransferQueryService } from './transfer-query.service';
 import { TransferService } from './transfer.service';
@@ -28,10 +30,12 @@ import { TransfersController } from './transfers.controller';
     TransactionHistoryService,
     TransferQueryService,
     CustomerInsightsService,
+    FundsService,
   ],
   controllers: [
     OperatorDepositsController,
     TransfersController,
+    FundsController,
     AccountTransactionsController,
     CustomerInsightsController,
   ],

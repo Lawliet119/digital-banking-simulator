@@ -6,6 +6,8 @@ import { Layout } from './components/Layout';
 import { AccountDetailPage } from './features/customer/AccountDetailPage';
 import { AccountsPage } from './features/customer/AccountsPage';
 import { CustomerGate } from './features/customer/CustomerGate';
+import { FundDetailPage } from './features/customer/FundDetailPage';
+import { FundsPage } from './features/customer/FundsPage';
 import { NotificationsPage } from './features/customer/NotificationsPage';
 import { OnboardingPage } from './features/customer/OnboardingPage';
 import { ProfilePage } from './features/customer/ProfilePage';
@@ -41,6 +43,8 @@ export const router = createBrowserRouter([
       { path: 'accounts/:id', element: customer(<AccountDetailPage />) },
       { path: 'transfer', element: customer(<TransferPage />) },
       { path: 'transfers/:id', element: customer(<TransferStatusPage />) },
+      { path: 'funds', element: customer(<FundsPage />) },
+      { path: 'funds/:id', element: customer(<FundDetailPage />) },
       { path: 'notifications', element: customer(<NotificationsPage />) },
       { path: 'profile', element: customer(<ProfilePage />) },
       { path: 'operator/accounts', element: only('operator', <OperatorAccountsPage />) },

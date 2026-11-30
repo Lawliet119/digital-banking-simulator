@@ -103,6 +103,10 @@ Bảng không tự chạy hoặc tính đối soát; job nằm ở mục dưới
 
 `AccountConcurrencyLimiter`: mỗi task api đếm số lệnh chuyển đang chạy trên từng dòng tài khoản mà lệnh sẽ khóa (`lockIds` của `TransferService`). Lệnh làm một dòng vượt `TRANSFER_ACCOUNT_CONCURRENCY` (mặc định 4) bị từ chối ngay bằng `TemporarilyBusyError` (503 + `Retry-After`, `SERVICE_TEMPORARILY_UNAVAILABLE`) trong transaction, nên mã yêu cầu cũng rollback và gửi lại được. Chỗ được giữ tới khi transaction kết thúc (kể cả commit); lần thử lại sau deadlock lấy chỗ lại. Test: `account-concurrency.limiter.spec.ts`, `test/db/account-bulkhead.db-spec.ts`.
 
+## Mục "Quỹ" (ADR-17, giao diện)
+
+`GET /v1/funds` và `GET /v1/funds/{id}` (`FundsController`, `FundsService`, vai `customer`): các tài khoản `ACTIVE` đang bật nhận ủng hộ, tổng và số lệnh `COMPLETED` loại `TRANSFER` nhận được, số lệnh trong 1 phút, 30 phút theo phút, 20 lượt gần nhất (tên người gửi che bằng `maskName`: "Họ ••• Tên"), 10 khoản chi gần nhất, số dư. Chỉ đọc, không audit (số liệu công khai), cache 5 giây mỗi task. Index `transfers_received_completed_idx` (migration `AddTransfersReceivedIndex1795000019000`). Test: `funds.service.spec.ts`, `test/db/funds.db-spec.ts`, `frontend/e2e/funds.spec.ts`.
+
 ## Điều kiện nghiệm thu AC-5.x → test
 
 Tên test không luôn mang nhãn AC; bảng này là chỗ tra (chạy từng file bằng `npm run test:db -- <file>` với `DATABASE_URL` bỏ trống, thư mục `backend/test/db`).

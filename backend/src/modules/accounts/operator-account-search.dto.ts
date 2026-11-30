@@ -21,6 +21,9 @@ export class OperatorAccountDto {
 
   @ApiProperty({ type: String, example: 'Nguyễn Minh Anh' })
   ownerName!: string;
+
+  @ApiProperty({ example: false, description: 'Donation account (deferred credit, ADR-17)' })
+  donationAccount!: boolean;
 }
 
 export class OperatorAccountSearchDto {

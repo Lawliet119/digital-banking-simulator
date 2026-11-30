@@ -18,18 +18,18 @@ export function OperatorAccountsPage() {
   const api = useApi();
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
-  const [chosenId, setChosenId] = useState<string | undefined>();
+  const [chosen, setChosen] = useState<{ id: string; action: 'status' | 'donation' } | undefined>();
   const results = useQuery({
     queryKey: ['operator', 'accounts', q],
     enabled: q.length > 0,
     queryFn: () => call(api.GET('/v1/operator/accounts', { params: { query: { q } } })),
   });
   const items = results.data?.items ?? [];
-  const chosen = items.find(account => account.id === chosenId);
+  const chosenAccount = items.find(account => account.id === chosen?.id);
 
   function search(event: FormEvent) {
     event.preventDefault();
-    setChosenId(undefined);
+    setChosen(undefined);
     setQ(text.trim());
   }
 
@@ -55,7 +55,7 @@ export function OperatorAccountsPage() {
       </form>
       <ErrorBanner error={results.error} />
       {results.data && (
-        <div className={chosen ? 'split' : 'col'}>
+        <div className={chosenAccount ? 'split' : 'col'}>
           <section className="panel scroll">
             {items.length === 0 ? (
               <p className="empty">Không có kết quả.</p>
@@ -84,17 +84,33 @@ export function OperatorAccountsPage() {
                           data-testid="account-status"
                         >
                           {ACCOUNT_STATUS[account.status]}
-                        </Tag>
+                        </Tag>{' '}
+                        {account.donationAccount && (
+                          <Tag tone="info" data-testid="donation-account">
+                            Nhận ủng hộ
+                          </Tag>
+                        )}
                       </td>
                       <td className="num">
                         <button
                           type="button"
                           className="chip"
-                          aria-pressed={account.id === chosenId}
-                          onClick={() => setChosenId(account.id)}
+                          aria-pressed={chosen?.id === account.id && chosen.action === 'status'}
+                          onClick={() => setChosen({ id: account.id, action: 'status' })}
                         >
                           {account.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
-                        </button>
+                        </button>{' '}
+                        {account.type === 'CHECKING' && (
+                          <button
+                            type="button"
+                            className="chip"
+                            data-testid="donation-toggle"
+                            aria-pressed={chosen?.id === account.id && chosen.action === 'donation'}
+                            onClick={() => setChosen({ id: account.id, action: 'donation' })}
+                          >
+                            {account.donationAccount ? 'Tắt nhận ủng hộ' : 'Nhận ủng hộ'}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -102,12 +118,20 @@ export function OperatorAccountsPage() {
               </table>
             )}
           </section>
-          {chosen && (
+          {chosenAccount && chosen?.action === 'status' && (
             <StatusPanel
-              key={`${chosen.id}-${chosen.status}`}
-              account={chosen}
+              key={`${chosenAccount.id}-${chosenAccount.status}`}
+              account={chosenAccount}
               q={q}
-              onClose={() => setChosenId(undefined)}
+              onClose={() => setChosen(undefined)}
+            />
+          )}
+          {chosenAccount && chosen?.action === 'donation' && (
+            <DonationPanel
+              key={`${chosenAccount.id}-${String(chosenAccount.donationAccount)}`}
+              account={chosenAccount}
+              q={q}
+              onClose={() => setChosen(undefined)}
             />
           )}
         </div>
@@ -189,6 +213,97 @@ function StatusPanel({
           disabled={!reason.trim() || change.isPending}
         >
           {locking ? 'Xác nhận khóa' : 'Xác nhận mở khóa'}
+        </button>
+        <button type="button" className="secondary" onClick={onClose}>
+          Hủy
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * ADR-17: turn a CHECKING account into a donation account (deferred credit) or back, with a
+ * mandatory reason that only the audit log keeps (as a fingerprint). Nothing technical is shown:
+ * the operator decides "this account will receive many donations at once", nothing more.
+ */
+function DonationPanel({
+  account,
+  q,
+  onClose,
+}: {
+  account: Account;
+  q: string;
+  onClose: () => void;
+}) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const [reason, setReason] = useState('');
+  const enabling = !account.donationAccount;
+  const change = useMutation({
+    mutationFn: () =>
+      call(
+        enabling
+          ? api.POST('/v1/operator/accounts/{id}/deferred-credit/enable', {
+              params: { path: { id: account.id } },
+              body: { reason: reason.trim() },
+            })
+          : api.POST('/v1/operator/accounts/{id}/deferred-credit/disable', {
+              params: { path: { id: account.id } },
+              body: { reason: reason.trim() },
+            }),
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['operator', 'accounts', q] });
+      onClose();
+    },
+  });
+  const title = enabling ? 'Bật nhận ủng hộ' : 'Tắt nhận ủng hộ';
+
+  return (
+    <form
+      className="panel"
+      data-testid="donation-panel"
+      aria-label={title}
+      onSubmit={event => {
+        event.preventDefault();
+        if (reason.trim()) change.mutate();
+      }}
+    >
+      <div className="row nowrap">
+        <span className="tile in">
+          <Icon name="heart" />
+        </span>
+        <div>
+          <h2>{title}</h2>
+          <div className="muted">
+            {account.ownerName} · <span className="mono">{account.accountNumber}</span>
+          </div>
+        </div>
+      </div>
+      <p className="notice">
+        {enabling
+          ? 'Tài khoản sẽ hiện trong mục "Quỹ" của khách và nhận được rất nhiều lệnh chuyển cùng lúc: tiền được cộng theo từng đợt, chậm khoảng 1 giây. Chủ tài khoản vẫn thấy một số dư như thường.'
+          : 'Tài khoản rời mục "Quỹ" và nhận tiền như tài khoản thường. Tiền đang chờ vẫn được cộng đủ.'}
+      </p>
+      <div className="field">
+        <label htmlFor="donation-reason">Lý do (bắt buộc)</label>
+        <textarea
+          id="donation-reason"
+          rows={3}
+          maxLength={200}
+          value={reason}
+          onChange={event => setReason(event.target.value)}
+        />
+      </div>
+      <ErrorBanner error={change.error} />
+      <div className="row">
+        <button
+          type="submit"
+          className={enabling ? 'dark grow' : 'danger grow'}
+          disabled={!reason.trim() || change.isPending}
+        >
+          {enabling ? 'Xác nhận bật' : 'Xác nhận tắt'}
         </button>
         <button type="button" className="secondary" onClick={onClose}>
           Hủy

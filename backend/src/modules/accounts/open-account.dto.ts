@@ -31,6 +31,12 @@ export class OpenedAccountDto {
   @ApiProperty({ type: String, example: '0', description: 'Exact decimal string in VND' })
   balance!: string;
 
+  @ApiProperty({
+    example: false,
+    description: 'Donation account (ADR-17); always false when opened',
+  })
+  donationAccount!: boolean;
+
   @ApiProperty({ format: 'date-time', example: '2026-11-04T00:00:00.000Z' })
   createdAt!: string;
 

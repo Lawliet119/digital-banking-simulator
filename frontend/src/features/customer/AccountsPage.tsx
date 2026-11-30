@@ -61,6 +61,11 @@ export function AccountsPage() {
                   {ACCOUNT_STATUS[account.status]}
                 </Tag>
               </div>
+              {account.donationAccount && (
+                <span className="card-label" data-testid="donation-account">
+                  Tài khoản nhận ủng hộ
+                </span>
+              )}
               <div>
                 <div className="card-label">Số dư khả dụng</div>
                 <div className="big" data-testid="balance">

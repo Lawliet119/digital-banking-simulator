@@ -21,6 +21,12 @@ export class AccountViewDto {
     description: 'Exact decimal VND balance from PostgreSQL',
   })
   balance!: string;
+  @ApiProperty({
+    example: false,
+    description:
+      'A donation account (ADR-17): listed under Quỹ; the owner sees one balance as usual',
+  })
+  donationAccount!: boolean;
   @ApiProperty({ format: 'date-time', example: '2026-11-04T00:00:00.000Z' })
   createdAt!: string;
   @ApiProperty({ format: 'date-time', example: '2026-11-04T00:00:00.000Z' })
@@ -40,6 +46,7 @@ export function toAccountView(row: AccountReadRow): AccountViewDto {
     type: row.type,
     status: row.status,
     balance: formatBalance(parseBalance(row.balance)),
+    donationAccount: row.donationAccount === true,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

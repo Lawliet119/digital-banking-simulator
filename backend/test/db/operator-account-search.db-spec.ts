@@ -15,9 +15,10 @@ interface Item {
   type: string;
   status: string;
   ownerName: string;
+  donationAccount: boolean;
 }
 const FUNDING = '00000000-0000-4000-8000-000000000001';
-const KEYS = ['accountNumber', 'id', 'ownerName', 'status', 'type'];
+const KEYS = ['accountNumber', 'donationAccount', 'id', 'ownerName', 'status', 'type'];
 const ACTION = 'operator.account.search';
 
 /** DBS-88 FR-ACC-04: an operator finds customer accounts without seeing a balance. */
@@ -104,6 +105,7 @@ describe('DBS-88 operator account search', () => {
             type: 'CHECKING',
             status: 'ACTIVE',
             ownerName: 'Trần Hoài Phương',
+            donationAccount: false,
           },
         ],
       });
