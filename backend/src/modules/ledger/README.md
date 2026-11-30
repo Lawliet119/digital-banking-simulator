@@ -107,6 +107,8 @@ Bảng không tự chạy hoặc tính đối soát; job nằm ở mục dưới
 
 `GET /v1/funds` và `GET /v1/funds/{id}` (`FundsController`, `FundsService`, vai `customer`): các tài khoản `ACTIVE` đang bật nhận ủng hộ, tổng và số lệnh `COMPLETED` loại `TRANSFER` nhận được, số lệnh trong 1 phút, 30 phút theo phút, 20 lượt gần nhất (tên người gửi che bằng `maskName`: "Họ ••• Tên"), 10 khoản chi gần nhất, số dư. Chỉ đọc, không audit (số liệu công khai), cache 5 giây mỗi task. Index `transfers_received_completed_idx` (migration `AddTransfersReceivedIndex1795000019000`). Test: `funds.service.spec.ts`, `test/db/funds.db-spec.ts`, `frontend/e2e/funds.spec.ts`.
 
+Lời nhắn và che tên: `POST /v1/transfers` nhận thêm `message` và `showName`, chỉ có tác dụng khi đích là quỹ. Hai trường được tính vào dấu vân tay idempotency khi có mặt. `LedgerPostingService.postDeferredCredit` ghi `donation_notes` khi người gửi chọn khác mặc định (migration `AddDonationNotes1795000020000`). Trang quỹ đọc bảng này: `showName=false` cho ra "Người ủng hộ ẩn danh", tên thật không rời DB. Xem ADR-17, mục "Lời nhắn và che tên". Test: `test/db/funds.db-spec.ts`, `test/db/deferred-credit-roles.db-spec.ts`.
+
 ## Điều kiện nghiệm thu AC-5.x → test
 
 Tên test không luôn mang nhãn AC; bảng này là chỗ tra (chạy từng file bằng `npm run test:db -- <file>` với `DATABASE_URL` bỏ trống, thư mục `backend/test/db`).

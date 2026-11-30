@@ -370,6 +370,8 @@ Script seed tạo dữ liệu mẫu phục vụ trình diễn và kiểm thử h
 
 Tính **idempotent**: Khi chạy lại nhiều lần, script tái sử dụng các tài khoản đã tồn tại và replay các lệnh nạp/chuyển tiền bằng các `Idempotency-Key` cố định tất định, không tạo tài khoản trùng và không nhân đôi số dư.
 
+**Quỹ mẫu (ADR-17, chỉ local):** sau phần trên, `npm run seed` ở chế độ `--auth local` tạo thêm khách "Quỹ Từ thiện Mẫu" (`demo-fund-tu-thien`), bật nhận ủng hộ cho tài khoản thanh toán của khách này, và cho 4 người ủng hộ mẫu (`demo-donor-1..4`) mỗi người nạp 3.000.000 đ rồi ủng hộ một lần. Có lời nhắn, và một người ẩn tên. Seed quỹ đọc số dư người ủng hộ để biết bước nào đã chạy, giống seed chính (`src/scripts/seed-fund.ts`). Chế độ `--auth cloud` không tạo quỹ mẫu, vì pool Cognito chỉ giữ các tài khoản demo: trên AWS, nhân viên bật quỹ bằng tay ở màn Tài khoản.
+
 #### Chạy ở local (`AUTH_MODE=local`):
 Trước tiên sinh khóa ký và khởi động ứng dụng (hoặc đã có sẵn `.auth-local/private.pem`):
 ```bash

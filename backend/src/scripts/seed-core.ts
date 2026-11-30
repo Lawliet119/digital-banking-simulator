@@ -219,7 +219,7 @@ function cleanBaseUrl(url: string): string {
   return url.replace(/\/+$/, '');
 }
 
-async function requestJson<T>(
+export async function requestJson<T>(
   url: string,
   method: string,
   token: string,

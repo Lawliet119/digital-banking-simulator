@@ -1292,3 +1292,16 @@ footer {
 .fund-card:hover {
   border-color: #1fbde6;
 }
+.fund-message {
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+.check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.check input {
+  margin-top: 4px;
+}

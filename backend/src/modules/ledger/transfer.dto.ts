@@ -1,7 +1,10 @@
 import { Transform } from 'class-transformer';
-import { IsUUID } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsBoolean, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsMoneyAmount } from '@common/money';
+
+/** 1..140 code points (the `u` flag counts code points, like `char_length`), no control character. */
+export const DONATION_MESSAGE = /^[^\p{Cc}]{1,140}$/u;
 
 export class TransferDto {
   @ApiProperty({
@@ -33,6 +36,36 @@ export class TransferDto {
   })
   @IsMoneyAmount()
   amount!: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    maxLength: 140,
+    example: 'Ủng hộ đồng bào vùng lũ',
+    description:
+      'Donation accounts only (ADR-17): shown on the fund page. Trimmed and NFC-normalized; ' +
+      '1..140 characters, no control characters (no line breaks). Ignored for other destinations.',
+  })
+  @Transform(({ value }: { value: unknown }) => {
+    if (typeof value !== 'string') return value;
+    const text = value.normalize('NFC').trim();
+    return text === '' ? undefined : text;
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(DONATION_MESSAGE, { message: 'message must be 1..140 characters without line breaks' })
+  message?: string;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    default: true,
+    example: true,
+    description:
+      'Donation accounts only (ADR-17): false shows "Người ủng hộ ẩn danh" instead of the masked ' +
+      'name on the fund page. Ignored for other destinations.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  showName?: boolean;
 }
 
 export class TransferResultDto {

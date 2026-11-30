@@ -113,6 +113,7 @@ export function FundDetailPage() {
                     <span className="tile in">{initials(r.donor)}</span>
                     <div className="grow">
                       <b>{r.donor}</b>
+                      {r.message && <div className="fund-message">“{r.message}”</div>}
                       <div className="muted">{formatDateTime(r.at)}</div>
                     </div>
                     <Signed direction="CREDIT" amount={r.amount} />

@@ -178,6 +178,8 @@ export class LedgerPostingService {
       creditAccountId: string;
       amount: Money;
       debitBalanceAfter: Balance;
+      /** What the donor chose to show on the fund page; undefined = the default (no message, name shown). */
+      note?: { message: string | null; showName: boolean };
     },
   ): Promise<void> {
     await manager.query(
@@ -195,6 +197,12 @@ export class LedgerPostingService {
       'INSERT INTO pending_credits(transfer_id,account_id,amount) VALUES($1,$2,$3)',
       [entry.transferId, entry.creditAccountId, formatMoney(entry.amount)],
     );
+    if (entry.note) {
+      await manager.query(
+        'INSERT INTO donation_notes(transfer_id,message,show_name) VALUES($1,$2,$3)',
+        [entry.transferId, entry.note.message, entry.note.showName],
+      );
+    }
   }
 
   async storeResult(

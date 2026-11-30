@@ -77,6 +77,7 @@ Chọn **C**, chỉ cho tài khoản có cờ `accounts.deferred_credit = true` 
 - **Worker ngừng:** tiền chờ dồn lại. Chỉ số `deferred_credit_oldest_pending_age_seconds` báo tuổi dòng chờ cũ nhất; alarm cho chỉ số này là BL-451, làm cùng PR Terraform kế tiếp.
 - **Dữ liệu:** dòng đã ghi của `pending_credits` chưa có job dọn (BL-450).
 - **Thông báo:** chủ quỹ vẫn nhận một thông báo cho mỗi lệnh vào; gộp là BL-452, làm ở PR giao diện.
+- **Lời nhắn và che tên (PR B1):** lệnh chuyển vào quỹ nhận thêm `message` (1..140 ký tự, cắt khoảng trắng, chuẩn hóa NFC, không ký tự điều khiển) và `showName` (mặc định `true`). Hai trường lưu ở bảng riêng `donation_notes` trong cùng transaction, chỉ khi người gửi chọn khác mặc định. Không lưu vào `transfers`, vì bảng này chỉ thêm và có khóa ngoại kép. Không lưu vào `pending_credits`, vì dòng đã ghi sẽ bị dọn (BL-450). Đích không phải quỹ thì bỏ qua hai trường, không báo lỗi: nhân viên có thể tắt cờ giữa lúc khách đang điền. Trường có mặt thì được tính vào dấu vân tay idempotency, nên cùng khóa mà khác lời nhắn bị từ chối (422 `IDEMPOTENCY_KEY_REUSED`). Lệnh thường vẫn giữ dấu vân tay cũ. Lời nhắn không đi vào sự kiện, thông báo, audit, log hay chấm điểm gian lận. Trang quỹ hiện "Người ủng hộ ẩn danh" khi `showName` là `false`; khi đó tên thật không được đọc ra khỏi DB. Chưa có kiểm duyệt nội dung lời nhắn.
 - **Chưa giải quyết ở đây:** tranh chấp ở dòng người gửi nóng, và việc một tài khoản chưa bật cờ bị dồn tiền. Vách ngăn (giới hạn số lệnh đồng thời theo tài khoản) là PR riêng.
 
 ## Cách kiểm chứng

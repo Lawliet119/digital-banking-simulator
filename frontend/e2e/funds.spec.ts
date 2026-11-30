@@ -33,6 +33,19 @@ test('ADR-17: the operator makes a donation account; customers see it under Qu�
     { 'Idempotency-Key': randomUUID() },
   );
   expect(sent.status()).toBe(201);
+  // A second one with a message and the name hidden.
+  const hidden = await api.post(
+    '/v1/transfers',
+    {
+      fromAccountId: donor.accountId,
+      toAccountId: fund.accountId,
+      amount: '50000',
+      message: 'Chúc quỹ đủ sức',
+      showName: false,
+    },
+    { 'Idempotency-Key': randomUUID() },
+  );
+  expect(hidden.status()).toBe(201);
 
   // The donor sees the fund under Quỹ, with no donate button, and opens it (own browser session).
   const customer = await browser.newContext({ baseURL: test.info().project.use.baseURL });
@@ -42,18 +55,30 @@ test('ADR-17: the operator makes a donation account; customers see it under Qu�
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quỹ');
   const card = page.getByTestId('fund-row').filter({ hasText: fundName });
   await expect(card).toHaveCount(1);
-  await expect(card.getByTestId('fund-total')).toContainText('200.000');
+  await expect(card.getByTestId('fund-total')).toContainText('250.000');
   await expect(page.getByRole('button', { name: /ủng hộ/i })).toHaveCount(0);
   await card.click();
   await expect(page.getByTestId('fund-recent')).toContainText('Nguyễn ••• Hộ');
   await expect(page.getByTestId('fund-recent')).not.toContainText('Văn');
+  await expect(page.getByTestId('fund-recent')).toContainText('Người ủng hộ ẩn danh');
+  await expect(page.getByTestId('fund-recent')).toContainText('“Chúc quỹ đủ sức”');
   // The worker credits the fund about a second after the donor was debited.
-  await expect(page.getByTestId('fund-balance')).toContainText('200.000', { timeout: 15000 });
+  await expect(page.getByTestId('fund-balance')).toContainText('250.000', { timeout: 15000 });
 
   // Looking the number up for a transfer says it is a donation account.
   await page.goto('/transfer');
   await page.getByLabel('Số tài khoản nhận').fill(fund.accountNumber);
   await page.getByRole('button', { name: 'Kiểm tra' }).click();
   await expect(page.getByTestId('donation-account')).toHaveText('Tài khoản nhận ủng hộ');
+  // Only a donation account asks for a message and whether to show the (masked) name.
+  await page.getByLabel('Số tiền (đồng)').fill('10000');
+  await page.getByLabel('Lời nhắn').fill('Thêm một chút');
+  await expect(page.getByText('Hiện tên tôi ở trang của quỹ, đã che:')).toContainText(
+    'Nguyễn ••• Hộ',
+  );
+  await page.getByRole('checkbox').uncheck();
+  await page.getByRole('button', { name: 'Tiếp tục' }).click();
+  await expect(page.getByTestId('confirm-message')).toHaveText('Thêm một chút');
+  await expect(page.getByTestId('confirm-display-name')).toHaveText('Người ủng hộ ẩn danh');
   await customer.close();
 });

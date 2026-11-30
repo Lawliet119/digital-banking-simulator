@@ -37,11 +37,15 @@ WHERE t.to_account_id = $1 AND t.status = 'COMPLETED' AND t.type = 'TRANSFER'
   AND t.created_at >= date_trunc('minute', clock_timestamp()) - interval '${MINUTES - 1} minutes'
 GROUP BY 1 ORDER BY 1`;
 
+// A donor who hid their name: the name is not even read out of the database.
 const RECENT_SQL = `
-SELECT c.full_name AS name, t.amount::text AS amount, t.created_at AS at
+SELECT CASE WHEN n.show_name IS FALSE THEN NULL ELSE c.full_name END AS name,
+  (n.show_name IS FALSE) AS anonymous, n.message,
+  t.amount::text AS amount, t.created_at AS at
 FROM transfers t
 JOIN accounts a ON a.id = t.from_account_id
 JOIN customers c ON c.id = a.customer_id
+LEFT JOIN donation_notes n ON n.transfer_id = t.id
 WHERE t.to_account_id = $1 AND t.status = 'COMPLETED' AND t.type = 'TRANSFER'
 ORDER BY t.created_at DESC, t.id DESC
 LIMIT 20`;
@@ -63,6 +67,9 @@ interface SummaryRow extends FundSummaryDto {
  * A name as the "Quỹ" pages show a donor: the first and the last word, the rest hidden
  * ("Nguyễn ••• Anh"). One word keeps only that word. Never the account number.
  */
+/** Shown instead of the masked name when the donor unticked "Hiện tên tôi" (`showName: false`). */
+export const ANONYMOUS_DONOR = 'Người ủng hộ ẩn danh';
+
 export function maskName(fullName: string | null): string {
   const words = (fullName ?? '').trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return 'Người ủng hộ';
@@ -133,10 +140,15 @@ export class FundsService {
     const minutes = await manager.query<{ minute: Date; donations: number }[]>(PER_MINUTE_SQL, [
       id,
     ]);
-    const recent = await manager.query<{ name: string | null; amount: string; at: Date }[]>(
-      RECENT_SQL,
-      [id],
-    );
+    const recent = await manager.query<
+      {
+        name: string | null;
+        anonymous: boolean;
+        message: string | null;
+        amount: string;
+        at: Date;
+      }[]
+    >(RECENT_SQL, [id]);
     const payments = await manager.query<{ name: string | null; amount: string; at: Date }[]>(
       PAYMENTS_SQL,
       [id],
@@ -146,7 +158,8 @@ export class FundsService {
       balance: row.balance,
       perMinute: fillMinutes(minutes, this.clock.now()),
       recent: recent.map(r => ({
-        donor: maskName(r.name),
+        donor: r.anonymous ? ANONYMOUS_DONOR : maskName(r.name),
+        message: r.message,
         amount: r.amount,
         at: r.at.toISOString(),
       })),

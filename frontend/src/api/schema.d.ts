@@ -1052,6 +1052,17 @@ export interface components {
        * @example 300000
        */
       amount: string;
+      /**
+       * @description Donation accounts only (ADR-17): shown on the fund page. Trimmed and NFC-normalized; 1..140 characters, no control characters (no line breaks). Ignored for other destinations.
+       * @example Ủng hộ đồng bào vùng lũ
+       */
+      message?: string;
+      /**
+       * @description Donation accounts only (ADR-17): false shows "Người ủng hộ ẩn danh" instead of the masked name on the fund page. Ignored for other destinations.
+       * @default true
+       * @example true
+       */
+      showName: boolean;
     };
     TransferResultDto: {
       /**
@@ -1163,10 +1174,15 @@ export interface components {
     };
     FundDonationDto: {
       /**
-       * @description The sender name with every word but the first and the last hidden
+       * @description The sender name with every word but the first and the last hidden, or "Người ủng hộ ẩn danh" when the donor chose not to show it
        * @example Nguyễn ••• Anh
        */
       donor: string;
+      /**
+       * @description What the donor wrote, or null
+       * @example Ủng hộ đồng bào vùng lũ
+       */
+      message: string | null;
       /** @example 200000 */
       amount: string;
       /**
