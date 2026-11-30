@@ -41,7 +41,7 @@ export class FundDonationDto {
   @ApiProperty({ type: String, example: '200000' })
   amount!: string;
 
-  @ApiProperty({ type: String, format: 'date-time' })
+  @ApiProperty({ type: String, format: 'date-time', example: '2026-11-29T10:15:03.481Z' })
   at!: string;
 }
 
@@ -52,12 +52,17 @@ export class FundPaymentDto {
   @ApiProperty({ type: String, example: '5000000000' })
   amount!: string;
 
-  @ApiProperty({ type: String, format: 'date-time' })
+  @ApiProperty({ type: String, format: 'date-time', example: '2026-11-29T09:00:00.000Z' })
   at!: string;
 }
 
 export class FundMinuteDto {
-  @ApiProperty({ type: String, format: 'date-time', description: 'Start of the minute' })
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    example: '2026-11-29T10:15:00.000Z',
+    description: 'Start of the minute',
+  })
   minute!: string;
 
   @ApiProperty({ example: 18120 })

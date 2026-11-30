@@ -8350,6 +8350,7 @@
           "minute": {
             "type": "string",
             "format": "date-time",
+            "example": "2026-11-29T10:15:00.000Z",
             "description": "Start of the minute"
           },
           "donations": {
@@ -8376,7 +8377,8 @@
           },
           "at": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "example": "2026-11-29T10:15:03.481Z"
           }
         },
         "required": [
@@ -8399,7 +8401,8 @@
           },
           "at": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "example": "2026-11-29T09:00:00.000Z"
           }
         },
         "required": [

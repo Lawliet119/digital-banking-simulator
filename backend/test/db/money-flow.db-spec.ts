@@ -132,7 +132,16 @@ describe('DBS-65 full HTTP/JWT money flow on real PostgreSQL and Valkey', () => 
         status: 'ACTIVE',
       });
       expect(Object.keys(detail.body).sort()).toEqual(
-        ['id', 'accountNumber', 'type', 'status', 'balance', 'createdAt', 'updatedAt'].sort(),
+        [
+          'id',
+          'accountNumber',
+          'type',
+          'status',
+          'balance',
+          'donationAccount',
+          'createdAt',
+          'updatedAt',
+        ].sort(),
       );
       await audit(list, owner.userId, 'customer', 'account.list', 'SUCCESS', 'user', owner.userId, {
         count: 1,

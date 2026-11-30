@@ -418,6 +418,14 @@ describe('ADR-17 deferred credit (donation account)', () => {
     await enable(fund.accountId).expect(200);
     await donate(donor, fund, '1000').expect(201);
     await app.close();
+    // Later migrations go first, so that the next undo is this one.
+    for (;;) {
+      const [last] = await q<{ name: string }>(
+        'SELECT name FROM migrations ORDER BY id DESC LIMIT 1',
+      );
+      if (last.name === 'AddDeferredCredit1795000018000') break;
+      await migrate(db.url, 'undoLast');
+    }
     await expect(migrate(db.url, 'undoLast')).rejects.toThrow(/not settled yet/);
     await settle(fund.accountId);
     await migrate(db.url, 'undoLast');

@@ -1155,6 +1155,7 @@ export interface components {
       /**
        * Format: date-time
        * @description Start of the minute
+       * @example 2026-11-29T10:15:00.000Z
        */
       minute: string;
       /** @example 18120 */
@@ -1168,7 +1169,10 @@ export interface components {
       donor: string;
       /** @example 200000 */
       amount: string;
-      /** Format: date-time */
+      /**
+       * Format: date-time
+       * @example 2026-11-29T10:15:03.481Z
+       */
       at: string;
     };
     FundPaymentDto: {
@@ -1179,7 +1183,10 @@ export interface components {
       recipient: string;
       /** @example 5000000000 */
       amount: string;
-      /** Format: date-time */
+      /**
+       * Format: date-time
+       * @example 2026-11-29T09:00:00.000Z
+       */
       at: string;
     };
     FundDetailDto: {
