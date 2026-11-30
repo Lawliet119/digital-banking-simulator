@@ -457,7 +457,9 @@ describe('append-only migration with a real non-superuser table owner', () => {
     await owner();
     await insert();
     await db.runner.rollbackTransaction();
-  });
+    // Runs and reverts every later migration through the CLI: it grows with each migration added
+    // (over 120 s on CI since 1795000021000, BL-449). Same bound as TC-116-18.
+  }, 600_000);
   it('TC-27-13/14 legacy prefix still has two migrations and seven RESTRICT foreign keys', async () => {
     const legacy = await createTempDatabase();
     try {
