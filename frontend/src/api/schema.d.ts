@@ -1633,14 +1633,39 @@ export interface components {
        */
       counterpartyAccountNumber: string | null;
     };
+    NotificationDonationsDto: {
+      /**
+       * @description How many donations
+       * @example 1250
+       */
+      count: number;
+      /**
+       * @description Their sum, whole VND string
+       * @example 48500000
+       */
+      amount: string;
+      /**
+       * Format: date-time
+       * @example 2026-11-29T10:14:00.000Z
+       */
+      from: string;
+      /**
+       * Format: date-time
+       * @example 2026-11-29T10:15:00.000Z
+       */
+      to: string;
+    };
     NotificationItemDto: {
       /**
        * @description notification_log.id
        * @example 42
        */
       id: string;
-      /** @enum {string} */
-      kind: 'transfer_completed' | 'account_status_changed';
+      /**
+       * @description donations_received: a summary for the owner of a donation account (BL-452)
+       * @enum {string}
+       */
+      kind: 'transfer_completed' | 'account_status_changed' | 'donations_received';
       /**
        * @description Fixed generic text: no amount and no reason (BR-13)
        * @example Giao dịch chuyển tiền đã hoàn tất.
@@ -1661,6 +1686,8 @@ export interface components {
       accountNumber: string | null;
       /** @description Null for a status change and for notices written before this field existed */
       transfer: components['schemas']['NotificationTransferDto'] | null;
+      /** @description Only for donations_received */
+      donations: components['schemas']['NotificationDonationsDto'] | null;
     };
     NotificationPageDto: {
       /** @description Newest first */

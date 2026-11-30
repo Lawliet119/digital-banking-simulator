@@ -29,6 +29,18 @@ Writer dùng thông báo chung và kiểm BR-13; COMMENT trong schema không ki�
 
 **Audit của thông báo (DBS-135, AC-8.2):** `apply` ghi thêm một dòng `audit_log` mỗi event (`notification.sent`, worker, `actor` NULL, `correlationId` của event, target là transfer hoặc account, metadata chỉ `count`) trong cùng transaction với `notification_log` và claim `processed_events`, để kiểm toán viên, chỉ đọc được `audit_log`, thấy bước thông báo trong chuỗi của giao dịch. Audit lỗi thì cả transaction rollback và message được giao lại (tối đa 5 lần rồi DLQ). Không ghi câu chữ hay lý do (BR-13).
 
+## Thông báo gộp cho quỹ (BL-452, ADR-17)
+
+- Lệnh vào tài khoản nhận ủng hộ (lệnh có dòng `pending_credits`) chỉ tạo thông báo cho người gửi; `noticesFor(event, { deferredCredit })`.
+- `DonationSummaryService` (worker, `DONATION_SUMMARY_INTERVAL_MS`, mặc định 15 giây) ghi `kind = 'donations_received'` cho chủ quỹ:
+  - đếm các lệnh đã được ghi có trong `(period_start, period_end]`, tối đa một thông báo mỗi phút cho mỗi quỹ;
+  - `donation_count`, `donation_amount` và khoảng thời gian là cột, câu chữ cố định;
+  - mỗi thông báo có một dòng audit `notification.sent` (target `account`, `count: 1`).
+- Hai worker không ghi trùng nhờ `pg_try_advisory_xact_lock` và unique `notification_log_donation_window_key`.
+- Worker đọc chủ tài khoản qua `customers (id, user_id)`, quyền theo cột (migration `1795000021000`).
+- API trả `donations: { count, amount, from, to }` cho loại này, `transfer` là null. Lọc "Tiền vào" có loại này.
+- Test: `test/db/donation-summary.db-spec.ts`, `test/db/deferred-credit-roles.db-spec.ts`.
+
 ## Đọc thông báo
 
 `NotificationHttpModule` (vai trò `customer`, đăng ký ở `apiModules`); consumer vẫn chỉ ở `NotificationModule` của worker.

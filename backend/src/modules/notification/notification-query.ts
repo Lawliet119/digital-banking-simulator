@@ -26,7 +26,7 @@ export interface ParsedNotificationQuery {
 /** One row of the page query, before the transfer behind it is looked up. */
 export interface NotificationRow {
   id: string;
-  kind: 'transfer_completed' | 'account_status_changed';
+  kind: 'transfer_completed' | 'account_status_changed' | 'donations_received';
   message: string;
   occurredAt: string;
   read: boolean;
@@ -34,6 +34,11 @@ export interface NotificationRow {
   accountId: string | null;
   counterpartyAccountId: string | null;
   direction: 'DEBIT' | 'CREDIT' | null;
+  /** BL-452: set exactly for `donations_received`. */
+  donationCount: number | null;
+  donationAmount: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
 }
 
 const FIELDS = ['limit', 'cursor', 'filter'];
@@ -196,7 +201,10 @@ export function buildNotificationSql(
   const sql = `SELECT n.id::text AS id, n.kind, n.message,
   to_char(n.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "occurredAt",
   n.read_at IS NOT NULL AS read, n.transfer_id AS "transferId", n.account_id AS "accountId",
-  n.counterparty_account_id AS "counterpartyAccountId", n.direction
+  n.counterparty_account_id AS "counterpartyAccountId", n.direction,
+  n.donation_count AS "donationCount", n.donation_amount::text AS "donationAmount",
+  to_char(n.period_start AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "periodStart",
+  to_char(n.period_end AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "periodEnd"
 FROM notification_log n
 WHERE ${predicates.join(' AND ')}
 ORDER BY n.occurred_at DESC, n.id DESC

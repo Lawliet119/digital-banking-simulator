@@ -36,13 +36,31 @@ export class NotificationTransferDto {
   counterpartyAccountNumber!: string | null;
 }
 
+/** BL-452: the donations a summary notice counts, credited in `(from, to]`. */
+export class NotificationDonationsDto {
+  @ApiProperty({ type: 'integer', example: 1250, description: 'How many donations' })
+  count!: number;
+
+  @ApiProperty({ type: String, example: '48500000', description: 'Their sum, whole VND string' })
+  amount!: string;
+
+  @ApiProperty({ type: String, format: 'date-time', example: '2026-11-29T10:14:00.000Z' })
+  from!: string;
+
+  @ApiProperty({ type: String, format: 'date-time', example: '2026-11-29T10:15:00.000Z' })
+  to!: string;
+}
+
 /** One notice of the caller. Listed field by field: no event id, correlation id or owner id. */
 export class NotificationItemDto {
   @ApiProperty({ type: String, example: '42', description: 'notification_log.id' })
   id!: string;
 
-  @ApiProperty({ enum: ['transfer_completed', 'account_status_changed'] })
-  kind!: 'transfer_completed' | 'account_status_changed';
+  @ApiProperty({
+    enum: ['transfer_completed', 'account_status_changed', 'donations_received'],
+    description: 'donations_received: a summary for the owner of a donation account (BL-452)',
+  })
+  kind!: 'transfer_completed' | 'account_status_changed' | 'donations_received';
 
   @ApiProperty({
     type: String,
@@ -77,6 +95,13 @@ export class NotificationItemDto {
     description: 'Null for a status change and for notices written before this field existed',
   })
   transfer!: NotificationTransferDto | null;
+
+  @ApiProperty({
+    type: () => NotificationDonationsDto,
+    nullable: true,
+    description: 'Only for donations_received',
+  })
+  donations!: NotificationDonationsDto | null;
 }
 
 export class NotificationPageDto {

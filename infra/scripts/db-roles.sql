@@ -155,6 +155,15 @@ BEGIN
   END IF;
 END $$;
 
+-- BL-452 (migration 1795000021000): the donation summary addresses the fund owner through
+-- customers (id, user_id); the worker sees no other customer column.
+DO $$
+BEGIN
+  IF to_regclass('public.pending_credits_settled_idx') IS NOT NULL THEN
+    GRANT SELECT (id, user_id) ON public.customers TO dbs_worker;
+  END IF;
+END $$;
+
 -- RSK-02: gate functions only; no gate-table privileges and no API execution.
 DO $$
 BEGIN

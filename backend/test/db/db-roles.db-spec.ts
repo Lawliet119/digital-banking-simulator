@@ -219,7 +219,10 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
     await workerSource.query('SELECT 1 FROM reconciliation_runs');
     await workerSource.query('DELETE FROM reconciliation_runs');
     await denied(workerSource.query('SELECT 1 FROM transfers'));
-    await denied(workerSource.query('SELECT 1 FROM customers'));
+    // BL-452: the worker reads customers (id, user_id) to address a donation summary, nothing else.
+    await workerSource.query('SELECT id, user_id FROM customers');
+    await denied(workerSource.query('SELECT full_name FROM customers'));
+    await denied(workerSource.query('SELECT * FROM customers'));
     await denied(workerSource.query('SELECT 1 FROM users'));
     await denied(workerSource.query("UPDATE accounts SET status = 'LOCKED'"));
     await denied(workerSource.query('UPDATE ledger_entries SET amount = amount'));

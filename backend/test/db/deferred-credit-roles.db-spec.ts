@@ -6,6 +6,10 @@ import {
   PENDING_AGE_SQL,
 } from '@modules/ledger/deferred-credit-settlement.service';
 import {
+  DONATION_SUMMARY_MESSAGE,
+  DONATION_SUMMARY_SQL,
+} from '@modules/notification/donation-summary.service';
+import {
   createRolePermissionsFixture,
   expectAclDenied,
   type RolePermissionsFixture,
@@ -149,5 +153,23 @@ describe('ADR-17 deferred credit with the real dbs_api and dbs_worker grants', (
       completed_pairs_valid: true,
     });
     expect(await fixture.worker.query(PENDING_ACCOUNTS_SQL)).toEqual([]);
+  });
+
+  it('BL-452: dbs_worker writes the donation summary, reading only id and user_id of customers', async () => {
+    const written = await fixture.worker.query<{ accountId: string }[]>(DONATION_SUMMARY_SQL, [
+      0,
+      0,
+      DONATION_SUMMARY_MESSAGE,
+    ]);
+    expect(written).toEqual([{ accountId: fund, correlationId: expect.any(String) }]);
+    const [row] = await fixture.owner.query<{ donation_count: number; donation_amount: string }[]>(
+      `SELECT donation_count, donation_amount::text FROM notification_log
+       WHERE kind = 'donations_received' AND account_id = $1`,
+      [fund],
+    );
+    expect(row).toEqual({ donation_count: 1, donation_amount: '7000' });
+    expect(
+      await expectAclDenied(fixture.worker, 'SELECT full_name FROM customers LIMIT 1', []),
+    ).toBe('42501');
   });
 });
