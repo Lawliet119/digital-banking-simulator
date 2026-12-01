@@ -8276,7 +8276,8 @@
         "required": [
           "fromAccountId",
           "toAccountId",
-          "amount"
+          "amount",
+          "transactionPin"
         ]
       },
       "TransferResultDto": {

@@ -1066,7 +1066,7 @@ export interface components {
        * @description ADR-18: the six-digit transaction PIN the customer chose at sign-up. Checked before the transfer starts: a wrong PIN creates no transfer and does not spend the Idempotency-Key. Never stored in the request fingerprint, the stored response, the audit log or any log.
        * @example 482915
        */
-      transactionPin?: string;
+      transactionPin: string;
       /**
        * @description The transfer description, shown to the sender and the recipient in the history, the receipt and, for a donation account (ADR-17), on the fund page. Trimmed and NFC-normalized; 1..140 characters, no control characters (no line breaks). Optional.
        * @example NGUYEN MINH ANH chuyen tien thue nha thang 12
