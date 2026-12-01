@@ -182,8 +182,10 @@ export function buildHistorySql(
   CASE WHEN t.type = 'DEPOSIT' THEN NULL
        WHEN e.direction = 'DEBIT' THEN t.to_account_id
        ELSE t.from_account_id END AS "counterpartyAccountId",
+  n.message AS note,
   to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
 FROM ledger_entries e JOIN transfers t ON t.id = e.transfer_id
+LEFT JOIN donation_notes n ON n.transfer_id = t.id
 WHERE ${predicates.join(' AND ')}
 ORDER BY e.created_at DESC, e.id DESC
 LIMIT ${parameter(query.limit + 1)}`;

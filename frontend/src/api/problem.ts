@@ -17,6 +17,10 @@ export class ApiProblem extends Error {
     readonly transferId?: string,
     /** Which field of the ID card broke a rule (ID_CARD_INVALID). */
     readonly field?: string,
+    /** Wrong tries left before transfers lock (TRANSACTION_PIN_INVALID). */
+    readonly attemptsLeft?: number,
+    /** Seconds until the PIN lock ends (TRANSACTION_PIN_LOCKED). */
+    readonly lockedForSeconds?: number,
   ) {
     super(detail ?? errorCode ?? `HTTP ${status}`);
     this.name = 'ApiProblem';
@@ -40,6 +44,8 @@ export function toProblem(response: Response, body: unknown): ApiProblem {
     errors,
     text('transferId'),
     text('field'),
+    typeof record.attemptsLeft === 'number' ? record.attemptsLeft : undefined,
+    typeof record.retryAfterSeconds === 'number' ? record.retryAfterSeconds : undefined,
   );
 }
 
@@ -62,6 +68,11 @@ const MESSAGES: Record<string, string> = {
   ID_CARD_UNDERAGE: 'Bạn cần đủ 18 tuổi để mở tài khoản.',
   ID_CARD_ALREADY_USED: 'CCCD này đã được dùng để mở tài khoản khác.',
   PHONE_NUMBER_INVALID: 'Số điện thoại không phải số di động Việt Nam.',
+  TRANSACTION_PIN_WEAK:
+    'Mã PIN quá dễ đoán. Tránh các số giống nhau, dãy liên tiếp hoặc ngày sinh của bạn.',
+  TRANSACTION_PIN_REQUIRED: 'Hãy nhập mã PIN giao dịch.',
+  TRANSACTION_PIN_NOT_SET:
+    'Tài khoản này chưa có mã PIN giao dịch nên chưa chuyển tiền được. Hãy liên hệ nhân viên.',
   RATE_LIMITED: 'Bạn thao tác quá nhanh. Hãy chờ một lát rồi thử lại.',
   SERVICE_TEMPORARILY_UNAVAILABLE: 'Hệ thống tạm thời bận. Hãy thử lại sau ít giây.',
 };
@@ -76,7 +87,28 @@ const ID_CARD_FIELD: Record<string, string> = {
   issuedOn: 'Ngày cấp CCCD không hợp lệ.',
 };
 
+/** `14 phút 52 giây`, for a lock that has minutes left. */
+export function formatWait(seconds: number): string {
+  const total = Math.max(1, Math.ceil(seconds));
+  const minutes = Math.floor(total / 60);
+  const rest = total % 60;
+  if (minutes === 0) return `${rest} giây`;
+  return rest === 0 ? `${minutes} phút` : `${minutes} phút ${rest} giây`;
+}
+
 export function describeProblem(problem: ApiProblem): string {
+  if (problem.errorCode === 'TRANSACTION_PIN_INVALID') {
+    const left = problem.attemptsLeft;
+    return left === undefined
+      ? 'Mã PIN không đúng. Tiền chưa bị trừ.'
+      : `Mã PIN không đúng. Bạn còn ${left} lần thử. Tiền chưa bị trừ.`;
+  }
+  if (problem.errorCode === 'TRANSACTION_PIN_LOCKED') {
+    const wait = problem.lockedForSeconds
+      ? ` Thử lại sau ${formatWait(problem.lockedForSeconds)}.`
+      : '';
+    return `Bạn đã nhập sai mã PIN quá nhiều lần nên chuyển tiền bị tạm khóa.${wait} Tiền chưa bị trừ.`;
+  }
   const cardField = problem.field ? ID_CARD_FIELD[problem.field] : undefined;
   if (problem.errorCode === 'ID_CARD_INVALID' && cardField) return cardField;
   const known = problem.errorCode ? MESSAGES[problem.errorCode] : undefined;

@@ -109,6 +109,8 @@ Bảng không tự chạy hoặc tính đối soát; job nằm ở mục dưới
 
 Lời nhắn và che tên: `POST /v1/transfers` nhận thêm `message` và `showName`, chỉ có tác dụng khi đích là quỹ. Hai trường được tính vào dấu vân tay idempotency khi có mặt. `LedgerPostingService.postDeferredCredit` ghi `donation_notes` khi người gửi chọn khác mặc định (migration `AddDonationNotes1795000020000`). Trang quỹ đọc bảng này: `showName=false` cho ra "Người ủng hộ ẩn danh", tên thật không rời DB. Xem ADR-17, mục "Lời nhắn và che tên". Test: `test/db/funds.db-spec.ts`, `test/db/deferred-credit-roles.db-spec.ts`.
 
+Mã PIN và nội dung chuyển khoản ([ADR-18](../../../../docs/adr/0018-transaction-pin.md)): `POST /v1/transfers` nhận thêm `transactionPin` (6 chữ số, bắt buộc) và `message` cho **mọi** lệnh. `TransactionPinService.verify` (module `accounts`) kiểm PIN trong một transaction riêng, đã commit, **trước** transaction của lệnh và trước `claimKey`, với dòng `customers` khóa `FOR UPDATE`: sai PIN không tạo lệnh REJECTED, không dùng mất `Idempotency-Key`, bộ đếm sai và khóa 15 phút sau 5 lần sai được ghi bền. PIN không vào `hashRequest`, câu trả lời lưu, audit hay log. `message` lưu ở `donation_notes` (`show_name = true`), hiện ở lịch sử của cả hai bên và biên nhận. `TRANSACTION_PIN_ENFORCED=false` chỉ được phép khi `NODE_ENV=test`.
+
 ## Điều kiện nghiệm thu AC-5.x → test
 
 Tên test không luôn mang nhãn AC; bảng này là chỗ tra (chạy từng file bằng `npm run test:db -- <file>` với `DATABASE_URL` bỏ trống, thư mục `backend/test/db`).

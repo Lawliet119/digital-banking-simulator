@@ -78,6 +78,12 @@ export function TransferStatusPage() {
                   <dd className="mono">{data.toAccountNumber}</dd>
                 </>
               )}
+              {data.note && (
+                <>
+                  <dt>Nội dung</dt>
+                  <dd data-testid="transfer-note">{data.note}</dd>
+                </>
+              )}
               <dt>Thời điểm</dt>
               <dd>{formatDateTime(data.createdAt)}</dd>
               <dt>Mã giao dịch</dt>

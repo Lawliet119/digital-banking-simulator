@@ -51,6 +51,8 @@ Cần Node24, devDependencies backend (`npm --prefix backend ci`), PostgreSQL17 
 
 Chỉ dùng DB/khách demo dành riêng, không có traffic khác. Runner đối chiếu owner/status account với token/fixture, kiểm số dư và ngân sách ngày200triệu. Duplicate kiểm delta toàn bảng transfers/ledger_entries và từng key của run. Dữ liệu do [DBS-70](../docs/features/DBS-70-seed-demo-data.md) tạo qua API; nạp bù CHECKING lên50triệu qua deposit API. Không sửa tiền bằng SQL. Dùng DB mới mỗi đợt đo: seed đọc số dư qua API trước mỗi bước và dừng với thông báo khi số dư CHECKING đã lệch kế hoạch (đã nạp bù hoặc đã chạy tải, BL-213), nên prepare không chạy lại được trên DB đã đo. Hết ngân sách thì dừng và tạo đợt mới.
 
+**Mã PIN giao dịch (ADR-18).** Mọi lệnh chuyển của k6 gửi `transactionPin`: mặc định `482915`, PIN của khách do seed và `prepare-fan-in.cjs` đăng ký; `LOAD_TRANSACTION_PIN` đổi cả hai. Báo cáo 08 và 09 được đo **trước** ADR-18; mỗi lệnh nay có thêm một transaction ngắn có khóa dòng khách, cần đo lại (BL-454).
+
 Cho baseline/hot/duplicate/stress: nâng `RATE_LIMIT_REQUESTS_PER_IP_PER_MINUTE` và `RATE_LIMIT_TRANSFERS_PER_MINUTE` bằng env hiện có ở API chạy tải, đủ cho workload (ví dụ1000000). Giữ auth, ownership và giới hạn tiền. Đây là cấu hình tải ở docs/03 §12; phải ghi lại và khôi phục trước bài rate-limit. Trên cloud, Ops cần ngoại lệ WAF cho IP máy chạy tải.
 
 Ví dụ Git Bash từ root, sau khi start API performance với local JWKS theo [DBS-53](../docs/features/DBS-53-local-test-auth-keys-tokens.md):

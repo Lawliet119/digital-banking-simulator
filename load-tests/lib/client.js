@@ -61,6 +61,9 @@ export function record(response, transfer = false, operation = "") {
   else if (operation) readLatency.add(response.timings.duration, { operation });
   return response;
 }
+// ADR-18: every transfer carries the customer's transaction PIN. The demo seed and prepare-fan-in sign
+// customers up with the sample PIN; LOAD_TRANSACTION_PIN overrides it for a database made otherwise.
+const PIN = __ENV.LOAD_TRANSACTION_PIN || "482915";
 export function transferRequest(from, to, idem = key(), amount = AMOUNT) {
   return {
     method: "POST",
@@ -69,6 +72,7 @@ export function transferRequest(from, to, idem = key(), amount = AMOUNT) {
       fromAccountId: from.accountId,
       toAccountId: to.accountId,
       amount,
+      transactionPin: PIN,
     }),
     params: params(from, "POST /v1/transfers", idem),
   };

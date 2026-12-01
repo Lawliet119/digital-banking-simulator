@@ -57,6 +57,7 @@ export class TransactionHistoryService {
         counterpartyAccountNumber: row.counterpartyAccountId
           ? (numbers.get(row.counterpartyAccountId) ?? null)
           : null,
+        note: row.note,
         createdAt: row.createdAt,
       }));
       await this.audit.record(manager, {

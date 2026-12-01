@@ -17,6 +17,7 @@ import {
   type IdCardPreview,
 } from '../../lib/id-card';
 import { readQrFromFile } from '../../lib/qr-image';
+import { cleanPin, isPin, PIN_LENGTH, weakPinMessage } from '../../lib/transaction-pin';
 import { JUST_CONFIRMED } from '../CloudLoginPage';
 import { keys, useProfile } from './queries';
 
@@ -43,6 +44,9 @@ export function OnboardingPage() {
   const navigate = useNavigate();
   const profile = useProfile();
   const [phone, setPhone] = useState('');
+  // ADR-18: the transaction PIN, picked here and typed again to confirm every transfer.
+  const [pin, setPin] = useState('');
+  const [showPin, setShowPin] = useState(false);
   const [card, setCard] = useState<IdCardPreview | undefined>();
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState<string | undefined>();
@@ -67,7 +71,11 @@ export function OnboardingPage() {
   }, [source]);
 
   const create = useMutation({
-    mutationFn: async (body: { idCardQr: string; phoneNumber: string }): Promise<Finished> => {
+    mutationFn: async (body: {
+      idCardQr: string;
+      phoneNumber: string;
+      transactionPin: string;
+    }): Promise<Finished> => {
       const created = await call(api.POST('/v1/customers/me', { body }));
       // The first account; if this fails the accounts page still offers to open one.
       const account = await call(api.POST('/v1/accounts', { body: { type: 'CHECKING' } })).catch(
@@ -86,6 +94,9 @@ export function OnboardingPage() {
     phone && !phoneNumber
       ? 'Số di động Việt Nam gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.'
       : undefined;
+
+  const pinError = weakPinMessage(pin, card?.dateOfBirth);
+  const pinReady = isPin(pin) && !pinError;
 
   async function choose(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -236,11 +247,43 @@ export function OnboardingPage() {
             placeholder="0912 345 678"
             required
           />
+          <div className="field">
+            <label htmlFor="transaction-pin">Mã PIN giao dịch</label>
+            <div className="pin-input">
+              <input
+                id="transaction-pin"
+                className="mono"
+                type={showPin ? 'text' : 'password'}
+                inputMode="numeric"
+                autoComplete="new-password"
+                maxLength={PIN_LENGTH}
+                value={pin}
+                aria-invalid={pinError ? true : undefined}
+                aria-describedby="transaction-pin-hint"
+                onChange={event => setPin(cleanPin(event.target.value))}
+                required
+              />
+              <button
+                type="button"
+                className="link"
+                aria-pressed={showPin}
+                onClick={() => setShowPin(shown => !shown)}
+              >
+                {showPin ? 'Ẩn' : 'Hiện'}
+              </button>
+            </div>
+            <small id="transaction-pin-hint" className={pinError ? 'field-error' : 'muted'}>
+              {pinError ??
+                `${PIN_LENGTH} chữ số. Bạn nhập mã này mỗi khi xác nhận một lệnh chuyển tiền. Khác mật khẩu đăng nhập.`}
+            </small>
+          </div>
           <ErrorBanner error={create.error} />
           <button
             type="button"
-            disabled={create.isPending || !phoneNumber}
-            onClick={() => create.mutate({ idCardQr: card.raw, phoneNumber: phone })}
+            disabled={create.isPending || !phoneNumber || !pinReady}
+            onClick={() =>
+              create.mutate({ idCardQr: card.raw, phoneNumber: phone, transactionPin: pin })
+            }
           >
             {create.isPending ? 'Đang hoàn tất…' : 'Thông tin đúng, hoàn tất đăng ký'}
           </button>

@@ -1,5 +1,13 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { asUser, customerWithAccount, deposit, freshSub, signIn, tokenFor } from './support';
+import {
+  asUser,
+  confirmWithPin,
+  customerWithAccount,
+  deposit,
+  freshSub,
+  signIn,
+  tokenFor,
+} from './support';
 
 /**
  * UI plan, stage G: the demo scenarios that need the whole system (api and worker, outbox, queues,
@@ -27,7 +35,7 @@ async function transferThroughUi(page: Page, toNumber: string, amount: string) {
   const answer = page.waitForResponse(
     response => response.url().endsWith('/v1/transfers') && response.request().method() === 'POST',
   );
-  await page.getByRole('button', { name: 'Chuyển', exact: true }).click();
+  await confirmWithPin(page);
   const response = await answer;
   expect(response.status()).toBe(201);
   await expect(page.getByTestId('transfer-status')).toHaveText('Hoàn tất');

@@ -12,6 +12,8 @@ import { DataSource, type QueryRunner } from 'typeorm';
 import { appConfig } from '@config/app.config';
 import { authConfig } from '@config/auth.config';
 import { databaseConfig } from '@config/database.config';
+import { idCardConfig } from '@config/id-card.config';
+import { DEVELOPMENT_ID_CARD_HMAC_KEY } from '@config/validation.schema';
 import { limitsConfig } from '@config/limits.config';
 import { redisConfig } from '@config/redis.config';
 import { LookupRateLimitGuard, RateLimitModule, TransferRateLimitGuard } from '@common/rate-limit';
@@ -83,7 +85,12 @@ const DEFAULT_TIMEOUTS: DbTimeouts = {
 @Global()
 @Module({})
 class DepositFixtureConfig {
-  static forRoot(auth: unknown, limits: FixtureLimits, timeouts: DbTimeouts): DynamicModule {
+  static forRoot(
+    auth: unknown,
+    limits: FixtureLimits,
+    timeouts: DbTimeouts,
+    pinEnforced: boolean,
+  ): DynamicModule {
     return {
       module: DepositFixtureConfig,
       providers: [
@@ -97,6 +104,13 @@ class DepositFixtureConfig {
           provide: limitsConfig.KEY,
           useValue: limits,
         },
+        // ADR-18: most suites post hundreds of transfers and are not about the PIN, so by default
+        // the fixture switches enforcement off (the schema allows that only under NODE_ENV=test).
+        // `transaction-pin.db-spec` starts the app with `pinEnforced: true`.
+        {
+          provide: idCardConfig.KEY,
+          useValue: { hmacKey: DEVELOPMENT_ID_CARD_HMAC_KEY, pinEnforced },
+        },
         TransactionService,
       ],
       exports: [
@@ -104,6 +118,7 @@ class DepositFixtureConfig {
         appConfig.KEY,
         databaseConfig.KEY,
         limitsConfig.KEY,
+        idCardConfig.KEY,
         TransactionService,
       ],
     };
@@ -128,6 +143,8 @@ export async function startDepositApp(
     notifications?: boolean;
     /** Bulkhead (TRANSFER_ACCOUNT_CONCURRENCY); default 1000 so concurrency tests are not refused. */
     accountConcurrency?: number;
+    /** ADR-18: check the transaction PIN of every transfer. Default false here; see the config above. */
+    pinEnforced?: boolean;
   } = {},
 ): Promise<DepositApp> {
   const issuer = await createDevTokenIssuer(),
@@ -180,6 +197,7 @@ export async function startDepositApp(
           },
           limits,
           { ...DEFAULT_TIMEOUTS, ...options.timeouts },
+          options.pinEnforced ?? false,
         ),
         IdentityModule,
         ...(options.revocation ? [SessionRevocationModule] : []),

@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { asUser, customerWithAccount, deposit, freshSub, signIn, tokenFor } from './support';
+import {
+  asUser,
+  customerWithAccount,
+  deposit,
+  E2E_PIN,
+  freshSub,
+  signIn,
+  tokenFor,
+} from './support';
 
 test('ADR-17: the operator makes a donation account; customers see it under Quỹ, read only', async ({
   page,
@@ -29,7 +37,12 @@ test('ADR-17: the operator makes a donation account; customers see it under Qu�
   const api = asUser(request, await tokenFor(request, 'customer', donor.sub));
   const sent = await api.post(
     '/v1/transfers',
-    { fromAccountId: donor.accountId, toAccountId: fund.accountId, amount: '200000' },
+    {
+      fromAccountId: donor.accountId,
+      toAccountId: fund.accountId,
+      amount: '200000',
+      transactionPin: E2E_PIN,
+    },
     { 'Idempotency-Key': randomUUID() },
   );
   expect(sent.status()).toBe(201);
@@ -40,6 +53,7 @@ test('ADR-17: the operator makes a donation account; customers see it under Qu�
       fromAccountId: donor.accountId,
       toAccountId: fund.accountId,
       amount: '50000',
+      transactionPin: E2E_PIN,
       message: 'Chúc quỹ đủ sức',
       showName: false,
     },
@@ -70,9 +84,9 @@ test('ADR-17: the operator makes a donation account; customers see it under Qu�
   await page.getByLabel('Số tài khoản nhận').fill(fund.accountNumber);
   await page.getByRole('button', { name: 'Kiểm tra' }).click();
   await expect(page.getByTestId('donation-account')).toHaveText('Tài khoản nhận ủng hộ');
-  // Only a donation account asks for a message and whether to show the (masked) name.
+  // Every transfer has a note field; only a donation account also asks whether to show the (masked) name.
   await page.getByLabel('Số tiền (đồng)').fill('10000');
-  await page.getByLabel('Lời nhắn').fill('Thêm một chút');
+  await page.getByLabel('Nội dung chuyển khoản').fill('Thêm một chút');
   await expect(page.getByText('Hiện tên tôi ở trang của quỹ, đã che:')).toContainText(
     'Nguyễn ••• Hộ',
   );

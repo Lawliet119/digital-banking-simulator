@@ -771,6 +771,11 @@ export interface components {
        * @example 0912345678
        */
       phoneNumber: string;
+      /**
+       * @description ADR-18: the six-digit transaction PIN the customer picks; typed again to confirm every transfer. Not stored: only a keyed hash is. Refused (422 TRANSACTION_PIN_WEAK) when all digits are equal, a run of consecutive digits, or the holder birth date.
+       * @example 482915
+       */
+      transactionPin: string;
     };
     CustomerProfileDto: {
       /**
@@ -813,6 +818,11 @@ export interface components {
        * @example 2026-11-28T08:30:00.000Z
        */
       verifiedAt: string | null;
+      /**
+       * @description ADR-18: whether a transaction PIN is set. The PIN itself is never returned.
+       * @example true
+       */
+      hasTransactionPin: boolean;
       /**
        * Format: date-time
        * @example 2026-11-02T00:00:00.000Z
@@ -1053,8 +1063,13 @@ export interface components {
        */
       amount: string;
       /**
-       * @description Donation accounts only (ADR-17): shown on the fund page. Trimmed and NFC-normalized; 1..140 characters, no control characters (no line breaks). Ignored for other destinations.
-       * @example Ủng hộ đồng bào vùng lũ
+       * @description ADR-18: the six-digit transaction PIN the customer chose at sign-up. Checked before the transfer starts: a wrong PIN creates no transfer and does not spend the Idempotency-Key. Never stored in the request fingerprint, the stored response, the audit log or any log.
+       * @example 482915
+       */
+      transactionPin?: string;
+      /**
+       * @description The transfer description, shown to the sender and the recipient in the history, the receipt and, for a donation account (ADR-17), on the fund page. Trimmed and NFC-normalized; 1..140 characters, no control characters (no line breaks). Optional.
+       * @example NGUYEN MINH ANH chuyen tien thue nha thang 12
        */
       message?: string;
       /**
@@ -1122,6 +1137,11 @@ export interface components {
        * @example 100000000002
        */
       toAccountNumber?: string;
+      /**
+       * @description ADR-18: the description the sender typed; only for a COMPLETED transfer, seen by both parties
+       * @example NGUYEN MINH ANH chuyen tien thue nha thang 12
+       */
+      note?: string;
       /**
        * Format: date-time
        * @description UTC with exactly six fractional digits
@@ -1284,6 +1304,11 @@ export interface components {
        * @example 100000000002
        */
       counterpartyAccountNumber: string | null;
+      /**
+       * @description ADR-18: the description the sender typed; seen by the sender and the recipient. null when none
+       * @example NGUYEN MINH ANH chuyen tien thue nha thang 12
+       */
+      note: string | null;
       /**
        * Format: date-time
        * @description UTC with exactly six fractional digits
@@ -2423,7 +2448,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetailsDto'];
         };
       };
-      /** @description ID_CARD_UNREADABLE, ID_CARD_INVALID (with field), ID_CARD_UNDERAGE or PHONE_NUMBER_INVALID */
+      /** @description ID_CARD_UNREADABLE, ID_CARD_INVALID (with field), ID_CARD_UNDERAGE, PHONE_NUMBER_INVALID or TRANSACTION_PIN_WEAK */
       422: {
         headers: {
           [name: string]: unknown;

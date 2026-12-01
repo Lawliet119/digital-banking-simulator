@@ -55,6 +55,10 @@ export class TransfersController {
       ErrorCode.LIMIT_PER_DAY_EXCEEDED,
       ErrorCode.INSUFFICIENT_FUNDS,
       ErrorCode.IDEMPOTENCY_KEY_REUSED,
+      ErrorCode.TRANSACTION_PIN_REQUIRED,
+      ErrorCode.TRANSACTION_PIN_INVALID,
+      ErrorCode.TRANSACTION_PIN_LOCKED,
+      ErrorCode.TRANSACTION_PIN_NOT_SET,
     ],
   })
   @LimitTransfers()

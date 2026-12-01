@@ -31,12 +31,22 @@ export interface Customer {
   accountNumber: string;
 }
 
-/** The sign-up body for a made-up person: a new ID card QR (random number) and a phone number. */
+/** The transaction PIN (ADR-18) every made-up customer here signs up with. */
+export const E2E_PIN = '482915';
+
+/** The sign-up body for a made-up person: a new ID card QR (random number), a phone and the PIN. */
 export function signUpBody(fullName: string) {
   return {
     idCardQr: sampleCardQr({ fullName, dateOfBirth: '1990-06-15', gender: 'FEMALE' }),
     phoneNumber: '0912345678',
+    transactionPin: E2E_PIN,
   };
+}
+
+/** Types the PIN on the confirm step of a transfer, then presses "Chuyển". */
+export async function confirmWithPin(page: Page, pin: string = E2E_PIN) {
+  await page.getByTestId('confirm-pin').fill(pin);
+  await page.getByRole('button', { name: 'Chuyển', exact: true }).click();
 }
 
 /** A customer with a profile and one CHECKING account, made through the API. */

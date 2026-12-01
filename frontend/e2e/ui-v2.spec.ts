@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { groupAccountNumber } from '../src/lib/account-number';
-import { asUser, customerWithAccount, deposit, freshSub, signIn, tokenFor } from './support';
+import {
+  asUser,
+  customerWithAccount,
+  deposit,
+  E2E_PIN,
+  freshSub,
+  signIn,
+  tokenFor,
+} from './support';
 
 /** New in UI v2: what the new screens show. Notices and flags need the worker (APP_ROLE=both). */
 
@@ -18,7 +26,7 @@ async function transfer(
   const api = asUser(request, await tokenFor(request, 'customer', sender.sub));
   const sent = await api.post(
     '/v1/transfers',
-    { fromAccountId: sender.accountId, toAccountId, amount },
+    { fromAccountId: sender.accountId, toAccountId, amount, transactionPin: E2E_PIN },
     { 'Idempotency-Key': randomUUID() },
   );
   expect(sent.status()).toBe(201);

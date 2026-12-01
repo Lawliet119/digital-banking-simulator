@@ -60,6 +60,15 @@ export class TransferStatusDto {
   })
   toAccountNumber?: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    maxLength: 140,
+    description:
+      'ADR-18: the description the sender typed; only for a COMPLETED transfer, seen by both parties',
+    example: 'NGUYEN MINH ANH chuyen tien thue nha thang 12',
+  })
+  note?: string;
+
   @ApiProperty({
     type: String,
     format: 'date-time',

@@ -18,14 +18,16 @@ interface Row {
   createdAt: string;
   senderUserId: string | null;
   recipientUserId: string | null;
+  note: string | null;
 }
 
 /** The two owners are read with the transfer, in one statement; nothing else of them is selected. */
 const TRANSFER_SQL = `SELECT t.id, t.type, t.status, t.reject_reason AS "rejectReason",
   t.amount::text AS amount, t.from_account_id AS "fromAccountId", t.to_account_id AS "toAccountId",
   to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",
-  fc.user_id AS "senderUserId", tc.user_id AS "recipientUserId"
+  fc.user_id AS "senderUserId", tc.user_id AS "recipientUserId", n.message AS note
 FROM transfers t
+LEFT JOIN donation_notes n ON n.transfer_id = t.id
 JOIN accounts fa ON fa.id = t.from_account_id
 LEFT JOIN customers fc ON fc.id = fa.customer_id
 LEFT JOIN accounts ta ON ta.id = t.to_account_id
@@ -102,6 +104,7 @@ function toView(row: Row, numbers: ReadonlyMap<string, string>): TransferStatusD
   if (row.status === 'COMPLETED' && row.toAccountId) {
     view.toAccountId = row.toAccountId;
     view.toAccountNumber = numbers.get(row.toAccountId);
+    if (row.note) view.note = row.note;
   }
   return view;
 }

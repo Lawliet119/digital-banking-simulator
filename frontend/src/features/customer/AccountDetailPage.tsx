@@ -171,6 +171,7 @@ export function AccountDetailPage() {
                   <th>Thời điểm</th>
                   <th>Loại</th>
                   <th>Tài khoản đối ứng</th>
+                  <th>Nội dung</th>
                   <th className="num">Số tiền</th>
                   <th className="num">Số dư sau</th>
                 </tr>
@@ -189,6 +190,7 @@ export function AccountDetailPage() {
                         ? groupAccountNumber(item.counterpartyAccountNumber)
                         : '—'}
                     </td>
+                    <td data-testid="history-note">{item.note ?? ''}</td>
                     <td className="num">
                       <Signed direction={item.direction} amount={item.amount} />
                     </td>

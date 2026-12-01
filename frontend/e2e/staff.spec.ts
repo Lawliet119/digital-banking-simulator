@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { asUser, customerWithAccount, deposit, freshSub, signIn, tokenFor } from './support';
+import {
+  asUser,
+  customerWithAccount,
+  deposit,
+  E2E_PIN,
+  freshSub,
+  signIn,
+  tokenFor,
+} from './support';
 
 test('stage F: the operator finds an account by number, locks it with a reason, then unlocks it', async ({
   page,
@@ -58,7 +66,12 @@ test('stage F: the auditor pastes the correlation id of a transfer and sees its 
   const customer = asUser(request, await tokenFor(request, 'customer', sender.sub));
   const sent = await customer.post(
     '/v1/transfers',
-    { fromAccountId: sender.accountId, toAccountId: receiver.accountId, amount: '50000' },
+    {
+      fromAccountId: sender.accountId,
+      toAccountId: receiver.accountId,
+      amount: '50000',
+      transactionPin: E2E_PIN,
+    },
     { 'Idempotency-Key': crypto.randomUUID() },
   );
   expect(sent.status()).toBe(201);

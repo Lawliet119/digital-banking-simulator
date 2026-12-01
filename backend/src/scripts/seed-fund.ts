@@ -1,4 +1,8 @@
-import { sampleIdCardQr, type SampleIdCard } from '../common/id-card/id-card-sample';
+import {
+  SAMPLE_TRANSACTION_PIN,
+  sampleIdCardQr,
+  type SampleIdCard,
+} from '../common/id-card/id-card-sample';
 import { OPERATOR_SUB, requestJson, SeedError } from './seed-core';
 
 /**
@@ -91,6 +95,7 @@ async function checkingOf(baseUrl: string, token: string, plan: SeedFundCustomer
   await requestJson(`${baseUrl}/v1/customers/me`, 'POST', token, {
     idCardQr: sampleIdCardQr({ ...plan.idCard, fullName: plan.fullName }),
     phoneNumber: plan.phoneNumber,
+    transactionPin: SAMPLE_TRANSACTION_PIN,
   });
   const listed = await requestJson<Account[]>(`${baseUrl}/v1/accounts`, 'GET', token);
   const found = listed.data.find(account => account.type === 'CHECKING');
@@ -147,6 +152,7 @@ export async function runFundSeed(options: {
           fromAccountId: account.id,
           toAccountId: fund.id,
           amount: plan.donation,
+          transactionPin: SAMPLE_TRANSACTION_PIN,
           ...(plan.message ? { message: plan.message } : {}),
           showName: plan.showName,
         },

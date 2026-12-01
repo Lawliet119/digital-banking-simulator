@@ -17,6 +17,7 @@ import {
 import { beginAttempt, endAttempt, settleAttempt } from '../../lib/idempotency';
 import { ANONYMOUS_DONOR, DONATION_MESSAGE_MAX, maskName } from '../../lib/mask-name';
 import { formatVnd, isPositive, parseVndInput } from '../../lib/money';
+import { cleanPin, isPin, PIN_LENGTH } from '../../lib/transaction-pin';
 import { LimitPanel } from './Panels';
 import { keys, useAccounts, useProfile, useRecipients } from './queries';
 
@@ -31,7 +32,20 @@ type Outcome =
   /** No HTTP answer, a 5xx or a 429: the server may or may not have moved the money. */
   | { kind: 'unknown'; error: unknown }
   /** A 422 rejection or another definite refusal. */
-  | { kind: 'refused'; error: ApiProblem };
+  | { kind: 'refused'; error: ApiProblem }
+  /** The PIN was wrong, locked or missing (ADR-18): nothing happened, the attempt stays open. */
+  | { kind: 'pin'; error: ApiProblem };
+
+const PIN_CODES = [
+  'TRANSACTION_PIN_INVALID',
+  'TRANSACTION_PIN_LOCKED',
+  'TRANSACTION_PIN_REQUIRED',
+  'TRANSACTION_PIN_NOT_SET',
+];
+
+function isPinProblem(error: unknown): error is ApiProblem {
+  return error instanceof ApiProblem && PIN_CODES.includes(error.errorCode ?? '');
+}
 
 /**
  * `/transfer`: enter, confirm, result. The recipient is looked up only when "Kiểm tra" or a
@@ -55,9 +69,12 @@ export function TransferPage() {
   const [step, setStep] = useState<'enter' | 'confirm'>('enter');
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'none' });
-  // ADR-17: only for a donation account. Line breaks and control characters become spaces.
+  // The transfer description (ADR-18), for every transfer; for a donation account it is also the
+  // fund-page message (ADR-17). Line breaks and control characters become spaces.
   const [message, setMessage] = useState('');
   const [showName, setShowName] = useState(true);
+  // ADR-18: the transaction PIN, typed on the confirm step and never kept after the request.
+  const [pin, setPin] = useState('');
   const profile = useProfile();
   const donation = recipient?.donationAccount === true;
   const note = message.normalize('NFC').trim();
@@ -66,6 +83,7 @@ export function TransferPage() {
     noteLength > DONATION_MESSAGE_MAX ? `Tối đa ${DONATION_MESSAGE_MAX} ký tự` : undefined;
   const shownName = showName ? maskName(profile.data?.fullName) : ANONYMOUS_DONOR;
 
+  const pinLocked = outcome.kind === 'pin' && outcome.error.errorCode === 'TRANSACTION_PIN_LOCKED';
   const source = active.find(account => account.id === fromId) ?? active[0];
   const amount = parseVndInput(amountText);
   const amountError =
@@ -99,11 +117,12 @@ export function TransferPage() {
     if (!source || !recipient || !amount || !isPositive(amount) || messageError) return;
     endAttempt(FORM); // a new transfer starts here: never reuse the key of an earlier one
     setOutcome({ kind: 'none' });
+    setPin('');
     setStep('confirm');
   }
 
   async function send() {
-    if (!source || !recipient || !amount) return;
+    if (!source || !recipient || !amount || !isPin(pin)) return;
     const key = beginAttempt(FORM);
     setSending(true);
     let status: number | undefined;
@@ -115,7 +134,8 @@ export function TransferPage() {
             fromAccountId: source.id,
             toAccountId: recipient.accountId,
             amount,
-            ...(donation && note ? { message: note } : {}),
+            transactionPin: pin,
+            ...(note ? { message: note } : {}),
             // Only `false` changes anything (and the idempotency hash); other destinations ignore it.
             showName: !donation || showName,
           },
@@ -126,7 +146,12 @@ export function TransferPage() {
       void navigate(`/transfers/${data.transferId}`);
     } catch (error) {
       status = error instanceof ApiProblem ? error.status : undefined;
-      if (settleOutcome(error, status) === 'definite') {
+      if (isPinProblem(error)) {
+        // Nothing was created and the key is not spent: the same attempt goes on with a new PIN.
+        setPin('');
+        setOutcome({ kind: 'pin', error });
+        status = undefined;
+      } else if (settleOutcome(error, status) === 'definite') {
         void queryClient.invalidateQueries({ queryKey: keys.accounts });
       }
     } finally {
@@ -177,9 +202,9 @@ export function TransferPage() {
             <dd data-testid="recipient-name">{recipient.ownerName}</dd>
             <dt>Số tài khoản nhận</dt>
             <dd className="mono">{groupAccountNumber(recipient.accountNumber)}</dd>
-            {donation && note && (
+            {note && (
               <>
-                <dt>Lời nhắn</dt>
+                <dt>Nội dung</dt>
                 <dd data-testid="confirm-message">{note}</dd>
               </>
             )}
@@ -198,6 +223,39 @@ export function TransferPage() {
               </>
             )}
           </dl>
+          {outcome.kind !== 'refused' && (
+            <div className="field">
+              <label htmlFor="confirm-pin">Mã PIN giao dịch</label>
+              <input
+                id="confirm-pin"
+                className="mono"
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={PIN_LENGTH}
+                value={pin}
+                aria-invalid={outcome.kind === 'pin' ? true : undefined}
+                aria-describedby="confirm-pin-hint"
+                disabled={sending || pinLocked}
+                onChange={event => setPin(cleanPin(event.target.value))}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' && isPin(pin) && !sending && !pinLocked) {
+                    event.preventDefault();
+                    void send();
+                  }
+                }}
+                data-testid="confirm-pin"
+              />
+              <small id="confirm-pin-hint" className="muted">
+                Mã {PIN_LENGTH} chữ số bạn đặt lúc đăng ký.
+              </small>
+            </div>
+          )}
+          {outcome.kind === 'pin' && (
+            <div role="alert" className="error" data-testid="pin-error">
+              <p>{describeError(outcome.error)}</p>
+            </div>
+          )}
           {outcome.kind === 'unknown' && (
             <div role="alert" className="error">
               <p>{describeError(outcome.error)}</p>
@@ -219,7 +277,11 @@ export function TransferPage() {
           )}
           <div className="row">
             {outcome.kind !== 'refused' && (
-              <button type="button" disabled={sending} onClick={() => void send()}>
+              <button
+                type="button"
+                disabled={sending || !isPin(pin) || pinLocked}
+                onClick={() => void send()}
+              >
                 {sending ? 'Đang chuyển…' : 'Chuyển'}
               </button>
             )}
@@ -326,23 +388,26 @@ export function TransferPage() {
                 </button>
               ))}
             </div>
+            <div className="field">
+              <label htmlFor="transfer-note">Nội dung chuyển khoản</label>
+              <textarea
+                id="transfer-note"
+                rows={2}
+                value={message}
+                aria-invalid={messageError ? true : undefined}
+                aria-describedby="transfer-note-hint"
+                placeholder="Không bắt buộc"
+                onChange={event => setMessage(event.target.value.replace(/\p{Cc}+/gu, ' '))}
+              />
+              <small id="transfer-note-hint" className="muted">
+                Người nhận thấy nội dung này trong lịch sử.
+                {donation && ' Cũng hiện ở trang của quỹ trong mục «Quỹ».'} {noteLength}/
+                {DONATION_MESSAGE_MAX} ký tự.
+              </small>
+              {messageError && <small className="field-error">{messageError}</small>}
+            </div>
             {donation && (
               <>
-                <div className="field">
-                  <label htmlFor="donation-message">Lời nhắn</label>
-                  <textarea
-                    id="donation-message"
-                    rows={2}
-                    value={message}
-                    aria-invalid={messageError ? true : undefined}
-                    aria-describedby="donation-message-hint"
-                    onChange={event => setMessage(event.target.value.replace(/\p{Cc}+/gu, ' '))}
-                  />
-                  <small id="donation-message-hint" className="muted">
-                    Hiện ở trang của quỹ trong mục «Quỹ». {noteLength}/{DONATION_MESSAGE_MAX} ký tự.
-                  </small>
-                  {messageError && <small className="field-error">{messageError}</small>}
-                </div>
                 <label className="check">
                   <input
                     type="checkbox"

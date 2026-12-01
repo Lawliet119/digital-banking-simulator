@@ -19,7 +19,7 @@ Một lượt khoảng 15 phút, chỉ dùng trình duyệt, theo đúng một c
 | A2 | Nhập mã 6 số nhận qua email | Sang bước «Xác minh danh tính» | Email đã xác minh; chưa có hồ sơ khách nên chưa vào được trang tài khoản |
 | A3 | Chọn `khong-phai-qr-cccd.png` | Báo ngay «Mã QR này không phải mã trên CCCD gắn chip.» | Ảnh **chỉ đọc trên trình duyệt**, không tải lên máy chủ |
 | A4 | Chọn `chua-du-18-tuoi.png` → xem trước → **Thông tin đúng, hoàn tất đăng ký** | Thẻ xem trước đủ thông tin; bấm xác nhận thì báo «Bạn cần đủ 18 tuổi để mở tài khoản.» kèm mã truy vết | Trình duyệt chỉ đọc; **API kiểm lại** mọi quy tắc (mã tỉnh, chữ số thế kỷ và giới tính khớp ngày sinh, đủ 18 tuổi, ngày cấp) |
-| A5 | **Chọn ảnh khác** → `hop-le-nam-1992.png` → kiểm thẻ → xác nhận | «Chào Phạm Minh Khang · Đã xác minh CCCD», «Tài khoản thanh toán 1000 0000 00xx đã được mở sẵn» | Họ tên lấy từ thẻ, khách không tự gõ. Số CCCD chỉ lưu HMAC và 4 số cuối; một thẻ chỉ mở một khách (thử lại cùng ảnh ở khách khác sẽ báo trùng) |
+| A5 | **Chọn ảnh khác** → `hop-le-nam-1992.png` → kiểm thẻ → nhập **Mã PIN giao dịch** (thử `111111` để thấy bị từ chối, rồi đặt một mã khác, ví dụ `482915`) → xác nhận | «Chào Phạm Minh Khang · Đã xác minh CCCD», «Tài khoản thanh toán 1000 0000 00xx đã được mở sẵn» | PIN phải đúng 6 số và không quá dễ đoán (số giống nhau, dãy liên tiếp, ngày sinh): form chặn ngay, API kiểm lại (ADR-18). Họ tên lấy từ thẻ, khách không tự gõ. Số CCCD chỉ lưu HMAC và 4 số cuối; một thẻ chỉ mở một khách (thử lại cùng ảnh ở khách khác sẽ báo trùng) |
 | A6 | **Vào trang tài khoản** → menu **Hồ sơ** | Số dư 0 ₫; trang hồ sơ có số CCCD che `•••• •••• xxxx` | |
 
 **Nếu lệch:** không nhận được email trong 1 phút thì xem thư rác; mã sai ba lần thì Cognito tạm khóa, dùng email khác. Thẻ báo «đã dùng» thì chạy lại `npm run id-card:samples`.
@@ -36,7 +36,8 @@ Một lượt khoảng 15 phút, chỉ dùng trình duyệt, theo đúng một c
 | Bước | Làm | Thấy gì | Điều cần nói |
 |---|---|---|---|
 | C1 | Tab Khách mới → **Chuyển tiền** → số tài khoản của Minh Anh → **Kiểm tra** | Tên người nhận «Nguyễn Minh Anh» | Tra người nhận trước khi chuyển, tránh chuyển nhầm |
-| C2 | Số tiền `20.000.000` → **Tiếp tục** → **Chuyển** | Trạng thái **Hoàn tất**, biên nhận, số dư còn 1.000.000 ₫ | Chuyển tiền **đồng bộ** trong một transaction: khóa hai tài khoản theo thứ tự id (ADR-04), ghi bút toán, ghi sự kiện vào outbox cùng transaction (ADR-03) |
+| C2 | Số tiền `20.000.000`, nội dung `PHAM MINH KHANG chuyen tien thue nha` → **Tiếp tục** → nhập **mã PIN**: thử một mã **sai** (báo «còn 4 lần thử», tiền chưa trừ) rồi mã đúng → **Chuyển** | Trạng thái **Hoàn tất**, biên nhận, số dư còn 1.000.000 ₫ | Mã PIN được kiểm **trước** transaction của lệnh: sai thì không tạo lệnh và không mất mã yêu cầu, 5 lần sai khóa 15 phút (ADR-18). Chuyển tiền **đồng bộ** trong một transaction: khóa hai tài khoản theo thứ tự id (ADR-04), ghi bút toán, ghi sự kiện vào outbox cùng transaction (ADR-03) |
+| C2b | Tab Minh Anh → **Tài khoản** → lịch sử | Dòng nhận tiền có cột **Nội dung** `PHAM MINH KHANG chuyen tien thue nha` | Cả người gửi và người nhận đều thấy nội dung chuyển khoản; nó không đi vào sự kiện hay nhật ký |
 | C3 | Tab Minh Anh → **Thông báo** | «Tài khoản của bạn vừa nhận tiền · Từ Phạm Minh Khang · +20.000.000 ₫» | Thông báo đi đường bất đồng bộ: outbox → SQS → worker, vài trăm mili giây |
 
 ## D. Cờ gian lận và review (3 phút)

@@ -77,9 +77,18 @@ export function cardName(name: string): string {
 export function sampleSignUp(
   fullName: string,
   card: Omit<SampleIdCard, 'fullName'> = {},
-): { idCardQr: string; phoneNumber: string } {
+  transactionPin: string = SAMPLE_TRANSACTION_PIN,
+): { idCardQr: string; phoneNumber: string; transactionPin: string } {
   return {
     idCardQr: sampleIdCardQr({ ...card, fullName: cardName(fullName) }),
     phoneNumber: samplePhoneNumber(),
+    transactionPin,
   };
 }
+
+/**
+ * The transaction PIN (ADR-18) every sample customer gets. A made-up number for tests, the demo
+ * seed and the load tests; it passes the sign-up rules (not repeated, not a run, not a birth date
+ * of a sample card). A real customer picks their own.
+ */
+export const SAMPLE_TRANSACTION_PIN = '482915';

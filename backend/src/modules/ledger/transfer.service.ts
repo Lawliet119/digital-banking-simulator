@@ -6,7 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { TransactionService } from '@database/transaction.service';
-import { AccountsService } from '@modules/accounts';
+import { AccountsService, TransactionPinService } from '@modules/accounts';
 import { AuditReason, AuditService } from '@modules/audit';
 import { OutboxWriter } from '@modules/outbox';
 import type { RejectReason } from '@common/errors/reject-reason';
@@ -48,6 +48,7 @@ export class TransferService {
     private readonly posting: LedgerPostingService,
     private readonly guard: SyncGuardService,
     private readonly limiter: AccountConcurrencyLimiter,
+    private readonly pin: TransactionPinService,
   ) {}
 
   async transfer(
@@ -68,6 +69,10 @@ export class TransferService {
       action: DENIED_ACTION,
       correlationId,
     });
+    // ADR-18: the PIN is checked in its own committed transaction BEFORE the transfer's one, so a
+    // wrong PIN creates no transfer, leaves the Idempotency-Key unspent and keeps its failure count.
+    // It is never part of the request fingerprint below.
+    await this.pin.verify(actor, body.transactionPin, correlationId);
     // ADR-17: the donor's choices for the fund page. Absent keys keep the hash of a plain transfer
     // unchanged, so keys stored before these fields existed still replay; a different message under
     // the same key is a different request (422 IDEMPOTENCY_KEY_REUSED).
@@ -169,6 +174,7 @@ export class TransferService {
             amount,
             debitBalanceAfter: fromAfter,
             creditBalanceAfter: toAfter,
+            ...(body.message !== undefined && { note: { message: body.message } }),
           });
         }
         await this.audit.record(manager, {

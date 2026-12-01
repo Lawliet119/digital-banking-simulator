@@ -10,6 +10,7 @@ function person(index) {
   const {
     sampleIdCardQr,
     cardName,
+    SAMPLE_TRANSACTION_PIN,
   } = require("../backend/src/common/id-card/id-card-sample.ts");
   const n = String(index).padStart(4, "0");
   return {
@@ -21,6 +22,8 @@ function person(index) {
       serial: String(810000 + index),
     }),
     phoneNumber: `0988${String(index).padStart(6, "0")}`,
+    // ADR-18: the same PIN the k6 transfers send (LOAD_TRANSACTION_PIN overrides both).
+    transactionPin: process.env.LOAD_TRANSACTION_PIN || SAMPLE_TRANSACTION_PIN,
   };
 }
 

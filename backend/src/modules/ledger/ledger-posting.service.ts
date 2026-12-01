@@ -146,6 +146,8 @@ export class LedgerPostingService {
       amount: Money;
       debitBalanceAfter: Balance;
       creditBalanceAfter: Balance;
+      /** The transfer description the sender typed (ADR-18); undefined when none. */
+      note?: { message: string };
     },
   ): Promise<void> {
     await manager.query(
@@ -162,6 +164,12 @@ export class LedgerPostingService {
     );
     await this.accounts.applyBalanceChange(entry.debitAccountId, 0n - entry.amount, manager);
     await this.accounts.applyBalanceChange(entry.creditAccountId, entry.amount, manager);
+    if (entry.note) {
+      await manager.query(
+        'INSERT INTO donation_notes(transfer_id,message,show_name) VALUES($1,$2,true)',
+        [entry.transferId, entry.note.message],
+      );
+    }
   }
 
   /**

@@ -108,7 +108,7 @@ Bản đồ đầy đủ và quy tắc "một sự thật ở một chỗ": [doc
 |---|---|
 | [BRD](docs/BRD.md) | Bài toán, mục tiêu, stakeholder, quy tắc nghiệp vụ; use case, FR, NFR, tiêu chí chấp nhận; mô hình miền |
 | [Kiến trúc tổng thể](docs/03_HIGH_LEVEL_ARCHITECTURE.md) | Kiến trúc, luồng chuyển tiền, dữ liệu, Redis, sự kiện, bảo mật, triển khai |
-| [ADR](docs/adr/README.md) | 16 quyết định kiến trúc (ADR-01…16; ADR-14 đã bị ADR-16 thay thế), kèm lý do và phương án đã loại |
+| [ADR](docs/adr/README.md) | 18 quyết định kiến trúc (ADR-01…18; ADR-14 đã bị ADR-16 thay thế), kèm lý do và phương án đã loại |
 | [Threat model](docs/security/threat-model.md) | Mối đe dọa STRIDE của luồng tiền và biện pháp |
 | [Components](docs/components/index.md) | Mục lục từng module và thành phần hạ tầng, kèm concept brief |
 | [Feature docs](docs/features/README.md) | Mỗi task một file: thiết kế, test case, kết quả |

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import QRCode from 'qrcode';
 import { sampleCardQr } from '../dev/id-card-qr';
 import { groupAccountNumber } from '../src/lib/account-number';
-import { customerWithAccount, deposit, freshSub, signIn } from './support';
+import { confirmWithPin, customerWithAccount, deposit, E2E_PIN, freshSub, signIn } from './support';
 
 test('stage E: a new customer signs up with the ID card QR and lands on a first account with a zero balance', async ({
   page,
@@ -30,7 +30,18 @@ test('stage E: a new customer signs up with the ID card QR and lands on a first 
   await expect(card).toContainText('Số 9 Đường Mẫu, Phường Mẫu, Huế');
   await expect(card).toContainText(`•••• •••• ${qr.slice(8, 12)}`);
   await page.getByLabel('Số điện thoại').fill('0912 345 678');
-  await page.getByRole('button', { name: 'Thông tin đúng, hoàn tất đăng ký' }).click();
+  // The PIN is required, and a weak one is refused on the form before anything is sent.
+  const finish = page.getByRole('button', { name: 'Thông tin đúng, hoàn tất đăng ký' });
+  await expect(finish).toBeDisabled();
+  await page.getByLabel('Mã PIN giao dịch').fill('111111');
+  await expect(page.getByText('Mã PIN không được gồm các số giống nhau.')).toBeVisible();
+  await expect(finish).toBeDisabled();
+  await page.getByLabel('Mã PIN giao dịch').fill('011299'); // her birth date, yymmdd of 1999-12-01
+  await expect(page.getByText('Mã PIN không được là ngày sinh của bạn.')).toBeVisible();
+  await expect(finish).toBeDisabled();
+  await page.getByLabel('Mã PIN giao dịch').fill(E2E_PIN);
+  await expect(finish).toBeEnabled();
+  await finish.click();
 
   // Sign-up ends on its own screen, with a first CHECKING account already opened.
   const done = page.getByTestId('signup-done');
@@ -73,7 +84,7 @@ test('stage E: transfer by account number, confirm the name, see COMPLETED and t
 
   await expect(page.getByTestId('recipient-name')).toHaveText('Trần Thị Nhận');
   await expect(page.getByTestId('confirm-amount')).toHaveText('250.000 ₫');
-  await page.getByRole('button', { name: 'Chuyển', exact: true }).click();
+  await confirmWithPin(page);
 
   await expect(page).toHaveURL(/\/transfers\/[0-9a-f-]{36}$/);
   await expect(page.getByTestId('transfer-status')).toHaveText('Hoàn tất');
@@ -101,7 +112,7 @@ test('stage E: a transfer above the balance shows the reason and moves no money'
   await expect(page.getByTestId('recipient')).toBeVisible();
   await page.getByLabel('Số tiền (đồng)').fill('500000');
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
-  await page.getByRole('button', { name: 'Chuyển', exact: true }).click();
+  await confirmWithPin(page);
 
   await expect(page.getByTestId('reject-reason')).toContainText('Số dư không đủ.');
   await page.getByRole('link', { name: 'Xem giao dịch bị từ chối' }).click();
@@ -148,7 +159,7 @@ test('stage E: the answer is lost after "Chuyển"; pressing again sends the sam
   await expect(page.getByTestId('recipient')).toBeVisible();
   await page.getByLabel('Số tiền (đồng)').fill('120000');
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
-  await page.getByRole('button', { name: 'Chuyển', exact: true }).click();
+  await confirmWithPin(page);
   await expect(page.getByRole('alert')).toContainText('Chưa chắc giao dịch đã được thực hiện');
   await expect(page.getByRole('button', { name: 'Quay lại' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Chuyển', exact: true }).click();
@@ -182,4 +193,70 @@ test('stage E: the notifications page loads for a customer', async ({ page, requ
   await expect(
     page.getByText('Chưa có thông báo.').or(page.getByTestId('notification').first()),
   ).toBeVisible();
+});
+
+test('stage E: a wrong PIN moves nothing and keeps the form; the right one sends it, with its note', async ({
+  page,
+  request,
+}) => {
+  const sender = await customerWithAccount(request, 'Phạm Nhập Sai');
+  const receiver = await customerWithAccount(request, 'Đỗ Nhận Nội Dung');
+  await deposit(request, sender.accountId, '300000');
+  const keys: string[] = [];
+  await page.route('**/v1/transfers', route => {
+    keys.push(route.request().headers()['idempotency-key'] ?? '');
+    return route.continue();
+  });
+
+  await signIn(page, 'customer', sender.sub);
+  await page.goto('/transfer');
+  await page.getByLabel('Số tài khoản nhận').fill(receiver.accountNumber);
+  await page.getByRole('button', { name: 'Kiểm tra' }).click();
+  await expect(page.getByTestId('recipient')).toBeVisible();
+  await page.getByLabel('Số tiền (đồng)').fill('100000');
+  await page.getByLabel('Nội dung chuyển khoản').fill('PHAM NHAP SAI chuyen tien an trua');
+  await page.getByRole('button', { name: 'Tiếp tục' }).click();
+  await expect(page.getByTestId('confirm-message')).toHaveText('PHAM NHAP SAI chuyen tien an trua');
+
+  // The button waits for six digits; a wrong PIN is refused, counts down, and the form stays.
+  await expect(page.getByRole('button', { name: 'Chuyển', exact: true })).toBeDisabled();
+  await confirmWithPin(page, '000111');
+  await expect(page.getByTestId('pin-error')).toContainText('Bạn còn 4 lần thử');
+  await expect(page.getByTestId('pin-error')).toContainText('Tiền chưa bị trừ');
+  await expect(page.getByTestId('confirm-pin')).toHaveValue('');
+  await expect(page.getByTestId('confirm-amount')).toHaveText('100.000 ₫');
+
+  // The right PIN completes the SAME attempt: the key of the first press was never spent.
+  await confirmWithPin(page);
+  await expect(page.getByTestId('transfer-status')).toHaveText('Hoàn tất');
+  await expect(page.getByTestId('transfer-note')).toHaveText('PHAM NHAP SAI chuyen tien an trua');
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+
+  // The receiver sees the note in their history too.
+  const other = await (await page.context().browser()!.newContext()).newPage();
+  await signIn(other, 'customer', receiver.sub);
+  await other.goto(`/accounts/${receiver.accountId}`);
+  await expect(other.getByTestId('history-note').first()).toHaveText(
+    'PHAM NHAP SAI chuyen tien an trua',
+  );
+  await other.context().close();
+});
+
+test('stage E: five wrong PINs lock transfers with a clear message', async ({ page, request }) => {
+  const sender = await customerWithAccount(request, 'Vũ Khóa Pin');
+  const receiver = await customerWithAccount(request, 'Vũ Nhận Pin');
+  await deposit(request, sender.accountId, '300000');
+  await signIn(page, 'customer', sender.sub);
+  await page.goto('/transfer');
+  await page.getByLabel('Số tài khoản nhận').fill(receiver.accountNumber);
+  await page.getByRole('button', { name: 'Kiểm tra' }).click();
+  await expect(page.getByTestId('recipient')).toBeVisible();
+  await page.getByLabel('Số tiền (đồng)').fill('50000');
+  await page.getByRole('button', { name: 'Tiếp tục' }).click();
+  for (let i = 0; i < 5; i++) await confirmWithPin(page, '000111');
+  await expect(page.getByTestId('pin-error')).toContainText('tạm khóa');
+  await expect(page.getByTestId('pin-error')).toContainText('14 phút');
+  await expect(page.getByTestId('confirm-pin')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Chuyển', exact: true })).toBeDisabled();
 });
