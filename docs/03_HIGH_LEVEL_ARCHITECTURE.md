@@ -562,6 +562,11 @@ sequenceDiagram
 | `ID_CARD_UNDERAGE` | 422 | Chủ thẻ chưa đủ 18 tuổi | Đăng ký bằng QR CCCD |
 | `ID_CARD_ALREADY_USED` | 409 | Thẻ đã mở một khách khác | Một CCCD một khách (HMAC số CCCD unique) |
 | `PHONE_NUMBER_INVALID` | 422 | Số điện thoại không phải số di động Việt Nam | Đăng ký bằng QR CCCD |
+| `TRANSACTION_PIN_WEAK` | 422 | Mã PIN khi đăng ký quá dễ đoán: số giống nhau, dãy liên tiếp hoặc ngày sinh trên thẻ | BR-15 · [ADR-18](adr/0018-transaction-pin.md) |
+| `TRANSACTION_PIN_REQUIRED` | 422 | Lệnh chuyển thiếu mã PIN giao dịch | BR-15 |
+| `TRANSACTION_PIN_INVALID` | 422 | Mã PIN sai; kèm `attemptsLeft` | Không tạo lệnh, không dùng mất `Idempotency-Key` |
+| `TRANSACTION_PIN_LOCKED` | 422 | Sai 5 lần liên tiếp, chuyển tiền bị khóa 15 phút; kèm `retryAfterSeconds` | Xem số dư và lịch sử vẫn dùng được |
+| `TRANSACTION_PIN_NOT_SET` | 422 | Khách chưa có mã PIN (hồ sơ tạo trước ADR-18) | Phải dựng lại DB |
 
 Bốn mã đầu cũng là tập `RejectReason`: chuỗi lưu trong database và chuỗi trên đường truyền là một.
 
