@@ -1756,6 +1756,11 @@ export interface components {
         | 'ID_CARD_UNDERAGE'
         | 'ID_CARD_ALREADY_USED'
         | 'PHONE_NUMBER_INVALID'
+        | 'TRANSACTION_PIN_WEAK'
+        | 'TRANSACTION_PIN_REQUIRED'
+        | 'TRANSACTION_PIN_INVALID'
+        | 'TRANSACTION_PIN_LOCKED'
+        | 'TRANSACTION_PIN_NOT_SET'
         | 'FLAG_ALREADY_REVIEWED'
         | 'RATE_LIMITED'
         | 'SERVICE_TEMPORARILY_UNAVAILABLE';
