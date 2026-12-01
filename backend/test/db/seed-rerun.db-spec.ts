@@ -2,7 +2,7 @@ import { OPERATOR_SUB, runSeed, SEED_CUSTOMERS, type SeedTokens } from '../../sr
 import { startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
-import { sampleIdCardQr } from '../../src/common/id-card/id-card-sample';
+import { SAMPLE_TRANSACTION_PIN, sampleIdCardQr } from '../../src/common/id-card/id-card-sample';
 
 interface AccountRow {
   id: string;
@@ -137,6 +137,7 @@ describe('BL-213 seed.ts re-run after the idempotency_keys rows were cleaned up 
           await call('POST', '/v1/customers/me', token, {
             idCardQr: sampleIdCardQr({ ...plan.idCard, fullName: plan.fullName }),
             phoneNumber: plan.phoneNumber,
+            transactionPin: SAMPLE_TRANSACTION_PIN,
           })
         ).status,
       ).toBe(200);

@@ -1439,7 +1439,7 @@
             }
           },
           "422": {
-            "description": "ID_CARD_UNREADABLE, ID_CARD_INVALID (with field), ID_CARD_UNDERAGE or PHONE_NUMBER_INVALID",
+            "description": "ID_CARD_UNREADABLE, ID_CARD_INVALID (with field), ID_CARD_UNDERAGE, PHONE_NUMBER_INVALID or TRANSACTION_PIN_WEAK",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1483,6 +1483,16 @@
                       "status": 422,
                       "detail": "The request was understood but refused",
                       "errorCode": "PHONE_NUMBER_INVALID",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "TRANSACTION_PIN_WEAK": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unprocessable Entity",
+                      "status": 422,
+                      "detail": "The request was understood but refused",
+                      "errorCode": "TRANSACTION_PIN_WEAK",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -1599,7 +1609,8 @@
             "ID_CARD_UNREADABLE",
             "ID_CARD_INVALID",
             "ID_CARD_UNDERAGE",
-            "PHONE_NUMBER_INVALID"
+            "PHONE_NUMBER_INVALID",
+            "TRANSACTION_PIN_WEAK"
           ],
           "429": [
             "RATE_LIMITED"
@@ -1611,7 +1622,7 @@
         "x-roles": [
           "customer"
         ],
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID | TRANSACTION_PIN_WEAK; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       },
       "get": {
         "operationId": "CustomersController_get_v1",
@@ -4252,7 +4263,7 @@
     },
     "/v1/transfers": {
       "post": {
-        "description": "Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED.\n\nVai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | IDEMPOTENCY_KEY_REUSED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.\n\nVai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "TransfersController_transfer_v1",
         "parameters": [
           {
@@ -4451,6 +4462,46 @@
                       "errorCode": "IDEMPOTENCY_KEY_REUSED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
+                  },
+                  "TRANSACTION_PIN_REQUIRED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unprocessable Entity",
+                      "status": 422,
+                      "detail": "The request was understood but refused",
+                      "errorCode": "TRANSACTION_PIN_REQUIRED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "TRANSACTION_PIN_INVALID": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unprocessable Entity",
+                      "status": 422,
+                      "detail": "The request was understood but refused",
+                      "errorCode": "TRANSACTION_PIN_INVALID",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "TRANSACTION_PIN_LOCKED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unprocessable Entity",
+                      "status": 422,
+                      "detail": "The request was understood but refused",
+                      "errorCode": "TRANSACTION_PIN_LOCKED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "TRANSACTION_PIN_NOT_SET": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unprocessable Entity",
+                      "status": 422,
+                      "detail": "The request was understood but refused",
+                      "errorCode": "TRANSACTION_PIN_NOT_SET",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
                   }
                 }
               }
@@ -4566,7 +4617,11 @@
             "LIMIT_PER_TX_EXCEEDED",
             "LIMIT_PER_DAY_EXCEEDED",
             "INSUFFICIENT_FUNDS",
-            "IDEMPOTENCY_KEY_REUSED"
+            "IDEMPOTENCY_KEY_REUSED",
+            "TRANSACTION_PIN_REQUIRED",
+            "TRANSACTION_PIN_INVALID",
+            "TRANSACTION_PIN_LOCKED",
+            "TRANSACTION_PIN_NOT_SET"
           ],
           "429": [
             "RATE_LIMITED"
@@ -7720,11 +7775,20 @@
             "type": "string",
             "example": "0912345678",
             "description": "Vietnamese mobile number, any usual spelling"
+          },
+          "transactionPin": {
+            "type": "string",
+            "example": "482915",
+            "description": "ADR-18: the six-digit transaction PIN the customer picks; typed again to confirm every transfer. Not stored: only a keyed hash is. Refused (422 TRANSACTION_PIN_WEAK) when all digits are equal, a run of consecutive digits, or the holder birth date.",
+            "minLength": 6,
+            "maxLength": 6,
+            "pattern": "^[0-9]{6}$"
           }
         },
         "required": [
           "idCardQr",
-          "phoneNumber"
+          "phoneNumber",
+          "transactionPin"
         ]
       },
       "CustomerProfileDto": {
@@ -7784,6 +7848,11 @@
             "example": "2026-11-28T08:30:00.000Z",
             "description": "When the ID card was read; null for profiles made before sign-up read cards"
           },
+          "hasTransactionPin": {
+            "type": "boolean",
+            "example": true,
+            "description": "ADR-18: whether a transaction PIN is set. The PIN itself is never returned."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -7800,6 +7869,7 @@
           "idNumberLast4",
           "phoneNumber",
           "verifiedAt",
+          "hasTransactionPin",
           "createdAt"
         ]
       },
@@ -8182,11 +8252,19 @@
             "example": "300000",
             "description": "Positive canonical whole VND string, at most 9223372036854775807"
           },
+          "transactionPin": {
+            "type": "string",
+            "example": "482915",
+            "description": "ADR-18: the six-digit transaction PIN the customer chose at sign-up. Checked before the transfer starts: a wrong PIN creates no transfer and does not spend the Idempotency-Key. Never stored in the request fingerprint, the stored response, the audit log or any log.",
+            "minLength": 6,
+            "maxLength": 6,
+            "pattern": "^[0-9]{6}$"
+          },
           "message": {
             "type": "string",
             "maxLength": 140,
-            "example": "Ủng hộ đồng bào vùng lũ",
-            "description": "Donation accounts only (ADR-17): shown on the fund page. Trimmed and NFC-normalized; 1..140 characters, no control characters (no line breaks). Ignored for other destinations."
+            "example": "NGUYEN MINH ANH chuyen tien thue nha thang 12",
+            "description": "The transfer description, shown to the sender and the recipient in the history, the receipt and, for a donation account (ADR-17), on the fund page. Trimmed and NFC-normalized; 1..140 characters, no control characters (no line breaks). Optional."
           },
           "showName": {
             "type": "boolean",
@@ -8198,7 +8276,8 @@
         "required": [
           "fromAccountId",
           "toAccountId",
-          "amount"
+          "amount",
+          "transactionPin"
         ]
       },
       "TransferResultDto": {
@@ -8282,6 +8361,12 @@
             "pattern": "^[0-9]{12}$",
             "description": "Number of the destination account; present exactly when toAccountId is",
             "example": "100000000002"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 140,
+            "description": "ADR-18: the description the sender typed; only for a COMPLETED transfer, seen by both parties",
+            "example": "NGUYEN MINH ANH chuyen tien thue nha thang 12"
           },
           "createdAt": {
             "type": "string",
@@ -8555,6 +8640,13 @@
             "description": "Account number of the counterparty; null exactly when counterpartyAccountId is null",
             "example": "100000000002"
           },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 140,
+            "description": "ADR-18: the description the sender typed; seen by the sender and the recipient. null when none",
+            "example": "NGUYEN MINH ANH chuyen tien thue nha thang 12"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -8571,6 +8663,7 @@
           "balanceAfter",
           "counterpartyAccountId",
           "counterpartyAccountNumber",
+          "note",
           "createdAt"
         ]
       },
@@ -9449,6 +9542,11 @@
               "ID_CARD_UNDERAGE",
               "ID_CARD_ALREADY_USED",
               "PHONE_NUMBER_INVALID",
+              "TRANSACTION_PIN_WEAK",
+              "TRANSACTION_PIN_REQUIRED",
+              "TRANSACTION_PIN_INVALID",
+              "TRANSACTION_PIN_LOCKED",
+              "TRANSACTION_PIN_NOT_SET",
               "FLAG_ALREADY_REVIEWED",
               "RATE_LIMITED",
               "SERVICE_TEMPORARILY_UNAVAILABLE"

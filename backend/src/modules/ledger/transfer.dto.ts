@@ -37,13 +37,32 @@ export class TransferDto {
   @IsMoneyAmount()
   amount!: string;
 
+  @ApiProperty({
+    type: String,
+    example: '482915',
+    description:
+      'ADR-18: the six-digit transaction PIN the customer chose at sign-up. Checked before the ' +
+      'transfer starts: a wrong PIN creates no transfer and does not spend the Idempotency-Key. ' +
+      'Never stored in the request fingerprint, the stored response, the audit log or any log.',
+    minLength: 6,
+    maxLength: 6,
+    pattern: '^[0-9]{6}$',
+  })
+  // Optional to the validator on purpose: the service answers a missing PIN with its own 422
+  // TRANSACTION_PIN_REQUIRED, and only a test environment may switch enforcement off.
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'transactionPin must be exactly six digits' })
+  transactionPin?: string;
+
   @ApiPropertyOptional({
     type: String,
     maxLength: 140,
-    example: 'Ủng hộ đồng bào vùng lũ',
+    example: 'NGUYEN MINH ANH chuyen tien thue nha thang 12',
     description:
-      'Donation accounts only (ADR-17): shown on the fund page. Trimmed and NFC-normalized; ' +
-      '1..140 characters, no control characters (no line breaks). Ignored for other destinations.',
+      'The transfer description, shown to the sender and the recipient in the history, the receipt ' +
+      'and, for a donation account (ADR-17), on the fund page. Trimmed and NFC-normalized; ' +
+      '1..140 characters, no control characters (no line breaks). Optional.',
   })
   @Transform(({ value }: { value: unknown }) => {
     if (typeof value !== 'string') return value;

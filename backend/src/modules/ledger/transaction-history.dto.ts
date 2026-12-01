@@ -49,6 +49,16 @@ export class TransactionItemDto {
 
   @ApiProperty({
     type: String,
+    nullable: true,
+    maxLength: 140,
+    description:
+      'ADR-18: the description the sender typed; seen by the sender and the recipient. null when none',
+    example: 'NGUYEN MINH ANH chuyen tien thue nha thang 12',
+  })
+  note!: string | null;
+
+  @ApiProperty({
+    type: String,
     format: 'date-time',
     example: '2026-03-15T02:30:00.123456Z',
     description: 'UTC with exactly six fractional digits',

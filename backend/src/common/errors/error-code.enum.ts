@@ -80,6 +80,18 @@ export enum ErrorCode {
   /** The phone number is not a Vietnamese mobile number (HTTP 422). */
   PHONE_NUMBER_INVALID = 'PHONE_NUMBER_INVALID',
 
+  // ── Transaction PIN (ADR-18) ──
+  /** The six-digit PIN is not a valid new PIN: wrong length, repeated or sequential digits, or a birth date (HTTP 422). */
+  TRANSACTION_PIN_WEAK = 'TRANSACTION_PIN_WEAK',
+  /** A transfer arrived without the six-digit PIN (HTTP 422). */
+  TRANSACTION_PIN_REQUIRED = 'TRANSACTION_PIN_REQUIRED',
+  /** The PIN typed to confirm a transfer is wrong; `attemptsLeft` says how many tries remain (HTTP 422). */
+  TRANSACTION_PIN_INVALID = 'TRANSACTION_PIN_INVALID',
+  /** Too many wrong PINs: transfers are refused until the lock ends; `retryAfterSeconds` says when (HTTP 422). */
+  TRANSACTION_PIN_LOCKED = 'TRANSACTION_PIN_LOCKED',
+  /** The customer has no PIN (a profile made before ADR-18); the database has to be rebuilt (HTTP 422). */
+  TRANSACTION_PIN_NOT_SET = 'TRANSACTION_PIN_NOT_SET',
+
   // ── Fraud review ──
   /** The fraud flag already has a conclusion; a second review is refused (HTTP 409). AC-10.1. */
   FLAG_ALREADY_REVIEWED = 'FLAG_ALREADY_REVIEWED',

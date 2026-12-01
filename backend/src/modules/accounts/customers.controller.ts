@@ -41,7 +41,7 @@ export class CustomersController {
   @ApiBadRequestResponse({ description: 'Missing or malformed body fields, or additional fields' })
   @ApiUnprocessableEntityResponse({
     description:
-      'ID_CARD_UNREADABLE, ID_CARD_INVALID (with field), ID_CARD_UNDERAGE or PHONE_NUMBER_INVALID',
+      'ID_CARD_UNREADABLE, ID_CARD_INVALID (with field), ID_CARD_UNDERAGE, PHONE_NUMBER_INVALID or TRANSACTION_PIN_WEAK',
   })
   @ApiConflictResponse({ description: 'ID_CARD_ALREADY_USED' })
   @ApiErrorCodes({
@@ -51,6 +51,7 @@ export class CustomersController {
       ErrorCode.ID_CARD_INVALID,
       ErrorCode.ID_CARD_UNDERAGE,
       ErrorCode.PHONE_NUMBER_INVALID,
+      ErrorCode.TRANSACTION_PIN_WEAK,
     ],
   })
   create(

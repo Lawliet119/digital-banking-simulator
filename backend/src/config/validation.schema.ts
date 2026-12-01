@@ -65,6 +65,7 @@ export interface Env {
   COGNITO_CLIENT_ID?: string;
   COGNITO_ISSUER?: string;
   ID_CARD_HMAC_KEY?: string;
+  TRANSACTION_PIN_ENFORCED: boolean;
   AUTH_MODE: 'cognito' | 'local';
   AUTH_LOCAL_JWKS_PATH?: string;
   ACCESS_TOKEN_TTL_SECONDS: number;
@@ -230,6 +231,16 @@ export const validationSchema = Joi.object<Env>({
       then: Joi.when('APP_ROLE', { is: Joi.valid('api', 'both'), then: Joi.required() }),
       otherwise: Joi.string().min(32).default(DEVELOPMENT_ID_CARD_HMAC_KEY),
     }),
+
+  // ADR-18: every transfer must carry the customer's transaction PIN. `false` exists ONLY so the
+  // test suites that post hundreds of transfers need not each carry a PIN; only NODE_ENV=test accepts `false`,
+  // every other environment (development, staging, production) refuses it, Terraform never sets it, and the browser tests, the seeds and
+  // the load tests all run with it on. `transaction-pin.db-spec` covers the enforced path.
+  TRANSACTION_PIN_ENFORCED: Joi.boolean().when('NODE_ENV', {
+    is: 'test',
+    then: Joi.boolean().default(true),
+    otherwise: Joi.boolean().valid(true).default(true),
+  }),
 
   TRANSFER_LIMIT_PER_TX: Joi.string().custom(validatePositiveMoneyString).default('50000000'),
   TRANSFER_LIMIT_PER_DAY: Joi.string().custom(validatePositiveMoneyString).default('200000000'),

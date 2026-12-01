@@ -147,20 +147,26 @@ describe('funds API (ADR-17 UI)', () => {
     await donate({ showName: 'no' }).expect(400);
     // 140 emoji are 140 characters (280 UTF-16 units): allowed, like the database counts them.
     await donate({ message: '❤'.repeat(140) }).expect(201);
-    // A plain destination ignores both fields and stores nothing.
+    // A plain destination ignores `showName` but keeps the message as the transfer description
+    // (ADR-18): one note row, with the name shown.
     const toPlain = await post('/v1/transfers', donor.token, {
       fromAccountId: donor.accountId,
       toAccountId: plain.accountId,
       amount: '1000',
-      message: 'Không lưu',
+      message: 'Nội dung thường',
       showName: false,
     }).expect(201);
 
     const notes = (await db.runner.query('SELECT transfer_id FROM donation_notes')) as {
       transfer_id: string;
     }[];
-    expect(notes).toHaveLength(4);
-    expect(notes.map(n => n.transfer_id)).not.toContain(toPlain.body.transferId);
+    expect(notes).toHaveLength(5);
+    expect(notes.map(n => n.transfer_id)).toContain(toPlain.body.transferId);
+    const [plainNote] = (await db.runner.query(
+      'SELECT message, show_name FROM donation_notes WHERE transfer_id = $1',
+      [toPlain.body.transferId],
+    )) as { message: string; show_name: boolean }[];
+    expect(plainNote).toEqual({ message: 'Nội dung thường', show_name: true });
 
     const detail = await get(`/v1/funds/${fund.accountId}`, plain.token).expect(200);
     expect(

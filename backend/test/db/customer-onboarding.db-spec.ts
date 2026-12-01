@@ -3,7 +3,11 @@ import request from 'supertest';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { startOnboardingApp } from '../support/onboarding-app';
-import { sampleIdCardQr, sampleSignUp } from '../../src/common/id-card/id-card-sample';
+import {
+  SAMPLE_TRANSACTION_PIN,
+  sampleIdCardQr,
+  sampleSignUp,
+} from '../../src/common/id-card/id-card-sample';
 
 describe('DBS-62 HTTP onboarding (sign-up with the ID card QR) on real PostgreSQL and local JWT', () => {
   let db: TempDatabase;
@@ -38,7 +42,11 @@ describe('DBS-62 HTTP onboarding (sign-up with the ID card QR) on real PostgreSQ
     const res = await request(stack.url)
       .post('/v1/customers/me')
       .auth(user.token, { type: 'bearer' })
-      .send({ idCardQr: `  ${qr}  `, phoneNumber: '0912 345 678' })
+      .send({
+        idCardQr: `  ${qr}  `,
+        phoneNumber: '0912 345 678',
+        transactionPin: SAMPLE_TRANSACTION_PIN,
+      })
       .expect(200);
     expect(res.body).toMatchObject({
       fullName: 'Nguyễn Minh Anh',
@@ -48,6 +56,7 @@ describe('DBS-62 HTTP onboarding (sign-up with the ID card QR) on real PostgreSQ
       idIssuedOn: '2021-07-01',
       idNumberLast4: '4321',
       phoneNumber: '+84912345678',
+      hasTransactionPin: true,
     });
     expect(res.body.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(res.body.createdAt).toMatch(/Z$/);
@@ -191,6 +200,11 @@ describe('DBS-62 HTTP onboarding (sign-up with the ID card QR) on real PostgreSQ
       {},
       { phoneNumber: good.phoneNumber },
       { idCardQr: good.idCardQr },
+      { idCardQr: good.idCardQr, phoneNumber: good.phoneNumber },
+      { ...good, transactionPin: '12345' },
+      { ...good, transactionPin: '1234567' },
+      { ...good, transactionPin: 482915 },
+      { ...good, transactionPin: 'abcdef' },
       { ...good, idCardQr: '' },
       { ...good, idCardQr: 42 },
       { ...good, idCardQr: null },
@@ -223,6 +237,8 @@ describe('DBS-62 HTTP onboarding (sign-up with the ID card QR) on real PostgreSQ
       'ID_CARD_UNDERAGE',
     );
     await refused({ ...good, phoneNumber: '0212345678' }, 'PHONE_NUMBER_INVALID');
+    for (const weak of ['111111', '123456', '654321', '000000'])
+      await refused({ ...good, transactionPin: weak }, 'TRANSACTION_PIN_WEAK');
     expect(
       await q(
         'SELECT count(*)::int AS n FROM customers c JOIN users u ON c.user_id=u.id WHERE u.cognito_sub=$1',
@@ -250,13 +266,13 @@ describe('DBS-62 HTTP onboarding (sign-up with the ID card QR) on real PostgreSQ
     await request(stack.url)
       .post('/v1/customers/me')
       .auth(first.token, { type: 'bearer' })
-      .send({ idCardQr: card, phoneNumber: '0987654321' })
+      .send({ idCardQr: card, phoneNumber: '0987654321', transactionPin: SAMPLE_TRANSACTION_PIN })
       .expect(200);
     const second = await customer();
     const res = await request(stack.url)
       .post('/v1/customers/me')
       .auth(second.token, { type: 'bearer' })
-      .send({ idCardQr: card, phoneNumber: '0987654322' })
+      .send({ idCardQr: card, phoneNumber: '0987654322', transactionPin: SAMPLE_TRANSACTION_PIN })
       .expect(409);
     expect(res.body.errorCode).toBe('ID_CARD_ALREADY_USED');
     await request(stack.url)

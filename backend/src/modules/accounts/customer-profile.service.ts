@@ -18,6 +18,7 @@ import { AuditService, type AuditAction } from '@modules/audit';
 import { CustomerProfileDto } from './customer-profile.dto';
 import { parseIdCardQr, type IdCard, type IdCardProblem } from '@common/id-card/id-card';
 import { normalizePhoneNumber } from '@common/id-card/phone-number';
+import { TransactionPinService } from './transaction-pin.service';
 
 interface ProfileRow {
   id: string;
@@ -29,13 +30,15 @@ interface ProfileRow {
   idNumberLast4: string | null;
   phoneNumber: string | null;
   verifiedAt: Date | null;
+  hasTransactionPin: boolean;
   createdAt: Date;
 }
 
 const COLUMNS = `id, full_name AS "fullName", to_char(date_of_birth, 'YYYY-MM-DD') AS "dateOfBirth",
   gender, permanent_address AS "permanentAddress",
   to_char(id_issued_on, 'YYYY-MM-DD') AS "idIssuedOn", id_number_last4 AS "idNumberLast4",
-  phone_number AS "phoneNumber", verified_at AS "verifiedAt", created_at AS "createdAt"`;
+  phone_number AS "phoneNumber", verified_at AS "verifiedAt",
+  pin_hash IS NOT NULL AS "hasTransactionPin", created_at AS "createdAt"`;
 const SELECT_PROFILE = `SELECT ${COLUMNS} FROM customers WHERE user_id = $1`;
 const ID_NUMBER_UNIQUE = 'customers_id_number_hmac_key';
 
@@ -58,6 +61,7 @@ export class CustomerProfileService {
   constructor(
     private readonly tx: TransactionService,
     private readonly audit: AuditService,
+    private readonly pin: TransactionPinService,
     // Optional: test harnesses that assemble AccountsModule without the config group get the public
     // development key, never in a deployed environment (validateEnv requires the key there anyway).
     @Optional()
@@ -72,7 +76,7 @@ export class CustomerProfileService {
    */
   async createOrGet(
     userId: string,
-    input: { idCardQr: string; phoneNumber: string },
+    input: { idCardQr: string; phoneNumber: string; transactionPin: string },
     correlationId: string,
   ): Promise<CustomerProfileDto> {
     const existing = await this.readOwn(userId, correlationId);
@@ -87,13 +91,15 @@ export class CustomerProfileService {
       });
     }
     const hmac = this.hmac(card.idNumber);
+    // ADR-18: refuse a weak PIN before anything is written; the birth date comes from the card.
+    const pinHash = this.pin.hashForSignUp(userId, input.transactionPin, card.dateOfBirth);
 
     try {
       return await this.tx.run(async manager => {
         const inserted: ProfileRow[] = await manager.query(
           `INSERT INTO customers (user_id, full_name, date_of_birth, gender, permanent_address,
-             id_issued_on, id_number_hmac, id_number_last4, phone_number, verified_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+             id_issued_on, id_number_hmac, id_number_last4, phone_number, verified_at, pin_hash)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10)
            ON CONFLICT (user_id) DO NOTHING
            RETURNING ${COLUMNS}`,
           [
@@ -106,6 +112,7 @@ export class CustomerProfileService {
             hmac,
             card.idNumber.slice(-4),
             phone,
+            pinHash,
           ],
         );
         // Lost a race with our own second request: a separate statement sees the winner.
@@ -203,6 +210,7 @@ export class CustomerProfileService {
       idNumberLast4: row.idNumberLast4,
       phoneNumber: row.phoneNumber,
       verifiedAt: row.verifiedAt ? row.verifiedAt.toISOString() : null,
+      hasTransactionPin: row.hasTransactionPin,
       createdAt: row.createdAt.toISOString(),
     };
   }

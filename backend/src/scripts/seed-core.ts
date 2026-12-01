@@ -1,5 +1,9 @@
 import { resolve } from 'node:path';
-import { sampleIdCardQr, type SampleIdCard } from '@common/id-card/id-card-sample';
+import {
+  SAMPLE_TRANSACTION_PIN,
+  sampleIdCardQr,
+  type SampleIdCard,
+} from '@common/id-card/id-card-sample';
 
 /**
  * BL-252: phần lõi của seed, KHÔNG import `dev-auth` (công cụ ký token, bị loại khỏi image production theo ADR-06).
@@ -413,6 +417,9 @@ export async function runSeed(
       {
         idCardQr: sampleIdCardQr({ ...plan.idCard, fullName: plan.fullName }),
         phoneNumber: plan.phoneNumber,
+        // ADR-18: every demo customer gets the same documented PIN (docs/demos); a customer who
+        // signs up for real picks their own.
+        transactionPin: SAMPLE_TRANSACTION_PIN,
       },
     );
     const customerId = profileRes.data.id;
@@ -615,6 +622,7 @@ export async function runSeed(
         fromAccountId: fromAcc.id,
         toAccountId: toAcc.id,
         amount: txPlan.amount,
+        transactionPin: SAMPLE_TRANSACTION_PIN,
       },
       txPlan.idempotencyKey,
     );

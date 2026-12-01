@@ -85,7 +85,8 @@ run_invariants() {
 }
 health_code() { curl -sk -o /dev/null -m 5 -w '%{http_code}' "$API/health/ready" 2>/dev/null; }
 transfer_body() {
-  printf '{"fromAccountId":"%s","toAccountId":"%s","amount":"%s"}' "$FROM_ACCOUNT" "$TO_ACCOUNT" "$AMOUNT"
+  # ADR-18: the transaction PIN of the demo customer (docs/demos); TRANSACTION_PIN overrides it.
+  printf '{"fromAccountId":"%s","toAccountId":"%s","amount":"%s","transactionPin":"%s"}' "$FROM_ACCOUNT" "$TO_ACCOUNT" "$AMOUNT" "${TRANSACTION_PIN:-482915}"
 }
 post_transfer() { # <file header> <file body> -> in http code
   curl -sk -m 90 -D "$1" -o "$2" -w '%{http_code}' -X POST "$API/v1/transfers" \

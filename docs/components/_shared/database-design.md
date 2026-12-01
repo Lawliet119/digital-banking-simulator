@@ -167,7 +167,7 @@ CREATE TABLE donation_notes (
 );
 ```
 
-- Lời nhắn và lựa chọn hiện tên của một lệnh ủng hộ (ADR-17), do api ghi cùng transaction của lệnh. Quyền: `dbs_api` `SELECT, INSERT`; không ai có `UPDATE` hay `DELETE`, worker không đọc được. `down` từ chối khi bảng đã có dòng.
+- Ghi chú của một lệnh: **nội dung chuyển khoản** của mọi lệnh (ADR-18, `show_name` luôn `true`) và lời nhắn cùng lựa chọn hiện tên của lệnh ủng hộ (ADR-17), do api ghi cùng transaction của lệnh. Quyền: `dbs_api` `SELECT, INSERT`; không ai có `UPDATE` hay `DELETE`, worker không đọc được. `down` từ chối khi bảng đã có dòng.
 
 ### 4.1 `users`, `customers`
 
@@ -183,9 +183,14 @@ CREATE TABLE customers (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id    uuid NOT NULL UNIQUE REFERENCES users(id), -- mỗi user đúng một customer
   full_name  text NOT NULL,
+  pin_hash            bytea,                         -- ADR-18: HMAC-SHA-256 của mã PIN giao dịch; NULL = chưa có (DB trước ADR-18)
+  pin_failed_attempts integer NOT NULL DEFAULT 0,    -- số lần sai liên tiếp, về 0 khi đúng; CHECK 0..100
+  pin_locked_until    timestamptz,                   -- chuyển tiền bị khóa tới lúc này (giờ DB)
   created_at timestamptz NOT NULL DEFAULT now()
 );
 ```
+
+Các cột `pin_*` (migration `AddTransactionPin1795000022000`, [ADR-18](../../adr/0018-transaction-pin.md)): api kiểm mã PIN trong một transaction riêng, trước transaction của lệnh chuyển, với dòng khách khóa `FOR UPDATE`. `dbs_api` chỉ được `UPDATE (pin_failed_attempts, pin_locked_until)`: `pin_hash` ghi một lần lúc `INSERT`, không ai sửa. Giá trị không bao giờ ra khỏi API, log, sự kiện hay nhật ký.
 
 Dòng `users` được tạo bằng `INSERT … ON CONFLICT (cognito_sub) DO NOTHING` ở token hợp lệ đầu tiên của mọi vai trò (khách, nhân viên, kiểm toán viên, admin). Không lưu vai trò: nguồn sự thật duy nhất là nhóm Cognito trong JWT (`cognito:groups`). Lưu thêm một cột `role` là tạo hai nơi có thể lệch nhau mà không có ai dùng; nhật ký ghi vai trò tại thời điểm thao tác ở `audit_log.actor_role`. Không lưu email, số điện thoại: Cognito giữ danh tính, DB chỉ giữ `cognito_sub`. Ít dữ liệu cá nhân hơn nghĩa là ít thứ phải bảo vệ.
 

@@ -4,6 +4,7 @@ import { AuditModule } from '@modules/audit';
 import { IdentityModule } from '@modules/identity';
 import { OutboxModule } from '@modules/outbox';
 import { CustomerProfileService } from './customer-profile.service';
+import { TransactionPinService } from './transaction-pin.service';
 import { CustomersController } from './customers.controller';
 import { AccountOpeningService } from './account-opening.service';
 import { AccountsController } from './accounts.controller';
@@ -21,6 +22,7 @@ import { OperatorAccountsController } from './operator-accounts.controller';
   providers: [
     AccountsService,
     CustomerProfileService,
+    TransactionPinService,
     AccountOpeningService,
     AccountQueryService,
     AccountNumberReader,
@@ -29,6 +31,6 @@ import { OperatorAccountsController } from './operator-accounts.controller';
     OperatorAccountStatusService,
     OperatorDeferredCreditService,
   ],
-  exports: [AccountsService, AccountNumberReader, AccountHolderReader],
+  exports: [AccountsService, AccountNumberReader, AccountHolderReader, TransactionPinService],
 })
 export class AccountsModule {}

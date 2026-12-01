@@ -32,6 +32,7 @@ const ITEM_KEYS = [
   'createdAt',
   'direction',
   'entryId',
+  'note',
   'transferId',
   'type',
 ];

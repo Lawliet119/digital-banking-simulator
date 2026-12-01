@@ -43,6 +43,10 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
       'LIMIT_PER_DAY_EXCEEDED',
       'INSUFFICIENT_FUNDS',
       'IDEMPOTENCY_KEY_REUSED',
+      'TRANSACTION_PIN_REQUIRED',
+      'TRANSACTION_PIN_INVALID',
+      'TRANSACTION_PIN_LOCKED',
+      'TRANSACTION_PIN_NOT_SET',
     ],
   },
   'POST /v1/operator/deposits': {
@@ -52,7 +56,13 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
   'POST /v1/accounts': { '409': ['ACCOUNT_LIMIT_REACHED'] },
   'POST /v1/customers/me': {
     '409': ['ID_CARD_ALREADY_USED'],
-    '422': ['ID_CARD_UNREADABLE', 'ID_CARD_INVALID', 'ID_CARD_UNDERAGE', 'PHONE_NUMBER_INVALID'],
+    '422': [
+      'ID_CARD_UNREADABLE',
+      'ID_CARD_INVALID',
+      'ID_CARD_UNDERAGE',
+      'PHONE_NUMBER_INVALID',
+      'TRANSACTION_PIN_WEAK',
+    ],
   },
   'POST /v1/operator/fraud-flags/{transferId}/review': { '409': ['FLAG_ALREADY_REVIEWED'] },
 };

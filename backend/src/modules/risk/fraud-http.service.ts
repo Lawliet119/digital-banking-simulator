@@ -155,6 +155,8 @@ export class FraudHttpService {
         counterpartyAccountNumber: row.counterpartyAccountId
           ? (numbers.get(row.counterpartyAccountId) ?? null)
           : null,
+        // The staff view of a flag never shows what a customer wrote (ADR-18): the note stays null.
+        note: null,
         createdAt: row.createdAt,
       }));
       // BL-226 (DBS-135, AC-8.2): a view of one flag is a step of that transfer's chain, same as

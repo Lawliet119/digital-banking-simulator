@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, Length } from 'class-validator';
+import { IsString, Length, Matches } from 'class-validator';
 
 /**
  * Sign-up: the raw text of the QR on the front of the ID card (CCCD) and the phone number typed at
@@ -23,6 +23,20 @@ export class CreateCustomerProfileDto {
   @IsString()
   @Length(9, 20)
   phoneNumber!: string;
+
+  @ApiProperty({
+    example: '482915',
+    description:
+      'ADR-18: the six-digit transaction PIN the customer picks; typed again to confirm every ' +
+      'transfer. Not stored: only a keyed hash is. Refused (422 TRANSACTION_PIN_WEAK) when all ' +
+      'digits are equal, a run of consecutive digits, or the holder birth date.',
+    minLength: 6,
+    maxLength: 6,
+    pattern: '^[0-9]{6}$',
+  })
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'transactionPin must be exactly six digits' })
+  transactionPin!: string;
 }
 
 export class CustomerProfileDto {
@@ -68,6 +82,12 @@ export class CustomerProfileDto {
     description: 'When the ID card was read; null for profiles made before sign-up read cards',
   })
   verifiedAt!: string | null;
+
+  @ApiProperty({
+    example: true,
+    description: 'ADR-18: whether a transaction PIN is set. The PIN itself is never returned.',
+  })
+  hasTransactionPin!: boolean;
 
   @ApiProperty({ format: 'date-time', example: '2026-11-02T00:00:00.000Z' })
   createdAt!: string;

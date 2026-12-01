@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { CONTAINER_HMAC_KEY } from './pin-key';
 
 const run = promisify(execFile);
 
@@ -92,7 +93,7 @@ export async function startApp(
     COGNITO_USER_POOL_ID: 'ap-southeast-1_test',
     COGNITO_CLIENT_ID: 'testclient',
     COGNITO_ISSUER: 'https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_test',
-    ID_CARD_HMAC_KEY: 'test-id-card-hmac-key-at-least-32-chars',
+    ID_CARD_HMAC_KEY: CONTAINER_HMAC_KEY,
     ...options.vars,
   };
   const envArgs = Object.entries(vars).flatMap(([key, value]) =>

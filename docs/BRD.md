@@ -292,6 +292,7 @@ flowchart LR
 | **BR-12** | Khóa tài khoản | Tài khoản bị khóa **không gửi và không nhận** được tiền; chủ tài khoản **mất quyền truy cập ngay**; dữ liệu không bị xóa | — |
 | **BR-13** | Bảo mật thông tin | Khách hàng **không được biết** mình đang bị gắn cờ nghi ngờ (tránh cảnh báo cho kẻ gian) | — |
 | **BR-14** | Tài khoản | Mỗi khách hàng có tối đa **3 tài khoản** | — |
+| **BR-15** | Xác thực giao dịch | Khách đặt **một mã PIN 6 chữ số** lúc đăng ký và phải nhập đúng mã này để thực hiện **mọi** lệnh chuyển tiền. Mã quá dễ đoán (số giống nhau, dãy liên tiếp, ngày sinh) bị từ chối khi đặt. Nhập sai **5 lần liên tiếp** thì khóa chuyển tiền 15 phút. Nhập sai không tạo giao dịch và không làm mất mã yêu cầu của lệnh ([ADR-18](adr/0018-transaction-pin.md)) | Đặt `482915`; nhập `000111` là sai, còn 4 lần thử |
 
 ---
 
@@ -444,7 +445,7 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 | **Actor chính** | Khách hàng |
 | **Mục tiêu** | Chuyển một số tiền từ tài khoản của mình sang một tài khoản khác trong ngân hàng |
 | **Tiền điều kiện** | Khách đã đăng nhập; có ít nhất một tài khoản; ứng dụng đã tạo **mã yêu cầu** mới cho lệnh này |
-| **Đầu vào** | Tài khoản nguồn, tài khoản đích, số tiền, mã yêu cầu |
+| **Đầu vào** | Tài khoản nguồn, tài khoản đích, số tiền, mã yêu cầu, mã PIN giao dịch, nội dung chuyển khoản (tùy chọn, tối đa 140 ký tự) |
 | **Hậu điều kiện — thành công** | Có một giao dịch `COMPLETED`; số dư nguồn giảm và đích tăng đúng bằng số tiền; có 2 bút toán (Nợ / Có); có nhật ký; thông báo và chấm điểm rủi ro được kích hoạt |
 | **Hậu điều kiện — bị từ chối** | Có một giao dịch `REJECTED` kèm lý do; **không** có bút toán; số dư không đổi; có nhật ký |
 | **Hậu điều kiện — lỗi hệ thống** | Không có gì thay đổi; khách có thể gửi lại an toàn với cùng mã yêu cầu |
@@ -453,7 +454,8 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 
 | Bước | Khách hàng | Hệ thống |
 |---|---|---|
-| 1 | Chọn tài khoản nguồn, nhập tài khoản đích và số tiền, xác nhận | |
+| 1 | Chọn tài khoản nguồn, nhập tài khoản đích, số tiền và nội dung chuyển khoản, rồi nhập **mã PIN giao dịch** để xác nhận | |
+| 1a | | Kiểm tra mã PIN (BR-15): sai thì dừng ở đây, **chưa tạo giao dịch**, mã yêu cầu còn nguyên; 5 lần sai liên tiếp khóa chuyển tiền 15 phút |
 | 2 | | Kiểm tra mã yêu cầu chưa từng được xử lý cho khách này |
 | 3 | | Kiểm tra khách là chủ tài khoản nguồn |
 | 4 | | Kiểm tra số tiền > 0 và tài khoản nguồn khác tài khoản đích |
@@ -470,6 +472,8 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 | 2a | 2 | Mã yêu cầu đã được xử lý xong, cùng nội dung | Trả lại **đúng** kết quả lần trước; không làm gì thêm |
 | 2b | 2 | Mã yêu cầu đã dùng với **nội dung khác** | Từ chối: dùng sai mã yêu cầu |
 | 2c | 2 | Lệnh cùng mã đang được xử lý | Chờ lệnh kia xong rồi trả cùng kết quả của nó |
+| 1b | 1a | Mã PIN sai | Từ chối `TRANSACTION_PIN_INVALID` kèm số lần còn lại; không tạo giao dịch, không dùng mất mã yêu cầu; khách nhập lại và gửi lại cùng yêu cầu |
+| 1c | 1a | Sai 5 lần liên tiếp | Từ chối `TRANSACTION_PIN_LOCKED` kèm thời gian chờ; khóa chuyển tiền 15 phút, xem số dư và lịch sử vẫn dùng được |
 | 3a | 3 | Khách không sở hữu tài khoản nguồn | Từ chối: không có quyền; ghi nhật ký truy cập bị từ chối |
 | 4a | 4 | Số tiền ≤ 0 hoặc nguồn = đích | Từ chối: dữ liệu không hợp lệ |
 | 6a | 6 | Một trong hai tài khoản bị khóa hoặc không tồn tại | `REJECTED`: tài khoản không hợp lệ |
@@ -509,7 +513,7 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 
 | ID | Đầu vào | Đầu ra | Quy tắc chính |
 |---|---|---|---|
-| UC-1 | Danh tính sau khi đăng ký (email, số điện thoại, mật khẩu, mã xác nhận email), mã QR trên CCCD gắn chip | Mã khách hàng, hồ sơ lấy từ thẻ, một tài khoản thanh toán mở sẵn | Mỗi danh tính gắn đúng một khách hàng; một số CCCD chỉ mở một khách; đủ 18 tuổi; gọi lại lần hai trả khách hàng cũ |
+| UC-1 | Danh tính sau khi đăng ký (email, số điện thoại, mật khẩu, mã xác nhận email), mã QR trên CCCD gắn chip, **mã PIN giao dịch 6 chữ số** do khách tự đặt | Mã khách hàng, hồ sơ lấy từ thẻ, một tài khoản thanh toán mở sẵn | Mỗi danh tính gắn đúng một khách hàng; một số CCCD chỉ mở một khách; đủ 18 tuổi; mã PIN bắt buộc và không được quá dễ đoán (BR-15); gọi lại lần hai trả khách hàng cũ |
 | UC-2 | Loại tài khoản | Mã tài khoản, trạng thái `ACTIVE`, số dư 0 | Chỉ mở cho chính mình; tối đa 3 tài khoản |
 | UC-4 | Mã tài khoản | Số dư hiện tại | Chỉ chủ tài khoản; luôn là số mới nhất |
 | UC-6 | Mã tài khoản, khoảng thời gian, trang | Danh sách giao dịch vào/ra, mới nhất trước | Chỉ chủ tài khoản |
@@ -530,6 +534,7 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 | FR-ID-03 | Phân quyền theo vai trò: khách hàng, nhân viên, kiểm toán viên, admin | Tất cả | BR-10 | Must |
 | FR-ID-04 | Kiểm tra quyền sở hữu ở **mọi** thao tác theo tài khoản | UC-4 … 7 | BR-10 | Must |
 | FR-ID-05 | Thu hồi quyền truy cập của chủ tài khoản ngay khi tài khoản bị khóa | UC-11 | BR-12 | Must |
+| FR-ID-06 | Bắt khách đặt mã PIN giao dịch khi đăng ký; từ chối PIN quá dễ đoán; chỉ lưu dạng băm có khóa, không bao giờ trả lại | UC-1 | BR-15 | Must |
 | **Tài khoản** |||||
 | FR-ACC-01 | Mở tài khoản với số dư 0, tối đa 3 tài khoản/khách | UC-2 | BR-14 | Must |
 | FR-ACC-02 | Trả số dư mới nhất của tài khoản | UC-4 | BR-10 | Must |
@@ -540,6 +545,8 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 | FR-LED-02 | Chuyển tiền bằng bút toán kép nguyên tử (Nợ và Có cùng thành công hoặc cùng không xảy ra) | UC-5 | BR-02 | Must |
 | FR-LED-03 | Từ chối giao dịch làm số dư khách âm | UC-5 | BR-03 | Must |
 | FR-LED-04 | Kiểm tra hạn mức lần và ngày, đúng kể cả khi nhiều lệnh đến cùng lúc | UC-5 | BR-06 | Must |
+| FR-LED-11 | Yêu cầu đúng mã PIN giao dịch cho mọi lệnh chuyển; sai thì không tạo lệnh và không dùng mất mã yêu cầu; khóa chuyển tiền 15 phút sau 5 lần sai liên tiếp | UC-5 | BR-15 | Must |
+| FR-LED-12 | Cho khách ghi nội dung chuyển khoản (tối đa 140 ký tự); người gửi và người nhận cùng thấy ở lịch sử và biên nhận | UC-5, 6, 7 | BR-10 | Should |
 | FR-LED-05 | Nhận mã yêu cầu cho mọi lệnh nạp/chuyển; thực hiện tối đa một lần; trả cùng kết quả khi gửi lại; từ chối nếu cùng mã khác nội dung | UC-3, 5 | BR-07 | Must |
 | FR-LED-06 | Lưu cả giao dịch bị từ chối kèm lý do | UC-5, 7 | BR-07 | Must |
 | FR-LED-07 | Không cho sửa hoặc xóa giao dịch và bút toán đã ghi | — | BR-08 | Must |

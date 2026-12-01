@@ -31,6 +31,9 @@ export const AUDIT_ACTIONS = [
   'transfer',
   'ledger.transfer',
   'transfer.read',
+  // ADR-18: a wrong transaction PIN, and the lock that follows too many of them. Never the PIN.
+  'transaction_pin.rejected',
+  'transaction_pin.locked',
   // Operator
   'operator.account.search',
   'account.lock',

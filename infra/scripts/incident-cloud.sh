@@ -101,7 +101,8 @@ api_post() { # token path body key -> in "mã|correlationId|transferId"
   rm -f "$hdr" "$body"
 }
 uuid() { cat /proc/sys/kernel/random/uuid; }
-transfer_body() { printf '{"fromAccountId":"%s","toAccountId":"%s","amount":"%s"}' "$1" "$2" "$3"; }
+# ADR-18: the transaction PIN of the demo customers (docs/demos); TRANSACTION_PIN overrides it.
+transfer_body() { printf '{"fromAccountId":"%s","toAccountId":"%s","amount":"%s","transactionPin":"%s"}' "$1" "$2" "$3" "${TRANSACTION_PIN:-482915}"; }
 flag_of() { # transferId -> in cờ (điểm, mức, trạng thái), chờ tối đa 60 s
   local i out
   for i in $(seq 1 30); do

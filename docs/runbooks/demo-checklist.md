@@ -68,6 +68,7 @@ RDS, Valkey để mặc định (`db.t4g.micro` Single-AZ, không replica): đ�
 
 ## 4. Seed
 
+- [ ] **Mã PIN giao dịch (ADR-18).** Ba khách demo do `seed-cloud.sh` đăng ký qua API đều có PIN `482915` (hằng `SAMPLE_TRANSACTION_PIN` trong `backend/src/common/id-card/id-card-sample.ts`; kịch bản chạy tay đổi bằng `TRANSACTION_PIN`). Khách đăng ký tay trên web tự đặt PIN. DB của phiên dựng lại từ trống nên **mọi người dùng thật, kể cả tài khoản gmail của bạn, phải đăng ký lại và đặt PIN mới**; DB cũ từ trước ADR-18 không có PIN thì chuyển tiền trả `TRANSACTION_PIN_NOT_SET`.
 - [ ] Tài khoản demo (operator, auditor, admin và ba khách customer1..3) có trong Cognito: `bash infra/scripts/seed-cognito.sh --dry-run`, chỉ chạy thật khi thiếu (trong Linux). Mật khẩu nằm ở secret `dbs/dev/demo-accounts`; **đọc trên máy của bạn, không chiếu lên màn hình**.
 - [ ] Dữ liệu demo: `bash infra/scripts/seed-cloud.sh` (task ECS `dbs-seed` trong VPC gọi thẳng task api, BL-252): 3 khách (Nguyễn Minh Anh, Trần Thu Hà, Nguyễn Văn Bình), 4 lệnh nạp, 2 lệnh chuyển, «total ledger balance = 0». Trên Windows, lấy token trước bằng Node rồi seed (không cần Docker): client `dbs-app` cho phép `USER_PASSWORD_AUTH`.
 

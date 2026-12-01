@@ -55,13 +55,17 @@ export class TransfersController {
       ErrorCode.LIMIT_PER_DAY_EXCEEDED,
       ErrorCode.INSUFFICIENT_FUNDS,
       ErrorCode.IDEMPOTENCY_KEY_REUSED,
+      ErrorCode.TRANSACTION_PIN_REQUIRED,
+      ErrorCode.TRANSACTION_PIN_INVALID,
+      ErrorCode.TRANSACTION_PIN_LOCKED,
+      ErrorCode.TRANSACTION_PIN_NOT_SET,
     ],
   })
   @LimitTransfers()
   @ApiOperation({
     summary: 'Customer: transfer between distinct customer accounts with atomic double entry',
     description:
-      'Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED.',
+      'Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.',
   })
   @ApiHeader({
     name: 'Idempotency-Key',

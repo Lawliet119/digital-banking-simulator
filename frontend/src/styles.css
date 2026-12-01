@@ -1305,3 +1305,48 @@ footer {
 .check input {
   margin-top: 4px;
 }
+
+/* ---------- transaction PIN (ADR-18) ---------- */
+.pin-input {
+  position: relative;
+}
+
+.pin-input input {
+  padding-right: 4.5rem;
+  letter-spacing: 0.3em;
+}
+
+.pin-input .link {
+  position: absolute;
+  top: 50%;
+  right: 0.875rem;
+  transform: translateY(-50%);
+  min-height: 0;
+  padding: 0;
+}
+
+.pin-boxes {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.pin-boxes input {
+  width: 2.9rem;
+  padding: 0;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.pin-boxes input[aria-invalid='true'] {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+@media (max-width: 400px) {
+  .pin-boxes input {
+    width: 2.5rem;
+  }
+}

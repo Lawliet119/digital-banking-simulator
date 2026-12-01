@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiProblem, describeError, describeProblem, toProblem } from './problem';
+import { ApiProblem, describeError, describeProblem, formatWait, toProblem } from './problem';
 
 function response(status: number, headers: Record<string, string> = {}): Response {
   return new Response(null, { status, headers });
@@ -62,5 +62,61 @@ describe('describeProblem', () => {
 
   it('describes a network failure', () => {
     expect(describeError(new TypeError('Failed to fetch'))).toContain('Không kết nối');
+  });
+});
+
+describe('transaction PIN problems (ADR-18)', () => {
+  it('reads attemptsLeft and the lock time from the body', () => {
+    const wrong = toProblem(response(422), {
+      errorCode: 'TRANSACTION_PIN_INVALID',
+      attemptsLeft: 3,
+    });
+    expect(wrong.attemptsLeft).toBe(3);
+    const locked = toProblem(response(422), {
+      errorCode: 'TRANSACTION_PIN_LOCKED',
+      retryAfterSeconds: 892,
+    });
+    expect(locked.lockedForSeconds).toBe(892);
+  });
+
+  it('says how many tries are left and that no money moved', () => {
+    const wrong = new ApiProblem(
+      422,
+      'TRANSACTION_PIN_INVALID',
+      'x',
+      'c',
+      undefined,
+      [],
+      undefined,
+      undefined,
+      2,
+    );
+    expect(describeProblem(wrong)).toBe('Mã PIN không đúng. Bạn còn 2 lần thử. Tiền chưa bị trừ.');
+    const unknown = new ApiProblem(422, 'TRANSACTION_PIN_INVALID', 'x', 'c');
+    expect(describeProblem(unknown)).toBe('Mã PIN không đúng. Tiền chưa bị trừ.');
+  });
+
+  it('says how long a lock lasts', () => {
+    const locked = new ApiProblem(
+      422,
+      'TRANSACTION_PIN_LOCKED',
+      'x',
+      'c',
+      undefined,
+      [],
+      undefined,
+      undefined,
+      undefined,
+      892,
+    );
+    expect(describeProblem(locked)).toContain('14 phút 52 giây');
+    expect(describeProblem(locked)).toContain('Tiền chưa bị trừ');
+  });
+
+  it('formats a wait', () => {
+    expect(formatWait(45)).toBe('45 giây');
+    expect(formatWait(900)).toBe('15 phút');
+    expect(formatWait(892)).toBe('14 phút 52 giây');
+    expect(formatWait(0)).toBe('1 giây');
   });
 });

@@ -623,7 +623,7 @@ class Drill {
       for (const who of ["a", "b"]) {
         const label = who.toUpperCase();
         // Khách tổng hợp: CCCD giả theo định dạng QR thật (số ngẫu nhiên, mỗi lần chạy một thẻ), không log.
-        const profile = { idCardQr: drillIdCardQr(label), phoneNumber: `09${String(randomInt(100_000_000)).padStart(8, "0")}` };
+        const profile = { idCardQr: drillIdCardQr(label), phoneNumber: `09${String(randomInt(100_000_000)).padStart(8, "0")}`, transactionPin: "482915" };
         let me = await this.api("POST", "/v1/customers/me", { token: tokens[who].token, body: profile });
         if (me.errorCode === "SESSION_REVOKED") {
           // token mới nhưng iat không sau mốc của lần chạy trước: đợi rồi lấy token mới một lần
