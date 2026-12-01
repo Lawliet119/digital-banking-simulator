@@ -143,7 +143,7 @@ export interface paths {
     put?: never;
     /**
      * Sign-up: create own profile from the ID card QR and the phone number, or return the existing profile unchanged
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID | TRANSACTION_PIN_WEAK; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['CustomersController_create_v1'];
     delete?: never;
@@ -359,9 +359,9 @@ export interface paths {
     put?: never;
     /**
      * Customer: transfer between distinct customer accounts with atomic double entry
-     * @description Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED.
+     * @description Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.
      *
-     *     Vai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | IDEMPOTENCY_KEY_REUSED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['TransfersController_transfer_v1'];
     delete?: never;
