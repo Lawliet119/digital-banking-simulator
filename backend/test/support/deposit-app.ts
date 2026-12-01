@@ -13,7 +13,9 @@ import { appConfig } from '@config/app.config';
 import { authConfig } from '@config/auth.config';
 import { databaseConfig } from '@config/database.config';
 import { idCardConfig } from '@config/id-card.config';
-import { DEVELOPMENT_ID_CARD_HMAC_KEY } from '@config/validation.schema';
+import { hashPin } from '../../src/modules/accounts/transaction-pin';
+import { CONTAINER_HMAC_KEY } from './pin-key';
+import { SAMPLE_TRANSACTION_PIN } from '../../src/common/id-card/id-card-sample';
 import { limitsConfig } from '@config/limits.config';
 import { redisConfig } from '@config/redis.config';
 import { LookupRateLimitGuard, RateLimitModule, TransferRateLimitGuard } from '@common/rate-limit';
@@ -109,7 +111,7 @@ class DepositFixtureConfig {
         // `transaction-pin.db-spec` starts the app with `pinEnforced: true`.
         {
           provide: idCardConfig.KEY,
-          useValue: { hmacKey: DEVELOPMENT_ID_CARD_HMAC_KEY, pinEnforced },
+          useValue: { hmacKey: CONTAINER_HMAC_KEY, pinEnforced },
         },
         TransactionService,
       ],
@@ -248,10 +250,13 @@ export async function seedDepositTarget(
     accountId = randomUUID(),
     sub = randomUUID();
   await runner.query('INSERT INTO users(id,cognito_sub) VALUES($1,$2)', [userId, sub]);
-  await runner.query('INSERT INTO customers(id,user_id,full_name) VALUES($1,$2,$3)', [
+  // ADR-18: a customer made in SQL has the sample PIN too, hashed with the key of the production
+  // image suites (`app-container.ts`), so a transfer with PIN enforcement on works for it.
+  await runner.query('INSERT INTO customers(id,user_id,full_name,pin_hash) VALUES($1,$2,$3,$4)', [
     customerId,
     userId,
     'Nguyễn Minh Anh',
+    hashPin(SAMPLE_TRANSACTION_PIN, userId, CONTAINER_HMAC_KEY),
   ]);
   await runner.query(
     "INSERT INTO accounts(id,customer_id,type,status) VALUES($1,$2,'CHECKING',$3)",

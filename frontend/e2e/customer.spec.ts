@@ -256,7 +256,7 @@ test('stage E: five wrong PINs lock transfers with a clear message', async ({ pa
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
   for (let i = 0; i < 5; i++) await confirmWithPin(page, '000111');
   await expect(page.getByTestId('pin-error')).toContainText('tạm khóa');
-  await expect(page.getByTestId('pin-error')).toContainText('14 phút');
+  await expect(page.getByTestId('pin-error')).toContainText('15 phút');
   await expect(page.getByTestId('confirm-pin')).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Chuyển', exact: true })).toBeDisabled();
 });

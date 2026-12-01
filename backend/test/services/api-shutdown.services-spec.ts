@@ -13,6 +13,7 @@ import {
   type StartedApp,
 } from '../support/app-container';
 import { seedDepositTarget } from '../support/deposit-app';
+import { SAMPLE_TRANSACTION_PIN } from '../../src/common/id-card/id-card-sample';
 import { createDevTokenIssuer, type DevTokenIssuer } from '../support/dev-tokens';
 import { checkLedgerInvariants } from '../support/invariants';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
@@ -193,7 +194,12 @@ describe('BL-381 the api finishes the running transfer before it exits (producti
       const transfer = send(`${url}/v1/transfers`, {
         token,
         agent,
-        body: { fromAccountId: from.accountId, toAccountId: to.accountId, amount: '40000' },
+        body: {
+          fromAccountId: from.accountId,
+          toAccountId: to.accountId,
+          amount: '40000',
+          transactionPin: SAMPLE_TRANSACTION_PIN,
+        },
       });
       const answer = transfer.done.catch((error: Error) => ({ status: 0, body: error.message }));
       await transferIsWaiting();
@@ -225,7 +231,12 @@ describe('BL-381 the api finishes the running transfer before it exits (producti
     try {
       const transfer = send(`${url}/v1/transfers`, {
         token,
-        body: { fromAccountId: from.accountId, toAccountId: to.accountId, amount: '40000' },
+        body: {
+          fromAccountId: from.accountId,
+          toAccountId: to.accountId,
+          amount: '40000',
+          transactionPin: SAMPLE_TRANSACTION_PIN,
+        },
       });
       transfer.done.catch(() => undefined);
       await transferIsWaiting();
@@ -250,7 +261,12 @@ describe('BL-381 the api finishes the running transfer before it exits (producti
     try {
       const transfer = send(`${url}/v1/transfers`, {
         token,
-        body: { fromAccountId: from.accountId, toAccountId: to.accountId, amount: '40000' },
+        body: {
+          fromAccountId: from.accountId,
+          toAccountId: to.accountId,
+          amount: '40000',
+          transactionPin: SAMPLE_TRANSACTION_PIN,
+        },
       });
       transfer.done.catch(() => undefined);
       await transferIsWaiting();
