@@ -9,7 +9,7 @@
 # digest. Dependabot (docker ecosystem on /backend) opens the bump PR weekly; to bump by hand see
 # docs/components/ci-cd/scan-results.md ("Ghim digest base image").
 
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS deps
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -19,7 +19,7 @@ COPY nest-cli.json tsconfig.json tsconfig.build.json ./
 COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS runtime
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
@@ -37,6 +37,11 @@ ADD --checksum=sha256:90a6f1a7978a1b1b096dca6c57511ca48d3b8cf052f8e704baf358f34e
 # HIGH CVEs that the image scan in CI blocks (DBS-155). The build stages keep npm.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
   /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+# Some packages in the base image lag the Alpine repository, and image-scan blocks them (HIGH, fixed
+# version available): OpenSSL (CVE-2026-107494, CVE-2026-124709, fixed in 3.5.10-r0) and BusyBox
+# (CVE-2026-140044, fixed in 1.37.0-r32). Upgrade only these packages, as root, before dropping
+# privileges. Delete a package from this step once the pinned base digest already ships its fixed version.
+RUN apk upgrade --no-cache libcrypto3 libssl3 busybox busybox-binsh
 # Never run as root. The `node` user ships with the official image.
 USER node
 EXPOSE 3000

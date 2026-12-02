@@ -6,10 +6,19 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const STRUCTURED_FRAUD = ["LAYERING_CYCLE", "SMURF_GATHER", "PASS_THROUGH"];
+
+/**
+ * `structured` (ML M1) adds the layering, gathering and pass-through shapes and the family-loop hard
+ * negative. It is off by default and then nothing changes, byte for byte: the earlier reports pin
+ * the output of their seeds. The structured shapes need more accounts, so the scenario cohort is 35%
+ * of the customers instead of 25%.
+ */
 export function generateFraudDataset({
   seed = "dbs-fraud-v1",
   customers = 2000,
   days = 60,
+  structured = false,
 } = {}) {
   if (typeof seed !== "string" || seed.length < 1 || seed.length > 128)
     throw new Error("seed must be 1–128 characters");
@@ -21,7 +30,11 @@ export function generateFraudDataset({
     throw new Error("customers must be 1000–100000");
   if (!Number.isSafeInteger(days) || days < 30 || days > 90)
     throw new Error("days must be 30–90");
-  const backgroundCustomers = Math.floor(customers * 0.75);
+  if (typeof structured !== "boolean")
+    throw new Error("structured must be true or false");
+  const backgroundCustomers = structured
+    ? Math.floor(customers * 0.65)
+    : Math.floor(customers * 0.75);
   const backgroundSeed = createHash("sha256")
     .update(`${seed}:normal`)
     .digest("hex");
@@ -38,6 +51,7 @@ export function generateFraudDataset({
       customers: customers - backgroundCustomers,
       days,
       budget,
+      structured,
     });
     const legitimate =
       background.stats.transactions +
@@ -128,6 +142,7 @@ export function generateFraudDataset({
     credits: [...background.simulation.credits, ...plan.credits].map(
       (c, i) => ({ ...c, sequence: i }),
     ),
+    ...(structured ? { structured: true } : {}),
     initialFundingBalance: String(
       BigInt(background.simulation.initialFundingBalance) - opening,
     ),
@@ -150,6 +165,7 @@ export function generateFraudDataset({
     "HN_NEW_SALARY",
     "HN_GROUP_MEAL",
     "HN_BORROW_REPAY",
+    ...(structured ? [...STRUCTURED_FRAUD, "HN_FAMILY_LOOP"] : []),
   ];
   if (
     required.some((s) => !stats.scenarioCounts[s]) ||
@@ -169,6 +185,11 @@ if (
       opts = {};
     for (let i = 0; i < args.length; i += 2) {
       const key = args[i]?.startsWith("--") ? args[i].slice(2) : "";
+      if (key === "structured" && !(key in opts)) {
+        opts.structured = true; // a flag: it takes no value
+        i -= 1;
+        continue;
+      }
       if (
         !["seed", "customers", "days", "output"].includes(key) ||
         key in opts ||

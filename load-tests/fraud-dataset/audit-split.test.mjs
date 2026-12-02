@@ -527,3 +527,37 @@ test("TC-146-14 hits-out writes one row per tune transaction and refuses unsafe 
       if (error.code !== "EPERM") throw error;
     }
   }));
+
+test("ML-M1-10 a structured split passes the leakage audit and keeps every older check", () => {
+  const structured = generateSplitDataset({
+    seed: "dbs-ml-audit",
+    customers: 3334,
+    days: 30,
+    structured: true,
+  });
+  const r = auditSplit({ data: structured, days: 30 });
+  assert.equal(r.dod1, "met");
+  for (const key of ["A1", "A2", "A3", "A4"])
+    assert.equal(r.leakage[key], 0, key);
+  // A6 judges "label matches scenario": it must know the four new names, in both directions.
+  assert.equal(r.leakage.A6, true);
+  const counts = r.profile.tune.scenarioCounts;
+  for (const name of [
+    "LAYERING_CYCLE",
+    "SMURF_GATHER",
+    "PASS_THROUGH",
+    "HN_FAMILY_LOOP",
+  ])
+    assert.ok(counts[name] > 0, name);
+  // A new scenario with a wrong label is still caught.
+  const lines = structured.tune.csv.trimEnd().split("\n");
+  const at = lines.findIndex((l) => l.endsWith(",1,LAYERING_CYCLE"));
+  assert.ok(at > 0);
+  lines[at] = lines[at].replace(",1,LAYERING_CYCLE", ",0,LAYERING_CYCLE");
+  const broken = leakage({
+    tuneCsv: lines.join("\n") + "\n",
+    holdout: structured.holdout,
+    expectedManifest: tuneManifestText(structured.tune),
+  });
+  assert.equal(broken.A6, false);
+});

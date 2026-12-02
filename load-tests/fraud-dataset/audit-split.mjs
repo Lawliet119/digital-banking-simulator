@@ -34,6 +34,10 @@ const HN = [
   "HN_GROUP_MEAL",
   "HN_BORROW_REPAY",
 ];
+// ML M1 structured shapes. They only widen which label/scenario pairs are valid (A6); every analysis
+// below keeps the original lists, so the report of an older dataset stays exactly what it was.
+const STRUCTURED_FRAUD = ["LAYERING_CYCLE", "SMURF_GATHER", "PASS_THROUGH"];
+const STRUCTURED_HN = ["HN_FAMILY_LOOP"];
 const RULES = ["R1", "R2", "R3", "R4", "R5", "R6"];
 const MIN = 60_000,
   HOUR = 3_600_000,
@@ -156,13 +160,12 @@ export function leakage({ tuneCsv, holdout, tuneManifest, expectedManifest }) {
       holdAccounts.has(c[3])
     )
       result.A3++;
-    const fraud = FRAUD.includes(c[11]);
+    const fraud = FRAUD.includes(c[11]) || STRUCTURED_FRAUD.includes(c[11]);
+    const legit =
+      c[11] === "NORMAL" || HN.includes(c[11]) || STRUCTURED_HN.includes(c[11]);
     if (
       c.length !== 12 ||
-      !(
-        (c[10] === "1" && fraud) ||
-        (c[10] === "0" && (c[11] === "NORMAL" || HN.includes(c[11])))
-      )
+      !((c[10] === "1" && fraud) || (c[10] === "0" && legit))
     )
       result.A6 = false;
   }
@@ -669,6 +672,11 @@ if (
       opts = {};
     for (let i = 0; i < args.length; i += 2) {
       const key = args[i]?.startsWith("--") ? args[i].slice(2) : "";
+      if (key === "structured" && !(key in opts)) {
+        opts.structured = true; // a flag: it takes no value
+        i -= 1;
+        continue;
+      }
       if (
         ![
           "customers",
@@ -690,6 +698,7 @@ if (
         if (!/^\d+$/.test(opts[key])) throw new Error();
         params[key] = Number(opts[key]);
       }
+    if (opts.structured) params.structured = true;
     if (process.env.DBS_AUDIT_SEED_FILE)
       params.seed = readSeed(process.env.DBS_AUDIT_SEED_FILE);
     let hitsPath;

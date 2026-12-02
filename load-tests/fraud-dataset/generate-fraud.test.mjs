@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { generateFraudDataset } from "./generate-fraud.mjs";
+import { generateSplitDataset } from "./split.mjs";
 import { inspectDataset } from "./inspect-fraud.mjs";
 import { planScenarios } from "./scenarios.mjs";
 
@@ -699,4 +700,237 @@ test("TC-126-12: ignore checks work from the backend CI working directory", () =
   );
   assert.equal(child.status, 0, child.stdout + child.stderr);
   assert.match(child.stdout, /tests 1\b/);
+});
+
+// ---------------------------------------------------------------------------------------------
+// ML M1: structured laundering shapes. `structured` is off by default and must change nothing then.
+// ---------------------------------------------------------------------------------------------
+const MINUTE = 60000;
+const structuredNames = ["LAYERING_CYCLE", "SMURF_GATHER", "PASS_THROUGH"];
+let structuredCache;
+const structuredData = () =>
+  (structuredCache ??= generateFraudDataset({
+    seed: "dbs-ml-test",
+    customers: 2000,
+    days: 60,
+    structured: true,
+  }));
+/** Rows of one scenario split into episodes: accounts that touch each other belong together. */
+function components(rows) {
+  const parent = new Map();
+  const find = (x) => {
+    while (parent.get(x) !== x) {
+      parent.set(x, parent.get(parent.get(x)));
+      x = parent.get(x);
+    }
+    return x;
+  };
+  for (const r of rows)
+    for (const a of [r.from, r.to]) if (!parent.has(a)) parent.set(a, a);
+  for (const r of rows) parent.set(find(r.from), find(r.to));
+  return groups(rows, (r) => find(r.from)).map((g) =>
+    g.sort((a, b) => a.at - b.at),
+  );
+}
+const structuredRows = (name) => {
+  const rows = parse(structuredData()).filter((r) => r.scenario === name);
+  assert.ok(rows.length > 0, `missing ${name}`);
+  return rows;
+};
+
+test("ML-M1-01: the default output of the older seeds is unchanged, byte for byte", () => {
+  // Pinned before ML M1: the tune set of the earlier reports (docs/components/risk/07-tuning-rules.md)
+  // and every test of the generator rely on the same seed giving the same file.
+  assert.equal(
+    data().stats.sha256,
+    "b0887ad0d613ee823d5d2c5dda9e09ffb8a9bcad8c98efba515eff62f8e25807",
+  );
+  assert.equal(
+    generateFraudDataset({ structured: false }).stats.sha256,
+    data().stats.sha256,
+  );
+  const split = generateSplitDataset();
+  assert.equal(
+    createHash("sha256").update(split.tune.csv).digest("hex"),
+    "c387b43605d8a9be05dd8288490130295c6d8928c66fb2c16d2f9cbae36f1b01",
+  );
+  const names = new Set(parse(data()).map((r) => r.scenario));
+  for (const name of [...structuredNames, "HN_FAMILY_LOOP"])
+    assert.ok(!names.has(name), `${name} must not exist unless asked for`);
+});
+
+test("ML-M1-02: structured adds the four shapes, labels them and keeps fraud near 1%", () => {
+  const d = structuredData(),
+    counts = d.stats.scenarioCounts;
+  for (const name of structuredNames) assert.ok(counts[name] > 0, name);
+  assert.ok(counts.HN_FAMILY_LOOP > 0);
+  assert.ok(d.stats.fraudRate >= 0.008 && d.stats.fraudRate <= 0.012);
+  for (const r of parse(d)) {
+    if (structuredNames.includes(r.scenario)) assert.equal(r.label, "1");
+    if (r.scenario === "HN_FAMILY_LOOP") assert.equal(r.label, "0");
+  }
+  // The five older scenarios the rules aim at stay present and sizeable.
+  for (const name of [
+    "ATO_DRAIN",
+    "MULE_FANOUT",
+    "VELOCITY_BURST",
+    "BUST_OUT",
+    "ROUND_TRIP",
+  ])
+    assert.ok(counts[name] >= 30, name);
+  assert.equal(d.simulation.structured, true);
+});
+
+test("ML-M1-03: structured is deterministic, differs from the plain output and is validated", () => {
+  const again = generateFraudDataset({
+    seed: "dbs-ml-test",
+    customers: 2000,
+    days: 60,
+    structured: true,
+  });
+  assert.equal(again.stats.sha256, structuredData().stats.sha256);
+  assert.notEqual(
+    structuredData().stats.sha256,
+    generateFraudDataset({ seed: "dbs-ml-test", customers: 2000, days: 60 })
+      .stats.sha256,
+  );
+  for (const bad of ["true", 1, null])
+    assert.throws(
+      () => generateFraudDataset({ structured: bad }),
+      /structured/,
+    );
+});
+
+test("ML-M1-04: LAYERING_CYCLE is a closed ring of 3–5 customers, in time order, within 48 hours, losing at most 3% a step", () => {
+  const episodes = components(structuredRows("LAYERING_CYCLE"));
+  assert.ok(episodes.length >= 10);
+  for (const legs of episodes) {
+    const size = legs.length;
+    assert.ok(size >= 3 && size <= 5, `ring of ${size}`);
+    assert.equal(new Set(legs.map((r) => r.from)).size, size);
+    assert.equal(new Set(legs.map((r) => r.owner)).size, size);
+    for (let i = 0; i < size; i++) {
+      assert.equal(legs[i].to, legs[(i + 1) % size].from, "ring is closed");
+      assert.notEqual(legs[i].owner, legs[i].targetOwner);
+      if (i > 0) {
+        assert.ok(legs[i].at > legs[i - 1].at, "each leg is strictly later");
+        // 97–100% of the leg before: 100 × amount ≥ 97 × previous, and never more.
+        assert.ok(legs[i].amount <= legs[i - 1].amount);
+        assert.ok(legs[i].amount * 100n >= legs[i - 1].amount * 97n);
+      }
+    }
+    const span = legs[size - 1].at - legs[0].at;
+    assert.ok(span >= 60 * MINUTE && span <= 48 * HOUR, `span ${span}`);
+  }
+});
+
+test("ML-M1-05: SMURF_GATHER splits to 5–15 mules that all forward to one account within 24 hours", () => {
+  const episodes = components(structuredRows("SMURF_GATHER"));
+  assert.ok(episodes.length >= 2);
+  for (const legs of episodes) {
+    const source = groups(legs, (r) => r.from).find((g) => g.length >= 5);
+    assert.ok(source, "one account splits");
+    const mules = source.length;
+    assert.ok(mules >= 5 && mules <= 15, `${mules} mules`);
+    assert.equal(legs.length, 2 * mules);
+    const gather = new Set(
+      legs.filter((r) => !source.includes(r)).map((r) => r.to),
+    );
+    assert.equal(gather.size, 1, "every mule pays the same account");
+    assert.equal(new Set(source.map((r) => r.to)).size, mules);
+    const sent = source.reduce((s, r) => s + r.amount, 0n);
+    assert.ok(source.every((r) => r.amount <= sent / 2n));
+    for (const leg of source) {
+      const forward = legs.find((r) => r.from === leg.to);
+      assert.ok(forward, "the mule forwards");
+      const wait = forward.at - leg.at;
+      assert.ok(wait > 0 && wait <= 24 * HOUR, `forwarded after ${wait}`);
+      assert.ok(forward.amount <= leg.amount);
+      assert.ok(forward.amount * 100n >= leg.amount * 97n);
+      assert.notEqual(forward.owner, forward.targetOwner);
+    }
+    const spread = source[source.length - 1].at - source[0].at;
+    assert.ok(spread <= 24 * HOUR);
+  }
+});
+
+test("ML-M1-06: PASS_THROUGH forwards within 1% of what it received, 10 minutes to 6 hours later", () => {
+  const rows = structuredRows("PASS_THROUGH"),
+    inbound = groups(rows, (r) => r.to),
+    outbound = groups(rows, (r) => r.from);
+  let relays = 0;
+  for (const into of inbound) {
+    const account = into[0].to,
+      out = outbound.find((g) => g[0].from === account);
+    if (into.length !== 1 || !out || out.length !== 1) continue; // a shared sink, not a relay
+    relays++;
+    const [received] = into,
+      [sent] = out,
+      wait = sent.at - received.at;
+    assert.ok(wait >= 10 * MINUTE && wait <= 6 * HOUR, `waited ${wait}`);
+    const gap =
+      sent.amount > received.amount
+        ? sent.amount - received.amount
+        : received.amount - sent.amount;
+    assert.ok(gap * 100n <= received.amount, "within 1%");
+    assert.ok(
+      sent.amount <= received.amount,
+      "never pays out more than it got",
+    );
+    assert.notEqual(received.owner, sent.targetOwner);
+  }
+  assert.ok(relays >= 10);
+});
+
+test("ML-M1-07: HN_FAMILY_LOOP comes back at least a day later with a different amount, and is legitimate", () => {
+  const pairs = components(structuredRows("HN_FAMILY_LOOP"));
+  assert.ok(pairs.length >= 2);
+  for (const [there, back, ...rest] of pairs) {
+    assert.equal(rest.length, 0);
+    assert.equal(there.from, back.to);
+    assert.equal(there.to, back.from);
+    assert.ok(back.at - there.at >= DAY, "a day apart at least");
+    const gap = there.amount - back.amount;
+    assert.ok(gap > 0n && gap * 100n >= there.amount * 3n, "3–10% smaller");
+    assert.equal(there.label, "0");
+    assert.equal(back.label, "0");
+    assert.notEqual(there.owner, there.targetOwner);
+  }
+});
+
+test("ML-M1-08: no structured leg is a transfer between two accounts of one customer", () => {
+  const rows = parse(structuredData()).filter(
+    (r) =>
+      structuredNames.includes(r.scenario) || r.scenario === "HN_FAMILY_LOOP",
+  );
+  assert.ok(rows.length > 0);
+  for (const r of rows) assert.notEqual(r.owner, r.targetOwner);
+});
+
+test("ML-M1-09: the CLI takes --structured as a flag and rejects it twice or with a value", () => {
+  const dir = mkdtempSync(join(tmpdir(), "dbsml1-")),
+    script = fileURLToPath(new URL("./generate-fraud.mjs", import.meta.url)),
+    out = join(dir, "s.csv");
+  const run = (...args) =>
+    spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+  const ok = run(
+    "--seed",
+    "dbs-ml-cli",
+    "--structured",
+    "--customers",
+    "1000",
+    "--days",
+    "30",
+    "--output",
+    out,
+  );
+  assert.equal(ok.status, 0, ok.stderr);
+  const stats = JSON.parse(ok.stdout);
+  assert.ok(stats.scenarioCounts.LAYERING_CYCLE > 0);
+  assert.equal(
+    createHash("sha256").update(readFileSync(out)).digest("hex"),
+    stats.sha256,
+  );
+  assert.equal(run("--structured", "--structured", "--output", out).status, 1);
+  assert.equal(run("--structured", "yes", "--output", out).status, 1);
 });

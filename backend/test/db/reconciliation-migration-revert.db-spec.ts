@@ -91,7 +91,9 @@ describe('reconciliation migration lifecycle and concurrent revert', () => {
     await revertSuccessors();
     source = await createMigrationDataSource(db.url).initialize();
     initialHistory = await history();
-  });
+    // revertSuccessors starts the CLI once per later migration; the default hook timeout (120 s) was
+    // exceeded on CI (TC-116-18 to TC-116-20 timed out in the hook) after AddTransactionPin (ADR-18) was added.
+  }, 300_000);
   afterEach(async () => {
     if (db?.runner.isTransactionActive) await db.runner.rollbackTransaction();
     if (source?.isInitialized) await source.destroy();
@@ -130,8 +132,9 @@ describe('reconciliation migration lifecycle and concurrent revert', () => {
     expect(await catalog()).toEqual(before);
     // Each later migration adds CLI starts here (revertSuccessors twice); 120 s (the default) was exceeded
     // on a loaded CI runner as migrations accumulated (same cause as TC-26-13). 360 s was exceeded
-    // locally once AddDeferredCredit (ADR-17) added two more CLI round trips.
-  }, 600_000);
+    // locally once AddDeferredCredit (ADR-17) added two more CLI round trips; 900 s because this test also runs
+    // revertSuccessors three times in its body.
+  }, 900_000);
   it('TC-116-19 committed rows make CLI and migration down fail without losing data or history', async () => {
     await q(INSERT, [START]);
     const before = {
