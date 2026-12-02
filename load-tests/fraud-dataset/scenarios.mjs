@@ -4,7 +4,20 @@ const DAY = 86400000,
 const START = Date.parse("2026-01-01T00:00:00+07:00");
 const iso = (at) => new Date(at).toISOString();
 
-export function planScenarios({ seed, customers, days, budget }) {
+/**
+ * `structured` (default false) adds the money-laundering shapes of ML M1 after every older scenario,
+ * so that with it off no extra random() call is made and the plan stays byte for byte what it was
+ * (the tune sets of the earlier reports depend on that). With it on the eight older families are
+ * sized by budget / 11 instead of budget / 8: three new fraud families of about the same size share
+ * the 1% fraud budget.
+ */
+export function planScenarios({
+  seed,
+  customers,
+  days,
+  budget,
+  structured = false,
+}) {
   let state = createHash("sha256")
     .update(`${seed}:cohort-random`)
     .digest()
@@ -73,7 +86,7 @@ export function planScenarios({ seed, customers, days, budget }) {
     (9 + Math.floor(random() * 7)) * HOUR +
     Math.floor(random() * 1800) * 1000;
   const integer = (min, max) => min + Math.floor(random() * (max - min + 1));
-  const q = Math.max(1, Math.floor(budget / 8));
+  const q = Math.max(1, Math.floor(budget / (structured ? 11 : 8)));
 
   const atoTargets = Array.from({ length: 6 }, () => allocate());
   for (let i = 0; i < Math.max(1, Math.floor(q / 6)); i++) {
@@ -227,5 +240,103 @@ export function planScenarios({ seed, customers, days, budget }) {
     borrow = BigInt(integer(1000, 5000)) * 1000n;
   emit(lender, borrower, borrowAt, borrow, "HN_BORROW_REPAY");
   emit(borrower, lender, borrowAt + 900000, borrow, "HN_BORROW_REPAY");
+  if (structured) planStructured();
   return { customers: registry, accounts, credits, transfers };
+
+  /**
+   * The shapes below move money between different customers only (one account per customer, every
+   * account new to its episode), every leg is later than the one before it, and the amount only
+   * shrinks along a chain (a fee or skim of 0–3%), so each account can pay out what it received.
+   * The CSV label follows the scenario name: every leg of the three fraud shapes is is_fraud = 1,
+   * both legs of HN_FAMILY_LOOP are 0.
+   */
+  function planStructured() {
+    const MINUTE = 60000;
+    // Skim of 0–3% (basis points), applied with integer arithmetic so amounts stay exact.
+    const skim = (amount, lowBp, highBp) =>
+      (amount * BigInt(10000 - integer(lowBp, highBp))) / 10000n;
+
+    // LAYERING_CYCLE: A -> B -> C (-> D -> E) -> A. 3–5 accounts, 3–5 legs, closed within 1–48 hours,
+    // every leg keeps 97–100% of the one before.
+    for (let i = 0; i < Math.max(1, Math.floor(q / 4)); i++) {
+      const size = integer(3, 5),
+        capital = BigInt(integer(20000, 60000)) * 1000n,
+        ring = [allocate(capital)];
+      for (let j = 1; j < size; j++) ring.push(allocate());
+      const start = when(),
+        span = integer(60, 48 * 60) * MINUTE;
+      let amount = capital;
+      for (let j = 0; j < size; j++) {
+        emit(
+          ring[j],
+          ring[(j + 1) % size],
+          start + Math.floor((span * j) / (size - 1)),
+          amount,
+          "LAYERING_CYCLE",
+        );
+        amount = skim(amount, 0, 300);
+      }
+    }
+
+    // SMURF_GATHER: one account splits a large sum over 5–15 small legs to as many mules; within 24
+    // hours of receiving, every mule forwards 97–100% of it to the same gathering account.
+    for (let i = 0; i < Math.max(1, Math.floor(q / 20)); i++) {
+      const mules = integer(5, 15),
+        total = BigInt(integer(30000, 90000)) * 1000n,
+        share = total / BigInt(mules),
+        source = allocate(total),
+        gather = allocate(),
+        start = when();
+      for (let j = 0; j < mules; j++) {
+        const mule = allocate(),
+          sentAt = start + j * integer(2, 8) * MINUTE,
+          received =
+            j === mules - 1 ? total - share * BigInt(mules - 1) : share;
+        emit(source, mule, sentAt, received, "SMURF_GATHER");
+        emit(
+          mule,
+          gather,
+          sentAt + integer(60, 20 * 60) * MINUTE,
+          skim(received, 0, 300),
+          "SMURF_GATHER",
+        );
+      }
+    }
+
+    // PASS_THROUGH: an account receives money and sends 99–100% of it on 10 minutes to 6 hours later,
+    // to one of a few shared sinks.
+    const sinks = Array.from({ length: 8 }, () => allocate());
+    for (let i = 0; i < Math.max(1, Math.floor(q / 2)); i++) {
+      const amount = BigInt(integer(2000, 40000)) * 1000n,
+        source = allocate(amount),
+        relay = allocate(),
+        at = when();
+      emit(source, relay, at, amount, "PASS_THROUGH");
+      emit(
+        relay,
+        sinks[integer(0, sinks.length - 1)],
+        at + integer(10, 6 * 60) * MINUTE,
+        (amount * BigInt(integer(9905, 10000))) / 10000n,
+        "PASS_THROUGH",
+      );
+    }
+
+    // HN_FAMILY_LOOP: a legitimate pair that pays and pays back, like a cycle of two. The way back is
+    // 1–5 days after the way there and 3–10% smaller, so no 6-hour or 1% rule can mistake it for
+    // PASS_THROUGH.
+    for (let i = 0; i < Math.max(1, Math.floor(q / 8)); i++) {
+      const parent = allocate(BigInt(integer(1000, 5000)) * 1000n),
+        child = allocate(),
+        amount = BigInt(integer(300, 1000)) * 1000n,
+        at = when();
+      emit(parent, child, at, amount, "HN_FAMILY_LOOP");
+      emit(
+        child,
+        parent,
+        at + integer(1, 5) * DAY + integer(0, 6) * HOUR,
+        (amount * BigInt(integer(90, 97))) / 100n,
+        "HN_FAMILY_LOOP",
+      );
+    }
+  }
 }

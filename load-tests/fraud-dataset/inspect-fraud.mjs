@@ -15,6 +15,10 @@ const FRAUD = new Set([
   "SLOW_DRIP",
   "STRUCTURING",
   "FAN_IN",
+  // ML M1 structured shapes (only present when the dataset was generated with structured: true).
+  "LAYERING_CYCLE",
+  "SMURF_GATHER",
+  "PASS_THROUGH",
 ]);
 const LEGIT = new Set([
   "NORMAL",
@@ -23,6 +27,7 @@ const LEGIT = new Set([
   "HN_NEW_SALARY",
   "HN_GROUP_MEAL",
   "HN_BORROW_REPAY",
+  "HN_FAMILY_LOOP",
 ]);
 const DAY = 86400000;
 function requireValue(condition, message) {

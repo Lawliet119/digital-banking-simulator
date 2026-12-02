@@ -669,6 +669,11 @@ if (
       opts = {};
     for (let i = 0; i < args.length; i += 2) {
       const key = args[i]?.startsWith("--") ? args[i].slice(2) : "";
+      if (key === "structured" && !(key in opts)) {
+        opts.structured = true; // a flag: it takes no value
+        i -= 1;
+        continue;
+      }
       if (
         ![
           "customers",
@@ -690,6 +695,7 @@ if (
         if (!/^\d+$/.test(opts[key])) throw new Error();
         params[key] = Number(opts[key]);
       }
+    if (opts.structured) params.structured = true;
     if (process.env.DBS_AUDIT_SEED_FILE)
       params.seed = readSeed(process.env.DBS_AUDIT_SEED_FILE);
     let hitsPath;
