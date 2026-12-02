@@ -37,6 +37,10 @@ ADD --checksum=sha256:90a6f1a7978a1b1b096dca6c57511ca48d3b8cf052f8e704baf358f34e
 # HIGH CVEs that the image scan in CI blocks (DBS-155). The build stages keep npm.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
   /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+# OpenSSL in the base image lags the Alpine repository: image-scan blocks CVE-2026-107494 and
+# CVE-2026-124709 (HIGH, fixed in 3.5.10-r0). Upgrade only these two packages, as root, before dropping
+# privileges. Delete this step once the pinned base digest already ships the fixed version.
+RUN apk upgrade --no-cache libcrypto3 libssl3
 # Never run as root. The `node` user ships with the official image.
 USER node
 EXPOSE 3000
