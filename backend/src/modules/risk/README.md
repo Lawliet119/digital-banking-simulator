@@ -16,7 +16,7 @@ Phát hiện giao dịch đáng ngờ; nhân viên review và quyết định.
 | Chạy ở      | **api** (controller review) **+ worker** (consumer chấm điểm); UC-12: API quản trị cấu hình ở api (`/v1/admin/risk-config`), chưa có giao diện web (BL-235) |
 | Sở hữu bảng | `risk_rule_sets`, `risk_decisions`, `fraud_flags`, `fraud_rule_hits`                                                                                         |
 
-Migration DBS-58 tạo ba bảng ban đầu và seed `rule_only`; RSK-01 thêm decision. API operator và worker có trong nhánh này, không thay logic tiền; xem [kiến trúc](../../../../docs/components/risk/02-architecture.md).
+Migration DBS-58 tạo ba bảng ban đầu và seed `rule_only` (version 1); migration `AddRuleSetV4` (ML M0) nạp thêm version 2 = luật đã tune `evaluation/configs/v4.json` (R1 `maxTransfers` 2, trọng số 40; R2 trọng số 5), nên DB mới chấm bằng version 2 vì worker đọc version lớn nhất; RSK-01 thêm decision. API operator và worker có trong nhánh này, không thay logic tiền; xem [kiến trúc](../../../../docs/components/risk/02-architecture.md).
 
 ## Phải giữ
 

@@ -37,7 +37,7 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
     operator = await fixture.issuer.token('operator', { sub: randomUUID() });
     customer = await fixture.issuer.token('customer', { sub: randomUUID() });
     const [row] = (await fixture.db.runner.query(
-      'SELECT config FROM risk_rule_sets WHERE version=1',
+      'SELECT config FROM risk_rule_sets WHERE version=2',
     )) as { config: TestConfig }[];
     seed = row.config;
   });
@@ -46,16 +46,18 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
     await fixture?.close();
   });
 
+  // Migrations seed version 1 (the original rules) and version 2 (the tuned v4 rules, ML M0): version 2
+  // is the current one in a fresh database.
   it('admin reads the seeded current version and immutable history', async () => {
     const current = await request(fixture.url)
       .get(root)
       .auth(admin, { type: 'bearer' })
       .expect(200);
-    expect(current.body.version).toBe(1);
+    expect(current.body.version).toBe(2);
     expect(current.body.config.mode).toBe('rule_only');
     expect(current.body.createdBy).toBeNull();
     const detail = await request(fixture.url)
-      .get(`${root}/versions/1`)
+      .get(`${root}/versions/2`)
       .auth(admin, { type: 'bearer' })
       .expect(200);
     expect(detail.body).toEqual(current.body);
@@ -63,7 +65,8 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
       .get(`${root}/versions`)
       .auth(admin, { type: 'bearer' })
       .expect(200);
-    expect(list.body.items).toEqual([current.body]);
+    expect(list.body.items.map((item: { version: number }) => item.version)).toEqual([2, 1]);
+    expect(list.body.items[0]).toEqual(current.body);
     expect(list.body.nextBefore).toBeNull();
   });
 
@@ -83,7 +86,7 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
         .expect(403);
     }
     expect(await fixture.db.runner.query('SELECT count(*)::int AS n FROM risk_rule_sets')).toEqual([
-      { n: 1 },
+      { n: 2 },
     ]);
   });
 
@@ -94,7 +97,7 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
       .auth(admin, { type: 'bearer' })
       .send({ config })
       .expect(201);
-    expect(created.body.version).toBe(2);
+    expect(created.body.version).toBe(3);
     expect(created.body.config).toEqual(config);
     const [actor] = (await fixture.db.runner.query('SELECT id FROM users WHERE cognito_sub=$1', [
       adminSub,
@@ -102,7 +105,7 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
     expect(created.body.createdBy).toBe(actor.id);
     const [audit] = (await fixture.db.runner.query(
       `SELECT actor_user_id,actor_role,action,target_type,target_id,metadata
-       FROM audit_log WHERE action='risk_config.create' AND target_id='2'`,
+       FROM audit_log WHERE action='risk_config.create' AND target_id='3'`,
     )) as {
       actor_user_id: string;
       actor_role: string;
@@ -116,21 +119,21 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
       actor_role: 'admin',
       action: 'risk_config.create',
       target_type: 'risk_rule_set',
-      target_id: '2',
+      target_id: '3',
     });
     expect(JSON.stringify(audit.metadata)).not.toContain(AI.rubric);
     const page = await request(fixture.url)
       .get(`${root}/versions?limit=1`)
       .auth(admin, { type: 'bearer' })
       .expect(200);
-    expect(page.body.items[0].version).toBe(2);
-    expect(page.body.nextBefore).toBe(2);
+    expect(page.body.items[0].version).toBe(3);
+    expect(page.body.nextBefore).toBe(3);
     const next = await request(fixture.url)
-      .get(`${root}/versions?limit=1&before=2`)
+      .get(`${root}/versions?limit=1&before=3`)
       .auth(admin, { type: 'bearer' })
       .expect(200);
-    expect(next.body.items[0].version).toBe(1);
-    expect(next.body.nextBefore).toBeNull();
+    expect(next.body.items[0].version).toBe(2);
+    expect(next.body.nextBefore).toBe(2);
     await request(fixture.url)
       .put(`${root}/versions/1`)
       .auth(admin, { type: 'bearer' })
