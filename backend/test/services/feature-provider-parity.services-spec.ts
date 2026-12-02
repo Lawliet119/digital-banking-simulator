@@ -540,10 +540,12 @@ describe('DBS-162 FeatureProvider parity (Online PostgreSQL vs Offline in-memory
     ];
     const { events, facts } = await seedMl(specs);
     const offline = new OfflineMlFeatures(facts);
-    for (const event of events) {
+    for (const [index, event] of events.entries()) {
       const onFeat = await online.extractMl(event);
       expect([event.transferId, onFeat]).toEqual([event.transferId, offline.extract(event)]);
-      expect(onFeat.velocity_count_1m).toBe(2); // the 90 s old one is out, both of the millisecond are in
+      // The first transfer is alone in its minute (the next two are 90 s later); the two sharing one
+      // millisecond see each other whatever their microseconds say.
+      expect(onFeat.velocity_count_1m).toBe(index === 0 ? 1 : 2);
     }
   }, 60_000);
 
