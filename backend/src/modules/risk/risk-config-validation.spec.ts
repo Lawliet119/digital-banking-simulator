@@ -143,3 +143,60 @@ describe('BL-188 RiskConfigHttpService.create writes nothing for a refused confi
     expect(run).not.toHaveBeenCalled();
   });
 });
+
+describe('ML M4 validateRiskConfig accepts the shadow block and nothing looser', () => {
+  const shadow = { enabled: true, shadow: true, modelId: 'lgbm-v1-20261202', threshold: 0.0054 };
+  const withMl = (ml: unknown): Config => ({ ...clone(), ml });
+
+  it('TC-ML4-33 accepts ml.enabled false and the shadow block of a model that ships with this build', () => {
+    expect(() => validateRiskConfig(withMl({ enabled: false }))).not.toThrow();
+    expect(validateRiskConfig(withMl(shadow)).ml).toEqual(shadow);
+  });
+
+  it('TC-ML4-34 refuses a model this build does not ship, however well-formed the block is', () => {
+    expect(() => validateRiskConfig(withMl({ ...shadow, modelId: 'lgbm-v9-19990101' }))).toThrow(
+      BadRequestException,
+    );
+    expect(() =>
+      validateRiskConfig(withMl({ ...shadow, modelId: '../models/lgbm-v1-20261202' })),
+    ).toThrow(BadRequestException);
+  });
+
+  it('TC-ML4-35 refuses every malformed shadow block', () => {
+    const bad: unknown[] = [
+      'on',
+      [],
+      null,
+      { enabled: 'true' },
+      { enabled: true },
+      { ...shadow, shadow: false },
+      { ...shadow, shadow: undefined },
+      { ...shadow, threshold: 0 },
+      { ...shadow, threshold: 1 },
+      { ...shadow, threshold: '0.5' },
+      { ...shadow, extra: true },
+      { enabled: false, modelId: 'lgbm-v1-20261202' },
+      { enabled: false, shadow: true },
+    ];
+    for (const ml of bad) {
+      expect([
+        ml,
+        (() => {
+          try {
+            validateRiskConfig(withMl(ml));
+            return 'accepted';
+          } catch {
+            return 'refused';
+          }
+        })(),
+      ]).toEqual([ml, 'refused']);
+    }
+  });
+
+  it('TC-ML4-36 every ml block the write boundary accepts is one the worker reads', () => {
+    for (const ml of [{ enabled: false }, shadow]) {
+      const config = validateRiskConfig(withMl(ml));
+      expect(() => parseRuleSet(3, config)).not.toThrow();
+    }
+  });
+});

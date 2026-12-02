@@ -14,16 +14,63 @@ export class InvalidRuleSetError extends Error {
   }
 }
 
+/**
+ * The `ml` block of a version that turns the model on (ML M4). Only shadow mode exists: the model is
+ * scored and recorded next to the decision, and never changes a score, a level or a flag.
+ */
+export interface MlShadowConfig {
+  readonly modelId: string;
+  /** The probability at or above which the model would have flagged; in (0, 1). */
+  readonly threshold: number;
+}
+
 /** One immutable version of the rule configuration, ready for `ScoringService`. */
 export interface RuleSet extends ScoringConfig {
   readonly version: number;
+  /** Present only when the version has `ml.enabled: true`; absent otherwise. */
+  readonly ml?: MlShadowConfig;
 }
+
+/** The id of a model file is also a file name, so it is a short lowercase token, never a path. */
+export const ML_MODEL_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{2,63}$/;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isCount = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
+
+/**
+ * `ml: { enabled: false }` (or no `ml` at all) means no model. `enabled: true` needs exactly `shadow: true`,
+ * a `modelId` and a `threshold` in (0, 1): a version cannot ask for a mode the worker does not have, so
+ * `shadow: false` is refused until a later stage defines what it means.
+ */
+function parseMl(raw: unknown): MlShadowConfig | undefined {
+  if (raw === undefined) return undefined;
+  if (!isObject(raw)) throw new InvalidRuleSetError('ml');
+  const { enabled } = raw;
+  if (typeof enabled !== 'boolean') throw new InvalidRuleSetError('ml.enabled');
+  const keys = Object.keys(raw).sort().join(',');
+  if (!enabled) {
+    if (keys !== 'enabled') throw new InvalidRuleSetError('ml');
+    return undefined;
+  }
+  if (keys !== 'enabled,modelId,shadow,threshold') throw new InvalidRuleSetError('ml');
+  if (raw.shadow !== true) throw new InvalidRuleSetError('ml.shadow');
+  const { modelId, threshold } = raw;
+  if (typeof modelId !== 'string' || !ML_MODEL_ID_PATTERN.test(modelId)) {
+    throw new InvalidRuleSetError('ml.modelId');
+  }
+  if (
+    typeof threshold !== 'number' ||
+    !Number.isFinite(threshold) ||
+    threshold <= 0 ||
+    threshold >= 1
+  ) {
+    throw new InvalidRuleSetError('ml.threshold');
+  }
+  return { modelId, threshold };
+}
 
 function parseRule(id: RuleId, raw: unknown): RuleParams {
   if (!isObject(raw)) throw new InvalidRuleSetError(`rules.${id}`);
@@ -75,5 +122,6 @@ export function parseRuleSet(version: number, raw: unknown): RuleSet {
   const rejecting = firstRuleRejectingParams(rules);
   if (rejecting !== undefined) throw new InvalidRuleSetError(`rules.${rejecting}`);
 
-  return { version, thresholds: { medium, high }, rules };
+  const ml = parseMl(raw.ml);
+  return { version, thresholds: { medium, high }, rules, ...(ml ? { ml } : {}) };
 }

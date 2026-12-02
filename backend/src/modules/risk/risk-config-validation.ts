@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { parseRuleSet } from './config/rule-set';
+import { listMlModelIds } from './ml/model-files';
 
 const RULE_KEYS: Record<string, readonly string[]> = {
   R1: ['enabled', 'weight', 'maxTransfers', 'windowMinutes'],
@@ -30,7 +31,9 @@ function keys(value: unknown, required: readonly string[], optional: readonly st
  * Strict write boundary (BL-188). Besides the exact key sets it runs `parseRuleSet`, the check the
  * worker applies when it reads a version, and that check asks each rule to accept its own
  * parameters: there is no second list of ranges to drift from the rules. Scoring is rules-only: a
- * version has no `ai` block, and `mode`, when given, can only be `rule_only`.
+ * version has no `ai` block, and `mode`, when given, can only be `rule_only`. `ml` is either
+ * `{ enabled: false }` or the shadow block of ML M4 (`enabled`, `shadow: true`, a `modelId` that is a
+ * shipped model, a `threshold` in (0, 1)).
  */
 export function validateRiskConfig(raw: unknown): Record<string, unknown> {
   keys(raw, ['thresholds', 'rules'], ['mode', 'ml']);
@@ -46,9 +49,16 @@ export function validateRiskConfig(raw: unknown): Record<string, unknown> {
     keys(raw.rules[id], expected, optional);
   }
   if (Object.hasOwn(raw, 'ml')) {
-    keys(raw.ml, ['enabled']);
-    if (!object(raw.ml) || raw.ml.enabled !== false) {
-      throw new BadRequestException('Invalid risk configuration');
+    if (!object(raw.ml)) throw new BadRequestException('Invalid risk configuration');
+    if (raw.ml.enabled === true) {
+      keys(raw.ml, ['enabled', 'shadow', 'modelId', 'threshold']);
+      // A version can only name a model that ships with this build (the files of `ml/models`).
+      if (typeof raw.ml.modelId !== 'string' || !listMlModelIds().includes(raw.ml.modelId)) {
+        throw new BadRequestException('Invalid risk configuration');
+      }
+    } else {
+      keys(raw.ml, ['enabled']);
+      if (raw.ml.enabled !== false) throw new BadRequestException('Invalid risk configuration');
     }
   }
   try {

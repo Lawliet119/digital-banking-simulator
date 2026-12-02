@@ -112,6 +112,11 @@ describe('RSK-01 risk_decisions on PostgreSQL', () => {
       'risk_decisions_transfer_version',
       'risk_decisions_rule_score_check',
       'risk_decisions_feature_snapshot_check',
+      // ML M4: the model result columns and what ties them together.
+      'risk_decisions_ml_model_id_check',
+      'risk_decisions_ml_probability_check',
+      'risk_decisions_ml_top_features_check',
+      'risk_decisions_ml_all_or_none',
       'fraud_flags_decision_fkey',
       'fraud_rule_hits_weight_check',
     ]) {
@@ -119,7 +124,7 @@ describe('RSK-01 risk_decisions on PostgreSQL', () => {
     }
     // No constraint on risk_decisions is left with a name PostgreSQL made up.
     const own = names.filter((n: string) => n.startsWith('risk_decisions_'));
-    expect(own).toHaveLength(6);
+    expect(own).toHaveLength(10);
 
     const columns = await q(
       `SELECT column_name, data_type, is_nullable FROM information_schema.columns
@@ -132,6 +137,9 @@ describe('RSK-01 risk_decisions on PostgreSQL', () => {
       { column_name: 'rule_score', data_type: 'integer', is_nullable: 'NO' },
       { column_name: 'feature_snapshot', data_type: 'jsonb', is_nullable: 'NO' },
       { column_name: 'decided_at', data_type: 'timestamp with time zone', is_nullable: 'NO' },
+      { column_name: 'ml_model_id', data_type: 'text', is_nullable: 'YES' },
+      { column_name: 'ml_probability', data_type: 'double precision', is_nullable: 'YES' },
+      { column_name: 'ml_top_features', data_type: 'jsonb', is_nullable: 'YES' },
     ]);
     const [fk] = await q(
       `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname='fraud_flags_decision_fkey'`,

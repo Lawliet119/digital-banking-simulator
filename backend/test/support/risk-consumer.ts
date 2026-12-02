@@ -9,6 +9,7 @@ import { TransactionService } from '@database/transaction.service';
 import { AuditService } from '@modules/audit/audit.service';
 import { RuleSetRepository, type RuleSetRedis } from '@modules/risk/config/rule-set.repository';
 import { OnlineFeatureProvider } from '@modules/risk/features/online-feature-provider';
+import type { MlModelRegistry } from '@modules/risk/ml/ml-model-registry';
 import { TransferFacts } from '@modules/risk/features/transfer-facts';
 import { RiskMetrics } from '@modules/risk/risk.metrics';
 import { RiskScoringConsumer } from '@modules/risk/risk-scoring.consumer';
@@ -49,6 +50,8 @@ export function buildRiskConsumer(
     sqs?: SqsClient;
     /** Real metrics service with a sink: the consumer then writes its EMF lines (BL-204). */
     metrics?: MetricsService;
+    /** ML M4: the models the consumer may score with. Absent: the model never runs (shadow mode off). */
+    models?: MlModelRegistry;
     make?: (...args: ConstructorParameters<typeof RiskScoringConsumer>) => RiskScoringConsumer;
   } = {},
 ): RiskConsumerParts {
@@ -79,6 +82,7 @@ export function buildRiskConsumer(
     audit,
     source,
     options.metrics,
+    options.models,
   ];
   const consumer = options.make ? options.make(...args) : new RiskScoringConsumer(...args);
   return { consumer, provider, scoring, audit, tx };

@@ -9,6 +9,7 @@ import { SqsModule } from '@libs/sqs';
 import { AuditModule } from '@modules/audit';
 import { RuleSetRepository } from './config/rule-set.repository';
 import { OnlineFeatureProvider } from './features/online-feature-provider';
+import { MlModelRegistry } from './ml/ml-model-registry';
 import { TransferFacts } from './features/transfer-facts';
 import { RiskScoringConsumer } from './risk-scoring.consumer';
 import { RiskMetrics } from './risk.metrics';
@@ -31,6 +32,9 @@ import { ScoringService } from './scoring.service';
   providers: [
     RiskMetrics,
     ScoringService,
+    // ML M4: every model of ml/models is read and checked once, here. A file that is unreadable or
+    // lists other features than ML_FEATURE_NAMES makes this factory throw, so the worker does not start.
+    { provide: MlModelRegistry, useFactory: () => MlModelRegistry.load() },
     {
       provide: TransferFacts,
       inject: [DataSource],
