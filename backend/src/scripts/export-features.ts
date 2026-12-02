@@ -1,10 +1,21 @@
-import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { exportFeaturesFile } from '../modules/risk/features/export-features';
+import { exportMlFeaturesFile } from '../modules/risk/ml/export-ml-features';
+
+const USAGE =
+  'Usage: export-features --input <file> --output <file> [--per-tx-limit <amount>] ' +
+  '[--ml [--rule-config <rule-set.json>] [--rule-config-version <n>]]';
+/** The tuned rule set the ML table is compared against; loaded as version 2, as in the database. */
+const DEFAULT_RULE_CONFIG = join(__dirname, '../modules/risk/evaluation/configs/v4.json');
 
 export async function runExportFeatures(args: string[]): Promise<void> {
   let input: string | undefined;
   let output: string | undefined;
   let perTxLimit: bigint | undefined;
+  let ml = false;
+  let ruleConfig: string | undefined;
+  let ruleConfigVersion = 2;
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -18,10 +29,19 @@ export async function runExportFeatures(args: string[]): Promise<void> {
         throw new Error('Invalid --per-tx-limit: must be a positive integer');
       }
       perTxLimit = BigInt(val);
+    } else if (arg === '--ml') {
+      ml = true;
+    } else if (arg === '--rule-config') {
+      ruleConfig = args[++i];
+      if (!ruleConfig) throw new Error('Missing value for --rule-config');
+    } else if (arg === '--rule-config-version') {
+      const val = args[++i];
+      if (!val || !/^[1-9]d*$/.test(val)) {
+        throw new Error('Invalid --rule-config-version: must be a positive integer');
+      }
+      ruleConfigVersion = Number(val);
     } else {
-      throw new Error(
-        `Unknown option '${arg}'. Usage: export-features --input <file> --output <file> [--per-tx-limit <amount>]`,
-      );
+      throw new Error(`Unknown option '${arg}'. ${USAGE}`);
     }
   }
 
@@ -32,11 +52,29 @@ export async function runExportFeatures(args: string[]): Promise<void> {
     throw new Error('Missing required option: --output <path>');
   }
 
+  if (!ml && (ruleConfig !== undefined || args.includes('--rule-config-version'))) {
+    throw new Error(`--rule-config and --rule-config-version only apply with --ml. ${USAGE}`);
+  }
+
   const inputPath = resolve(process.cwd(), input);
   const outputPath = resolve(process.cwd(), output);
 
   const start = performance.now();
-  const { rowCount } = await exportFeaturesFile(inputPath, outputPath, perTxLimit);
+  let rowCount: number;
+  if (ml) {
+    const meta = await exportMlFeaturesFile({
+      inputPath,
+      outputPath,
+      ruleConfig: JSON.parse(
+        readFileSync(ruleConfig ? resolve(process.cwd(), ruleConfig) : DEFAULT_RULE_CONFIG, 'utf8'),
+      ) as unknown,
+      ruleConfigVersion,
+      perTxLimit,
+    });
+    rowCount = meta.rows;
+  } else {
+    ({ rowCount } = await exportFeaturesFile(inputPath, outputPath, perTxLimit));
+  }
   const elapsed = ((performance.now() - start) / 1000).toFixed(2);
 
   console.log(`[export-features] Processed ${rowCount} transactions in ${elapsed}s`);

@@ -42,17 +42,22 @@ export interface ParsedDataset {
   readonly scenarios: Map<string, string>;
 }
 
-export function parseTransactionCsv(csvText: string): ParsedDataset {
-  // Keep the physical line number of every non-blank line, so an error can name the line to fix.
-  const lines = csvText
-    .split(/\r?\n/)
-    .map((text, index) => ({ text, number: index + 1 }))
-    .filter(line => line.text.trim().length > 0);
-  if (lines.length === 0) {
-    throw new Error('Empty CSV file');
-  }
+/** One CSV row of the tune file, parsed: the completed transfer, its event and its label. */
+export interface ParsedRow {
+  readonly fact: OfflineTransferFact;
+  readonly event: TransferEvent;
+  readonly label: '0' | '1';
+  readonly scenario: string;
+}
 
-  const header = lines[0].text.split(',').map(s => s.trim());
+/**
+ * Reads the 12-column tune CSV one line at a time: `parseHeader` once, then `parseRow` per line.
+ * Streaming exporters use it directly; `parseTransactionCsv` is the same code over a whole string.
+ */
+export function createCsvRowParser(
+  headerLine: string,
+): (text: string, number: number) => ParsedRow {
+  const header = headerLine.split(',').map(s => s.trim());
   const indexMap = new Map<string, number>();
   for (let i = 0; i < header.length; i++) {
     indexMap.set(header[i], i);
@@ -77,13 +82,7 @@ export function parseTransactionCsv(csvText: string): ParsedDataset {
   const isFraudIdx = indexMap.get('is_fraud')!;
   const scenarioIdx = indexMap.get('scenario')!;
 
-  const facts: OfflineTransferFact[] = [];
-  const events: TransferEvent[] = [];
-  const labels = new Map<string, string>();
-  const scenarios = new Map<string, string>();
-
-  for (let i = 1; i < lines.length; i++) {
-    const { text, number } = lines[i];
+  return (text, number) => {
     // The tune CSV has no quoting or embedded commas: refuse anything else instead of mis-splitting.
     if (text.includes('"')) throw new Error(`Line ${number}: quoted fields are not supported`);
     const cols = text.split(',').map(s => s.trim());
@@ -98,42 +97,64 @@ export function parseTransactionCsv(csvText: string): ParsedDataset {
     const fromCustomer = cols[fromCustIdx];
     const toCustomer = cols[toCustIdx];
     const amount = cols[amountIdx];
-    const fromBalanceBefore = cols[balanceIdx];
-    const fromAccountCreatedAt = cols[fromCreatedAtIdx];
-    const toAccountCreatedAt = cols[toCreatedAtIdx];
     const isFraud = cols[isFraudIdx];
     if (isFraud !== '0' && isFraud !== '1') {
       throw new Error(`Line ${number}: is_fraud must be 0 or 1, got '${isFraud}'`);
     }
 
-    facts.push({
-      id: txId,
-      fromAccountId: fromAccount,
-      toAccountId: toAccount,
-      createdAt: occurredAt,
-      amount,
-    });
+    return {
+      fact: {
+        id: txId,
+        fromAccountId: fromAccount,
+        toAccountId: toAccount,
+        createdAt: occurredAt,
+        amount,
+      },
+      event: {
+        eventType: 'TransferCompleted',
+        eventId: txId,
+        correlationId: `export-${txId}`,
+        transferId: txId,
+        fromAccountId: fromAccount,
+        toAccountId: toAccount,
+        fromUserId: fromCustomer,
+        toUserId: toCustomer,
+        type: 'TRANSFER',
+        amount,
+        fromBalanceBefore: cols[balanceIdx],
+        sameOwner: fromCustomer === toCustomer,
+        occurredAt,
+        fromAccountCreatedAt: cols[fromCreatedAtIdx],
+        toAccountCreatedAt: cols[toCreatedAtIdx],
+      },
+      label: isFraud,
+      scenario: cols[scenarioIdx],
+    };
+  };
+}
 
-    events.push({
-      eventType: 'TransferCompleted',
-      eventId: txId,
-      correlationId: `export-${txId}`,
-      transferId: txId,
-      fromAccountId: fromAccount,
-      toAccountId: toAccount,
-      fromUserId: fromCustomer,
-      toUserId: toCustomer,
-      type: 'TRANSFER',
-      amount,
-      fromBalanceBefore,
-      sameOwner: fromCustomer === toCustomer,
-      occurredAt,
-      fromAccountCreatedAt,
-      toAccountCreatedAt,
-    });
+export function parseTransactionCsv(csvText: string): ParsedDataset {
+  // Keep the physical line number of every non-blank line, so an error can name the line to fix.
+  const lines = csvText
+    .split(/\r?\n/)
+    .map((text, index) => ({ text, number: index + 1 }))
+    .filter(line => line.text.trim().length > 0);
+  if (lines.length === 0) {
+    throw new Error('Empty CSV file');
+  }
 
-    labels.set(txId, isFraud);
-    scenarios.set(txId, cols[scenarioIdx]);
+  const parseRow = createCsvRowParser(lines[0].text);
+  const facts: OfflineTransferFact[] = [];
+  const events: TransferEvent[] = [];
+  const labels = new Map<string, string>();
+  const scenarios = new Map<string, string>();
+
+  for (let i = 1; i < lines.length; i++) {
+    const row = parseRow(lines[i].text, lines[i].number);
+    facts.push(row.fact);
+    events.push(row.event);
+    labels.set(row.event.transferId, row.label);
+    scenarios.set(row.event.transferId, row.scenario);
   }
 
   return { facts, events, labels, scenarios };

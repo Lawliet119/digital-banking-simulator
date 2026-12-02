@@ -191,6 +191,133 @@ export function factQueries(
   };
 }
 
+const MINUTE = 60_000;
+
+/** What `mlFactQueries().sender` answers, with the current transfer counted only if the database already shows it. */
+export interface MlSender {
+  /**
+   * Transfers of the sender in `(occ - 1 min, occ]`, `(occ - 1 h, occ]` and `(occ - 24 h, occ]` as
+   * the database sees them. This transfer is among them only if `currentVisible`.
+   */
+  readonly count1m: number;
+  readonly count1h: number;
+  readonly sum1h: bigint;
+  readonly recipients1h: number;
+  readonly recipients24h: number;
+  readonly sum24h: bigint;
+  /** This transfer's recipient is among those recipients (always true when `currentVisible`). */
+  readonly toIn1h: boolean;
+  readonly toIn24h: boolean;
+  /** The current transfer is a completed transfer of the sender in the 24 h window (a primary-key probe). */
+  readonly currentVisible: boolean;
+  /** The sender's previous transfer in `(ms, id)` order, `null` when there is none. */
+  readonly previous: { readonly atMs: number; readonly amount: bigint } | null;
+  /** No completed transfer of the sender to this recipient has `created_at` before `occ` (ms). */
+  readonly firstTime: boolean;
+}
+
+/**
+ * The statements behind `extractMl`, exposed for `EXPLAIN` in tests.
+ *
+ * **No heap reads on a busy account (DBS-173).** The windows read only columns the indexes carry
+ * (`to_account_id`, `amount`, `created_at`), never `id`. Whether the current transfer is already
+ * visible is a separate probe by primary key, and the caller adds back what a not-yet-visible
+ * current transfer would have contributed. That is the same trade `accountFacts` makes.
+ *
+ * "Previous" is the transfer that precedes this one when the sender's transfers are ordered by
+ * `(millisecond, id)`, the order the offline provider sorts by: first the largest id below this one
+ * within the same millisecond, otherwise the largest id of the latest earlier millisecond. A plain
+ * `ORDER BY created_at DESC LIMIT 1` would order by microseconds, which the exported training table
+ * (milliseconds only) cannot reproduce. Both lookups touch the rows of at most one millisecond.
+ */
+export function mlFactQueries(
+  fromId: string,
+  toId: string,
+  transferId: string,
+  occMs: number,
+): Record<'sender' | 'inflow' | 'senders' | 'deferred', Query> {
+  const until = iso(occMs + 1);
+  const dayStart = iso(occMs - DAY + 1);
+  return {
+    // $1 sender; $2 = occ - 24 h + 1 ms; $3 = occ + 1 ms; $4 = this transfer (uncast: takes the type of
+    // `id`); $5 = occ - 1 min + 1 ms; $6 = occ - 1 h + 1 ms; $7 = recipient; $8 = occ (start of its ms).
+    sender: {
+      sql: `WITH w AS (
+              SELECT to_account_id, amount, created_at
+              FROM v_transfer_facts
+              WHERE from_account_id = $1 AND ${COMPLETED}
+                AND created_at >= $2::timestamptz AND created_at < $3::timestamptz),
+            same AS (
+              SELECT amount, created_at FROM v_transfer_facts
+              WHERE from_account_id = $1 AND ${COMPLETED}
+                AND created_at >= $8::timestamptz AND created_at < $3::timestamptz AND id < $4
+              ORDER BY id DESC LIMIT 1),
+            bucket AS (
+              SELECT date_trunc('milliseconds', created_at) AS at FROM v_transfer_facts
+              WHERE from_account_id = $1 AND ${COMPLETED} AND created_at < $8::timestamptz
+              ORDER BY created_at DESC LIMIT 1),
+            earlier AS (
+              SELECT amount, created_at FROM v_transfer_facts
+              WHERE from_account_id = $1 AND ${COMPLETED}
+                AND created_at >= (SELECT at FROM bucket)
+                AND created_at < (SELECT at FROM bucket) + interval '1 millisecond'
+              ORDER BY id DESC LIMIT 1)
+            SELECT agg.*,
+                   COALESCE((SELECT amount FROM same), (SELECT amount FROM earlier))::text AS prev_amount,
+                   COALESCE((SELECT ${MS('created_at')} FROM same),
+                            (SELECT ${MS('created_at')} FROM earlier)) AS prev_ms,
+                   NOT EXISTS (SELECT 1 FROM v_transfer_facts
+                               WHERE from_account_id = $1 AND to_account_id = $7 AND ${COMPLETED}
+                                 AND created_at < $8::timestamptz) AS first_time,
+                   EXISTS (SELECT 1 FROM v_transfer_facts
+                           WHERE id = $4 AND from_account_id = $1 AND ${COMPLETED}
+                             AND created_at >= $2::timestamptz AND created_at < $3::timestamptz) AS current_visible
+            FROM (SELECT (count(*) FILTER (WHERE created_at >= $5::timestamptz))::int AS c1m,
+                         (count(*) FILTER (WHERE created_at >= $6::timestamptz))::int AS c1h,
+                         COALESCE(sum(amount) FILTER (WHERE created_at >= $6::timestamptz), 0)::text AS sum1h,
+                         (count(DISTINCT to_account_id) FILTER (WHERE created_at >= $6::timestamptz))::int AS r1h,
+                         count(DISTINCT to_account_id)::int AS r24h,
+                         COALESCE(sum(amount), 0)::text AS sum24h,
+                         COALESCE(bool_or(to_account_id = $7) FILTER (WHERE created_at >= $6::timestamptz), false) AS to_in_1h,
+                         COALESCE(bool_or(to_account_id = $7), false) AS to_in_24h
+                  FROM w) agg`,
+      params: [
+        fromId,
+        dayStart,
+        until,
+        transferId,
+        iso(occMs - MINUTE + 1),
+        iso(occMs - HOUR + 1),
+        toId,
+        iso(occMs),
+      ],
+    },
+    // Money that arrived at the account in `(occ - 24 h, occ]`, from the received-transfers index
+    // (index-only: `amount` and `type` are included columns). A transfer to oneself would be in it.
+    inflow: {
+      sql: `SELECT COALESCE(sum(amount), 0)::text AS inflow
+            FROM v_transfer_facts
+            WHERE to_account_id = $1 AND ${COMPLETED}
+              AND created_at >= $2::timestamptz AND created_at < $3::timestamptz`,
+      params: [fromId, dayStart, until],
+    },
+    // Different senders into the recipient in 24 h; `sender_in` says whether this transfer's sender is
+    // among them (it is whenever the current transfer is visible).
+    senders: {
+      sql: `SELECT count(DISTINCT from_account_id)::int AS senders,
+                   COALESCE(bool_or(from_account_id = $4), false) AS sender_in
+            FROM v_transfer_facts
+            WHERE to_account_id = $1 AND ${COMPLETED}
+              AND created_at >= $2::timestamptz AND created_at < $3::timestamptz`,
+      params: [toId, dayStart, until, fromId],
+    },
+    deferred: {
+      sql: 'SELECT deferred_credit FROM accounts WHERE id = $1',
+      params: [toId],
+    },
+  };
+}
+
 type Row = Record<string, unknown>;
 
 export class TransferFacts {
@@ -321,5 +448,54 @@ export class TransferFacts {
   /** Recipients, total and small transfers sent in `(occ - 24h, occ]`, the current one included. */
   async outflow24h(accountId: string, occMs: number, perTxLimit: bigint): Promise<Outflow> {
     return (await this.accountFacts(accountId, NO_TRANSFER, occMs, perTxLimit)).outflow;
+  }
+
+  /** The sender-side ML facts; this transfer is counted only if `currentVisible` (see `mlFactQueries`). */
+  async mlSender(
+    fromId: string,
+    toId: string,
+    transferId: string,
+    occMs: number,
+  ): Promise<MlSender> {
+    const [row] = await this.rows(mlFactQueries(fromId, toId, transferId, occMs).sender);
+    const previous =
+      row.prev_amount === null || row.prev_amount === undefined
+        ? null
+        : { atMs: Number(row.prev_ms), amount: BigInt(row.prev_amount as string) };
+    return {
+      count1m: Number(row.c1m),
+      count1h: Number(row.c1h),
+      sum1h: BigInt(row.sum1h as string),
+      recipients1h: Number(row.r1h),
+      recipients24h: Number(row.r24h),
+      sum24h: BigInt(row.sum24h as string),
+      toIn1h: row.to_in_1h === true,
+      toIn24h: row.to_in_24h === true,
+      currentVisible: row.current_visible === true,
+      previous,
+      firstTime: row.first_time === true,
+    };
+  }
+
+  /** Money that arrived at `accountId` in `(occ - 24 h, occ]`, exactly as the database shows it. */
+  async mlInflow(accountId: string, occMs: number): Promise<bigint> {
+    const [row] = await this.rows(mlFactQueries(accountId, accountId, NO_TRANSFER, occMs).inflow);
+    return BigInt(row.inflow as string);
+  }
+
+  /** Different senders into `toId` in `(occ - 24 h, occ]`, and whether `fromId` is one of them. */
+  async mlSenders(
+    fromId: string,
+    toId: string,
+    occMs: number,
+  ): Promise<{ readonly senders: number; readonly senderIn: boolean }> {
+    const [row] = await this.rows(mlFactQueries(fromId, toId, NO_TRANSFER, occMs).senders);
+    return { senders: Number(row.senders), senderIn: row.sender_in === true };
+  }
+
+  /** Whether the account is a fund that takes donations through staff review (ADR-17). */
+  async isDeferredCredit(accountId: string): Promise<boolean> {
+    const [row] = await this.rows(mlFactQueries(accountId, accountId, NO_TRANSFER, 0).deferred);
+    return row?.deferred_credit === true;
   }
 }
