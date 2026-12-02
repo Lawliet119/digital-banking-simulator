@@ -23,6 +23,7 @@ export function generateSplitDataset({
   seed = "dbs-split-v1",
   customers = 4000,
   days = 60,
+  structured = false,
 } = {}) {
   if (typeof seed !== "string" || seed.length < 1 || seed.length > 128)
     throw new Error("seed must be 1–128 characters");
@@ -40,11 +41,13 @@ export function generateSplitDataset({
     seed: digest(JSON.stringify([seed, "tune"])),
     customers: tuneCount,
     days,
+    structured,
   });
   const holdout = generateFraudDataset({
     seed: digest(JSON.stringify([seed, "holdout"])),
     customers: customers - tuneCount,
     days,
+    structured,
   });
   const ids = new Set(tune.simulation.customers.map((c) => c.customerId));
   if (holdout.simulation.customers.some((c) => ids.has(c.customerId)))
@@ -139,6 +142,11 @@ if (
       options = {};
     for (let i = 0; i < args.length; i += 2) {
       const key = args[i]?.startsWith("--") ? args[i].slice(2) : "";
+      if (key === "structured" && !(key in options)) {
+        options.structured = true; // a flag: it takes no value
+        i -= 1;
+        continue;
+      }
       if (
         !["seed", "customers", "days", "tune-dir", "private-dir"].includes(
           key,

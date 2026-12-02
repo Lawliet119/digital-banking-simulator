@@ -37,6 +37,10 @@ Inspector độc lập kiểm header/ID/owner/nhãn, thứ tự thời gian, m�
 | HN_NEW_SALARY | Khách mới nhận lương rồi chuyển khoản lớn, hợp lệ |
 | HN_GROUP_MEAL | Chia tiền ăn cho nhiều bạn mới quen, hợp lệ |
 | HN_BORROW_REPAY | Mượn và trả lại trong cùng ngày, hợp lệ |
+| LAYERING_CYCLE | Tiền đi vòng qua 3–5 khách rồi quay về tài khoản đầu trong 1–48 giờ, mỗi bước bớt một ít. **Chỉ có khi `--structured`** |
+| SMURF_GATHER | Chia khoản lớn thành 5–15 chặng tới các trung gian, rồi các trung gian cùng chuyển về một tài khoản gom trong 24 giờ. **Chỉ có khi `--structured`** |
+| PASS_THROUGH | Nhận tiền rồi chuyển đi gần đúng số đó sau 10 phút đến 6 giờ. **Chỉ có khi `--structured`** |
+| HN_FAMILY_LOOP | Gia đình chuyển qua lại, trả lại sau ít nhất 1 ngày và nhỏ hơn 3–10%, hợp lệ. **Chỉ có khi `--structured`** |
 
 Mẫu mặc định `dbs-fraud-v1`: 73.106 giao dịch, 723 fraud (**0,989%**), đủ 8+5 nhóm. Số tiền p50 **507.000đ**, p90 **2.541.000đ**, p99 **8.960.000đ**; trung bình **0,6092 giao dịch/khách/ngày** trên 120.000 customer-days. Các tổng và phân phối đầy đủ nằm trong report, không phải số đo precision/recall/F1. Đây là ví dụ tái lập, seed khác có thống kê khác.
 
@@ -85,6 +89,16 @@ Output directory phải mới. Tune package chỉ có `tune.csv` (12 cột) và 
 Mặc định holdout chỉ ở RAM, không lưu xuống đĩa. Chỉ dùng `--private-dir <new-absolute-directory>` khi Dev dataset đã kiểm quyền và xác nhận #4 không truy cập được. Công cụ từ chối private-dir trong mọi checkout Git, qua symlink/junction hoặc lồng trong tune-dir. Mode0700/0600 có ý nghĩa trên POSIX; Windows cần ACL riêng, CLI không chứng nhận quyền truy cập. Private package có holdout CSV, simulation và manifest; không giao simulation/source/test cho #4. I/O lỗi thoát1, không báo thành công; manifest cuối là dấu hoàn tất, không dùng output dở.
 
 Mẫu tune mặc định có101.551 dòng, 2.485 khách hoạt động trên registry2.800 khách; SHA256 `c387b43605d8a9be05dd8288490130295c6d8928c66fb2c16d2f9cbae36f1b01` (từ DBS-146; trước đó `6366f108…b122c0`). Đây là dữ liệu tổng hợp để kiểm/tune, không là bằng chứng recall hoặc nghiệm thu AWS. Cấu hình rất lớn chưa benchmark (BL-173). Theo [feature doc](../../docs/features/DBS-127-customer-split.md), còn phải có nơi giữ nhãn riêng, ngày giao tune cho #4 và xác nhận offline độc lập; nhãn chỉ được giao sau freeze theo giao thức tuần7.
+
+## Kịch bản rửa tiền theo cấu trúc (ML M1)
+
+`--structured` (cờ, không có giá trị; có ở `generate-fraud.mjs`, `split.mjs`, `audit-split.mjs`) bật bốn kịch bản thêm ở bảng trên. Mặc định tắt và khi đó đầu ra giữ nguyên từng byte (test `ML-M1-01` ghim hash `dbs-fraud-v1` và tune `dbs-split-v1`). Khi bật, nhóm kịch bản là 35% số khách và tám họ cũ sinh theo `budget/11`, nên tổng gian lận vẫn quanh 1%. Phải truyền cùng `--structured` cho `audit-split.mjs` như đã truyền cho `split.mjs`, nếu không audit sinh lại một cặp khác và báo `tuneMatchesRegenerated: false`.
+
+```bash
+node --max-old-space-size=8192 load-tests/fraud-dataset/split.mjs --seed dbs-ml-v1 --customers 50000 --days 90 --structured   --tune-dir <thư mục mới> --private-dir <thư mục mới ngoài mọi checkout>
+```
+
+**Giới hạn quy mô:** CSV của mỗi phần được dựng thành một chuỗi nên không quá ~1,87 triệu dòng (~34.000 khách mỗi phần); `--customers` quá ~48.000 ở `split.mjs` sẽ lỗi `Invalid string length`. Chi tiết, số liệu và hash: [03-ml-dataset](../../docs/components/fraud-dataset/03-ml-dataset.md).
 
 ## Kiểm rò rỉ và độ hợp lý của split (DBS-146)
 
