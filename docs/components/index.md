@@ -30,7 +30,7 @@ Khác biệt giữa component và module: xem [glossary](_shared/glossary.md).
 
 | Component | Purpose | Key features | Owner | Docs |
 |---|---|---|---|---|
-| **`fraud-dataset`** | Generator dữ liệu giao dịch tổng hợp có nhãn gian lận để đánh giá các luật. | ~100k giao dịch, ~1% gian lận, hard negatives, 8 kịch bản, chia tune/holdout theo khách hàng. | Dev | [01](fraud-dataset/01-concept-brief.md) |
+| **`fraud-dataset`** | Generator dữ liệu giao dịch tổng hợp có nhãn gian lận để đánh giá các luật. | ~100k giao dịch, ~1% gian lận, hard negatives, 8 kịch bản (thêm 4 kịch bản rửa tiền theo cấu trúc khi `--structured`, [03](fraud-dataset/03-ml-dataset.md)), chia tune/holdout theo khách hàng. | Dev | [01](fraud-dataset/01-concept-brief.md) |
 | **`load-tests`** | Kịch bản k6 và kiểm tra bất biến để chứng minh hiệu năng và tính đúng. | baseline, hot-account, duplicate, stress, rate-limit; kiểm tra bất biến sau mỗi lần chạy. | #5 chạy, Dev viết script | [01](load-tests/01-concept-brief.md) |
 
 ## Dùng chung
