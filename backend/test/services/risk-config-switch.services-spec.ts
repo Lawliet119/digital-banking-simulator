@@ -16,7 +16,8 @@ import { expectLedgerInvariantsAfterEach } from '../support/ledger-invariants';
  * `latest` marker, with requests in flight. Since BL-208 Redis only says which version is current
  * (`cfg:risk:latest:v2`, 60 s); the content always comes from PostgreSQL. The contract being proven:
  * the new version takes effect only when the marker expires or is refreshed, never half way, and no
- * request fails on the way. "60 seconds later" is made by shortening the real key's TTL
+ * request fails on the way. A fresh database holds versions 1 and 2 (the tuned v4 rules, ML M0), so
+ * the version in use at the start is 2 and the two switches below create 3 and 4. "60 seconds later" is made by shortening the real key's TTL
  * (the repository's 60 s is a constant, and the deadline lives in Valkey's clock, not in ours).
  * `risk_rule_sets` is append-only, so the tests share one database and run in this order.
  */
@@ -32,7 +33,7 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
   const q = <T = Record<string, unknown>>(sql: string, args: unknown[] = []): Promise<T[]> =>
     db.runner.query(sql, args) as Promise<T[]>;
 
-  /** AC-9.1: 20 of 21 million from a new account to another owner, MEDIUM under the seed rule set. */
+  /** AC-9.1: 20 of 21 million from a new account to another owner, MEDIUM under the seeded rule sets (v1 and v2 score it alike). */
   async function flaggable(label: string) {
     const sender = await fx.customer(`Gửi ${label}`);
     const recipient = await fx.customer(`Nhận ${label}`);
@@ -132,7 +133,7 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
 
   expectLedgerInvariantsAfterEach(() => source);
 
-  it('TC-RSK06-06 in-flight requests and requests inside the 60 s window keep the cached version 1; nobody fails', async () => {
+  it('TC-RSK06-06 in-flight requests and requests inside the 60 s window keep the cached version 2; nobody fails', async () => {
     const warm = await flaggable('làm nóng cache');
     held = await sales('đang bay', 6);
     withinTtl = await sales('trong TTL', 4);
@@ -140,8 +141,8 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
     afterRefresh = await sales('sau làm mới', 3);
 
     const parts = buildRiskConsumer(source, { redis });
-    await parts.consumer.handle(warm.event); // cold read: version 1 from PostgreSQL, latest written to Valkey
-    expect(await cachedVersion()).toBe(1);
+    await parts.consumer.handle(warm.event); // cold read: version 2 from PostgreSQL, latest written to Valkey
+    expect(await cachedVersion()).toBe(2);
     const ttl = await admin.ttl(LATEST_KEY);
     expect(ttl).toBeGreaterThan(0);
     expect(ttl).toBeLessThanOrEqual(LATEST_TTL_SECONDS);
@@ -161,29 +162,29 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
     const inFlight = held.map(sale => parts.consumer.handle(sale.event));
     while (reached < held.length) await wait(10);
 
-    // The configuration changes while Valkey still says "latest = 1": version 2 (same rules).
+    // The configuration changes while Valkey still says "latest = 2": version 3 (same rules).
     await q(
       `INSERT INTO risk_rule_sets(version, config)
-       SELECT max(version) + 1, (SELECT config FROM risk_rule_sets WHERE version = 1)
+       SELECT max(version) + 1, (SELECT config FROM risk_rule_sets WHERE version = 2)
          FROM risk_rule_sets`,
     );
-    expect(await latestInPostgres()).toBe(2);
+    expect(await latestInPostgres()).toBe(3);
     release();
     await expect(Promise.all(inFlight)).resolves.toHaveLength(held.length);
 
-    // Requests that start after the change but inside the window still get version 1 from the cache.
-    expect(await cachedVersion()).toBe(1);
+    // Requests that start after the change but inside the window still get version 2 from the cache.
+    expect(await cachedVersion()).toBe(2);
     await expect(
       Promise.all(withinTtl.map(sale => parts.consumer.handle(sale.event))),
     ).resolves.toHaveLength(withinTtl.length);
 
-    expect(await cachedVersion()).toBe(1); // reading did not refresh the marker early
-    await expectDecided([...held, ...withinTtl], 1);
+    expect(await cachedVersion()).toBe(2); // reading did not refresh the marker early
+    await expectDecided([...held, ...withinTtl], 2);
   });
 
-  it('TC-RSK06-07 once the cached latest expires, the next request uses version 2 and rewrites the marker', async () => {
-    expect(await latestInPostgres()).toBe(2);
-    expect(await cachedVersion()).toBe(1);
+  it('TC-RSK06-07 once the cached latest expires, the next request uses version 3 and rewrites the marker', async () => {
+    expect(await latestInPostgres()).toBe(3);
+    expect(await cachedVersion()).toBe(2);
     // "60 seconds later": the real key runs out (Valkey drops it after the shortened TTL).
     await admin.pExpire(LATEST_KEY, 1);
     await wait(50);
@@ -194,26 +195,26 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
       Promise.all(afterExpiry.map(sale => parts.consumer.handle(sale.event))),
     ).resolves.toHaveLength(afterExpiry.length);
 
-    expect(await cachedVersion()).toBe(2);
+    expect(await cachedVersion()).toBe(3);
     expect(await admin.ttl(LATEST_KEY)).toBeLessThanOrEqual(LATEST_TTL_SECONDS);
-    await expectDecided(afterExpiry, 2);
+    await expectDecided(afterExpiry, 3);
   });
 
-  it('TC-RSK06-08 when the cache is refreshed (marker removed) version 3 is used at once, without waiting for the TTL', async () => {
-    // Version 3 is written; the marker still says 2 with most of its minute left.
+  it('TC-RSK06-08 when the cache is refreshed (marker removed) version 4 is used at once, without waiting for the TTL', async () => {
+    // Version 4 is written; the marker still says 3 with most of its minute left.
     await q(
       `INSERT INTO risk_rule_sets(version, config)
-       SELECT max(version) + 1, (SELECT config FROM risk_rule_sets WHERE version = 1)
+       SELECT max(version) + 1, (SELECT config FROM risk_rule_sets WHERE version = 2)
          FROM risk_rule_sets`,
     );
-    expect(await latestInPostgres()).toBe(3);
-    expect(await cachedVersion()).toBe(2);
+    expect(await latestInPostgres()).toBe(4);
+    expect(await cachedVersion()).toBe(3);
     expect(await admin.ttl(LATEST_KEY)).toBeGreaterThan(0);
 
     const parts = buildRiskConsumer(source, { redis });
     await parts.consumer.handle(afterRefresh[0].event);
     expect(await decisionsOf(afterRefresh[0].transferId)).toEqual([
-      { rule_set_version: 2 }, // still the cached version
+      { rule_set_version: 3 }, // still the cached version
     ]);
 
     // The cache is refreshed (a publisher or an operator drops the marker): the very next read wins.
@@ -221,8 +222,8 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
     await expect(
       Promise.all(afterRefresh.slice(1).map(sale => parts.consumer.handle(sale.event))),
     ).resolves.toHaveLength(afterRefresh.length - 1);
-    expect(await cachedVersion()).toBe(3);
-    await expectDecided(afterRefresh.slice(1), 3);
+    expect(await cachedVersion()).toBe(4);
+    await expectDecided(afterRefresh.slice(1), 4);
     expect(await flagsOf(afterRefresh[0].transferId)).toBe(1);
     expect(await auditsOf(afterRefresh[0].transferId)).toBe(1);
   });

@@ -94,7 +94,7 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
     }
   });
 
-  it('TC-111-01 a HIGH transfer (R3 + R5 = 75) writes decision, flag, hits and audit in one go, with the event correlationId', async () => {
+  it('TC-111-01 a HIGH transfer (R1 + R3 + R5 = 115, rule set v2) writes decision, flag, hits and audit in one go, with the event correlationId', async () => {
     const giang = await fx.customer('Lê Thu Giang');
     await fx.deposit(giang.accounts[0], '40000000');
     for (const name of ['Phạm Văn Hải', 'Đỗ Thị Hoa', 'Vũ Minh Khang', 'Bùi Ngọc Lan']) {
@@ -119,8 +119,8 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
     );
     expect(decision).toMatchObject({
       event_id: event.eventId,
-      rule_set_version: 1,
-      rule_score: 75,
+      rule_set_version: 2,
+      rule_score: 115,
     });
     const snapshot = decision.feature_snapshot as Record<string, unknown>;
     expect(Object.keys(snapshot).sort()).toEqual(SNAPSHOT_KEYS);
@@ -132,12 +132,15 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
         'SELECT score, risk_level, rule_set_version, review_status FROM fraud_flags WHERE transfer_id = $1',
         [transferId],
       ),
-    ).toEqual([{ score: 75, risk_level: 'HIGH', rule_set_version: 1, review_status: 'OPEN' }]);
+    ).toEqual([{ score: 115, risk_level: 'HIGH', rule_set_version: 2, review_status: 'OPEN' }]);
     const hits = await q<{ rule_id: string; weight: number; explanation: string }>(
       'SELECT rule_id, weight, explanation FROM fraud_rule_hits WHERE transfer_id = $1 ORDER BY rule_id',
       [transferId],
     );
+    // Rule set v2 (the tuned v4, ML M0): R1 fires from the third transfer in ten minutes (weight 40),
+    // so the fifth transfer of this sender adds R1 to the R3 + R5 that version 1 scored (75).
     expect(hits.map(h => [h.rule_id, h.weight])).toEqual([
+      ['R1', 40],
       ['R3', 35],
       ['R5', 40],
     ]);
@@ -155,7 +158,7 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
         outcome: 'SUCCESS',
         target_type: 'transfer',
         correlation_id: event.correlationId,
-        metadata: { count: 2 },
+        metadata: { count: 3 },
       },
     ]);
     expect(

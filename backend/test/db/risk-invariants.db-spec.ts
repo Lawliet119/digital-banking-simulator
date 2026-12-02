@@ -12,10 +12,12 @@ import {
  * BL-223: the cross-table invariants of ADR-14 that no single-table CHECK can hold, enforced by
  * DEFERRABLE INITIALLY DEFERRED constraint triggers, so they are judged once, at COMMIT, when the
  * decision, the flag and its hits are all there. Design: FRAUD-API-01 §3.8 "Bất biến" and
- * docs/features/RSK-01-risk-decisions-migration.md. Rule set v1 is medium 40 / high 70; v2 below is
- * medium 20 / high 45.
+ * docs/features/RSK-01-risk-decisions-migration.md. Rule set v1 is medium 40 / high 70; the test-only
+ * version below is medium 20 / high 45. Its number is far above any migration-seeded version (v1,
+ * and v2 since ML M0) so a later seeded version cannot collide with it.
  */
 const MIGRATION = 'AddRiskInvariantTriggers1795000006000';
+const V_THRESHOLDS = 102;
 
 type Step = [sql: string, args: unknown[]];
 
@@ -98,7 +100,7 @@ describe('BL-223 cross-table invariants of risk_decisions, fraud_flags and fraud
     fixture = new TransferFixture(db.runner);
     [from, to] = await fixture.accounts(2);
     await q(`INSERT INTO risk_rule_sets(version,config)
-      SELECT 2, jsonb_set(jsonb_set(config,'{thresholds,medium}','20'),'{thresholds,high}','45')
+      SELECT 102, jsonb_set(jsonb_set(config,'{thresholds,medium}','20'),'{thresholds,high}','45')
         FROM risk_rule_sets WHERE version=1`);
   });
   afterAll(async () => {
@@ -167,7 +169,12 @@ describe('BL-223 cross-table invariants of risk_decisions, fraud_flags and fraud
       ],
       [
         'another rule-set version with its own thresholds',
-        { version: 2, ruleScore: 45, flag: { score: 45, level: 'HIGH' }, hits: [['R5', 45]] },
+        {
+          version: V_THRESHOLDS,
+          ruleScore: 45,
+          flag: { score: 45, level: 'HIGH' },
+          hits: [['R5', 45]],
+        },
       ],
     ])('TC-BL223-02 %s', async (_name, c) => {
       const id = await transfer();
@@ -326,7 +333,12 @@ describe('BL-223 cross-table invariants of risk_decisions, fraud_flags and fraud
       ['a flag at score 0', { ruleScore: 0, flag: { score: 0, level: 'MEDIUM' } }],
       [
         'v2 thresholds apply to a v2 flag (45 is HIGH there, not MEDIUM)',
-        { version: 2, ruleScore: 45, flag: { score: 45, level: 'MEDIUM' }, hits: [['R1', 45]] },
+        {
+          version: V_THRESHOLDS,
+          ruleScore: 45,
+          flag: { score: 45, level: 'MEDIUM' },
+          hits: [['R1', 45]],
+        },
       ],
     ])('TC-BL223-06 refuses at COMMIT: %s', async (_name, c) => {
       const id = await transfer();
@@ -338,7 +350,7 @@ describe('BL-223 cross-table invariants of risk_decisions, fraud_flags and fraud
 
     it('TC-BL223-06b a rule-set version without usable thresholds cannot back a flag', async () => {
       await q(
-        'INSERT INTO risk_rule_sets(version,config) VALUES(3,\'{"thresholds":{"medium":"40"}}\'::jsonb)',
+        'INSERT INTO risk_rule_sets(version,config) VALUES(103,\'{"thresholds":{"medium":"40"}}\'::jsonb)',
       );
       const id = await transfer();
       await expect(
@@ -346,7 +358,7 @@ describe('BL-223 cross-table invariants of risk_decisions, fraud_flags and fraud
           db.runner,
           steps({
             transfer: id,
-            version: 3,
+            version: 103,
             ruleScore: 45,
             flag: { score: 45, level: 'MEDIUM' },
             hits: [['R1', 45]],
