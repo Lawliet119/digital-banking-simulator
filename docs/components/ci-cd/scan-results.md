@@ -16,7 +16,7 @@ Nguồn kết quả quét cho bản nộp P3 ([deliverables](../../deliverables/
 
 ## Ghim digest base image (BL-244)
 
-`backend/Dockerfile` ghim cả hai dòng `FROM` dạng `node:24-alpine@sha256:<digest index>` (digest `116b800c…85f5` lúc ghim, 2026-11-13), nên base image không đổi qua đêm và một CVE mới trong bản base mới không làm `image-scan` đỏ trên PR không liên quan. Test `TC-BL244-01` (`backend/test/support/dockerfile.spec.ts`) đỏ nếu một `FROM` ngoài mất `@sha256:` hoặc hai stage lệch digest.
+`backend/Dockerfile` ghim cả hai dòng `FROM` dạng `node:24-alpine@sha256:<digest index>` (digest `da569d43…1a4c` từ 2026-12-02; trước đó `116b800c…85f5` lúc ghim 2026-11-13), nên base image không đổi qua đêm và một CVE mới trong bản base mới không làm `image-scan` đỏ trên PR không liên quan. Test `TC-BL244-01` (`backend/test/support/dockerfile.spec.ts`) đỏ nếu một `FROM` ngoài mất `@sha256:` hoặc hai stage lệch digest.
 
 Ghim thì phải có người cập nhật, nếu không base không bao giờ nhận bản vá:
 
