@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { toFeatureSnapshot } from '@modules/risk/features/feature-snapshot';
 import { parseRuleSet } from '@modules/risk/config/rule-set';
@@ -7,6 +8,7 @@ import {
   type OfflineTransferFact,
 } from '@modules/risk/features/offline-feature-provider';
 import { TransferFacts } from '@modules/risk/features/transfer-facts';
+import { OfflineMlFeatures } from '@modules/risk/ml/offline-ml-features';
 import type { TransferEvent } from '@modules/risk/features/feature-provider';
 import { ScoringService } from '@modules/risk/scoring.service';
 import { TransferFixture } from '../support/transfer-facts-fixture';
@@ -355,4 +357,253 @@ describe('DBS-162 FeatureProvider parity (Online PostgreSQL vs Offline in-memory
     expect(withHits).toBeGreaterThan(0);
     expect(withMedian).toBeGreaterThan(0);
   }, 240_000);
+
+  // ------------------------------------------------------------------------------------------
+  // ML M2: the fifteen historical ML features, SQL (Online) against the in-memory index (Offline).
+  // ------------------------------------------------------------------------------------------
+  interface MlSpec {
+    from: string;
+    to: string;
+    amount: number;
+    /** `created_at`, whole milliseconds. */
+    ms: number;
+    /** Microseconds inside that millisecond (0 to 999): the column keeps them, the event does not. */
+    micro: number;
+  }
+
+  /** Mulberry32: the same data on every run. */
+  function prng(seedValue: number): () => number {
+    let a = seedValue;
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /**
+   * `count` transfers among `accounts`. Most times sit exactly on a window edge of an earlier transfer
+   * (0, plus or minus 1 ms around 1 minute, 1 hour and 24 hours), so equality at every boundary and
+   * several transfers per millisecond are the common case; the microseconds are random.
+   */
+  function edgeHeavy(
+    accounts: string[],
+    count: number,
+    seedValue: number,
+    startMs: number,
+  ): MlSpec[] {
+    const next = prng(seedValue);
+    const pick = (n: number): number => Math.floor(next() * n);
+    const edges = [
+      0,
+      1,
+      -1,
+      MIN,
+      MIN - 1,
+      MIN + 1,
+      HOUR,
+      HOUR - 1,
+      HOUR + 1,
+      DAY,
+      DAY - 1,
+      DAY + 1,
+      5 * MIN,
+      30 * MIN,
+    ];
+    const specs: MlSpec[] = [];
+    for (let i = 0; i < count; i++) {
+      const ms =
+        specs.length === 0 || next() < 0.15
+          ? startMs + pick(3 * DAY)
+          : specs[pick(specs.length)].ms + edges[pick(edges.length)];
+      const from = accounts[pick(accounts.length)];
+      let to = accounts[pick(accounts.length)];
+      if (to === from) to = accounts[(accounts.indexOf(to) + 1) % accounts.length];
+      specs.push({ from, to, amount: 1_000 * (1 + pick(5_000)), ms, micro: pick(1000) });
+    }
+    return specs;
+  }
+
+  /**
+   * Writes `specs` to PostgreSQL (except the indexes in `unwritten`, which get an id but no row) and
+   * returns the events and the offline facts of ALL of them. The offline facts carry milliseconds only,
+   * as the exported training table does.
+   */
+  async function seedMl(
+    specs: MlSpec[],
+    unwritten: ReadonlySet<number> = new Set(),
+  ): Promise<{ events: TransferEvent[]; facts: OfflineTransferFact[] }> {
+    const events: TransferEvent[] = [];
+    const facts: OfflineTransferFact[] = [];
+    for (const [index, spec] of specs.entries()) {
+      const atIso = new Date(spec.ms).toISOString();
+      const id = unwritten.has(index)
+        ? randomUUID()
+        : (
+            await fixture.transfer({
+              from: spec.from,
+              to: spec.to,
+              amount: String(spec.amount),
+              at: atIso.replace('Z', `${String(spec.micro).padStart(3, '0')}Z`),
+            })
+          ).id;
+      events.push({
+        eventType: 'TransferCompleted',
+        correlationId: 'ml-parity',
+        eventId: id,
+        transferId: id,
+        type: 'TRANSFER',
+        fromUserId: 'cust-source',
+        toUserId: 'cust-dest',
+        fromAccountId: spec.from,
+        toAccountId: spec.to,
+        amount: String(spec.amount),
+        fromBalanceBefore: '100000000',
+        sameOwner: false,
+        occurredAt: atIso,
+        fromAccountCreatedAt: new Date(BASE_TIME - 30 * DAY).toISOString(),
+        toAccountCreatedAt: new Date(BASE_TIME - 30 * DAY).toISOString(),
+      });
+      facts.push({
+        id,
+        fromAccountId: spec.from,
+        toAccountId: spec.to,
+        createdAt: atIso,
+        amount: String(spec.amount),
+      });
+    }
+    return { events, facts };
+  }
+
+  it('TC-ML2-80 DoD 1: 1,200 edge-heavy transfers with random microseconds: all 15 ML features equal online and offline for every sampled transfer', async () => {
+    const accounts = await fixture.accounts(10);
+    const specs = edgeHeavy(accounts, 1200, 0x5eed202, BASE_TIME - 3 * DAY);
+    const { events, facts } = await seedMl(specs);
+    const offline = new OfflineMlFeatures(facts);
+
+    const sampled = new Set<number>();
+    for (let i = 0; i < events.length; i += 4) sampled.add(i);
+    for (let i = events.length - 150; i < events.length; i++) sampled.add(i);
+    let sameMillisecond = 0;
+    let withPrevious = 0;
+    let withInflow = 0;
+    let secondContact = 0;
+    const perMs = new Map<string, number>();
+    for (const spec of specs) {
+      const key = `${spec.from}@${spec.ms}`;
+      perMs.set(key, (perMs.get(key) ?? 0) + 1);
+    }
+    for (const index of sampled) {
+      const event = events[index];
+      const onFeat = await online.extractMl(event);
+      const offFeat = offline.extract(event);
+      expect([index, onFeat]).toEqual([index, offFeat]);
+      if ((perMs.get(`${specs[index].from}@${specs[index].ms}`) ?? 0) > 1) sameMillisecond++;
+      if (onFeat.time_delta_seconds >= 0) withPrevious++;
+      if (onFeat.in_out_ratio > 0) withInflow++;
+      if (onFeat.is_first_time_interaction === 0) secondContact++;
+    }
+    // The comparison is not vacuous: ties inside a millisecond, previous transfers, money in and
+    // repeated recipients all occur among what was compared.
+    expect(sampled.size).toBeGreaterThan(350);
+    expect(sameMillisecond).toBeGreaterThan(8);
+    expect(withPrevious).toBeGreaterThan(300);
+    expect(withInflow).toBeGreaterThan(100);
+    expect(secondContact).toBeGreaterThan(100);
+  }, 300_000);
+
+  it('TC-ML2-81 a transfer the database does not show yet gives the features its row would give', async () => {
+    // Twelve small, separate worlds (own accounts, own days): in each, one transfer is left out of
+    // the table but is in the offline facts, as a transfer is while its event is being scored.
+    let compared = 0;
+    for (let cluster = 0; cluster < 12; cluster++) {
+      const accounts = await fixture.accounts(4);
+      const specs = edgeHeavy(accounts, 30, 4000 + cluster, BASE_TIME + (10 + cluster * 5) * DAY);
+      const target = 10 + (cluster % 15);
+      const { events, facts } = await seedMl(specs, new Set([target]));
+      const offline = new OfflineMlFeatures(facts);
+      const onFeat = await online.extractMl(events[target]);
+      expect([cluster, onFeat]).toEqual([cluster, offline.extract(events[target])]);
+      compared++;
+    }
+    expect(compared).toBe(12);
+  }, 300_000);
+
+  it('TC-ML2-82 microseconds decide nothing: two transfers of one millisecond see each other, previous is by id', async () => {
+    const [s, r1, r2] = await fixture.accounts(3);
+    const ms = BASE_TIME + 40 * DAY;
+    const specs: MlSpec[] = [
+      { from: s, to: r1, amount: 100_000, ms: ms - 90_000, micro: 0 },
+      { from: s, to: r1, amount: 200_000, ms, micro: 900 }, // later in microseconds ...
+      { from: s, to: r2, amount: 300_000, ms, micro: 100 }, // ... earlier in microseconds
+    ];
+    const { events, facts } = await seedMl(specs);
+    const offline = new OfflineMlFeatures(facts);
+    for (const event of events) {
+      const onFeat = await online.extractMl(event);
+      expect([event.transferId, onFeat]).toEqual([event.transferId, offline.extract(event)]);
+      expect(onFeat.velocity_count_1m).toBe(2); // the 90 s old one is out, both of the millisecond are in
+    }
+  }, 60_000);
+
+  it('TC-ML2-83 a recipient that takes donations through review: sender count is 1 online, everything else still equal', async () => {
+    const senders = await fixture.accounts(6);
+    const [fund] = await fixture.accounts(1);
+    await db?.runner.query('UPDATE accounts SET deferred_credit = true WHERE id = $1', [fund]);
+    const ms = BASE_TIME + 60 * DAY;
+    const specs: MlSpec[] = senders.map((from, i) => ({
+      from,
+      to: fund,
+      amount: 50_000 + i * 1000,
+      ms: ms + i * 1000,
+      micro: 0,
+    }));
+    const { events, facts } = await seedMl(specs);
+    const offline = new OfflineMlFeatures(facts);
+    for (const [index, event] of events.entries()) {
+      const onFeat = await online.extractMl(event);
+      const offFeat = offline.extract(event);
+      expect(onFeat.unique_senders_to_account_24h).toBe(1);
+      // The offline table has no funds, so it counts every sender; the first donation has just one.
+      expect(offFeat.unique_senders_to_account_24h).toBe(index + 1);
+      expect({ ...onFeat, unique_senders_to_account_24h: 0 }).toEqual({
+        ...offFeat,
+        unique_senders_to_account_24h: 0,
+      });
+    }
+  }, 60_000);
+
+  it('TC-ML2-84 rejected transfers and deposits are ignored by the ML features', async () => {
+    const [a, b] = await fixture.accounts(2);
+    const ms = BASE_TIME + 70 * DAY;
+    await fixture.transfer({
+      from: a,
+      to: b,
+      amount: '999999',
+      at: new Date(ms - MIN).toISOString(),
+      status: 'REJECTED',
+    });
+    await fixture.transfer({
+      from: a,
+      to: b,
+      amount: '888888',
+      at: new Date(ms - MIN).toISOString(),
+      type: 'DEPOSIT',
+    });
+    await fixture.transfer({
+      from: b,
+      to: a,
+      amount: '777777',
+      at: new Date(ms - MIN).toISOString(),
+      type: 'DEPOSIT',
+    });
+    const { events, facts } = await seedMl([{ from: a, to: b, amount: 50_000, ms, micro: 0 }]);
+    const onFeat = await online.extractMl(events[0]);
+    expect(onFeat).toEqual(new OfflineMlFeatures(facts).extract(events[0]));
+    expect(onFeat.velocity_count_1h).toBe(1);
+    expect(onFeat.time_delta_seconds).toBe(-1);
+    expect(onFeat.in_out_ratio).toBe(0);
+    expect(onFeat.is_first_time_interaction).toBe(1);
+  }, 60_000);
 });

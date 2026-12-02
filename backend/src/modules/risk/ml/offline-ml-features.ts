@@ -164,7 +164,7 @@ export class OfflineMlFeatures {
 
       const senders = new Map<string, number>();
       let left = 0;
-      for (let start = 0; start < rows.length; ) {
+      for (let start = 0; start < rows.length;) {
         const at = rows[start].ms;
         let end = start;
         while (end < rows.length && rows[end].ms === at) end++;
@@ -193,7 +193,7 @@ export class OfflineMlFeatures {
       let left24h = 0;
       let sum1h = 0n;
       let sum24h = 0n;
-      for (let start = 0; start < rows.length; ) {
+      for (let start = 0; start < rows.length;) {
         const at = rows[start].ms;
         let end = start;
         while (end < rows.length && rows[end].ms === at) end++;

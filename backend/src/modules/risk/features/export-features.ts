@@ -54,7 +54,9 @@ export interface ParsedRow {
  * Reads the 12-column tune CSV one line at a time: `parseHeader` once, then `parseRow` per line.
  * Streaming exporters use it directly; `parseTransactionCsv` is the same code over a whole string.
  */
-export function createCsvRowParser(headerLine: string): (text: string, number: number) => ParsedRow {
+export function createCsvRowParser(
+  headerLine: string,
+): (text: string, number: number) => ParsedRow {
   const header = headerLine.split(',').map(s => s.trim());
   const indexMap = new Map<string, number>();
   for (let i = 0; i < header.length; i++) {
