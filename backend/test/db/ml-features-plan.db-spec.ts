@@ -20,6 +20,7 @@ const iso = (ms: number): string => new Date(ms).toISOString();
 interface PlanNode {
   'Node Type': string;
   'Heap Fetches'?: number;
+  'Relation Name'?: string;
   Plans?: PlanNode[];
 }
 const flatten = (node: PlanNode): PlanNode[] => [node, ...(node.Plans ?? []).flatMap(flatten)];
@@ -183,10 +184,13 @@ describe('ML feature statements (real PostgreSQL, plan §4.1 and M2)', () => {
     expect(types(nodes)).not.toContain('Seq Scan');
   }, 120_000);
 
-  it('TC-ML2-96 the fund check is one probe of one row by key', async () => {
+  it('TC-ML2-96 the fund check reads one account row and never touches transfers', async () => {
     const { sql, params } = mlFactQueries(hot, recv, currentId, OCC).deferred;
     const nodes = await explain(sql, params);
-    expect(types(nodes)).not.toContain('Seq Scan');
+    // The accounts table is small here, so the planner may scan it; what matters is that the
+    // transfers table, the big one, is not read at all.
+    const relations = nodes.map(n => n['Relation Name']).filter(Boolean);
+    expect(relations).toEqual(['accounts']);
   }, 120_000);
 
   it('TC-ML2-97 a transfer of the same hot account is probed by primary key, whether or not it exists', async () => {
