@@ -288,6 +288,8 @@ sequenceDiagram
 
 Cùng use case với 6.1 nhưng nhìn từ phía khách, từ lúc bấm nút đến lúc cờ gian lận và thông báo được tạo. Phần trong `BEGIN … COMMIT` được giải thích ở 6.1.
 
+**Bộ luật mặc định (ML M0):** `risk_rule_sets` do migration nạp hai phiên bản, 1 (luật ban đầu) và 2 (luật đã tune ở [07](components/risk/07-tuning-rules.md): R1 từ lệnh thứ ba trong 10 phút, trọng số 40; R2 trọng số 5). Worker đọc phiên bản lớn nhất nên DB mới chấm bằng phiên bản 2: một người gửi chuyển ba lần trong 10 phút đã bị gắn cờ MEDIUM (40 điểm). Bảng append-only, nên đổi luật là thêm phiên bản (migration hoặc API quản trị), không sửa phiên bản cũ.
+
 ```mermaid
 sequenceDiagram
     autonumber

@@ -78,6 +78,7 @@ Việc cho Dev: code, test, harness, giao diện.
 | BL-453 | Cảnh báo khóa PIN giao dịch hàng loạt (ADR-18): nhiều khách bị khóa PIN trong cùng một khoảng ngắn là dấu hiệu đoán PIN có tổ chức; thêm chỉ số và alarm cho `transaction_pin.locked`. | ADR-18, 2026-12-01 | Dev | Số khách bị khóa PIN trong 10 phút vượt ngưỡng thì báo | Thấp | Hoãn | Không có |
 | BL-454 | Đo lại tải sau khi có kiểm PIN (ADR-18): báo cáo 08, 09 làm trước đó; mỗi lệnh chuyển nay thêm một transaction ngắn có khóa dòng khách. Chạy lại `baseline` và `stress`. | ADR-18, 2026-12-01 | Dev | p95 chuyển tiền ở 120 RPS vẫn dưới 300 ms | Trung bình | Trước tải · T4 | Không có |
 | BL-452 | Thông báo gộp cho chủ tài khoản nhận ủng hộ (ADR-17): hiện mỗi lệnh vào vẫn tạo một thông báo cho chủ quỹ; gộp thành một thông báo mỗi lần ghi có hoặc mỗi phút («+N lượt ủng hộ, +X đ»). | ADR-17, mockup hot-account, 2026-11-29 | Dev | Ở 300 lệnh/giây chủ quỹ nhận ≤ 1 thông báo/phút | Trung bình | Cùng PR giao diện | — |
+| BL-455 | Đo lại tải sau khi nạp bộ luật v4 làm version 2 (ML M0): R1 nhạy hơn (từ lệnh thứ ba trong 10 phút), bài đo dùng ba khách gửi liên tục nên gần như mọi lệnh bị gắn cờ; alarm `dbs-dev-risk-flag-rate` sẽ kêu và số đo không còn so được với báo cáo 08/09. Khi đo, ghi `version` bộ luật đang chạy vào phần đóng băng; muốn so với số cũ thì đo ở bản trước M0. | Kế hoạch ML (PR M0), 2026-12-02 | Dev | Báo cáo đo ghi rõ bộ luật version 2, tỉ lệ cờ và việc alarm kêu | Trung bình | Trước tải · T4 | Không có |
 
 ## Fraud
 

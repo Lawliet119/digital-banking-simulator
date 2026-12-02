@@ -206,9 +206,9 @@ describe('RSK-01 risk_decisions on PostgreSQL', () => {
         rejects('23503', 'fraud_flags_decision_fkey'),
       );
       await q(
-        'INSERT INTO risk_rule_sets(version,config) SELECT 2, config FROM risk_rule_sets WHERE version=1',
+        'INSERT INTO risk_rule_sets(version,config) SELECT 102, config FROM risk_rule_sets WHERE version=1',
       );
-      await insertRuleOnlyDecision(db.runner, transfers[31], { version: 2 });
+      await insertRuleOnlyDecision(db.runner, transfers[31], { version: 102 });
       await expect(flag(transfers[31])).rejects.toMatchObject(
         rejects('23503', 'fraud_flags_decision_fkey'),
       );

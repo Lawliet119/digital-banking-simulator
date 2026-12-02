@@ -6,6 +6,7 @@ import {
   type TransferEvent,
 } from './feature-provider';
 import { TransferFacts } from './transfer-facts';
+import { deriveMlFeatures, type MlFeatures } from '../ml/ml-features';
 
 export interface OnlineFeatureProviderDeps {
   readonly facts: TransferFacts;
@@ -61,5 +62,54 @@ export class OnlineFeatureProvider implements FeatureProvider {
       sumOut24h: outflow.sum,
       smallTxCount24h: outflow.small,
     };
+  }
+
+  /**
+   * The fifteen historical ML features (plan §4.1) of a completed transfer, from the committed facts.
+   * The same rules as `extract`: one `REPEATABLE READ READ ONLY` snapshot, one statement at a time,
+   * and a failed read rejects instead of returning partial numbers.
+   *
+   * "This transfer included" holds even if its row is not visible yet: the statements say whether it
+   * is (`currentVisible`), and what it would have added to a total or a distinct set is added here.
+   * A fund that takes donations through staff review (`accounts.deferred_credit`, ADR-17) is paid
+   * by thousands of different people; its sender count is set to 1 and is not queried at all.
+   */
+  async extractMl(event: TransferEvent): Promise<MlFeatures> {
+    const occMs = riskTimeMilliseconds(event.occurredAt);
+    const amount = BigInt(event.amount);
+    const { sender, inflow, senders } = await this.facts.snapshot(async facts => {
+      const sender = await facts.mlSender(
+        event.fromAccountId,
+        event.toAccountId,
+        event.transferId,
+        occMs,
+      );
+      const inflow = await facts.mlInflow(event.fromAccountId, occMs);
+      const deferred = await facts.isDeferredCredit(event.toAccountId);
+      const senders = deferred
+        ? 1
+        : await facts
+            .mlSenders(event.fromAccountId, event.toAccountId, occMs)
+            .then(found => found.senders + (found.senderIn ? 0 : 1));
+      return { sender, inflow, senders };
+    });
+    const missing = sender.currentVisible ? 0 : 1;
+    // A transfer to oneself that is already visible sits in the money received: take it back out.
+    const ownLoop =
+      sender.currentVisible && event.fromAccountId === event.toAccountId ? amount : 0n;
+    return deriveMlFeatures({
+      occMs,
+      amount,
+      count1m: sender.count1m + missing,
+      count1h: sender.count1h + missing,
+      sum1h: sender.sum1h + (missing ? amount : 0n),
+      previous: sender.previous,
+      uniqueRecipients1h: sender.recipients1h + (sender.toIn1h ? 0 : 1),
+      uniqueRecipients24h: sender.recipients24h + (sender.toIn24h ? 0 : 1),
+      uniqueSenders24h: senders,
+      firstTime: sender.firstTime,
+      inflow24h: inflow - ownLoop,
+      outflow24h: sender.sum24h + (missing ? amount : 0n),
+    });
   }
 }
