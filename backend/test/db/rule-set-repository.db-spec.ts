@@ -30,7 +30,7 @@ const features: Features = {
   smallTxCount24h: 0,
 };
 
-/** DBS-110: the repository over the real `risk_rule_sets` table, seeded v1 and v2 (the tuned v4 rules, ML M0) included. */
+/** DBS-110: the repository over the real `risk_rule_sets` table, seeded v1, v2 (the tuned v4 rules, ML M0) and v3 (v2 plus the shadow model, ML M4) included. */
 describe('RuleSetRepository (real PostgreSQL)', () => {
   let db: TempDatabase;
   let source: DataSource;
@@ -49,9 +49,11 @@ describe('RuleSetRepository (real PostgreSQL)', () => {
     await db?.drop();
   });
 
-  it('TC-110-01 reads the seeded current version 2 and scores a transfer with it (R6 only: 30, LOW)', async () => {
+  it('TC-110-01 reads the seeded current version 3 and scores a transfer with it (R6 only: 30, LOW)', async () => {
     const set = await repository().current();
-    expect(set.version).toBe(2);
+    expect(set.version).toBe(3);
+    // ML M4: version 3 is version 2 plus the shadow model; the model never enters the score.
+    expect(set.ml).toEqual({ modelId: 'lgbm-v1-20261202', threshold: 0.005394810875904343 });
     const event = {
       ...TRANSFER_SAMPLE,
       fromBalanceBefore: '1000000',
@@ -82,12 +84,12 @@ describe('RuleSetRepository (real PostgreSQL)', () => {
         R6: { enabled: false, weight: 30, minBalancePercent: 90, minBalance: '1000000' },
       },
     };
-    await q('INSERT INTO risk_rule_sets(version,config) VALUES(3,$1::jsonb)', [JSON.stringify(v3)]);
+    await q('INSERT INTO risk_rule_sets(version,config) VALUES(4,$1::jsonb)', [JSON.stringify(v3)]);
     const set = await repository().current();
-    expect(set.version).toBe(3);
+    expect(set.version).toBe(4);
     expect(set.thresholds.medium).toBe(25);
     expect(set.rules.R6.enabled).toBe(false);
-    // The emergency switch: R6 off in v2, so the same transfer scores nothing.
+    // The emergency switch: R6 off in the new version, so the same transfer scores nothing.
     const event = {
       ...TRANSFER_SAMPLE,
       fromBalanceBefore: '1000000',
@@ -121,7 +123,7 @@ describe('RuleSetRepository (real PostgreSQL)', () => {
   });
 
   it('TC-110-03 a stored version that cannot be used is an error naming the field', async () => {
-    await q('INSERT INTO risk_rule_sets(version,config) VALUES(4,$1::jsonb)', [
+    await q('INSERT INTO risk_rule_sets(version,config) VALUES(5,$1::jsonb)', [
       JSON.stringify({ mode: 'rule_only', thresholds: { medium: 40, high: 70 }, rules: {} }),
     ]);
     await expect(repository().current()).rejects.toThrow('Invalid risk rule set: rules.R1');

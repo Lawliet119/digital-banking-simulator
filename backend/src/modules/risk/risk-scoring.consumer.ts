@@ -9,9 +9,14 @@ import { TransactionService } from '@database/transaction.service';
 import { PoisonMessageError, SqsClient } from '@libs/sqs';
 import { AuditService } from '@modules/audit';
 import { RuleSetRepository } from './config/rule-set.repository';
+import type { MlShadowConfig } from './config/rule-set';
 import { toFeatureSnapshot, type FeatureInput } from './features/feature-snapshot';
 import { OnlineFeatureProvider } from './features/online-feature-provider';
-import { countDecision, countFlag } from './risk-scoring.metrics';
+import type { TransferEvent } from './features/feature-provider';
+import { MlModelRegistry } from './ml/ml-model-registry';
+import type { MlFeatures } from './ml/ml-features';
+import { MlShadowError, scoreMlShadow, type MlShadowResult } from './ml/ml-shadow';
+import { countDecision, countFlag, countMlError, countMlWouldFlag } from './risk-scoring.metrics';
 import { ScoringService, type ScoringResult } from './scoring.service';
 
 /** `processed_events.consumer` of this module. */
@@ -22,7 +27,10 @@ interface Prepared {
   readonly transferId: string;
   readonly ruleSetVersion: number;
   readonly result: ScoringResult;
-  readonly snapshot: FeatureInput;
+  /** The facts the rules saw; with a model result, also the fifteen ML features under `ml`. */
+  readonly snapshot: FeatureInput & { ml?: MlFeatures };
+  /** ML M4 (shadow): what the model said, recorded with the decision and never acted on. */
+  readonly ml?: MlShadowResult;
   won: boolean;
   /** `fraud_flags.created_at - transfers.created_at` in ms, set in `apply` when this delivery wrote a flag. */
   flagLagMs?: number;
@@ -30,8 +38,10 @@ interface Prepared {
 
 /** No conflict target: both unique indexes of risk_decisions are arbiters, so a loser gets 0 rows, never 23505 (RSK-01). */
 const CLAIM_DECISION = `
-  INSERT INTO risk_decisions (transfer_id, event_id, rule_set_version, rule_score, feature_snapshot)
-  VALUES ($1, $2, $3, $4, $5::jsonb)
+  INSERT INTO risk_decisions
+    (transfer_id, event_id, rule_set_version, rule_score, feature_snapshot,
+     ml_model_id, ml_probability, ml_top_features)
+  VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8::jsonb)
   ON CONFLICT DO NOTHING
   RETURNING transfer_id`;
 
@@ -62,6 +72,8 @@ export class RiskScoringConsumer extends ConsumerBase {
     private readonly db: DataSource,
     /** Absent in a test that builds the consumer by hand: then nothing is measured. */
     @Optional() private readonly metrics?: MetricsService,
+    /** Absent in a test that builds the consumer by hand: then the model never runs (ML M4). */
+    @Optional() private readonly models?: MlModelRegistry,
   ) {
     super(tx, sqs);
   }
@@ -101,14 +113,44 @@ export class RiskScoringConsumer extends ConsumerBase {
     const features = await this.features.extract(transfer);
     const result = this.scoring.score(transfer, features, ruleSet);
     if (!result) return null;
+    // The rules have decided; the model only adds what it would have said (shadow mode).
+    const ml = ruleSet.ml ? await this.scoreMl(transfer, ruleSet.ml) : undefined;
+    const snapshot = toFeatureSnapshot(transfer, features);
     const decision: Prepared = {
       transferId: transfer.transferId,
       ruleSetVersion: ruleSet.version,
       result,
-      snapshot: toFeatureSnapshot(transfer, features),
+      snapshot: ml ? { ...snapshot, ml: ml.features } : snapshot,
+      ml,
       won: false,
     };
     return decision;
+  }
+
+  /**
+   * Shadow mode: a model fault must never hold back a rule flag, so a failure here is counted and logged
+   * (the reason only, no id of a person, no feature) and the decision is recorded without a model result.
+   */
+  private async scoreMl(
+    transfer: TransferEvent,
+    config: MlShadowConfig,
+  ): Promise<MlShadowResult | undefined> {
+    if (!this.models) return undefined; // built without a registry: the model is off
+    try {
+      return await scoreMlShadow(
+        { models: this.models, extractMl: event => this.features.extractMl(event) },
+        transfer,
+        config,
+      );
+    } catch (error) {
+      const failure = error instanceof MlShadowError ? error.failure : 'failed';
+      countMlError(failure);
+      this.logger.warn(
+        { transferId: transfer.transferId, modelId: config.modelId, reason: failure },
+        'ML shadow scoring skipped',
+      );
+      return undefined;
+    }
   }
 
   protected async apply(
@@ -127,6 +169,9 @@ export class RiskScoringConsumer extends ConsumerBase {
       decision.ruleSetVersion,
       result.score,
       JSON.stringify(decision.snapshot),
+      decision.ml?.modelId ?? null,
+      decision.ml?.probability ?? null,
+      decision.ml ? JSON.stringify(decision.ml.topFeatures) : null,
     ]);
     if (claimed.length === 0) return; // another event of this transfer decided first
     decision.won = true;
@@ -160,6 +205,10 @@ export class RiskScoringConsumer extends ConsumerBase {
     const decision = prepared as Prepared | null | undefined;
     if (!decision?.won) return;
     countDecision();
+    if (decision.ml) {
+      this.metrics?.recordDistribution('risk_ml_inference_ms', decision.ml.inferenceMs);
+      if (decision.ml.wouldFlag) countMlWouldFlag();
+    }
     // DBS-187: a flag was written exactly when the level is not LOW (the claim above was won).
     if (decision.result.level !== 'LOW') countFlag(decision.result.level);
     if (decision.flagLagMs !== undefined && Number.isFinite(decision.flagLagMs)) {

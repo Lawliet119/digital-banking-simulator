@@ -70,6 +70,10 @@ const COUNTERS: CounterSpec[] = [
   { name: 'risk_decision_total', labels: {} },
   // DBS-187: one per fraud flag written. `[Role]` is the numerator for the alarm; `[Role, RiskLevel]` splits the dashboard by level.
   { name: 'risk_flag_total', labels: { risk_level: 'RiskLevel' }, roleTotal: true },
+  // ML M4: shadow mode. Times the model said "flag" for a transfer whose decision this worker recorded (no label: `[Role]`),
+  // and transfers that got no model result, by reason (model_missing or failed, checked where it is counted).
+  { name: 'risk_ml_shadow_would_flag_total', labels: {} },
+  { name: 'risk_ml_error_total', labels: { reason: 'Reason' }, roleTotal: true },
   // BL-127: one increment per reconciliation run that was recorded; `status` is OK, MISMATCH or ERROR.
   { name: 'reconciliation_runs_total', labels: { status: 'Status' } },
   // BL-209: a message a queue consumer retried or dead-lettered. `consumer` is a literal of the code
@@ -83,7 +87,7 @@ const COUNTERS: CounterSpec[] = [
  * `Role`. A name is listed here, not made up by the caller, so no label or metric can hold data
  * about a person.
  */
-export const DISTRIBUTION_METRICS = ['risk_transfer_to_flag_ms'] as const;
+export const DISTRIBUTION_METRICS = ['risk_transfer_to_flag_ms', 'risk_ml_inference_ms'] as const;
 export type DistributionMetric = (typeof DISTRIBUTION_METRICS)[number];
 
 /**

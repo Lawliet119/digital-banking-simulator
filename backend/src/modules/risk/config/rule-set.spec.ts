@@ -189,3 +189,62 @@ describe('DBS-110 parseRuleSet', () => {
     expect(() => parseRuleSet(8, raw)).toThrow(InvalidRuleSetError);
   });
 });
+
+describe('ML M4 parseRuleSet reads the ml block', () => {
+  const withMl = (ml: unknown): Record<string, unknown> => ({ ...clone(), ml });
+  const shadow = { enabled: true, shadow: true, modelId: 'lgbm-v1-20261202', threshold: 0.0054 };
+
+  it('TC-ML4-30 no ml block, or ml.enabled false, means no model and adds no key', () => {
+    const without = clone() as unknown as Record<string, unknown>;
+    delete without.ml;
+    expect(parseRuleSet(1, without).ml).toBeUndefined();
+    const disabled = parseRuleSet(1, withMl({ enabled: false }));
+    expect(disabled.ml).toBeUndefined();
+    expect(Object.keys(disabled).sort()).toEqual(['rules', 'thresholds', 'version']);
+  });
+
+  it('TC-ML4-31 the shadow block gives the model id and the threshold', () => {
+    const set = parseRuleSet(3, withMl(shadow));
+    expect(set.ml).toEqual({ modelId: 'lgbm-v1-20261202', threshold: 0.0054 });
+    expect(Object.keys(set).sort()).toEqual(['ml', 'rules', 'thresholds', 'version']);
+    // The rules are read exactly as without a model.
+    expect(set.rules).toEqual(parseRuleSet(3, withMl({ enabled: false })).rules);
+  });
+
+  it('TC-ML4-32 refuses every block that is not exactly what shadow mode needs, naming the field', () => {
+    const cases: [string, unknown, string][] = [
+      ['ml is not an object', 'on', 'ml'],
+      ['ml is an array', [], 'ml'],
+      ['enabled is not a boolean', { enabled: 'yes' }, 'ml.enabled'],
+      ['enabled missing', {}, 'ml.enabled'],
+      ['disabled with more keys', { enabled: false, modelId: 'lgbm-v1-20261202' }, 'ml'],
+      [
+        'enabled without shadow',
+        { enabled: true, modelId: 'lgbm-v1-20261202', threshold: 0.5 },
+        'ml',
+      ],
+      ['shadow false (no such mode yet)', { ...shadow, shadow: false }, 'ml.shadow'],
+      ['shadow is a string', { ...shadow, shadow: 'true' }, 'ml.shadow'],
+      ['extra key', { ...shadow, extra: 1 }, 'ml'],
+      ['modelId is a path', { ...shadow, modelId: '../models/x' }, 'ml.modelId'],
+      ['modelId too short', { ...shadow, modelId: 'ab' }, 'ml.modelId'],
+      ['modelId uppercase', { ...shadow, modelId: 'LGBM-V1' }, 'ml.modelId'],
+      ['modelId not a string', { ...shadow, modelId: 7 }, 'ml.modelId'],
+      ['threshold 0', { ...shadow, threshold: 0 }, 'ml.threshold'],
+      ['threshold 1', { ...shadow, threshold: 1 }, 'ml.threshold'],
+      ['threshold negative', { ...shadow, threshold: -0.1 }, 'ml.threshold'],
+      ['threshold NaN', { ...shadow, threshold: Number.NaN }, 'ml.threshold'],
+      ['threshold as text', { ...shadow, threshold: '0.5' }, 'ml.threshold'],
+    ];
+    for (const [name, ml, field] of cases) {
+      let caught: unknown;
+      try {
+        parseRuleSet(3, withMl(ml));
+      } catch (error) {
+        caught = error;
+      }
+      expect([name, caught instanceof InvalidRuleSetError]).toEqual([name, true]);
+      expect([name, (caught as InvalidRuleSetError).field]).toEqual([name, field]);
+    }
+  });
+});
