@@ -353,9 +353,7 @@ describe('graph layer G0: v_graph_edges, graph_features, graph_alerts', () => {
       const clean = await createTempDatabase();
       try {
         await migrate(clean.url);
-        await clean.runner.startTransaction();
-        await migration.down(clean.runner);
-        await clean.runner.commitTransaction();
+        await migrate(clean.url, 'undoLast');
         expect(
           await clean.runner.query(
             `SELECT count(*)::int AS n FROM pg_class WHERE relname IN ('v_graph_edges','graph_features','graph_alerts')`,
