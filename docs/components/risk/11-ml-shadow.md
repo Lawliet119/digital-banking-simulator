@@ -97,7 +97,7 @@ Quyền: `dbs_api` đã có `SELECT` trên `risk_decisions` và `risk_rule_sets`
 
 - **Chưa đo trên AWS và chưa chạy load test.** Tiêu chí «giao dịch → quyết định p95 < 5 giây» của kế hoạch chưa được kiểm; đo cục bộ chỉ có suy luận 37 µs. Cột 13 trên người nhận bận (không phải quỹ) phải đọc heap (xem [10-ml-features](10-ml-features.md)): chi phí thật của `extractMl` trên tài khoản nhận hàng chục nghìn giao dịch mỗi ngày chưa đo.
 - Test DB chỉ chạy trên CI; hai test mới (`risk-ml-shadow`, các ca sửa) chưa từng chạy cục bộ.
-- Chưa có giao diện (M5), chưa có chế độ tính model vào cờ, và holdout chưa mở (M6).
+- Chưa có giao diện (M5), chưa có chế độ tính model vào cờ, và quyết định không góp điểm: holdout đã chạy một lần ngày 2026-12-03, kết quả NO-GO, xem [ADR-19](../../adr/0019-ml-risk-scoring.md).
 
 ## Điểm lệch so với kế hoạch
 
