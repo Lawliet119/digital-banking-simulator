@@ -18,6 +18,7 @@ import type { RequestWithCorrelationId } from '@common/middleware/correlation-id
 import { CurrentUser, type CurrentUserInfo, Roles } from '@modules/identity';
 import {
   CreateRiskConfigDto,
+  MlModelsOverviewDto,
   RiskConfigListDto,
   RiskConfigVersionDto,
 } from './risk-config-http.dto';
@@ -49,6 +50,17 @@ export class RiskConfigHttpController {
   @ApiNotFoundResponse({ description: 'No risk configuration exists' })
   latest(): Promise<RiskConfigVersionDto> {
     return this.risk.latest();
+  }
+
+  @Get('ml-models')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary:
+      'List bundled ML risk models, evaluation metrics, active shadow binding, and live counts',
+  })
+  @ApiOkResponse({ type: MlModelsOverviewDto })
+  mlModels(): Promise<MlModelsOverviewDto> {
+    return this.risk.mlModels();
   }
 
   @Get('versions')

@@ -43,9 +43,11 @@ Màn hình đăng nhập local chọn vai trò và mã người dùng (`sub`). C
 | Nhân viên      | `/operator/deposit`                 | nạp tiền tại quầy, cùng quy tắc `Idempotency-Key` như chuyển tiền                                                              |
 | Nhân viên      | `/operator/fraud-flags`             | đếm cờ theo trạng thái review; danh sách có tên hai bên và số tiền; tự làm mới 10 giây                                         |
 | Nhân viên      | `/operator/fraud-flags/:transferId` | điểm do server trả, luật trúng (có thể rỗng), khối «Điểm model (thử nghiệm)» khi có kết quả model (ML M5), form review một lần |
+| Nhân viên      | `/operator/graph-alerts`            | cảnh báo mẫu dòng tiền từ lớp đồ thị Neo4j (G4), lọc theo mẫu/trạng thái, ghi kết luận một lần vào bảng chỉ-thêm               |
 | Kiểm toán viên | `/audit`                            | tra nhật ký theo mã truy vết, người, hành động, khoảng thời gian; xem một bản ghi; không có nút ghi                            |
 | Quản trị viên  | `/admin/risk-config`                | trọng số và trạng thái từng luật, ngưỡng, các phiên bản                                                                        |
 | Quản trị viên  | `/admin/risk-config/new`            | thanh trượt trọng số ghi vào JSON gửi đi; cảnh báo đóng băng; lỗi lấy nguyên từ response 400                                   |
+| Quản trị viên  | `/admin/ml-models`                  | danh sách mô hình ML đóng gói, số đo validation/holdout, trạng thái chạy bóng mốc 0 và 24 giờ; chỉ đọc (ML M5)                 |
 
 Màn hình khách không có trường nào về cờ gian lận, điểm rủi ro hay AI (AC-10.2). Tài khoản không thuộc mình và id bịa đều chỉ hiện "Không tìm thấy". Sau khi bấm "Chuyển" mà không biết kết quả (mất mạng, 5xx, 429), màn hình chỉ cho bấm "Chuyển" lại với cùng `Idempotency-Key`, không cho sửa để khỏi tạo lệnh thứ hai.
 

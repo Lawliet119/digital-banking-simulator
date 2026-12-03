@@ -8,6 +8,7 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { PageHead, Progress, Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
+import { formatModelOutput } from '../../lib/ml-contribution';
 import { readRules, readThresholds } from '../../lib/risk-config';
 import { RULE_NAME } from './labels';
 
@@ -56,6 +57,15 @@ export function RiskConfigPage() {
   const items = versions.data?.pages.flatMap(page => page.items) ?? [];
   const config = latest.data?.config;
   const thresholds = readThresholds(config);
+  const mlBlock =
+    config && typeof config.ml === 'object' && config.ml !== null
+      ? (config.ml as {
+          enabled?: unknown;
+          shadow?: unknown;
+          modelId?: unknown;
+          threshold?: unknown;
+        })
+      : null;
 
   return (
     <>
@@ -117,6 +127,33 @@ export function RiskConfigPage() {
                 <Tag tone="bad">Cao</Tag>
                 <b>từ {thresholds.high}</b>
               </div>
+            </section>
+          )}
+          {latest.data && (
+            <section className="panel" data-testid="risk-config-ml-summary">
+              <div className="row between">
+                <h2>Mô hình ML</h2>
+                <Tag tone={mlBlock?.enabled === true ? 'warn' : 'info'}>
+                  {mlBlock?.enabled === true ? 'Chạy bóng' : 'Đang tắt'}
+                </Tag>
+              </div>
+              {mlBlock?.enabled === true && typeof mlBlock.modelId === 'string' ? (
+                <dl className="facts">
+                  <dt>Mã model</dt>
+                  <dd className="mono">{mlBlock.modelId}</dd>
+                  <dt>Ngưỡng tham khảo</dt>
+                  <dd className="mono">
+                    {typeof mlBlock.threshold === 'number'
+                      ? formatModelOutput(mlBlock.threshold)
+                      : '—'}
+                  </dd>
+                </dl>
+              ) : (
+                <p className="muted">Phiên bản này chỉ dùng 6 luật R1–R6.</p>
+              )}
+              <Link to="/admin/ml-models" className="button secondary">
+                <Icon name="cpu" size={18} /> Xem danh sách mô hình
+              </Link>
             </section>
           )}
           <section className="panel">
