@@ -1,6 +1,7 @@
 import { installSilentRootLogger } from '../support/silent-root-logger';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
+import type { RuleSet } from '@modules/risk/config/rule-set';
 import {
   DELAYED_MARK_MS,
   DelayedGraphScoringService,
@@ -10,7 +11,10 @@ import { GraphFeatureService } from '@modules/risk/graph/graph-feature.service';
 import { Neo4jGraphClient } from '@modules/risk/graph/neo4j/neo4j-client';
 import { reloadFromPostgres } from '@modules/risk/graph/neo4j/neo4j-loader';
 import { ensureGraphSchema } from '@modules/risk/graph/neo4j/neo4j-schema';
-import type { MlFeatures } from '@modules/risk/ml/ml-features';
+import { ML_V2_FEATURE_LABELS } from '@modules/risk/ml/explain';
+import { MlDelayedShadowScorer } from '@modules/risk/ml/ml-delayed-scorer';
+import { ML_V2_FEATURE_NAMES, type MlFeatures } from '@modules/risk/ml/ml-features';
+import { TreeModel } from '@modules/risk/ml/tree-model';
 import { startNeo4jContainer, type StartedNeo4j } from '../support/neo4j.container';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { TransferFixture } from '../support/transfer-facts-fixture';
@@ -289,5 +293,123 @@ describe('graph layer G5: online graph features and 24h delayed scoring (Postgre
       scored: 0,
       latencyMs: 0,
     });
+  });
+
+  it('TC-M7-01 real v2 TreeModel + MlDelayedShadowScorer distinguishes 24h LAYERING_CYCLE from HN_FAMILY_LOOP on Neo4j + PostgreSQL', async () => {
+    const fx = new TransferFixture(db.runner);
+    const [a, b, c, p, q] = await fx.accounts(5);
+    const baseMs = Date.parse('2026-11-25T00:00:00.000Z');
+
+    // LAYERING_CYCLE (3 accounts, closes in 5h, <=1% drop)
+    const cyc1 = await fx.transfer({
+      from: a,
+      to: b,
+      amount: '1000000',
+      at: new Date(baseMs).toISOString(),
+    });
+    await fx.transfer({
+      from: b,
+      to: c,
+      amount: '990000',
+      at: new Date(baseMs + 2 * 3_600_000).toISOString(),
+    });
+    await fx.transfer({
+      from: c,
+      to: a,
+      amount: '985000',
+      at: new Date(baseMs + 5 * 3_600_000).toISOString(),
+    });
+
+    // HN_FAMILY_LOOP (return transfer is 3 days later -> NOT visible at t + 24h, cycle_length = 0)
+    const fam1 = await fx.transfer({
+      from: p,
+      to: q,
+      amount: '500000',
+      at: new Date(baseMs + 10_000).toISOString(),
+    });
+    await fx.transfer({
+      from: q,
+      to: p,
+      amount: '480000',
+      at: new Date(baseMs + 72 * 3_600_000).toISOString(),
+    });
+
+    for (const txId of [cyc1.id, fam1.id]) {
+      await source.query(
+        `INSERT INTO risk_decisions (transfer_id, event_id, rule_set_version, rule_score, feature_snapshot)
+         VALUES ($1::uuid, $2::uuid, 1, 0, $3::jsonb)`,
+        [txId, randomUUID(), JSON.stringify({ ml: SAMPLE_HISTORICAL })],
+      );
+    }
+
+    await syncPgToNeo4j();
+
+    const v2Model = TreeModel.fromDump({
+      objective: 'binary sigmoid:1',
+      average_output: false,
+      num_class: 1,
+      num_tree_per_iteration: 1,
+      max_feature_idx: ML_V2_FEATURE_NAMES.length - 1,
+      feature_names: [...ML_V2_FEATURE_NAMES],
+      tree_info: [
+        {
+          tree_structure: {
+            split_feature: 15, // cycle_length
+            threshold: 2,
+            decision_type: '<=',
+            missing_type: 'None',
+            default_left: true,
+            left_child: { leaf_value: -2.5, leaf_count: 90 },
+            right_child: { leaf_value: 2.5, leaf_count: 10 },
+          },
+        },
+      ],
+      meta: {
+        modelId: 'lgbm-v2-e2e',
+        featureNames: [...ML_V2_FEATURE_NAMES],
+        featureVersion: 2,
+        threshold: 0.5,
+      },
+    });
+
+    const realScorer = new MlDelayedShadowScorer(
+      {
+        current: () =>
+          Promise.resolve({
+            version: 4,
+            delayedMl: { modelId: 'lgbm-v2-e2e', threshold: 0.5 },
+          } as RuleSet),
+      },
+      { get: id => (id === 'lgbm-v2-e2e' ? v2Model : undefined) },
+    );
+
+    const delayedService = new DelayedGraphScoringService(source, graphFeatureService, realScorer);
+    const run = await delayedService.scoreDueOnce({
+      nowMs: baseMs + 30 * 3_600_000,
+      limit: 50,
+    });
+    expect(run.scored).toBe(2);
+
+    const rows = await source.query<
+      {
+        transfer_id: string;
+        would_flag: boolean;
+        probability: number;
+        top_features: { feature: string; label: string }[];
+      }[]
+    >(
+      `SELECT transfer_id, would_flag, probability, top_features
+         FROM delayed_risk_scores
+        WHERE model_id = 'lgbm-v2-e2e'`,
+    );
+    const byId = new Map(rows.map(r => [r.transfer_id, r]));
+    expect(byId.get(cyc1.id)?.would_flag).toBe(true);
+    expect(byId.get(cyc1.id)?.probability).toBeGreaterThan(0.9);
+    expect(byId.get(cyc1.id)?.top_features[0]).toMatchObject({
+      feature: 'cycle_length',
+      label: ML_V2_FEATURE_LABELS.cycle_length,
+    });
+    expect(byId.get(fam1.id)?.would_flag).toBe(false);
+    expect(byId.get(fam1.id)?.probability).toBeLessThan(0.1);
   });
 });

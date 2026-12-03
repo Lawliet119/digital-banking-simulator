@@ -3,7 +3,7 @@ import type { MlShadowConfig } from '../config/rule-set';
 import type { TransferEvent } from '../features/feature-provider';
 import { topFeatures, type TopFeature } from './explain';
 import type { MlModelRegistry } from './ml-model-registry';
-import { ML_FEATURE_NAMES, type MlFeatures } from './ml-features';
+import { ML_FEATURE_NAMES, ML_FEATURE_VERSION, type MlFeatures } from './ml-features';
 
 /** Why a transfer got no model result. A fixed set, so it can be a metric label. */
 export type MlShadowFailure = 'model_missing' | 'failed';
@@ -52,6 +52,9 @@ export async function scoreMlShadow(
 ): Promise<MlShadowResult> {
   const model = deps.models.get(config.modelId);
   if (!model) throw new MlShadowError('model_missing');
+  if (model.meta.featureVersion !== ML_FEATURE_VERSION) {
+    throw new MlShadowError('failed');
+  }
   const now = deps.now ?? (() => performance.now());
   try {
     const features = await deps.extractMl(event);

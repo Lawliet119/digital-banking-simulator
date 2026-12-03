@@ -1,7 +1,7 @@
-import { ML_FEATURE_NAMES, type MlFeatureName } from './ml-features';
+import type { MlFeatureName, MlGraphFeatureName, MlV2FeatureName } from './ml-features';
 import type { TreeModel } from './tree-model';
 
-/** Vietnamese label of every ML feature, for the person who reviews a flag. One entry per `ML_FEATURE_NAMES`. */
+/** Vietnamese label of every ML v1 feature, for the person who reviews a flag. One entry per `ML_FEATURE_NAMES`. */
 export const ML_FEATURE_LABELS: Readonly<Record<MlFeatureName, string>> = {
   amount_received: 'Số tiền chuyển',
   amount_log: 'Độ lớn của số tiền (logarit)',
@@ -20,17 +20,32 @@ export const ML_FEATURE_LABELS: Readonly<Record<MlFeatureName, string>> = {
   in_out_ratio: 'Tỉ lệ tiền vào so với tiền ra của người gửi trong 24 giờ',
 };
 
+/** Vietnamese labels for the 5 graph features added in ML M7 (plan §4.2). */
+export const ML_GRAPH_FEATURE_LABELS: Readonly<Record<MlGraphFeatureName, string>> = {
+  cycle_length: 'Độ dài chu trình dòng tiền quay lại người gửi',
+  parallel_mule_count: 'Số tài khoản trung gian gom tiền song song',
+  dwell_time_min: 'Thời gian tiền lưu tại tài khoản nhận (phút)',
+  forwarded_amount_match: 'Tài khoản nhận chuyển tiếp số tiền tương đương (±1%)',
+  receiver_onward_reach_7d: 'Số tài khoản đích tiếp theo từ người nhận trong 7 ngày',
+};
+
+/** Combined Vietnamese labels for all 20 v2 features (15 historical + 5 graph). */
+export const ML_V2_FEATURE_LABELS: Readonly<Record<MlV2FeatureName, string>> = {
+  ...ML_FEATURE_LABELS,
+  ...ML_GRAPH_FEATURE_LABELS,
+};
+
 /** One feature's share of a model score; `contribution` is in log-odds, positive pushes toward a flag. */
 export interface TopFeature {
-  readonly feature: MlFeatureName;
+  readonly feature: MlV2FeatureName;
   readonly label: string;
   readonly contribution: number;
 }
 
 /**
  * The `count` features that moved the score most (largest absolute contribution along the decision
- * paths), most influential first. Ties keep the order of `ML_FEATURE_NAMES`, so the result is the same on
- * every run.
+ * paths), most influential first. Ties keep the order of the model's `featureNames`, so the result
+ * is the same on every run. Works for both v1 (15 features) and v2 (20 features) models.
  */
 export function topFeatures(
   model: TreeModel,
@@ -38,11 +53,12 @@ export function topFeatures(
   count = 3,
 ): readonly TopFeature[] {
   const { values } = model.contributions(vector);
-  return ML_FEATURE_NAMES.map((feature, index) => ({
-    feature,
-    label: ML_FEATURE_LABELS[feature],
-    contribution: values[index],
-  }))
+  return (model.meta.featureNames as readonly MlV2FeatureName[])
+    .map((feature, index) => ({
+      feature,
+      label: ML_V2_FEATURE_LABELS[feature],
+      contribution: values[index],
+    }))
     .sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution))
     .slice(0, count);
 }

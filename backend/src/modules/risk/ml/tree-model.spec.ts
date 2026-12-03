@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ML_FEATURE_NAMES } from './ml-features';
+import { ML_FEATURE_NAMES, ML_V2_FEATURE_NAMES } from './ml-features';
 import { InvalidMlModelError, sigmoid, TreeModel } from './tree-model';
-import { ML_FEATURE_LABELS, topFeatures } from './explain';
+import { ML_FEATURE_LABELS, ML_V2_FEATURE_LABELS, topFeatures } from './explain';
 
 const MODEL_ID = 'lgbm-v1-20261202';
 const dir = __dirname;
@@ -225,7 +225,7 @@ describe('topFeatures (ML M4): the three features that moved a score most', () =
       expect(top).toHaveLength(3);
       const magnitudes = top.map(t => Math.abs(t.contribution));
       expect([...magnitudes].sort((a, b) => b - a)).toEqual(magnitudes);
-      for (const entry of top) expect(entry.label).toBe(ML_FEATURE_LABELS[entry.feature]);
+      for (const entry of top) expect(entry.label).toBe(ML_V2_FEATURE_LABELS[entry.feature]);
     }
   });
 
@@ -252,5 +252,65 @@ describe('topFeatures (ML M4): the three features that moved a score most', () =
     // The plan aims at 90% and says to write the real number down when it is lower (it is: 84.0% on
     // the golden rows). This floor only catches a regression; it is not the plan's gate.
     expect(share).toBeGreaterThanOrEqual(0.8);
+  });
+
+  it('TC-M7-10 supports featureVersion 2 (20 features) models and explains graph feature contributions in Vietnamese', () => {
+    const v2Dump = {
+      objective: 'binary sigmoid:1',
+      average_output: false,
+      num_class: 1,
+      num_tree_per_iteration: 1,
+      max_feature_idx: ML_V2_FEATURE_NAMES.length - 1,
+      feature_names: [...ML_V2_FEATURE_NAMES],
+      tree_info: [
+        // split on cycle_length (index 15): <= 2 -> -2.0, > 2 -> +3.0
+        { tree_structure: split(15, 2, leaf(-2.0, 90), leaf(3.0, 10)) },
+        // split on forwarded_amount_match (index 18): <= 0 -> -0.5, > 0 -> +1.5
+        { tree_structure: split(18, 0, leaf(-0.5, 80), leaf(1.5, 20)) },
+      ],
+      meta: {
+        modelId: 'lgbm-v2-test',
+        featureNames: [...ML_V2_FEATURE_NAMES],
+        featureVersion: 2,
+        threshold: 0.5,
+      },
+    };
+    const model = TreeModel.fromDump(v2Dump);
+    expect(model.meta.featureVersion).toBe(2);
+    expect(model.meta.featureNames).toHaveLength(20);
+
+    const v2Vec = (overrides: Partial<Record<(typeof ML_V2_FEATURE_NAMES)[number], number>> = {}) =>
+      ML_V2_FEATURE_NAMES.map(name => overrides[name] ?? 0);
+
+    const cycleVec = v2Vec({ cycle_length: 3, forwarded_amount_match: 1 });
+    expect(model.rawScore(cycleVec)).toBeCloseTo(4.5, 12);
+    expect(model.probability(cycleVec)).toBeCloseTo(sigmoid(4.5), 12);
+
+    const { bias, values } = model.contributions(cycleVec);
+    expect(values).toHaveLength(20);
+    expect(bias + values.reduce((a, b) => a + b, 0)).toBeCloseTo(model.rawScore(cycleVec), 9);
+
+    const top = topFeatures(model, cycleVec, 2);
+    expect(top[0].feature).toBe('cycle_length');
+    expect(top[0].label).toBe(ML_V2_FEATURE_LABELS.cycle_length);
+    expect(top[1].feature).toBe('forwarded_amount_match');
+    expect(top[1].label).toBe(ML_V2_FEATURE_LABELS.forwarded_amount_match);
+
+    // Rejects wrong vector length (e.g., passing 15-feature vector to a v2 model).
+    expect(() => model.probability(vector())).toThrow(RangeError);
+    // Rejects unsupported featureVersion 3 or v2 model with 15 features.
+    expect(() =>
+      TreeModel.fromDump({ ...v2Dump, meta: { ...v2Dump.meta, featureVersion: 3 } }),
+    ).toThrow(InvalidMlModelError);
+    expect(() =>
+      TreeModel.fromDump({ ...tinyDump(), meta: { ...baseMeta, featureVersion: 2 } }),
+    ).toThrow(InvalidMlModelError);
+  });
+
+  it('TC-M7-11 every v2 feature has a non-empty, distinct Vietnamese label', () => {
+    const labels = ML_V2_FEATURE_NAMES.map(name => ML_V2_FEATURE_LABELS[name]);
+    expect(labels.every(label => label.length > 3)).toBe(true);
+    expect(new Set(labels).size).toBe(ML_V2_FEATURE_NAMES.length);
+    expect(Object.keys(ML_V2_FEATURE_LABELS).sort()).toEqual([...ML_V2_FEATURE_NAMES].sort());
   });
 });

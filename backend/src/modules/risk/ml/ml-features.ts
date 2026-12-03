@@ -14,8 +14,12 @@
  * one that comes right before this one when its transfers are ordered by `(millisecond, transfer id)`.
  */
 
+import type { GraphFeatures } from '../graph/graph-features';
+
 /** Bumped when a feature changes meaning; the exported table and every model carry it. */
 export const ML_FEATURE_VERSION = 1;
+/** Feature version 2 (ML M7): the 15 historical columns followed by the 5 graph columns at t + 24h. */
+export const ML_V2_FEATURE_VERSION = 2;
 
 /** The model's input columns, in the order of the training table and of the model's feature vector. */
 export const ML_FEATURE_NAMES = [
@@ -38,8 +42,33 @@ export const ML_FEATURE_NAMES = [
 
 export type MlFeatureName = (typeof ML_FEATURE_NAMES)[number];
 
+/** The five graph features appended in ML M7 (plan §4.2, neo4j plan §5), in exact order. */
+export const ML_GRAPH_FEATURE_NAMES = [
+  'cycle_length',
+  'parallel_mule_count',
+  'dwell_time_min',
+  'forwarded_amount_match',
+  'receiver_onward_reach_7d',
+] as const;
+
+export type MlGraphFeatureName = (typeof ML_GRAPH_FEATURE_NAMES)[number];
+
+/** All twenty features for the delayed 24-hour model (ML M7). */
+export const ML_V2_FEATURE_NAMES = [...ML_FEATURE_NAMES, ...ML_GRAPH_FEATURE_NAMES] as const;
+
+export type MlV2FeatureName = (typeof ML_V2_FEATURE_NAMES)[number];
+
+/** Supported model feature versions -> exact ordered column lists. */
+export const ML_FEATURE_SETS: Readonly<Record<1 | 2, readonly string[]>> = {
+  1: ML_FEATURE_NAMES,
+  2: ML_V2_FEATURE_NAMES,
+};
+
 /** One number per column. Money is a `number`: the model needs its magnitude, and sums stay far below 2^53. */
 export type MlFeatures = Readonly<Record<MlFeatureName, number>>;
+
+/** One number per column for the 20-feature v2 model (15 historical + 5 graph). */
+export type MlV2Features = Readonly<Record<MlV2FeatureName, number>>;
 
 /**
  * Personal data the model must never see (plan §1). A feature name that contains one of these, in
@@ -145,7 +174,27 @@ export function deriveMlFeatures(raw: MlRawFacts): MlFeatures {
   };
 }
 
-/** The feature vector in `ML_FEATURE_NAMES` order, as the model reads it. */
+/** The feature vector in `ML_FEATURE_NAMES` order, as a v1 model reads it. */
 export function mlFeatureVector(features: MlFeatures): number[] {
   return ML_FEATURE_NAMES.map(name => features[name]);
+}
+
+/** Joins the 15 historical features with the 5 graph features (plan §4.2 / M7). */
+export function combineMlWithGraphFeatures(
+  historical: MlFeatures,
+  graph: GraphFeatures,
+): MlV2Features {
+  return {
+    ...historical,
+    cycle_length: graph.cycleLength,
+    parallel_mule_count: graph.parallelMuleCount,
+    dwell_time_min: graph.dwellTimeMin,
+    forwarded_amount_match: graph.forwardedAmountMatch,
+    receiver_onward_reach_7d: graph.receiverOnwardReach7d,
+  };
+}
+
+/** The 20-element feature vector in `ML_V2_FEATURE_NAMES` order, as a v2 model reads it. */
+export function mlV2FeatureVector(features: MlV2Features): number[] {
+  return ML_V2_FEATURE_NAMES.map(name => features[name]);
 }

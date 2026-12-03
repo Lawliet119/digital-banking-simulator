@@ -1,4 +1,4 @@
-import { ML_FEATURE_NAMES } from './ml-features';
+import { ML_FEATURE_SETS } from './ml-features';
 
 /**
  * A LightGBM `binary` model read from the JSON of `Booster.dump_model()` plus the `meta` block the
@@ -76,10 +76,11 @@ export class TreeModel {
     if (raw.num_class !== 1 || raw.num_tree_per_iteration !== 1)
       return fail('not a single-output model');
     const meta = TreeModel.readMeta(raw.meta);
-    if (JSON.stringify(raw.feature_names) !== JSON.stringify(ML_FEATURE_NAMES)) {
-      return fail('feature_names differ from ML_FEATURE_NAMES');
+    const expectedFeatures = meta.featureNames;
+    if (JSON.stringify(raw.feature_names) !== JSON.stringify(expectedFeatures)) {
+      return fail('feature_names differ from expected feature set');
     }
-    if (raw.max_feature_idx !== ML_FEATURE_NAMES.length - 1) return fail('max_feature_idx');
+    if (raw.max_feature_idx !== expectedFeatures.length - 1) return fail('max_feature_idx');
     const trees = raw.tree_info;
     if (!Array.isArray(trees) || trees.length === 0 || trees.length > MAX_TREES) {
       return fail('tree_info');
@@ -118,7 +119,7 @@ export class TreeModel {
         return index;
       }
       const f = node.split_feature;
-      if (typeof f !== 'number' || !Number.isInteger(f) || f < 0 || f >= ML_FEATURE_NAMES.length) {
+      if (typeof f !== 'number' || !Number.isInteger(f) || f < 0 || f >= expectedFeatures.length) {
         return fail('split_feature');
       }
       if (typeof node.threshold !== 'number' || !Number.isFinite(node.threshold)) {
@@ -162,26 +163,27 @@ export class TreeModel {
     if (typeof modelId !== 'string' || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(modelId)) {
       return fail('meta.modelId');
     }
-    if (JSON.stringify(featureNames) !== JSON.stringify(ML_FEATURE_NAMES)) {
-      return fail('meta.featureNames differ from ML_FEATURE_NAMES');
-    }
-    if (typeof featureVersion !== 'number' || !Number.isInteger(featureVersion)) {
+    if (featureVersion !== 1 && featureVersion !== 2) {
       return fail('meta.featureVersion');
+    }
+    const expectedFeatures = ML_FEATURE_SETS[featureVersion];
+    if (JSON.stringify(featureNames) !== JSON.stringify(expectedFeatures)) {
+      return fail('meta.featureNames differ from expected feature set');
     }
     if (typeof threshold !== 'number' || !(threshold > 0 && threshold < 1)) {
       return fail('meta.threshold');
     }
-    return { modelId, featureNames: ML_FEATURE_NAMES, featureVersion, threshold };
+    return { modelId, featureNames: expectedFeatures, featureVersion, threshold };
   }
 
   private check(x: ArrayLike<number>): void {
-    if (x.length !== ML_FEATURE_NAMES.length) {
-      throw new RangeError(`Expected ${ML_FEATURE_NAMES.length} features, got ${x.length}`);
+    const names = this.meta.featureNames;
+    if (x.length !== names.length) {
+      throw new RangeError(`Expected ${names.length} features, got ${x.length}`);
     }
     for (let i = 0; i < x.length; i++) {
       // LightGBM would turn NaN into 0 here; a feature that is not a finite number is a bug upstream.
-      if (!Number.isFinite(x[i]))
-        throw new RangeError(`Feature ${ML_FEATURE_NAMES[i]} is not finite`);
+      if (!Number.isFinite(x[i])) throw new RangeError(`Feature ${names[i]} is not finite`);
     }
   }
 
@@ -211,7 +213,7 @@ export class TreeModel {
    */
   contributions(x: ArrayLike<number>): Contributions {
     this.check(x);
-    const values = new Array<number>(ML_FEATURE_NAMES.length).fill(0);
+    const values = new Array<number>(this.meta.featureNames.length).fill(0);
     let bias = 0;
     for (let t = 0; t < this.roots.length; t++) {
       let i = this.roots[t];
