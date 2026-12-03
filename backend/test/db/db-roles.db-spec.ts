@@ -513,6 +513,15 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
       ]);
       await denied(worker.query("UPDATE graph_alerts SET status = 'DISMISSED'"));
       await denied(worker.query('DELETE FROM graph_features'));
+      await worker.query(
+        `INSERT INTO delayed_risk_scores(transfer_id, as_of_ms, model_id, probability, threshold, would_flag, top_features)
+         VALUES ($1, 86400000, 'lgbm-v2-role-test', 0.42, 0.5, false, '[]'::jsonb)`,
+        [t.id],
+      );
+      await expect(
+        worker.query('SELECT count(*)::int AS n FROM delayed_risk_scores'),
+      ).resolves.toEqual([{ n: 1 }]);
+      await denied(worker.query('DELETE FROM delayed_risk_scores'));
 
       // dbs_api: reads the alerts for the staff screen and inserts append-only reviews, nothing else.
       await expect(api.query('SELECT count(*)::int AS n FROM graph_alerts')).resolves.toEqual([
@@ -541,6 +550,16 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
         worker.query(
           "INSERT INTO graph_alert_reviews(alert_id, status, reviewed_by) VALUES ($1::bigint, 'DISMISSED', $2::uuid)",
           [alertRow.id, reviewer.id],
+        ),
+      );
+      await expect(
+        api.query('SELECT count(*)::int AS n FROM delayed_risk_scores'),
+      ).resolves.toEqual([{ n: 1 }]);
+      await denied(
+        api.query(
+          `INSERT INTO delayed_risk_scores(transfer_id, as_of_ms, model_id, probability, threshold, would_flag, top_features)
+           VALUES ($1, 86400001, 'lgbm-v2-api', 0.1, 0.5, false, '[]'::jsonb)`,
+          [t.id],
         ),
       );
       await denied(api.query('SELECT 1 FROM v_graph_edges'));

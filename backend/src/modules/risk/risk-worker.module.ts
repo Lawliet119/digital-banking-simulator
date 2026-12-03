@@ -10,6 +10,8 @@ import { SqsModule } from '@libs/sqs';
 import { AuditModule } from '@modules/audit';
 import { RuleSetRepository } from './config/rule-set.repository';
 import { OnlineFeatureProvider } from './features/online-feature-provider';
+import { DelayedGraphScoringService } from './graph/delayed-graph-scoring.service';
+import { GraphFeatureService } from './graph/graph-feature.service';
 import { GraphSyncConsumer } from './graph/graph-sync.consumer';
 import { MlModelRegistry } from './ml/ml-model-registry';
 import { TransferFacts } from './features/transfer-facts';
@@ -60,7 +62,14 @@ import { ScoringService } from './scoring.service';
     },
     RiskScoringConsumer,
     GraphSyncConsumer,
+    GraphFeatureService,
+    DelayedGraphScoringService,
   ],
-  exports: [RiskScoringConsumer, GraphSyncConsumer],
+  exports: [
+    RiskScoringConsumer,
+    GraphSyncConsumer,
+    GraphFeatureService,
+    DelayedGraphScoringService,
+  ],
 })
 export class RiskWorkerModule {}

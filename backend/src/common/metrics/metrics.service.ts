@@ -87,7 +87,12 @@ const COUNTERS: CounterSpec[] = [
  * `Role`. A name is listed here, not made up by the caller, so no label or metric can hold data
  * about a person.
  */
-export const DISTRIBUTION_METRICS = ['risk_transfer_to_flag_ms', 'risk_ml_inference_ms'] as const;
+export const DISTRIBUTION_METRICS = [
+  'risk_transfer_to_flag_ms',
+  'risk_ml_inference_ms',
+  'risk_graph_feature_ms',
+  'risk_ml_delayed_inference_ms',
+] as const;
 export type DistributionMetric = (typeof DISTRIBUTION_METRICS)[number];
 
 /**

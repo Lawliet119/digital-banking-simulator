@@ -1,8 +1,8 @@
-# Lớp đồ thị (Neo4j), chặng G1–G3: Docker, schema, bộ nạp, 5 đặc trưng Cypher và 3 luật cảnh báo
+# Lớp đồ thị (Neo4j), chặng G1–G5: Docker, nạp dữ liệu, 5 đặc trưng, cảnh báo, đồng bộ và chấm điểm trễ 24 giờ
 
-> **Status:** Implemented (chặng G1–G3; chặng G0 xem [`12-graph-layer-g0.md`](12-graph-layer-g0.md))
+> **Status:** Implemented (chặng G1–G5; chặng G0 xem [`12-graph-layer-g0.md`](12-graph-layer-g0.md))
 
-Chặng G1 dựng hạ tầng cục bộ Neo4j 5 Community, schema/index, bộ nạp hàng loạt từ `edges.csv` và bộ nạp lại (`reload`) phân trang theo khóa từ view `v_graph_edges` của PostgreSQL. Chặng G2 cài đặt đủ 5 đặc trưng đồ thị bằng Cypher ở chế độ batch (`queries.csv` → `features.csv`), khớp từng byte với `docs/components/risk/graph-sample/expected.csv`. Chặng G3 cài đặt 3 luật cảnh báo bảo thủ (`LAYERING_CYCLE` = 80, `SMURF_GATHER` = 70, `PASS_THROUGH` = 40) cùng bản đối chiếu trong bộ nhớ, bảo đảm 0 cảnh báo trên `HN_FAMILY_LOOP` và 150 cạnh nhiễu nền, kèm lệnh đo tốc độ `graph:bench`. Lớp đồ thị vẫn nằm ngoài đường chuyển tiền; khi `NEO4J_URI` để trống, toàn bộ hệ thống chạy bình thường mà không chạm Neo4j.
+Chặng G1 dựng hạ tầng cục bộ Neo4j 5 Community, schema/index, bộ nạp hàng loạt từ `edges.csv` và bộ nạp lại (`reload`) phân trang theo khóa từ view `v_graph_edges` của PostgreSQL. Chặng G2 cài đặt đủ 5 đặc trưng đồ thị bằng Cypher ở chế độ batch (`queries.csv` → `features.csv`), khớp từng byte với `docs/components/risk/graph-sample/expected.csv`. Chặng G3 cài đặt 3 luật cảnh báo bảo thủ (`LAYERING_CYCLE` = 80, `SMURF_GATHER` = 70, `PASS_THROUGH` = 40) cùng bản đối chiếu trong bộ nhớ, bảo đảm 0 cảnh báo trên `HN_FAMILY_LOOP` và 150 cạnh nhiễu nền, kèm lệnh đo tốc độ `graph:bench`. Chặng G4 bổ sung hàng đợi `graph-events`, consumer `graph-sync`, bảng `graph_alert_reviews` chỉ-thêm và API cho nhân viên. Chặng G5 hoàn thiện chế độ online (`GraphFeatureService`, p95 < 1 giây) và công việc chấm điểm trễ mốc 24 giờ (`DelayedGraphScoringService`) ghi vào `graph_features` và bảng chỉ-thêm `delayed_risk_scores` mà không sửa `risk_decisions` hay `fraud_flags`. Lớp đồ thị vẫn nằm ngoài đường chuyển tiền; khi `NEO4J_URI` để trống, toàn bộ hệ thống chạy bình thường mà không chạm Neo4j.
 
 ## Thành phần
 
@@ -20,6 +20,8 @@ Chặng G1 dựng hạ tầng cục bộ Neo4j 5 Community, schema/index, bộ n
 | Lệnh benchmark CLI (G3) | `backend/src/scripts/graph-bench.ts` (`npm run graph:bench`) | Đo tốc độ batch (mục tiêu ≥ 100 tx/s) và đếm cảnh báo theo mẫu |
 | Đồng bộ liên tục (G4) | `backend/src/modules/risk/graph/graph-sync.consumer.ts`, `infra/local/elasticmq.conf` | Hàng đợi `graph-events` + DLQ, consumer `graph-sync` đọc qua `v_graph_edges`, nạp `MERGE` vào Neo4j và ghi cảnh báo vào `graph_alerts` |
 | Xử lý cảnh báo chỉ-thêm (G4) | migration `1795000028000-AddGraphAlertReviews`, `graph-alerts-http.*` | Bảng `graph_alert_reviews` chỉ-thêm giữ nguyên `graph_alerts`; API `GET /v1/operator/graph-alerts` và `POST /v1/operator/graph-alerts/{alertId}/review` |
+| Đặc trưng online (G5) | `backend/src/modules/risk/graph/graph-feature.service.ts` | Tính 5 đặc trưng trực tuyến cho 1 giao dịch hoặc theo lô, đo độ trễ (`risk_graph_feature_ms`, mục tiêu p95 < 1 giây) và ghi idempotent vào `graph_features` |
+| Chấm điểm trễ mốc 24 giờ (G5) | `delayed-graph-scoring.service.ts`, migration `1795000029000-AddDelayedRiskScores` | Quét định kỳ trong worker các giao dịch ≥ 24 giờ qua `v_graph_edges`, tính `graph_features` tại `t + 24h`, gọi scorer 20 đặc trưng (M7) ghi bóng vào `delayed_risk_scores` chỉ-thêm |
 
 ## Lưu ý Neo4j Community Edition
 
@@ -36,5 +38,5 @@ NEO4J_URI=bolt://localhost:7687 NEO4J_USER=neo4j NEO4J_PASSWORD=neo4j_local_only
 
 ## Kiểm tra
 
-- **Unit (`unit`):** `neo4j-loader.spec.ts` (schema DDL, giữ số nguyên 64-bit > 2^53, `UNWIND`/`MERGE`, phân trang khóa không `OFFSET`, báo lỗi lệch đếm, nạp luồng CSV, CLI parser) và `neo4j.config.spec.ts`.
-- **Tích hợp thật (`e2e` trên CI):** `backend/test/services/graph-g1-loader.services-spec.ts` chạy trên Neo4j 5.26 Community + PostgreSQL 17 thật (idempotency của schema và `loadEdgesCsv` trên 176 cạnh mẫu, kiểm 0 thuộc tính định danh, `reloadFromPostgres` đúng bộ lọc ca 9 và khớp số cạnh).
+- **Unit (`unit`):** `neo4j-loader.spec.ts`, `neo4j-features.spec.ts`, `graph-alerts.spec.ts`, `graph-bench.spec.ts`, `graph-sync.consumer.spec.ts`, `graph-alerts-http.service.spec.ts`, `graph-feature.service.spec.ts`, `delayed-graph-scoring.service.spec.ts`, `neo4j.config.spec.ts`.
+- **Tích hợp thật (`e2e` trên CI):** `graph-g1-loader.services-spec.ts` (G1), `graph-g2-features.services-spec.ts` (G2, khớp 100% `expected.csv`), `graph-g3-alerts.services-spec.ts` (G3, 0 cảnh báo trên `HN_FAMILY_LOOP`), `graph-g4-sync.services-spec.ts` (G4, đồng bộ & cách ly lỗi AC #7), `graph-g5-online.services-spec.ts` (G5, online p95 < 1 giây AC #6 và chấm điểm trễ 24 giờ).

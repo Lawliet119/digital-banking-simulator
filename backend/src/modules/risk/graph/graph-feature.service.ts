@@ -1,0 +1,184 @@
+import {
+  Inject,
+  Injectable,
+  Logger,
+  Optional,
+  type BeforeApplicationShutdown,
+} from '@nestjs/common';
+import { type ConfigType } from '@nestjs/config';
+import { performance } from 'node:perf_hooks';
+import { DataSource } from 'typeorm';
+import { MetricsService } from '@common/metrics';
+import { neo4jConfig } from '@config/neo4j.config';
+import type { GraphQuery } from './graph-batch';
+import type { GraphFeatures } from './graph-features';
+import type { GraphClientConnector } from './graph-sync.consumer';
+import { Neo4jGraphClient, type GraphQueryRunner } from './neo4j/neo4j-client';
+import { computeGraphFeaturesBatch, computeGraphFeaturesOne } from './neo4j/neo4j-features';
+import { ensureGraphSchema } from './neo4j/neo4j-schema';
+
+/** CloudWatch EMF distribution metric for online single-transfer graph feature latency (AC #6). */
+export const GRAPH_FEATURE_LATENCY_METRIC = 'risk_graph_feature_ms';
+
+export interface OnlineGraphFeatureResult {
+  readonly transferId: string;
+  readonly asOfMs: number;
+  readonly features: GraphFeatures;
+  readonly latencyMs: number;
+}
+
+export interface OnlineGraphFeatureBatchResult {
+  readonly items: readonly {
+    readonly transferId: string;
+    readonly asOfMs: number;
+    readonly features: GraphFeatures;
+  }[];
+  readonly latencyMs: number;
+}
+
+const INSERT_GRAPH_FEATURE_SQL = `
+INSERT INTO public.graph_features (
+  transfer_id,
+  as_of_ms,
+  in_graph,
+  cycle_length,
+  parallel_mule_count,
+  dwell_time_min,
+  forwarded_amount_match,
+  receiver_onward_reach_7d
+)
+VALUES ($1::uuid, $2::bigint, $3::boolean, $4::int, $5::int, $6::int, $7::int, $8::int)
+ON CONFLICT (transfer_id, as_of_ms) DO NOTHING
+`.trim();
+
+/**
+ * Online graph feature service (plan §6.2, step G5).
+ *
+ * Computes the five graph features for one transfer (or a small batch) against Neo4j at a chosen
+ * `asOfMs` cutoff and persists them idempotently into append-only `public.graph_features`.
+ *
+ * Isolation (AC #7): connects lazily only when `NEO4J_URI` is configured and resets its client on
+ * failure so a stopped Neo4j never blocks startup or customer transfers.
+ */
+@Injectable()
+export class GraphFeatureService implements BeforeApplicationShutdown {
+  private readonly logger = new Logger(GraphFeatureService.name);
+  private client?: GraphQueryRunner & { close?: () => Promise<void> };
+  private schemaEnsured = false;
+
+  constructor(
+    @Inject(neo4jConfig.KEY) private readonly neo4jCfg: ConfigType<typeof neo4jConfig>,
+    private readonly db: DataSource,
+    @Optional() private readonly metrics?: MetricsService,
+    @Optional() private readonly connectClient?: GraphClientConnector,
+  ) {}
+
+  get isEnabled(): boolean {
+    return this.neo4jCfg.enabled;
+  }
+
+  async beforeApplicationShutdown(): Promise<void> {
+    await this.resetClient();
+  }
+
+  private async getClient(): Promise<GraphQueryRunner & { close?: () => Promise<void> }> {
+    if (!this.client) {
+      if (this.connectClient) {
+        this.client = await this.connectClient();
+      } else {
+        if (!this.neo4jCfg.uri || !this.neo4jCfg.password) {
+          throw new Error('Neo4j is not configured');
+        }
+        this.client = await Neo4jGraphClient.connect({
+          uri: this.neo4jCfg.uri,
+          user: this.neo4jCfg.user,
+          password: this.neo4jCfg.password,
+          database: this.neo4jCfg.database,
+        });
+      }
+      this.schemaEnsured = false;
+    }
+    if (!this.schemaEnsured) {
+      await ensureGraphSchema(this.client);
+      this.schemaEnsured = true;
+    }
+    return this.client;
+  }
+
+  private async resetClient(): Promise<void> {
+    const current = this.client;
+    this.client = undefined;
+    this.schemaEnsured = false;
+    if (current?.close) {
+      try {
+        await current.close();
+      } catch (error) {
+        this.logger.warn(
+          { errorName: (error as Error).name },
+          'Failed to close Neo4j client cleanly during reset',
+        );
+      }
+    }
+  }
+
+  private async persistRow(
+    transferId: string,
+    asOfMs: number,
+    features: GraphFeatures,
+  ): Promise<void> {
+    await this.db.query(INSERT_GRAPH_FEATURE_SQL, [
+      transferId,
+      String(asOfMs),
+      features.inGraph,
+      features.cycleLength,
+      features.parallelMuleCount,
+      features.dwellTimeMin,
+      features.forwardedAmountMatch,
+      features.receiverOnwardReach7d,
+    ]);
+  }
+
+  /** Computes the 5 graph features for one transfer online and persists into `graph_features`. */
+  async computeOnline(transferId: string, asOfMs: number): Promise<OnlineGraphFeatureResult> {
+    const started = performance.now();
+    let features: GraphFeatures;
+    try {
+      const client = await this.getClient();
+      features = await computeGraphFeaturesOne(client, transferId, asOfMs);
+    } catch (error) {
+      await this.resetClient();
+      throw error;
+    }
+    const latencyMs = performance.now() - started;
+    await this.persistRow(transferId, asOfMs, features);
+    this.metrics?.recordDistribution(GRAPH_FEATURE_LATENCY_METRIC, latencyMs);
+    return { transferId, asOfMs, features, latencyMs };
+  }
+
+  /** Computes a batch of `(transferId, asOfMs)` queries in one Neo4j round-trip and persists them. */
+  async computeOnlineBatch(queries: readonly GraphQuery[]): Promise<OnlineGraphFeatureBatchResult> {
+    if (queries.length === 0) {
+      return { items: [], latencyMs: 0 };
+    }
+    const started = performance.now();
+    let computed: GraphFeatures[];
+    try {
+      const client = await this.getClient();
+      computed = await computeGraphFeaturesBatch(client, queries, queries.length);
+    } catch (error) {
+      await this.resetClient();
+      throw error;
+    }
+    const latencyMs = performance.now() - started;
+    const items = queries.map((query, index) => ({
+      transferId: query.transferId,
+      asOfMs: query.asOfMs,
+      features: computed[index],
+    }));
+    for (const item of items) {
+      await this.persistRow(item.transferId, item.asOfMs, item.features);
+    }
+    this.metrics?.recordDistribution(GRAPH_FEATURE_LATENCY_METRIC, latencyMs / items.length);
+    return { items, latencyMs };
+  }
+}
