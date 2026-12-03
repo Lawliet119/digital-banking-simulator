@@ -188,6 +188,8 @@ jobs:
         run: npm run test:services -- --runInBand --runTestsByPath test/services/graph-g2-features.services-spec.ts
       - name: Graph layer G3 - conservative graph alerts match reference and 0 alerts on HN_FAMILY_LOOP
         run: npm run test:services -- --runInBand --runTestsByPath test/services/graph-g3-alerts.services-spec.ts
+      - name: Graph layer G4 - graph-sync consumer, append-only alert reviews and Neo4j fault isolation
+        run: npm run test:services -- --runInBand --runTestsByPath test/services/graph-g4-sync.services-spec.ts
 
   db:
     name: db

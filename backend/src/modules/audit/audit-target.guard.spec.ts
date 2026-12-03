@@ -16,6 +16,8 @@ const VALID: Record<AuditTargetType, string[]> = {
   account_search: [FINGERPRINT, '0123456789abcdef0123456789abcdef'],
   audit_search: [UUID],
   fraud_flag_search: [UUID],
+  graph_alert: ['1', '42', '9007199254740991'],
+  graph_alert_search: [UUID],
   risk_rule_set: ['1', '42', '2147483647'],
   route: ['GET /v1/audit/entries', 'POST /v1/operator/deposits', 'GET (unknown route)'],
 };
@@ -29,6 +31,8 @@ const INVALID: Record<AuditTargetType, string[]> = {
   account_search: ['nguyen van a', FINGERPRINT.toUpperCase(), 'a'.repeat(31), 'a'.repeat(33)],
   audit_search: [FINGERPRINT, ''],
   fraud_flag_search: ['abc', ''],
+  graph_alert: ['0', '-1', '01', 'abc', ''],
+  graph_alert_search: ['abc', ''],
   risk_rule_set: ['0', '-1', '01', '1.5', '2147483648', '12345678901', '', 'v2'],
   route: ['', 'GET', 'get /v1/x', 'GET /v1/x?token=abc', 'GET /v1/x\nPOST /v1/y', '/v1/x'],
 };

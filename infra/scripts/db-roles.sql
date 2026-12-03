@@ -177,6 +177,11 @@ BEGIN
     GRANT USAGE, SELECT ON SEQUENCE public.graph_alerts_id_seq TO dbs_worker;
     GRANT SELECT ON public.graph_alerts TO dbs_api;
   END IF;
+  IF to_regclass('public.graph_alert_reviews') IS NOT NULL THEN
+    GRANT SELECT, INSERT ON public.graph_alert_reviews TO dbs_api;
+    GRANT USAGE, SELECT ON SEQUENCE public.graph_alert_reviews_id_seq TO dbs_api;
+    GRANT SELECT ON public.graph_alert_reviews TO dbs_worker;
+  END IF;
 END $$;
 
 -- RSK-02: gate functions only; no gate-table privileges and no API execution.

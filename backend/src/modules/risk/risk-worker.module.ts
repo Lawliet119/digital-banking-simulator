@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, type ConfigType } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { limitsConfig } from '@config/limits.config';
+import { neo4jConfig } from '@config/neo4j.config';
 import { sqsConfig } from '@config/sqs.config';
 import { databaseConfig } from '@config/database.config';
 import { RedisClient, RedisModule } from '@libs/redis';
@@ -9,6 +10,7 @@ import { SqsModule } from '@libs/sqs';
 import { AuditModule } from '@modules/audit';
 import { RuleSetRepository } from './config/rule-set.repository';
 import { OnlineFeatureProvider } from './features/online-feature-provider';
+import { GraphSyncConsumer } from './graph/graph-sync.consumer';
 import { MlModelRegistry } from './ml/ml-model-registry';
 import { TransferFacts } from './features/transfer-facts';
 import { RiskScoringConsumer } from './risk-scoring.consumer';
@@ -23,6 +25,7 @@ import { ScoringService } from './scoring.service';
 @Module({
   imports: [
     ConfigModule.forFeature(sqsConfig),
+    ConfigModule.forFeature(neo4jConfig),
     ConfigModule.forFeature(limitsConfig),
     ConfigModule.forFeature(databaseConfig),
     SqsModule,
@@ -56,7 +59,8 @@ import { ScoringService } from './scoring.service';
         }),
     },
     RiskScoringConsumer,
+    GraphSyncConsumer,
   ],
-  exports: [RiskScoringConsumer],
+  exports: [RiskScoringConsumer, GraphSyncConsumer],
 })
 export class RiskWorkerModule {}

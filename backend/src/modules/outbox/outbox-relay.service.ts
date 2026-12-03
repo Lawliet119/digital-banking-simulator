@@ -254,9 +254,13 @@ export class OutboxRelayService implements OnApplicationBootstrap, BeforeApplica
           }
           try {
             const body = JSON.stringify(event.payload);
-            for (const queue of OUTBOX_ROUTES[event.event_type]) {
+            const targetUrls = OUTBOX_ROUTES[event.event_type].map(queue => this.queueUrl(queue));
+            if (event.event_type === 'TransferCompleted' && this.config.graphQueueUrl) {
+              targetUrls.push(this.config.graphQueueUrl);
+            }
+            for (const url of targetUrls) {
               await this.sqs.send(
-                this.queueUrl(queue),
+                url,
                 body,
                 {
                   eventType: event.event_type,

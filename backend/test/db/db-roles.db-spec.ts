@@ -514,10 +514,35 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
       await denied(worker.query("UPDATE graph_alerts SET status = 'DISMISSED'"));
       await denied(worker.query('DELETE FROM graph_features'));
 
-      // dbs_api: reads the alerts for the staff screen, nothing else of the graph layer.
+      // dbs_api: reads the alerts for the staff screen and inserts append-only reviews, nothing else.
       await expect(api.query('SELECT count(*)::int AS n FROM graph_alerts')).resolves.toEqual([
         { n: 1 },
       ]);
+      const [reviewer] = (await own.runner.query(
+        'INSERT INTO users(cognito_sub) VALUES($1) RETURNING id',
+        [randomUUID()],
+      )) as { id: string }[];
+      const [alertRow] = await api.query<{ id: string }[]>(
+        'SELECT id::text AS id FROM graph_alerts LIMIT 1',
+      );
+      await api.query(
+        "INSERT INTO graph_alert_reviews(alert_id, status, reviewed_by, note) VALUES ($1::bigint, 'REVIEWED', $2::uuid, 'ok')",
+        [alertRow.id, reviewer.id],
+      );
+      await expect(
+        api.query('SELECT count(*)::int AS n FROM graph_alert_reviews'),
+      ).resolves.toEqual([{ n: 1 }]);
+      await denied(api.query("UPDATE graph_alert_reviews SET status = 'DISMISSED'"));
+      await denied(api.query('DELETE FROM graph_alert_reviews'));
+      await expect(
+        worker.query('SELECT count(*)::int AS n FROM graph_alert_reviews'),
+      ).resolves.toEqual([{ n: 1 }]);
+      await denied(
+        worker.query(
+          "INSERT INTO graph_alert_reviews(alert_id, status, reviewed_by) VALUES ($1::bigint, 'DISMISSED', $2::uuid)",
+          [alertRow.id, reviewer.id],
+        ),
+      );
       await denied(api.query('SELECT 1 FROM v_graph_edges'));
       await denied(api.query('SELECT 1 FROM graph_features'));
       await denied(

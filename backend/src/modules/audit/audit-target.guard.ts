@@ -22,6 +22,8 @@ const TARGET_ID_FORMATS: Record<AuditTargetType, (id: string) => boolean> = {
   /** The server-made request code (`correlationIdMiddleware` uses `randomUUID`). */
   audit_search: id => UUID.test(id),
   fraud_flag_search: id => UUID.test(id),
+  graph_alert: id => /^[1-9][0-9]{0,17}$/.test(id),
+  graph_alert_search: id => UUID.test(id),
   /** `risk_rule_sets.version`, a PostgreSQL integer. */
   risk_rule_set: id => /^[1-9][0-9]{0,9}$/.test(id) && Number(id) <= MAX_INT4,
   /** `<METHOD> <route template>`; `(unknown route)` when Express set no route. Never a URL with a query. */
