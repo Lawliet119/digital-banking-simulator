@@ -32,6 +32,10 @@ Mỗi file CSV khoảng 300 MB. Notebook tự kiểm `featureVersion`, danh sác
 
 Thời gian chạy trọn trên Colab chưa được đo. Bản thử cục bộ trên mẫu 10% số khách chạy trong vài phút; bản đầy đủ có khoảng 10 lần số dòng.
 
+## Kết quả đã có trong repo
+
+Lần chạy ngày 2026-12-02 (model `lgbm-v1-20261202`): model ở `backend/src/modules/risk/ml/models/`, dữ liệu đối chiếu ở `backend/src/modules/risk/ml/testdata/`, số đo ở `docs/components/risk/evidence/`, báo cáo ở [`10-ml-evaluation.md`](../docs/components/risk/10-ml-evaluation.md).
+
 ## Notebook làm gì
 
 1. Đọc hai bảng, kiểm hợp đồng cột (danh sách 15 tên được dán từ `ML_FEATURE_NAMES`).
