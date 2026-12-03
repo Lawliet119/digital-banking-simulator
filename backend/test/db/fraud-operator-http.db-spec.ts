@@ -15,6 +15,14 @@ import {
 } from '../support/db-role-permissions';
 
 const ROOT = '/v1/operator/fraud-flags';
+
+/** ML M5: a decision that carries what the shadow model said, under a rule set that names its threshold. */
+interface SeededMl {
+  version: number;
+  probability: number;
+  top: { feature: string; label: string; contribution: number }[];
+}
+const ML_MODEL = 'lgbm-v1-20261202';
 describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
   let db: TempDatabase,
     app: DepositApp,
@@ -36,20 +44,29 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
    * BL-223: decision, flag and hits must agree at COMMIT. `high` makes a rule-only HIGH flag
    * (80 >= the high threshold 70 of rule set 1); otherwise MEDIUM 55 (40 <= 55 < 70).
    */
-  async function seed(at: string, high = false): Promise<string> {
+  async function seed(at: string, high = false, ml?: SeededMl): Promise<string> {
     const score = high ? 80 : 55;
     const level = score >= 70 ? 'HIGH' : 'MEDIUM';
     const t = await fixture.transfer({ from, to, at });
     await q('BEGIN');
     try {
       await q(
-        `INSERT INTO risk_decisions(transfer_id,event_id,rule_set_version,rule_score,feature_snapshot)
-        VALUES($1,$2,1,$3,'{}'::jsonb)`,
-        [t.id, randomUUID(), score],
+        `INSERT INTO risk_decisions(transfer_id,event_id,rule_set_version,rule_score,feature_snapshot,
+          ml_model_id,ml_probability,ml_top_features)
+        VALUES($1,$2,$4,$3,'{}'::jsonb,$5,$6,$7::jsonb)`,
+        [
+          t.id,
+          randomUUID(),
+          score,
+          ml?.version ?? 1,
+          ml ? ML_MODEL : null,
+          ml ? ml.probability : null,
+          ml ? JSON.stringify(ml.top) : null,
+        ],
       );
       await q(
         `INSERT INTO fraud_flags(transfer_id,score,risk_level,rule_set_version,created_at) VALUES($1,$4,$5,$3,$2)`,
-        [t.id, at, 1, score, level],
+        [t.id, at, ml?.version ?? 1, score, level],
       );
       await q(
         `INSERT INTO fraud_rule_hits(transfer_id,rule_id,weight,explanation) VALUES($1,'R1',30,'6 giao dịch trong 10 phút'),($1,'R2',25,'Số tiền vượt ngưỡng trung vị')`,
@@ -431,6 +448,65 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
       expect(rows[0].actor_user_id).toBeTruthy();
     },
   );
+  it('ML M5: a flag with no model result shows ml null, and the detail has the same keys either way', async () => {
+    const id = await seed('2026-10-26T00:00:00.000001Z');
+    const res = await get(`/${id}`).expect(200);
+    expect(res.body.ml).toBeNull();
+    expect(res.body.score).toBe(55);
+    const withModel = await seed('2026-10-26T00:00:00.000002Z', false, {
+      version: 3,
+      probability: 0.5,
+      top: [{ feature: 'in_out_ratio', label: 'Tỉ lệ tiền vào so với tiền ra', contribution: 1.5 }],
+    });
+    const other = (await get(`/${withModel}`).expect(200)).body as Record<string, unknown>;
+    expect(Object.keys(other).sort()).toEqual(Object.keys(res.body as object).sort());
+  });
+  it('ML M5: the detail shows the model result under the threshold of the rule set the decision was made under', async () => {
+    const top = [
+      {
+        feature: 'in_out_ratio',
+        label: 'Tỉ lệ tiền vào so với tiền ra của người gửi',
+        contribution: 1.8,
+      },
+      { feature: 'amount_diff', label: 'Chênh lệch so với số tiền lệnh trước', contribution: -0.6 },
+      { feature: 'time_delta_seconds', label: 'Thời gian kể từ lệnh trước', contribution: 0.4 },
+    ];
+    const id = await seed('2026-10-26T01:00:00.000001Z', false, {
+      version: 3,
+      probability: 0.0213,
+      top,
+    });
+    // A later version with another threshold must not change what an old decision shows.
+    await q(
+      `INSERT INTO risk_rule_sets(version, config)
+       SELECT 90, jsonb_set(config, '{ml,threshold}', '0.9') FROM risk_rule_sets WHERE version = 3`,
+    );
+    const res = await get(`/${id}`).expect(200);
+    expect(res.body.ml).toEqual({
+      modelId: ML_MODEL,
+      probability: 0.0213,
+      threshold: 0.005394810875904343,
+      topFeatures: top.map(({ label, contribution }) => ({ label, contribution })),
+    });
+    // Only the label and the size of the effect: no feature name, no value of any feature.
+    const text = JSON.stringify(res.body.ml);
+    expect(text).not.toMatch(/in_out_ratio|amount_diff|time_delta_seconds|feature_snapshot/);
+    // The model never enters the score, the level or the hits.
+    expect(res.body).toMatchObject({ score: 55, riskLevel: 'MEDIUM', ruleSetVersion: 3 });
+    expect(res.body.hits.map((hit: { ruleId: string }) => hit.ruleId)).toEqual(['R1', 'R2']);
+  });
+  it('ML M5: the list and the summary do not carry the model result', async () => {
+    const id = await seed('2026-10-26T02:00:00.000001Z', false, {
+      version: 3,
+      probability: 0.4,
+      top: [{ feature: 'in_out_ratio', label: 'x', contribution: 1 }],
+    });
+    const list = (await get('?limit=100').expect(200)).body as { items: Record<string, unknown>[] };
+    const item = list.items.find(row => row.transferId === id);
+    expect(item).toBeDefined();
+    expect(item).not.toHaveProperty('ml');
+    expect(JSON.stringify(list)).not.toMatch(/lgbm|probability|topFeatures/);
+  });
 });
 
 describe('DBS-129/130 restricted dbs_api HTTP', () => {

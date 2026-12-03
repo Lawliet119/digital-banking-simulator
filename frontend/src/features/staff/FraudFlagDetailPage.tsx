@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
-import { call } from '../../api/client';
+import { call, type Schemas } from '../../api/client';
 import { ApiProblem } from '../../api/problem';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
-import { Movement, PageHead, Tag } from '../../components/ui';
+import { Movement, PageHead, Progress, Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
+import { formatContribution, formatModelOutput, mlBars } from '../../lib/ml-contribution';
 import { formatVnd } from '../../lib/money';
 import { TRANSFER_TYPE } from '../customer/labels';
 import { REVIEW_STATUS, REVIEW_TONE, RISK_LEVEL, RISK_TONE, RULE_NAME } from './labels';
@@ -53,6 +54,58 @@ function Gauge({ score, color }: { score: number; color: string }) {
         trên 100
       </text>
     </svg>
+  );
+}
+
+type Ml = Schemas['FraudMlDto'];
+
+/**
+ * What the shadow model said about the transfer (ML M5). It is **not** part of the score above: the
+ * flag, the level and the hits are the rules'. The number is the model's output, not a calibrated
+ * probability, so it is shown next to the value at which the model would have flagged, and nothing here
+ * says whether the transfer is fraud.
+ */
+function ModelPanel({ ml }: { ml: Ml }) {
+  const bars = mlBars(ml.topFeatures);
+  const wouldFlag = ml.probability >= ml.threshold;
+  return (
+    <section className="panel" data-testid="flag-model">
+      <h2>Điểm model (thử nghiệm)</h2>
+      <p className="muted">
+        Chỉ để tham khảo. Không nằm trong điểm ở trên và không tạo ra cờ: cờ này do các luật.
+      </p>
+      <dl className="facts">
+        <dt>Đầu ra của model</dt>
+        <dd data-testid="flag-model-output">{formatModelOutput(ml.probability)}</dd>
+        <dt>Ngưỡng của model</dt>
+        <dd>{formatModelOutput(ml.threshold)}</dd>
+        <dt>Kết quả</dt>
+        <dd>
+          <Tag tone={wouldFlag ? 'warn' : 'ok'} data-testid="flag-model-verdict">
+            {wouldFlag ? 'Model cũng sẽ gắn cờ' : 'Model sẽ không gắn cờ'}
+          </Tag>
+        </dd>
+        <dt>Mã model</dt>
+        <dd className="mono">{ml.modelId}</dd>
+      </dl>
+      <h3>Ba yếu tố ảnh hưởng nhiều nhất</h3>
+      <ul className="items">
+        {bars.map(bar => (
+          <li key={bar.label} className="item" data-testid="flag-model-feature">
+            <div className="grow">
+              <b>{bar.label}</b>
+              <Progress percent={bar.percent} label={bar.label} />
+            </div>
+            <b
+              aria-label={`${bar.raises ? 'Làm tăng' : 'Làm giảm'} ${formatContribution(bar.contribution)}`}
+            >
+              {formatContribution(bar.contribution)}
+            </b>
+          </li>
+        ))}
+      </ul>
+      <p className="muted">Dấu + đẩy về phía gắn cờ, dấu − kéo ra xa.</p>
+    </section>
   );
 }
 
@@ -166,6 +219,7 @@ export function FraudFlagDetailPage() {
                 </ul>
               )}
             </section>
+            {data.ml && <ModelPanel ml={data.ml} />}
             <section className="panel">
               <h2>Giao dịch gần đây của tài khoản gửi</h2>
               {data.recentTransactions.length === 0 ? (

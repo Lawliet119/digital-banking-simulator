@@ -76,6 +76,23 @@ Không chỉ số nào mang id, số tiền hay đặc trưng. Chưa có alarm T
 - **DB (job `db`, chỉ chạy trên CI):** `test/db/risk-ml-shadow.db-spec.ts`: giao dịch bị cờ có ba cột và khóa `ml` với 15 đặc trưng đúng bằng `extractMl` của chính giao dịch đó, xác suất lưu bằng xác suất tính lại; cờ đúng bằng cờ của luật; giao dịch LOW không có cờ; bật tắt model cho cùng loại giao dịch; không có model hoặc đọc đặc trưng lỗi thì vẫn có cờ và đếm lỗi; giao hàng trùng không thêm gì; ràng buộc của ba cột; không sửa được kết quả đã ghi.
 - Các test có sẵn phải dịch số version lên một bậc (bộ luật hiện hành thành 3): `risk-config-http`, `rule-set-repository`, `risk-scoring-consumer` (DB), `risk-config-switch` và `rule-set-repository` (services), `risk-decisions` (thêm 3 cột và 4 ràng buộc). `RiskScoringConsumer` nhận `MlModelRegistry` là tham số cuối **tùy chọn**: consumer dựng tay trong test không có nó thì model không chạy, nên các test cũ giữ nguyên hành vi.
 
+## Cho nhân viên xem (ML M5)
+
+`GET /v1/operator/fraud-flags/{transferId}` trả thêm trường `ml`, và trang chi tiết cờ có khối «Điểm model (thử nghiệm)». **Khách không thấy gì** (BR-13): chỉ vai trò `operator` gọi được endpoint này, và danh sách cờ cùng bản tóm tắt **không** mang `ml`.
+
+`ml` là `null` khi không có model nào chấm giao dịch (bộ luật cũ, model lỗi, hay bản build không có model). Khi có:
+
+| Trường | Ý nghĩa |
+|---|---|
+| `modelId` | model đã chấm |
+| `probability` | đầu ra của model trong [0, 1]; **không phải xác suất gian lận đã hiệu chỉnh** (xem [10-ml-evaluation](10-ml-evaluation.md)), chỉ để so với `threshold` |
+| `threshold` | ngưỡng của **bộ luật mà quyết định này được đưa ra**, không phải bộ luật hiện hành; đọc bằng một `JOIN` `risk_decisions` với `risk_rule_sets` theo `rule_set_version` |
+| `topFeatures` | tối đa ba phần tử `{label, contribution}`; **chỉ nhãn tiếng Việt và độ lớn**, không có tên đặc trưng, không có giá trị đặc trưng, không có `feature_snapshot` |
+
+Màn hình ghi rõ: «Chỉ để tham khảo. Không nằm trong điểm ở trên và không tạo ra cờ: cờ này do các luật.» Nó hiện đầu ra dưới dạng phần trăm cùng ngưỡng, một nhãn «Model cũng sẽ gắn cờ» hoặc «Model sẽ không gắn cờ», và ba thanh đóng góp: chiều rộng chỉ so với yếu tố lớn nhất trong ba (đóng góp tính bằng log-odds nên không có thang 0 đến 100 tự nhiên), dấu + đẩy về phía gắn cờ, dấu − kéo ra xa. `role="progressbar"` có nhãn cho trình đọc màn hình.
+
+Quyền: `dbs_api` đã có `SELECT` trên `risk_decisions` và `risk_rule_sets`, nên không cần cấp thêm. Chưa làm trang admin «Mô hình» (mục tùy chọn của kế hoạch, cũng không có nút đổi model: đổi model vẫn qua migration).
+
 ## Chưa làm, chưa đo
 
 - **Chưa đo trên AWS và chưa chạy load test.** Tiêu chí «giao dịch → quyết định p95 < 5 giây» của kế hoạch chưa được kiểm; đo cục bộ chỉ có suy luận 37 µs. Cột 13 trên người nhận bận (không phải quỹ) phải đọc heap (xem [10-ml-features](10-ml-features.md)): chi phí thật của `extractMl` trên tài khoản nhận hàng chục nghìn giao dịch mỗi ngày chưa đo.

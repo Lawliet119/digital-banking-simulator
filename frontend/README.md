@@ -42,7 +42,7 @@ Màn hình đăng nhập local chọn vai trò và mã người dùng (`sub`). C
 | Nhân viên      | `/operator/accounts`                | tìm theo tên, số tài khoản hoặc mã; khóa và mở khóa kèm lý do bắt buộc ở khung bên                                       |
 | Nhân viên      | `/operator/deposit`                 | nạp tiền tại quầy, cùng quy tắc `Idempotency-Key` như chuyển tiền                                                        |
 | Nhân viên      | `/operator/fraud-flags`             | đếm cờ theo trạng thái review; danh sách có tên hai bên và số tiền; tự làm mới 10 giây                                   |
-| Nhân viên      | `/operator/fraud-flags/:transferId` | điểm do server trả, luật trúng (có thể rỗng), phần AI riêng, form review một lần                                         |
+| Nhân viên      | `/operator/fraud-flags/:transferId` | điểm do server trả, luật trúng (có thể rỗng), khối «Điểm model (thử nghiệm)» khi có kết quả model (ML M5), form review một lần                                         |
 | Kiểm toán viên | `/audit`                            | tra nhật ký theo mã truy vết, người, hành động, khoảng thời gian; xem một bản ghi; không có nút ghi                      |
 | Quản trị viên  | `/admin/risk-config`                | trọng số và trạng thái từng luật, ngưỡng, các phiên bản                                                                  |
 | Quản trị viên  | `/admin/risk-config/new`            | thanh trượt trọng số ghi vào JSON gửi đi; cảnh báo đóng băng; lỗi lấy nguyên từ response 400                             |

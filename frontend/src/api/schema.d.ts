@@ -1562,6 +1562,34 @@ export interface components {
       /** @example 6 giao dịch trong 10 phút */
       explanation: string;
     };
+    FraudMlFeatureDto: {
+      /**
+       * @description Vietnamese label of the feature
+       * @example Tỉ lệ tiền vào so với tiền ra của người gửi trong 24 giờ
+       */
+      label: string;
+      /**
+       * @description Change of the log-odds it caused; positive pushes toward a flag
+       * @example 1.8
+       */
+      contribution: number;
+    };
+    FraudMlDto: {
+      /** @example lgbm-v1-20261202 */
+      modelId: string;
+      /**
+       * @description Model output in [0, 1]. Not a calibrated probability of fraud: only compare it with threshold
+       * @example 0.0213
+       */
+      probability: number;
+      /**
+       * @description The value at or above which the model would have flagged (from the rule set)
+       * @example 0.0054
+       */
+      threshold: number;
+      /** @description Up to three, largest effect first */
+      topFeatures: components['schemas']['FraudMlFeatureDto'][];
+    };
     FraudDetailDto: {
       /**
        * Format: uuid
@@ -1614,6 +1642,8 @@ export interface components {
        */
       createdAt: string;
       hits: components['schemas']['FraudHitDto'][];
+      /** @description Shadow model result (ML M4); null when no model ran for this transfer. It is not part of score */
+      ml: components['schemas']['FraudMlDto'] | null;
       /** @description Latest 10 movements of the sender account */
       recentTransactions: components['schemas']['TransactionItemDto'][];
     };

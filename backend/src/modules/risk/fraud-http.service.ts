@@ -9,6 +9,7 @@ import {
   FraudDetailDto,
   FraudFlagDto,
   FraudListDto,
+  FraudMlDto,
   FraudSummaryDto,
   ReviewFraudDto,
 } from './fraud-http.dto';
@@ -18,6 +19,16 @@ const PROJECTION = `f.transfer_id AS "transferId", t.from_account_id AS "fromAcc
  t.to_account_id AS "toAccountId", t.amount::text AS amount, f.score, f.risk_level AS "riskLevel",
  f.review_status AS "reviewStatus", f.rule_set_version AS "ruleSetVersion",
  to_char(f.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"`;
+
+/**
+ * The model result of a decision (ML M4), as the staff see it. The three `ml_*` columns are all NULL or
+ * all set (a CHECK), so one of them tells which; the threshold is the one of the rule set the decision
+ * was made under, not the current one. Only what a reviewer needs is returned: no feature values.
+ */
+const ML_SQL = `SELECT d.ml_model_id AS "modelId", d.ml_probability AS probability,
+  d.ml_top_features AS "topFeatures", (s.config #>> '{ml,threshold}')::float8 AS threshold
+  FROM risk_decisions d JOIN risk_rule_sets s ON s.version = d.rule_set_version
+  WHERE d.transfer_id = $1 AND d.ml_model_id IS NOT NULL`;
 
 /** A flag as the SQL returns it, before the two accounts are named. */
 type FlagRow = Omit<
@@ -56,6 +67,27 @@ export class FraudHttpService {
       toAccountNumber: holders.get(row.toAccountId)?.accountNumber ?? null,
       toOwnerName: holders.get(row.toAccountId)?.ownerName ?? null,
     }));
+  }
+
+  /** The shadow model's result for a transfer, or `null` when no model ran for it. */
+  private async mlOf(manager: EntityManager, transferId: string): Promise<FraudMlDto | null> {
+    const [row] = await manager.query<
+      {
+        modelId: string;
+        probability: number;
+        topFeatures: { label: string; contribution: number }[];
+        threshold: number | null;
+      }[]
+    >(ML_SQL, [transferId]);
+    // A decision with a model result under a rule set that has no `ml` block cannot be written by the
+    // worker; if a hand-written row ever looked like that, show nothing rather than a made-up threshold.
+    if (!row || row.threshold === null) return null;
+    return {
+      modelId: row.modelId,
+      probability: row.probability,
+      threshold: row.threshold,
+      topFeatures: row.topFeatures.map(({ label, contribution }) => ({ label, contribution })),
+    };
   }
 
   /** How many flags are in each review state. */
@@ -131,6 +163,7 @@ export class FraudHttpService {
         FROM fraud_rule_hits WHERE transfer_id = $1 ORDER BY rule_id`,
         [id],
       );
+      const ml = await this.mlOf(manager, id);
       const history = buildHistorySql(rows[0].fromAccountId, {
         from: null,
         to: null,
@@ -175,7 +208,7 @@ export class FraudHttpService {
         metadata: { id: correlationId },
       });
       const [flag] = await this.named(manager, rows);
-      return { ...flag, hits, recentTransactions };
+      return { ...flag, hits, ml, recentTransactions };
     });
   }
 
