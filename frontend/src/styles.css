@@ -1350,3 +1350,215 @@ footer {
     width: 2.5rem;
   }
 }
+
+/* ---------- 3D isometric blueprint scroll-driven showcase (landing) ---------- */
+.blueprint-shell {
+  margin-top: 5.5rem;
+  background: #04060d;
+  color: #e2e8f0;
+  border-top: 1px solid rgba(56, 189, 248, 0.14);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.14);
+}
+
+.blueprint-lead {
+  padding: 4.5rem 2rem 1.5rem;
+  text-align: center;
+  background: radial-gradient(48rem 22rem at 50% 0%, rgba(14, 116, 144, 0.22), transparent 72%);
+}
+
+.blueprint-lead h2 {
+  margin-top: 0.75rem;
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #f8fafc;
+}
+
+.blueprint-lead p {
+  max-width: 40rem;
+  margin: 0.85rem auto 0;
+  font-size: 0.96rem;
+  color: #94a3b8;
+}
+
+.blueprint-track {
+  position: relative;
+  height: 460vh;
+  background: #04060d;
+  color: #e2e8f0;
+}
+
+.blueprint-sticky {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  background: #04060d;
+}
+
+.blueprint-sticky::before,
+.blueprint-sticky::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 5.5rem;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.blueprint-sticky::before {
+  top: 0;
+  background: linear-gradient(180deg, rgba(4, 6, 13, 0.92) 0%, rgba(4, 6, 13, 0) 100%);
+}
+
+.blueprint-sticky::after {
+  bottom: 0;
+  background: linear-gradient(0deg, rgba(4, 6, 13, 0.92) 0%, rgba(4, 6, 13, 0) 100%);
+}
+
+.blueprint-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.blueprint-overlay-top {
+  position: absolute;
+  top: 1.5rem;
+  left: 2rem;
+  right: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.blueprint-eyebrow {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #22d3ee;
+}
+
+.blueprint-progress-text {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  color: rgba(203, 213, 225, 0.72);
+}
+
+.blueprint-rail {
+  position: absolute;
+  right: 1.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  z-index: 3;
+}
+
+.blueprint-dot {
+  width: 0.62rem;
+  height: 0.62rem;
+  min-height: 0;
+  padding: 0;
+  border-radius: 2px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.75);
+  box-shadow: none;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background 0.2s,
+    box-shadow 0.2s;
+}
+
+.blueprint-dot:hover {
+  border-color: #67e8f9;
+}
+
+.blueprint-dot.active {
+  border-color: #22d3ee;
+  background: #22d3ee;
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.85);
+}
+
+.blueprint-caption {
+  position: absolute;
+  left: 2rem;
+  bottom: 1.75rem;
+  max-width: 26rem;
+  padding: 1rem 1.2rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  background: rgba(4, 6, 13, 0.84);
+  backdrop-filter: blur(10px);
+  z-index: 3;
+}
+
+.blueprint-caption-code {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: #22d3ee;
+  margin-bottom: 0.3rem;
+}
+
+.blueprint-caption strong {
+  display: block;
+  font-size: 1.02rem;
+  color: #f8fafc;
+  margin-bottom: 0.3rem;
+}
+
+.blueprint-caption p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+.blueprint-scroll-hint {
+  position: absolute;
+  right: 2rem;
+  bottom: 1.75rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: rgba(148, 163, 184, 0.7);
+  z-index: 3;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blueprint-track {
+    height: auto;
+  }
+  .blueprint-sticky {
+    position: relative;
+    height: 36rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .blueprint-overlay-top {
+    left: 1rem;
+    right: 1rem;
+  }
+  .blueprint-caption {
+    right: 1rem;
+    left: 1rem;
+    bottom: 1rem;
+    max-width: none;
+  }
+  .blueprint-scroll-hint,
+  .blueprint-rail {
+    display: none;
+  }
+}
