@@ -9182,6 +9182,57 @@
           "explanation"
         ]
       },
+      "FraudMlFeatureDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "Tỉ lệ tiền vào so với tiền ra của người gửi trong 24 giờ",
+            "description": "Vietnamese label of the feature"
+          },
+          "contribution": {
+            "type": "number",
+            "example": 1.8,
+            "description": "Change of the log-odds it caused; positive pushes toward a flag"
+          }
+        },
+        "required": [
+          "label",
+          "contribution"
+        ]
+      },
+      "FraudMlDto": {
+        "type": "object",
+        "properties": {
+          "modelId": {
+            "type": "string",
+            "example": "lgbm-v1-20261202"
+          },
+          "probability": {
+            "type": "number",
+            "example": 0.0213,
+            "description": "Model output in [0, 1]. Not a calibrated probability of fraud: only compare it with threshold"
+          },
+          "threshold": {
+            "type": "number",
+            "example": 0.0054,
+            "description": "The value at or above which the model would have flagged (from the rule set)"
+          },
+          "topFeatures": {
+            "description": "Up to three, largest effect first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FraudMlFeatureDto"
+            }
+          }
+        },
+        "required": [
+          "modelId",
+          "probability",
+          "threshold",
+          "topFeatures"
+        ]
+      },
       "FraudDetailDto": {
         "type": "object",
         "properties": {
@@ -9262,6 +9313,16 @@
               "$ref": "#/components/schemas/FraudHitDto"
             }
           },
+          "ml": {
+            "nullable": true,
+            "description": "Shadow model result (ML M4); null when no model ran for this transfer. It is not part of score",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FraudMlDto"
+              }
+            ]
+          },
           "recentTransactions": {
             "description": "Latest 10 movements of the sender account",
             "type": "array",
@@ -9285,6 +9346,7 @@
           "ruleSetVersion",
           "createdAt",
           "hits",
+          "ml",
           "recentTransactions"
         ]
       },

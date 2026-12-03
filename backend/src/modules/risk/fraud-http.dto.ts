@@ -44,8 +44,51 @@ export class FraudHitDto {
   @ApiProperty({ example: 30 }) weight!: number;
   @ApiProperty({ example: '6 giao dịch trong 10 phút' }) explanation!: string;
 }
+/** One of the (at most three) features that moved the model's score most, in the staff's words. */
+export class FraudMlFeatureDto {
+  @ApiProperty({
+    type: String,
+    example: 'Tỉ lệ tiền vào so với tiền ra của người gửi trong 24 giờ',
+    description: 'Vietnamese label of the feature',
+  })
+  label!: string;
+  @ApiProperty({
+    type: Number,
+    example: 1.8,
+    description: 'Change of the log-odds it caused; positive pushes toward a flag',
+  })
+  contribution!: number;
+}
+
+/** What the shadow model said about the transfer (ML M4). It never changes the score, level or flag. */
+export class FraudMlDto {
+  @ApiProperty({ type: String, example: 'lgbm-v1-20261202' }) modelId!: string;
+  @ApiProperty({
+    type: Number,
+    example: 0.0213,
+    description:
+      'Model output in [0, 1]. Not a calibrated probability of fraud: only compare it with threshold',
+  })
+  probability!: number;
+  @ApiProperty({
+    type: Number,
+    example: 0.0054,
+    description: 'The value at or above which the model would have flagged (from the rule set)',
+  })
+  threshold!: number;
+  @ApiProperty({ type: [FraudMlFeatureDto], description: 'Up to three, largest effect first' })
+  topFeatures!: FraudMlFeatureDto[];
+}
+
 export class FraudDetailDto extends FraudFlagDto {
   @ApiProperty({ type: [FraudHitDto] }) hits!: FraudHitDto[];
+  @ApiProperty({
+    type: () => FraudMlDto,
+    nullable: true,
+    description:
+      'Shadow model result (ML M4); null when no model ran for this transfer. It is not part of score',
+  })
+  ml!: FraudMlDto | null;
   @ApiProperty({
     type: [TransactionItemDto],
     description: 'Latest 10 movements of the sender account',

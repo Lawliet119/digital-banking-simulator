@@ -51,7 +51,7 @@ Nhận `TransferCompleted`; chỉ chấm `TRANSFER`, không chấm `DEPOSIT`. Ev
 | Method và path | Vai trò | Hành vi |
 |---|---|---|
 | `GET /v1/operator/fraud-flags` | operator | Lọc `review_status`, `level`, phân trang cursor/limit; audit truy cập |
-| `GET /v1/operator/fraud-flags/:transferId` | operator | Score tổng, hits, `aiAssessment` allowlist, tối đa 10 movement gần nhất của tài khoản nguồn; audit |
+| `GET /v1/operator/fraud-flags/:transferId` | operator | Score tổng, hits, `ml` (kết quả model chạy bóng hoặc `null`, ML M5), tối đa 10 movement gần nhất của tài khoản nguồn; audit |
 | `POST /v1/operator/fraud-flags/:transferId/review` | operator | `CONFIRMED_FRAUD` hoặc `FALSE_POSITIVE`, note tùy chọn; lần hai/đua thua → 409 `FLAG_ALREADY_REVIEWED` |
 
 Customer, admin và auditor không được gọi ba endpoint này. `aiAssessment` null cho baseline; raw AI, snapshot, digest đầu vào, request ID và note không được trả. Không phát event review ở v1. Contract chi tiết: [DBS-129/130](../../features/DBS-129-130-fraud-operator-api.md).

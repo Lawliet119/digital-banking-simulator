@@ -126,6 +126,33 @@ test('G4 G6 G7: a flagged transfer reaches the operator, is reviewed once, and t
   }).toPass(ASYNC);
 });
 
+test('ML M5: the operator sees what the shadow model said about a real flagged transfer, and it is not part of the score', async ({
+  page,
+  browser,
+  request,
+}) => {
+  test.setTimeout(150_000);
+  const { transferId } = await flaggedTransfer(page, request);
+  const operator = await newPage(browser);
+  await signIn(operator, 'operator', freshSub('operator'));
+  await operator.goto(`/operator/fraud-flags/${transferId}`);
+  await expect(operator.getByTestId('flag-score')).toHaveText(/^\d+$/, ASYNC);
+  const score = await operator.getByTestId('flag-score').textContent();
+
+  // The worker runs the model in shadow mode (rule set 3): the block is there with its three effects.
+  const panel = operator.getByTestId('flag-model');
+  await expect(panel).toBeVisible(ASYNC);
+  await expect(panel).toContainText('Điểm model (thử nghiệm)');
+  await expect(panel.getByTestId('flag-model-output')).toHaveText(/^\d+(,\d+)?%$/);
+  await expect(panel.getByTestId('flag-model-verdict')).toHaveText(
+    /Model (cũng sẽ|sẽ không) gắn cờ/,
+  );
+  await expect(panel.getByTestId('flag-model-feature')).toHaveCount(3);
+  // It does not change what the rules decided.
+  await expect(operator.getByTestId('flag-score')).toHaveText(score ?? '');
+  await expect(operator.getByTestId('flag-hit').first()).toBeVisible();
+});
+
 test('G5: no customer screen says anything about fraud, flags, scores or AI', async ({
   page,
   request,
