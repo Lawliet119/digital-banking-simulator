@@ -1,0 +1,22 @@
+{
+  "modelId": "lgbm-v2-20261203",
+  "createdOn": "2026-12-03",
+  "validation": {
+    "prAuc": 0.995459,
+    "recallCombined": 1.0,
+    "recallRules": 0.444919,
+    "recallInScope": 1.0,
+    "precision": 0.503073,
+    "flagsPer1000": 20.7625
+  },
+  "holdout": {
+    "decision": "PENDING",
+    "prAuc": 0.99741,
+    "recallCombined": 0.999939,
+    "recallRules": 0.388289,
+    "recallInScope": 0.999866,
+    "precision": 0.493008,
+    "flagsPer1000": 20.1852,
+    "note": "Số liệu kiểm chéo trên tập hạt giống khác (ml-v2-tune, 1,64 triệu dòng): PR-AUC 99,74%, giảm báo nhầm vòng gia đình xuống 92/374 (24,6%). Chưa khóa cổng holdout mới một lần (holdout-m7.py); chạy bóng mốc 24 giờ."
+  }
+}

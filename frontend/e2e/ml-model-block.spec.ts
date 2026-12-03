@@ -24,6 +24,8 @@ const FLAG = {
   ruleSetVersion: 3,
   createdAt: '2026-11-20T02:30:00.000000Z',
   hits: [{ ruleId: 'R3', weight: 35, explanation: 'Tài khoản mới chuyển số tiền lớn' }],
+  delayedMl: null,
+  relatedGraphAlerts: [],
   recentTransactions: [],
 };
 

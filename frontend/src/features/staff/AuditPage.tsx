@@ -69,27 +69,32 @@ export function AuditPage() {
       <PageHead title="Nhật ký kiểm toán" />
       <form className="panel grid-form" onSubmit={search}>
         <label>
-          Mã truy vết (correlationId)
-          <input value={form.correlation} onChange={set('correlation')} autoComplete="off" />
+          Mã truy vết
+          <input
+            aria-label="Mã truy vết (correlationId)"
+            value={form.correlation}
+            onChange={set('correlation')}
+            autoComplete="off"
+          />
         </label>
         <label>
-          Người thực hiện (userId)
+          Người thực hiện
           <input value={form.actor} onChange={set('actor')} autoComplete="off" />
         </label>
         <label>
           Hành động
-          <input value={form.action} onChange={set('action')} placeholder="ví dụ transfer" />
+          <input value={form.action} onChange={set('action')} placeholder="transfer" />
         </label>
         <label>
-          Từ (giờ Việt Nam)
+          Từ
           <input type="datetime-local" value={form.from} onChange={set('from')} />
         </label>
         <label>
-          Đến (giờ Việt Nam)
+          Đến
           <input type="datetime-local" value={form.to} onChange={set('to')} />
         </label>
         <button type="submit" className="dark">
-          <Icon name="search" size={18} /> Tra cứu
+          <Icon name="search" size={16} /> Tra cứu
         </button>
       </form>
       <ErrorBanner error={entries.error} />

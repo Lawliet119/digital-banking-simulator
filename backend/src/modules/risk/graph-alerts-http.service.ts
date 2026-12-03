@@ -5,12 +5,19 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { TransactionService } from '@database/transaction.service';
+import { AccountHolderReader } from '@modules/accounts';
 import { AuditService } from '@modules/audit';
 import type {
+  DelayedMlScoreDto,
+  GraphAlertDetailDto,
   GraphAlertItemDto,
   GraphAlertListDto,
   GraphAlertPatternDto,
   GraphAlertStatus,
+  GraphEdgeDto,
+  GraphNodeDto,
+  GraphNodeRoleDto,
+  LinkedFraudFlagDto,
   ReviewGraphAlertDto,
   ReviewGraphAlertResultDto,
 } from './graph-alerts-http.dto';
@@ -80,8 +87,155 @@ interface CountRow {
   dismissed: number;
 }
 
+interface EdgeRow {
+  transfer_id: string;
+  from_account_id: string;
+  to_account_id: string;
+  amount: string;
+  occurred_at: Date | string;
+  fraud_score: number | null;
+  risk_level: 'MEDIUM' | 'HIGH' | null;
+}
+
+interface LinkedFlagRow {
+  transfer_id: string;
+  from_account_id: string;
+  to_account_id: string;
+  amount: string;
+  score: number;
+  risk_level: 'MEDIUM' | 'HIGH';
+  review_status: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
+  ml_probability: number | null;
+  ml_threshold: number | null;
+  created_at: Date | string;
+}
+
+interface DelayedScoreRow {
+  transfer_id: string;
+  model_id: string;
+  probability: number;
+  threshold: number;
+  would_flag: boolean;
+  top_features: { label: string; contribution: number }[];
+  scored_at: Date | string;
+}
+
 function toIso(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+function mapAlertRow(row: AlertRow): GraphAlertItemDto {
+  return {
+    id: row.id,
+    pattern: row.pattern,
+    accounts: row.accounts,
+    transferIds: row.transfer_ids,
+    score: row.score,
+    detectedAt: toIso(row.detected_at),
+    status: row.effective_status,
+    reviewedBy: row.reviewed_by,
+    reviewNote: row.review_note,
+    reviewedAt: row.reviewed_at ? toIso(row.reviewed_at) : null,
+  };
+}
+
+/**
+ * Classifies and orders accounts for the interactive graph visualizer so operators immediately
+ * see the flow direction: cycle members in traversal order, smurfing source → mules → destination,
+ * or pass-through source → intermediary → destination.
+ */
+export function classifyGraphNodes(
+  pattern: GraphAlertPatternDto,
+  accountIds: readonly string[],
+  edges: readonly Pick<GraphEdgeDto, 'fromAccountId' | 'toAccountId'>[],
+): { accountId: string; role: GraphNodeRoleDto; inDegree: number; outDegree: number }[] {
+  const inDeg = new Map<string, number>();
+  const outDeg = new Map<string, number>();
+  const uniqueIds: string[] = [];
+  const seen = new Set<string>();
+  const addId = (id: string) => {
+    if (!seen.has(id)) {
+      seen.add(id);
+      uniqueIds.push(id);
+    }
+  };
+  for (const id of accountIds) addId(id);
+  for (const e of edges) {
+    addId(e.fromAccountId);
+    addId(e.toAccountId);
+    outDeg.set(e.fromAccountId, (outDeg.get(e.fromAccountId) ?? 0) + 1);
+    inDeg.set(e.toAccountId, (inDeg.get(e.toAccountId) ?? 0) + 1);
+  }
+
+  if (pattern === 'LAYERING_CYCLE') {
+    const ordered: string[] = [];
+    const pushed = new Set<string>();
+    for (const e of edges) {
+      if (!pushed.has(e.fromAccountId)) {
+        pushed.add(e.fromAccountId);
+        ordered.push(e.fromAccountId);
+      }
+    }
+    for (const id of uniqueIds) {
+      if (!pushed.has(id)) {
+        pushed.add(id);
+        ordered.push(id);
+      }
+    }
+    return ordered.map(accountId => ({
+      accountId,
+      role: 'CYCLE_MEMBER' as const,
+      inDegree: inDeg.get(accountId) ?? 0,
+      outDegree: outDeg.get(accountId) ?? 0,
+    }));
+  }
+
+  let sourceId: string | null = null;
+  let destinationId: string | null = null;
+
+  if (pattern === 'PASS_THROUGH' && edges.length > 0) {
+    sourceId = edges[0].fromAccountId;
+    destinationId = edges[edges.length - 1].toAccountId;
+    if (destinationId === sourceId) destinationId = null;
+  } else {
+    // SMURF_GATHER (or fallback): source has highest (out - in), destination has highest (in - out).
+    let bestSrcScore = -Infinity;
+    let bestDstScore = -Infinity;
+    for (const id of uniqueIds) {
+      const out = outDeg.get(id) ?? 0;
+      const inc = inDeg.get(id) ?? 0;
+      if (out > 0 && out - inc > bestSrcScore) {
+        bestSrcScore = out - inc;
+        sourceId = id;
+      }
+      if (inc > 0 && inc - out > bestDstScore) {
+        bestDstScore = inc - out;
+        destinationId = id;
+      }
+    }
+    if (destinationId === sourceId) destinationId = null;
+  }
+
+  const roleOf = (id: string): GraphNodeRoleDto => {
+    if (id === sourceId) return 'SOURCE';
+    if (id === destinationId) return 'DESTINATION';
+    return 'INTERMEDIARY';
+  };
+  const roleOrder: Record<GraphNodeRoleDto, number> = {
+    SOURCE: 0,
+    INTERMEDIARY: 1,
+    DESTINATION: 2,
+    CYCLE_MEMBER: 0,
+  };
+
+  return uniqueIds
+    .map(accountId => ({
+      accountId,
+      role: roleOf(accountId),
+      inDegree: inDeg.get(accountId) ?? 0,
+      outDegree: outDeg.get(accountId) ?? 0,
+    }))
+    .sort((a, b) => roleOrder[a.role] - roleOrder[b.role]);
 }
 
 @Injectable()
@@ -89,6 +243,7 @@ export class GraphAlertsHttpService {
   constructor(
     private readonly tx: TransactionService,
     private readonly audit: AuditService,
+    private readonly holders: AccountHolderReader,
   ) {}
 
   async list(
@@ -134,23 +289,195 @@ export class GraphAlertsHttpService {
         correlationId,
       });
 
-      const items: GraphAlertItemDto[] = rows.map(row => ({
-        id: row.id,
-        pattern: row.pattern,
-        accounts: row.accounts,
-        transferIds: row.transfer_ids,
-        score: row.score,
-        detectedAt: toIso(row.detected_at),
-        status: row.effective_status,
-        reviewedBy: row.reviewed_by,
-        reviewNote: row.review_note,
-        reviewedAt: row.reviewed_at ? toIso(row.reviewed_at) : null,
-      }));
+      const items: GraphAlertItemDto[] = rows.map(mapAlertRow);
 
       return {
         items,
         counts: counts ?? { open: 0, reviewed: 0, dismissed: 0 },
       };
+    });
+  }
+
+  async detail(
+    alertId: string,
+    actor: string,
+    correlationId: string,
+  ): Promise<GraphAlertDetailDto> {
+    return this.tx.run(async manager => {
+      const alertRows: AlertRow[] = await manager.query(
+        `SELECT a.id::text AS id,
+                a.pattern,
+                a.accounts,
+                a.transfer_ids,
+                a.score,
+                a.detected_at,
+                COALESCE(r.status, a.status) AS effective_status,
+                r.reviewed_by,
+                r.note AS review_note,
+                r.reviewed_at
+           FROM public.graph_alerts a
+           LEFT JOIN public.graph_alert_reviews r ON r.alert_id = a.id
+          WHERE a.id = $1::bigint`,
+        [alertId],
+      );
+      if (alertRows.length === 0) {
+        throw new NotFoundException('Graph alert not found');
+      }
+      const alert = mapAlertRow(alertRows[0]);
+
+      const edgeRows: EdgeRow[] = await manager.query(
+        `SELECT transfer_id,
+                from_account_id,
+                to_account_id,
+                amount,
+                occurred_at,
+                fraud_score,
+                risk_level
+           FROM (
+             SELECT t.id::text AS transfer_id,
+                    t.from_account_id::text AS from_account_id,
+                    t.to_account_id::text AS to_account_id,
+                    t.amount::text AS amount,
+                    t.created_at AS occurred_at,
+                    f.score AS fraud_score,
+                    f.risk_level AS risk_level,
+                    (t.id = ANY($1::uuid[])) AS is_primary
+               FROM public.v_transfer_facts t
+               LEFT JOIN public.fraud_flags f ON f.transfer_id = t.id
+              WHERE t.id = ANY($1::uuid[])
+                 OR (
+                   t.type = 'TRANSFER'
+                   AND t.status = 'COMPLETED'
+                   AND t.from_account_id = ANY($2::uuid[])
+                   AND t.to_account_id = ANY($2::uuid[])
+                   AND t.from_account_id <> t.to_account_id
+                   AND t.created_at >= $3::timestamptz - INTERVAL '24 hours'
+                   AND t.created_at <= $3::timestamptz + INTERVAL '24 hours'
+                 )
+              ORDER BY is_primary DESC, t.created_at ASC, t.id ASC
+              LIMIT 40
+           ) sub
+          ORDER BY occurred_at ASC, transfer_id ASC`,
+        [alert.transferIds, alert.accounts, alert.detectedAt],
+      );
+
+      const edges: GraphEdgeDto[] = edgeRows.map((row, idx) => ({
+        transferId: row.transfer_id,
+        fromAccountId: row.from_account_id,
+        toAccountId: row.to_account_id,
+        amount: row.amount,
+        occurredAt: toIso(row.occurred_at),
+        stepIndex: idx + 1,
+        hasFraudFlag: row.fraud_score !== null,
+        fraudScore: row.fraud_score,
+        riskLevel: row.risk_level,
+      }));
+
+      const classified = classifyGraphNodes(alert.pattern, alert.accounts, edges);
+
+      const linkedFlagRows: LinkedFlagRow[] = await manager.query(
+        `SELECT f.transfer_id::text AS transfer_id,
+                t.from_account_id::text AS from_account_id,
+                t.to_account_id::text AS to_account_id,
+                t.amount::text AS amount,
+                f.score,
+                f.risk_level,
+                f.review_status,
+                d.ml_probability,
+                (s.config #>> '{ml,threshold}')::float8 AS ml_threshold,
+                f.created_at
+           FROM public.fraud_flags f
+           JOIN public.v_transfer_facts t ON t.id = f.transfer_id
+           LEFT JOIN public.risk_decisions d ON d.transfer_id = f.transfer_id
+           LEFT JOIN public.risk_rule_sets s ON s.version = d.rule_set_version
+          WHERE f.transfer_id = ANY($1::uuid[])
+             OR t.from_account_id = ANY($2::uuid[])
+             OR t.to_account_id = ANY($2::uuid[])
+          ORDER BY f.risk_level ASC, f.created_at DESC
+          LIMIT 20`,
+        [alert.transferIds, alert.accounts],
+      );
+
+      const delayedRows: DelayedScoreRow[] = await manager.query(
+        `SELECT transfer_id::text AS transfer_id,
+                model_id,
+                probability,
+                threshold,
+                would_flag,
+                top_features,
+                scored_at
+           FROM public.delayed_risk_scores
+          WHERE transfer_id = ANY($1::uuid[])
+          ORDER BY scored_at DESC
+          LIMIT 20`,
+        [alert.transferIds],
+      );
+
+      const allAccountIds = [
+        ...classified.map(n => n.accountId),
+        ...linkedFlagRows.flatMap(f => [f.from_account_id, f.to_account_id]),
+      ];
+      const holderMap = await this.holders.holdersOf(manager, allAccountIds);
+
+      const openFlagAccounts = new Set<string>();
+      for (const f of linkedFlagRows) {
+        if (f.review_status === 'OPEN') {
+          openFlagAccounts.add(f.from_account_id);
+          openFlagAccounts.add(f.to_account_id);
+        }
+      }
+
+      const nodes: GraphNodeDto[] = classified.map(n => {
+        const holder = holderMap.get(n.accountId);
+        return {
+          accountId: n.accountId,
+          accountNumber: holder?.accountNumber ?? null,
+          ownerName: holder?.ownerName ?? null,
+          role: n.role,
+          inDegree: n.inDegree,
+          outDegree: n.outDegree,
+          hasOpenFlag: openFlagAccounts.has(n.accountId),
+        };
+      });
+
+      const linkedFlags: LinkedFraudFlagDto[] = linkedFlagRows.map(f => ({
+        transferId: f.transfer_id,
+        fromAccountNumber: holderMap.get(f.from_account_id)?.accountNumber ?? null,
+        fromOwnerName: holderMap.get(f.from_account_id)?.ownerName ?? null,
+        toAccountNumber: holderMap.get(f.to_account_id)?.accountNumber ?? null,
+        toOwnerName: holderMap.get(f.to_account_id)?.ownerName ?? null,
+        amount: f.amount,
+        score: f.score,
+        riskLevel: f.risk_level,
+        reviewStatus: f.review_status,
+        mlProbability: f.ml_probability,
+        mlThreshold: f.ml_threshold,
+        createdAt: toIso(f.created_at),
+      }));
+
+      const delayedScores: DelayedMlScoreDto[] = delayedRows.map(r => ({
+        transferId: r.transfer_id,
+        modelId: r.model_id,
+        probability: r.probability,
+        threshold: r.threshold,
+        wouldFlag: r.would_flag,
+        topFeatures: (r.top_features ?? []).map(({ label, contribution }) => ({
+          label,
+          contribution,
+        })),
+        scoredAt: toIso(r.scored_at),
+      }));
+
+      await this.audit.record(manager, {
+        actor,
+        role: 'operator',
+        action: 'graph_alert.view',
+        outcome: 'SUCCESS',
+        target: { type: 'graph_alert', id: alertId },
+        correlationId,
+      });
+
+      return { alert, nodes, edges, linkedFlags, delayedScores };
     });
   }
 

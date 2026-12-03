@@ -8,31 +8,31 @@ import { BlueprintMotion } from './BlueprintMotion';
 const PROMISES: { icon: IconName; tone: string; title: string; text: string }[] = [
   {
     icon: 'scale',
-    tone: 'in',
+    tone: 'info',
     title: 'Số dư luôn chính xác',
     // ADR-17: a donation account is credited about a second after the sender is debited, so the
     // promise is that every dong reaches the recipient, not that both happen in the same instant.
-    text: 'Mỗi đồng rời tài khoản đều được ghi sổ và đến đúng người nhận.',
+    text: 'Ghi sổ kép nguyên tử, khớp từng đồng.',
   },
   {
     icon: 'shield',
     tone: 'info',
     title: 'Không trừ tiền hai lần',
-    text: 'Mạng chập chờn cũng không sao, mỗi lệnh chỉ được thực hiện một lần.',
+    text: 'Mỗi lệnh chuyển chỉ thực hiện đúng một lần.',
   },
   {
     icon: 'search',
-    tone: 'warn',
+    tone: 'info',
     title: 'Giao dịch được giám sát',
-    text: 'Mọi giao dịch đều được ghi lại và theo dõi để bảo vệ bạn.',
+    text: 'Ghi nhận kiểm toán và phát hiện bất thường theo thời gian thực.',
   },
 ];
 
 const STEPS = [
-  ['Tra người nhận', 'Gõ số tài khoản 12 chữ số, thấy đúng tên trước khi chuyển.'],
-  ['Xác nhận', 'Kiểm tra nguồn, người nhận và số tiền trên một màn hình.'],
-  ['Chuyển', 'Tiền đến tài khoản người nhận trong vài giây.'],
-  ['Biên lai', 'Cả hai bên nhận thông báo có số tiền và người đối ứng.'],
+  ['Tra người nhận', 'Nhập 12 chữ số, xác nhận đúng tên.'],
+  ['Xác nhận', 'Kiểm tra nguồn, đích và số tiền.'],
+  ['Chuyển', 'Ghi sổ và cập nhật số dư tức thì.'],
+  ['Biên lai', 'Thông báo tự động cho cả hai bên.'],
 ] as const;
 
 /**

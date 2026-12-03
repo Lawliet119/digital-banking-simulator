@@ -186,7 +186,7 @@ export function TransferPage() {
     const refused = outcome.kind === 'refused' ? outcome.error : undefined;
     return (
       <>
-        <PageHead title="Xác nhận chuyển tiền" sub="Kiểm tra kỹ trước khi chuyển." />
+        <PageHead title="Xác nhận chuyển tiền" />
         <Steps at={2} />
         <section className="panel narrow">
           <div className="center">
@@ -305,7 +305,7 @@ export function TransferPage() {
   const recent = recipients.data?.items ?? [];
   return (
     <>
-      <PageHead title="Chuyển tiền" sub="Trong cùng ngân hàng." />
+      <PageHead title="Chuyển tiền" />
       <Steps at={1} />
       <div className="split">
         <section className="panel">

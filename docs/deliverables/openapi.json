@@ -7334,6 +7334,780 @@
         "description": "\n\nVai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 FLAG_ALREADY_REVIEWED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
     },
+    "/v1/operator/graph-alerts": {
+      "get": {
+        "operationId": "GraphAlertsHttpController_list_v1",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "pattern",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "LAYERING_CYCLE",
+                "SMURF_GATHER",
+                "PASS_THROUGH"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "OPEN",
+                "REVIEWED",
+                "DISMISSED"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphAlertListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed query, alert id or body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "The request is invalid",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or TOKEN_EXPIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "UNAUTHENTICATED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "TOKEN_EXPIRED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "TOKEN_EXPIRED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "SESSION_REVOKED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "SESSION_REVOKED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller has none of the allowed roles (errorCode FORBIDDEN)\n\nFORBIDDEN",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests (errorCode RATE_LIMITED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests, retry later",
+                      "errorCode": "RATE_LIMITED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error; audit failure returns no data and rolls back review",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "Unexpected error",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_TEMPORARILY_UNAVAILABLE",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "SERVICE_TEMPORARILY_UNAVAILABLE": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "Temporarily unavailable, retry with the same Idempotency-Key where one applies",
+                      "errorCode": "SERVICE_TEMPORARILY_UNAVAILABLE",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "List graph alerts with effective review status and counts",
+        "tags": [
+          "operator graph alerts"
+        ],
+        "x-roles": [
+          "operator"
+        ],
+        "x-error-codes": {
+          "401": [
+            "UNAUTHENTICATED",
+            "TOKEN_EXPIRED",
+            "SESSION_REVOKED"
+          ],
+          "403": [
+            "FORBIDDEN"
+          ],
+          "429": [
+            "RATE_LIMITED"
+          ],
+          "503": [
+            "SERVICE_TEMPORARILY_UNAVAILABLE"
+          ]
+        },
+        "description": "\n\nVai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+      }
+    },
+    "/v1/operator/graph-alerts/{alertId}": {
+      "get": {
+        "operationId": "GraphAlertsHttpController_detail_v1",
+        "parameters": [
+          {
+            "name": "alertId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphAlertDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed query, alert id or body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "The request is invalid",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or TOKEN_EXPIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "UNAUTHENTICATED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "TOKEN_EXPIRED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "TOKEN_EXPIRED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "SESSION_REVOKED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "SESSION_REVOKED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller has none of the allowed roles (errorCode FORBIDDEN)\n\nFORBIDDEN",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Graph alert not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Not Found",
+                      "status": 404,
+                      "detail": "The resource was not found",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests (errorCode RATE_LIMITED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests, retry later",
+                      "errorCode": "RATE_LIMITED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error; audit failure returns no data and rolls back review",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "Unexpected error",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_TEMPORARILY_UNAVAILABLE",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "SERVICE_TEMPORARILY_UNAVAILABLE": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "Temporarily unavailable, retry with the same Idempotency-Key where one applies",
+                      "errorCode": "SERVICE_TEMPORARILY_UNAVAILABLE",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Read visualizable graph subgraph (nodes + chronological directed edges) and unified risk dossier for one alert",
+        "tags": [
+          "operator graph alerts"
+        ],
+        "x-roles": [
+          "operator"
+        ],
+        "x-error-codes": {
+          "401": [
+            "UNAUTHENTICATED",
+            "TOKEN_EXPIRED",
+            "SESSION_REVOKED"
+          ],
+          "403": [
+            "FORBIDDEN"
+          ],
+          "429": [
+            "RATE_LIMITED"
+          ],
+          "503": [
+            "SERVICE_TEMPORARILY_UNAVAILABLE"
+          ]
+        },
+        "description": "\n\nVai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+      }
+    },
+    "/v1/operator/graph-alerts/{alertId}/review": {
+      "post": {
+        "operationId": "GraphAlertsHttpController_review_v1",
+        "parameters": [
+          {
+            "name": "alertId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewGraphAlertDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewGraphAlertResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed query, alert id or body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "The request is invalid",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or TOKEN_EXPIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "UNAUTHENTICATED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "TOKEN_EXPIRED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "TOKEN_EXPIRED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "SESSION_REVOKED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "SESSION_REVOKED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller has none of the allowed roles (errorCode FORBIDDEN)\n\nFORBIDDEN",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Graph alert not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Not Found",
+                      "status": 404,
+                      "detail": "The resource was not found",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Graph alert already reviewed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "The request conflicts with the current state",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests (errorCode RATE_LIMITED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests, retry later",
+                      "errorCode": "RATE_LIMITED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error; audit failure returns no data and rolls back review",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "Unexpected error",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_TEMPORARILY_UNAVAILABLE",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "SERVICE_TEMPORARILY_UNAVAILABLE": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "Temporarily unavailable, retry with the same Idempotency-Key where one applies",
+                      "errorCode": "SERVICE_TEMPORARILY_UNAVAILABLE",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Record an append-only operator conclusion (REVIEWED or DISMISSED) once per graph alert",
+        "tags": [
+          "operator graph alerts"
+        ],
+        "x-roles": [
+          "operator"
+        ],
+        "x-error-codes": {
+          "401": [
+            "UNAUTHENTICATED",
+            "TOKEN_EXPIRED",
+            "SESSION_REVOKED"
+          ],
+          "403": [
+            "FORBIDDEN"
+          ],
+          "429": [
+            "RATE_LIMITED"
+          ],
+          "503": [
+            "SERVICE_TEMPORARILY_UNAVAILABLE"
+          ]
+        },
+        "description": "\n\nVai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+      }
+    },
     "/v1/notifications": {
       "get": {
         "description": "Ordered by the time the event happened. Pass nextCursor back as cursor; there is no OFFSET.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
@@ -7821,535 +8595,6 @@
         },
         "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
-    },
-    "/v1/operator/graph-alerts": {
-      "get": {
-        "operationId": "GraphAlertsHttpController_list_v1",
-        "parameters": [
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20
-            }
-          },
-          {
-            "name": "pattern",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "enum": [
-                "LAYERING_CYCLE",
-                "SMURF_GATHER",
-                "PASS_THROUGH"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "enum": [
-                "OPEN",
-                "REVIEWED",
-                "DISMISSED"
-              ],
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GraphAlertListDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Malformed query, alert id or body",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "default": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Bad Request",
-                      "status": 400,
-                      "detail": "The request is invalid",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED or TOKEN_EXPIRED",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "UNAUTHENTICATED": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Unauthorized",
-                      "status": 401,
-                      "detail": "The access token is missing, invalid, expired or revoked",
-                      "errorCode": "UNAUTHENTICATED",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  },
-                  "TOKEN_EXPIRED": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Unauthorized",
-                      "status": 401,
-                      "detail": "The access token is missing, invalid, expired or revoked",
-                      "errorCode": "TOKEN_EXPIRED",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  },
-                  "SESSION_REVOKED": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Unauthorized",
-                      "status": 401,
-                      "detail": "The access token is missing, invalid, expired or revoked",
-                      "errorCode": "SESSION_REVOKED",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller has none of the allowed roles (errorCode FORBIDDEN)\n\nFORBIDDEN",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "FORBIDDEN": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Forbidden",
-                      "status": 403,
-                      "detail": "The caller's role is not allowed to use this endpoint",
-                      "errorCode": "FORBIDDEN",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests (errorCode RATE_LIMITED)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "RATE_LIMITED": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Too Many Requests",
-                      "status": 429,
-                      "detail": "Too many requests, retry later",
-                      "errorCode": "RATE_LIMITED",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying",
-                "schema": {
-                  "type": "integer",
-                  "example": 5
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error; audit failure returns no data and rolls back review",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "default": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Internal Server Error",
-                      "status": 500,
-                      "detail": "Unexpected error",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "SERVICE_TEMPORARILY_UNAVAILABLE",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "SERVICE_TEMPORARILY_UNAVAILABLE": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Service Unavailable",
-                      "status": 503,
-                      "detail": "Temporarily unavailable, retry with the same Idempotency-Key where one applies",
-                      "errorCode": "SERVICE_TEMPORARILY_UNAVAILABLE",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying",
-                "schema": {
-                  "type": "integer",
-                  "example": 5
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "List graph alerts with effective review status and counts",
-        "tags": [
-          "operator graph alerts"
-        ],
-        "x-roles": [
-          "operator"
-        ],
-        "x-error-codes": {
-          "401": [
-            "UNAUTHENTICATED",
-            "TOKEN_EXPIRED",
-            "SESSION_REVOKED"
-          ],
-          "403": [
-            "FORBIDDEN"
-          ],
-          "429": [
-            "RATE_LIMITED"
-          ],
-          "503": [
-            "SERVICE_TEMPORARILY_UNAVAILABLE"
-          ]
-        },
-        "description": "\n\nVai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
-      }
-    },
-    "/v1/operator/graph-alerts/{alertId}/review": {
-      "post": {
-        "operationId": "GraphAlertsHttpController_review_v1",
-        "parameters": [
-          {
-            "name": "alertId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReviewGraphAlertDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReviewGraphAlertResultDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Malformed query, alert id or body",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "default": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Bad Request",
-                      "status": 400,
-                      "detail": "The request is invalid",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED or TOKEN_EXPIRED",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "UNAUTHENTICATED": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Unauthorized",
-                      "status": 401,
-                      "detail": "The access token is missing, invalid, expired or revoked",
-                      "errorCode": "UNAUTHENTICATED",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  },
-                  "TOKEN_EXPIRED": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Unauthorized",
-                      "status": 401,
-                      "detail": "The access token is missing, invalid, expired or revoked",
-                      "errorCode": "TOKEN_EXPIRED",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  },
-                  "SESSION_REVOKED": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Unauthorized",
-                      "status": 401,
-                      "detail": "The access token is missing, invalid, expired or revoked",
-                      "errorCode": "SESSION_REVOKED",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller has none of the allowed roles (errorCode FORBIDDEN)\n\nFORBIDDEN",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "FORBIDDEN": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Forbidden",
-                      "status": 403,
-                      "detail": "The caller's role is not allowed to use this endpoint",
-                      "errorCode": "FORBIDDEN",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Graph alert not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "default": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Not Found",
-                      "status": 404,
-                      "detail": "The resource was not found",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Graph alert already reviewed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "default": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Conflict",
-                      "status": 409,
-                      "detail": "The request conflicts with the current state",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests (errorCode RATE_LIMITED)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "RATE_LIMITED": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Too Many Requests",
-                      "status": 429,
-                      "detail": "Too many requests, retry later",
-                      "errorCode": "RATE_LIMITED",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying",
-                "schema": {
-                  "type": "integer",
-                  "example": 5
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error; audit failure returns no data and rolls back review",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "default": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Internal Server Error",
-                      "status": 500,
-                      "detail": "Unexpected error",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "SERVICE_TEMPORARILY_UNAVAILABLE",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "SERVICE_TEMPORARILY_UNAVAILABLE": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Service Unavailable",
-                      "status": 503,
-                      "detail": "Temporarily unavailable, retry with the same Idempotency-Key where one applies",
-                      "errorCode": "SERVICE_TEMPORARILY_UNAVAILABLE",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying",
-                "schema": {
-                  "type": "integer",
-                  "example": 5
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Record an append-only operator conclusion (REVIEWED or DISMISSED) once per graph alert",
-        "tags": [
-          "operator graph alerts"
-        ],
-        "x-roles": [
-          "operator"
-        ],
-        "x-error-codes": {
-          "401": [
-            "UNAUTHENTICATED",
-            "TOKEN_EXPIRED",
-            "SESSION_REVOKED"
-          ],
-          "403": [
-            "FORBIDDEN"
-          ],
-          "429": [
-            "RATE_LIMITED"
-          ],
-          "503": [
-            "SERVICE_TEMPORARILY_UNAVAILABLE"
-          ]
-        },
-        "description": "\n\nVai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
-      }
     }
   },
   "info": {
@@ -8404,6 +8649,281 @@
           "config",
           "createdBy",
           "createdAt"
+        ]
+      },
+      "MlActiveConfigDto": {
+        "type": "object",
+        "properties": {
+          "ruleSetVersion": {
+            "type": "number",
+            "example": 3
+          },
+          "enabled": {
+            "type": "boolean",
+            "example": true
+          },
+          "shadow": {
+            "type": "boolean",
+            "example": true
+          },
+          "modelId": {
+            "type": "string",
+            "example": "lgbm-v1-20261202"
+          },
+          "threshold": {
+            "type": "number",
+            "example": 0.005395
+          }
+        },
+        "required": [
+          "ruleSetVersion",
+          "enabled",
+          "shadow",
+          "modelId",
+          "threshold"
+        ]
+      },
+      "MlShadowStatsDto": {
+        "type": "object",
+        "properties": {
+          "totalDecisions": {
+            "type": "number",
+            "example": 1200
+          },
+          "scoredDecisions": {
+            "type": "number",
+            "example": 1200
+          },
+          "wouldFlagCount": {
+            "type": "number",
+            "example": 18
+          },
+          "delayedScoredCount": {
+            "type": "number",
+            "example": 0
+          },
+          "delayedWouldFlagCount": {
+            "type": "number",
+            "example": 0
+          }
+        },
+        "required": [
+          "totalDecisions",
+          "scoredDecisions",
+          "wouldFlagCount",
+          "delayedScoredCount",
+          "delayedWouldFlagCount"
+        ]
+      },
+      "MlModelMetricsSummaryDto": {
+        "type": "object",
+        "properties": {
+          "prAuc": {
+            "type": "number",
+            "example": 0.993979
+          },
+          "recallCombined": {
+            "type": "number",
+            "example": 0.999806
+          },
+          "recallRules": {
+            "type": "number",
+            "example": 0.444919
+          },
+          "recallInScope": {
+            "type": "number",
+            "example": 0.999609
+          },
+          "precision": {
+            "type": "number",
+            "example": 0.507782
+          },
+          "flagsPer1000": {
+            "type": "number",
+            "example": 20.566
+          }
+        },
+        "required": [
+          "prAuc",
+          "recallCombined",
+          "recallRules",
+          "recallInScope",
+          "precision",
+          "flagsPer1000"
+        ]
+      },
+      "MlModelHoldoutDto": {
+        "type": "object",
+        "properties": {
+          "prAuc": {
+            "type": "number",
+            "example": 0.993979
+          },
+          "recallCombined": {
+            "type": "number",
+            "example": 0.999806
+          },
+          "recallRules": {
+            "type": "number",
+            "example": 0.444919
+          },
+          "recallInScope": {
+            "type": "number",
+            "example": 0.999609
+          },
+          "precision": {
+            "type": "number",
+            "example": 0.507782
+          },
+          "flagsPer1000": {
+            "type": "number",
+            "example": 20.566
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "NO_GO",
+              "PENDING"
+            ],
+            "example": "NO_GO"
+          },
+          "note": {
+            "type": "string",
+            "example": "Giữ chế độ chạy bóng theo ADR-19."
+          }
+        },
+        "required": [
+          "prAuc",
+          "recallCombined",
+          "recallRules",
+          "recallInScope",
+          "precision",
+          "flagsPer1000",
+          "decision",
+          "note"
+        ]
+      },
+      "MlModelCatalogItemDto": {
+        "type": "object",
+        "properties": {
+          "modelId": {
+            "type": "string",
+            "example": "lgbm-v1-20261202"
+          },
+          "featureVersion": {
+            "type": "number",
+            "example": 1
+          },
+          "featureCount": {
+            "type": "number",
+            "example": 15
+          },
+          "treeCount": {
+            "type": "number",
+            "example": 178
+          },
+          "defaultThreshold": {
+            "type": "number",
+            "example": 0.005395
+          },
+          "sizeBytes": {
+            "type": "number",
+            "example": 1995141
+          },
+          "createdOn": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-02"
+          },
+          "active": {
+            "type": "boolean",
+            "example": true
+          },
+          "activeDelayed": {
+            "type": "boolean",
+            "example": false
+          },
+          "shadow": {
+            "type": "boolean",
+            "example": true
+          },
+          "validation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MlModelMetricsSummaryDto"
+              }
+            ]
+          },
+          "holdout": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MlModelHoldoutDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "modelId",
+          "featureVersion",
+          "featureCount",
+          "treeCount",
+          "defaultThreshold",
+          "sizeBytes",
+          "createdOn",
+          "active",
+          "activeDelayed",
+          "shadow",
+          "validation",
+          "holdout"
+        ]
+      },
+      "MlModelsOverviewDto": {
+        "type": "object",
+        "properties": {
+          "ruleSetVersion": {
+            "type": "number",
+            "nullable": true,
+            "example": 3
+          },
+          "active": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MlActiveConfigDto"
+              }
+            ]
+          },
+          "activeDelayed": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MlActiveConfigDto"
+              }
+            ]
+          },
+          "shadowStats": {
+            "$ref": "#/components/schemas/MlShadowStatsDto"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MlModelCatalogItemDto"
+            }
+          }
+        },
+        "required": [
+          "ruleSetVersion",
+          "active",
+          "activeDelayed",
+          "shadowStats",
+          "models"
         ]
       },
       "RiskConfigListDto": {
@@ -9977,6 +10497,99 @@
           "topFeatures"
         ]
       },
+      "FraudDelayedMlDto": {
+        "type": "object",
+        "properties": {
+          "modelId": {
+            "type": "string",
+            "example": "lgbm-v2-20261203"
+          },
+          "probability": {
+            "type": "number",
+            "example": 0.87
+          },
+          "threshold": {
+            "type": "number",
+            "example": 0.4
+          },
+          "wouldFlag": {
+            "type": "boolean",
+            "example": true
+          },
+          "topFeatures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FraudMlFeatureDto"
+            }
+          },
+          "scoredAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-04T07:00:00.000Z"
+          }
+        },
+        "required": [
+          "modelId",
+          "probability",
+          "threshold",
+          "wouldFlag",
+          "topFeatures",
+          "scoredAt"
+        ]
+      },
+      "RelatedGraphAlertDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "1"
+          },
+          "pattern": {
+            "type": "string",
+            "enum": [
+              "LAYERING_CYCLE",
+              "SMURF_GATHER",
+              "PASS_THROUGH"
+            ],
+            "example": "LAYERING_CYCLE"
+          },
+          "score": {
+            "type": "number",
+            "example": 80
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "REVIEWED",
+              "DISMISSED"
+            ],
+            "example": "OPEN"
+          },
+          "detectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-03T07:00:00.000Z"
+          },
+          "accountCount": {
+            "type": "number",
+            "example": 3
+          },
+          "transferCount": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "id",
+          "pattern",
+          "score",
+          "status",
+          "detectedAt",
+          "accountCount",
+          "transferCount"
+        ]
+      },
       "FraudDetailDto": {
         "type": "object",
         "properties": {
@@ -10067,6 +10680,23 @@
               }
             ]
           },
+          "delayedMl": {
+            "nullable": true,
+            "description": "24-hour delayed shadow ML result with graph features (M7), or null if not scored",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FraudDelayedMlDto"
+              }
+            ]
+          },
+          "relatedGraphAlerts": {
+            "description": "Neo4j graph alerts involving this transfer or either participating account (unified dossier)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelatedGraphAlertDto"
+            }
+          },
           "recentTransactions": {
             "description": "Latest 10 movements of the sender account",
             "type": "array",
@@ -10091,6 +10721,8 @@
           "createdAt",
           "hits",
           "ml",
+          "delayedMl",
+          "relatedGraphAlerts",
           "recentTransactions"
         ]
       },
@@ -10113,6 +10745,464 @@
         },
         "required": [
           "decision"
+        ]
+      },
+      "GraphAlertItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "1"
+          },
+          "pattern": {
+            "type": "string",
+            "enum": [
+              "LAYERING_CYCLE",
+              "SMURF_GATHER",
+              "PASS_THROUGH"
+            ],
+            "example": "LAYERING_CYCLE"
+          },
+          "accounts": {
+            "example": [
+              "10000000-0000-4000-8000-000000000001",
+              "10000000-0000-4000-8000-000000000002",
+              "10000000-0000-4000-8000-000000000003"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "transferIds": {
+            "example": [
+              "20000000-0000-4000-8000-000000000001",
+              "20000000-0000-4000-8000-000000000002",
+              "20000000-0000-4000-8000-000000000003"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "score": {
+            "type": "number",
+            "example": 80
+          },
+          "detectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-03T07:00:00.000Z"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "REVIEWED",
+              "DISMISSED"
+            ],
+            "example": "OPEN"
+          },
+          "reviewedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "example": null
+          },
+          "reviewNote": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null
+          }
+        },
+        "required": [
+          "id",
+          "pattern",
+          "accounts",
+          "transferIds",
+          "score",
+          "detectedAt",
+          "status",
+          "reviewedBy",
+          "reviewNote",
+          "reviewedAt"
+        ]
+      },
+      "GraphAlertCountsDto": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "number",
+            "example": 1
+          },
+          "reviewed": {
+            "type": "number",
+            "example": 0
+          },
+          "dismissed": {
+            "type": "number",
+            "example": 0
+          }
+        },
+        "required": [
+          "open",
+          "reviewed",
+          "dismissed"
+        ]
+      },
+      "GraphAlertListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GraphAlertItemDto"
+            }
+          },
+          "counts": {
+            "$ref": "#/components/schemas/GraphAlertCountsDto"
+          }
+        },
+        "required": [
+          "items",
+          "counts"
+        ]
+      },
+      "GraphNodeDto": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "10000000-0000-4000-8000-000000000001"
+          },
+          "accountNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "100000000002"
+          },
+          "ownerName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Nguyễn Văn An"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "SOURCE",
+              "INTERMEDIARY",
+              "DESTINATION",
+              "CYCLE_MEMBER"
+            ],
+            "example": "CYCLE_MEMBER"
+          },
+          "inDegree": {
+            "type": "number",
+            "example": 1
+          },
+          "outDegree": {
+            "type": "number",
+            "example": 1
+          },
+          "hasOpenFlag": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "accountId",
+          "accountNumber",
+          "ownerName",
+          "role",
+          "inDegree",
+          "outDegree",
+          "hasOpenFlag"
+        ]
+      },
+      "GraphEdgeDto": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "20000000-0000-4000-8000-000000000001"
+          },
+          "fromAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "10000000-0000-4000-8000-000000000001"
+          },
+          "toAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "10000000-0000-4000-8000-000000000002"
+          },
+          "amount": {
+            "type": "string",
+            "example": "16000000"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-03T07:00:00.000Z"
+          },
+          "stepIndex": {
+            "type": "number",
+            "example": 1,
+            "description": "1-based chronological order in the pattern"
+          },
+          "hasFraudFlag": {
+            "type": "boolean",
+            "example": false
+          },
+          "fraudScore": {
+            "type": "number",
+            "nullable": true,
+            "example": 70
+          },
+          "riskLevel": {
+            "type": "string",
+            "enum": [
+              "MEDIUM",
+              "HIGH"
+            ],
+            "nullable": true,
+            "example": "HIGH"
+          }
+        },
+        "required": [
+          "transferId",
+          "fromAccountId",
+          "toAccountId",
+          "amount",
+          "occurredAt",
+          "stepIndex",
+          "hasFraudFlag",
+          "fraudScore",
+          "riskLevel"
+        ]
+      },
+      "LinkedFraudFlagDto": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "20000000-0000-4000-8000-000000000001"
+          },
+          "fromAccountNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "100000000002"
+          },
+          "fromOwnerName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Nguyễn Văn An"
+          },
+          "toAccountNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "100000000003"
+          },
+          "toOwnerName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Trần Thị Bình"
+          },
+          "amount": {
+            "type": "string",
+            "example": "16000000"
+          },
+          "score": {
+            "type": "number",
+            "example": 75
+          },
+          "riskLevel": {
+            "type": "string",
+            "enum": [
+              "MEDIUM",
+              "HIGH"
+            ],
+            "example": "HIGH"
+          },
+          "reviewStatus": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "CONFIRMED_FRAUD",
+              "FALSE_POSITIVE"
+            ],
+            "example": "OPEN"
+          },
+          "mlProbability": {
+            "type": "number",
+            "nullable": true,
+            "example": 0.91
+          },
+          "mlThreshold": {
+            "type": "number",
+            "nullable": true,
+            "example": 0.0054
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-03T07:00:00.000Z"
+          }
+        },
+        "required": [
+          "transferId",
+          "fromAccountNumber",
+          "fromOwnerName",
+          "toAccountNumber",
+          "toOwnerName",
+          "amount",
+          "score",
+          "riskLevel",
+          "reviewStatus",
+          "mlProbability",
+          "mlThreshold",
+          "createdAt"
+        ]
+      },
+      "DelayedMlScoreDto": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "20000000-0000-4000-8000-000000000001"
+          },
+          "modelId": {
+            "type": "string",
+            "example": "lgbm-v2-20261203"
+          },
+          "probability": {
+            "type": "number",
+            "example": 0.87
+          },
+          "threshold": {
+            "type": "number",
+            "example": 0.4
+          },
+          "wouldFlag": {
+            "type": "boolean",
+            "example": true
+          },
+          "topFeatures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FraudMlFeatureDto"
+            }
+          },
+          "scoredAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-04T07:00:00.000Z"
+          }
+        },
+        "required": [
+          "transferId",
+          "modelId",
+          "probability",
+          "threshold",
+          "wouldFlag",
+          "topFeatures",
+          "scoredAt"
+        ]
+      },
+      "GraphAlertDetailDto": {
+        "type": "object",
+        "properties": {
+          "alert": {
+            "$ref": "#/components/schemas/GraphAlertItemDto"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GraphNodeDto"
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GraphEdgeDto"
+            }
+          },
+          "linkedFlags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkedFraudFlagDto"
+            }
+          },
+          "delayedScores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DelayedMlScoreDto"
+            }
+          }
+        },
+        "required": [
+          "alert",
+          "nodes",
+          "edges",
+          "linkedFlags",
+          "delayedScores"
+        ]
+      },
+      "ReviewGraphAlertDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "REVIEWED",
+              "DISMISSED"
+            ],
+            "example": "REVIEWED"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "example": "Đã kiểm tra chuỗi giao dịch"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ReviewGraphAlertResultDto": {
+        "type": "object",
+        "properties": {
+          "alertId": {
+            "type": "string",
+            "example": "1"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REVIEWED",
+              "DISMISSED"
+            ],
+            "example": "REVIEWED"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-03T07:05:00.000Z"
+          }
+        },
+        "required": [
+          "alertId",
+          "status",
+          "reviewedAt"
         ]
       },
       "NotificationTransferDto": {
@@ -10369,456 +11459,6 @@
             }
           }
         }
-      },
-      "GraphAlertItemDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "example": "1"
-          },
-          "pattern": {
-            "type": "string",
-            "enum": [
-              "LAYERING_CYCLE",
-              "SMURF_GATHER",
-              "PASS_THROUGH"
-            ],
-            "example": "LAYERING_CYCLE"
-          },
-          "accounts": {
-            "example": [
-              "10000000-0000-4000-8000-000000000001",
-              "10000000-0000-4000-8000-000000000002",
-              "10000000-0000-4000-8000-000000000003"
-            ],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "transferIds": {
-            "example": [
-              "20000000-0000-4000-8000-000000000001",
-              "20000000-0000-4000-8000-000000000002",
-              "20000000-0000-4000-8000-000000000003"
-            ],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "score": {
-            "type": "number",
-            "example": 80
-          },
-          "detectedAt": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-12-03T07:00:00.000Z"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "OPEN",
-              "REVIEWED",
-              "DISMISSED"
-            ],
-            "example": "OPEN"
-          },
-          "reviewedBy": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "example": null
-          },
-          "reviewNote": {
-            "type": "string",
-            "nullable": true,
-            "example": null
-          },
-          "reviewedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "example": null
-          }
-        },
-        "required": [
-          "id",
-          "pattern",
-          "accounts",
-          "transferIds",
-          "score",
-          "detectedAt",
-          "status",
-          "reviewedBy",
-          "reviewNote",
-          "reviewedAt"
-        ]
-      },
-      "GraphAlertCountsDto": {
-        "type": "object",
-        "properties": {
-          "open": {
-            "type": "number",
-            "example": 1
-          },
-          "reviewed": {
-            "type": "number",
-            "example": 0
-          },
-          "dismissed": {
-            "type": "number",
-            "example": 0
-          }
-        },
-        "required": [
-          "open",
-          "reviewed",
-          "dismissed"
-        ]
-      },
-      "GraphAlertListDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GraphAlertItemDto"
-            }
-          },
-          "counts": {
-            "$ref": "#/components/schemas/GraphAlertCountsDto"
-          }
-        },
-        "required": [
-          "items",
-          "counts"
-        ]
-      },
-      "ReviewGraphAlertDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "REVIEWED",
-              "DISMISSED"
-            ],
-            "example": "REVIEWED"
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 500,
-            "example": "Đã kiểm tra chuỗi giao dịch"
-          }
-        },
-        "required": [
-          "status"
-        ]
-      },
-      "ReviewGraphAlertResultDto": {
-        "type": "object",
-        "properties": {
-          "alertId": {
-            "type": "string",
-            "example": "1"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "REVIEWED",
-              "DISMISSED"
-            ],
-            "example": "REVIEWED"
-          },
-          "reviewedAt": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-12-03T07:05:00.000Z"
-          }
-        },
-        "required": [
-          "alertId",
-          "status",
-          "reviewedAt"
-        ]
-      },
-      "MlActiveConfigDto": {
-        "type": "object",
-        "properties": {
-          "ruleSetVersion": {
-            "type": "number",
-            "example": 3
-          },
-          "enabled": {
-            "type": "boolean",
-            "example": true
-          },
-          "shadow": {
-            "type": "boolean",
-            "example": true
-          },
-          "modelId": {
-            "type": "string",
-            "example": "lgbm-v1-20261202"
-          },
-          "threshold": {
-            "type": "number",
-            "example": 0.005395
-          }
-        },
-        "required": [
-          "ruleSetVersion",
-          "enabled",
-          "shadow",
-          "modelId",
-          "threshold"
-        ]
-      },
-      "MlShadowStatsDto": {
-        "type": "object",
-        "properties": {
-          "totalDecisions": {
-            "type": "number",
-            "example": 1200
-          },
-          "scoredDecisions": {
-            "type": "number",
-            "example": 1200
-          },
-          "wouldFlagCount": {
-            "type": "number",
-            "example": 18
-          },
-          "delayedScoredCount": {
-            "type": "number",
-            "example": 0
-          },
-          "delayedWouldFlagCount": {
-            "type": "number",
-            "example": 0
-          }
-        },
-        "required": [
-          "totalDecisions",
-          "scoredDecisions",
-          "wouldFlagCount",
-          "delayedScoredCount",
-          "delayedWouldFlagCount"
-        ]
-      },
-      "MlModelMetricsSummaryDto": {
-        "type": "object",
-        "properties": {
-          "prAuc": {
-            "type": "number",
-            "example": 0.993979
-          },
-          "recallCombined": {
-            "type": "number",
-            "example": 0.999806
-          },
-          "recallRules": {
-            "type": "number",
-            "example": 0.444919
-          },
-          "recallInScope": {
-            "type": "number",
-            "example": 0.999609
-          },
-          "precision": {
-            "type": "number",
-            "example": 0.507782
-          },
-          "flagsPer1000": {
-            "type": "number",
-            "example": 20.566
-          }
-        },
-        "required": [
-          "prAuc",
-          "recallCombined",
-          "recallRules",
-          "recallInScope",
-          "precision",
-          "flagsPer1000"
-        ]
-      },
-      "MlModelHoldoutDto": {
-        "type": "object",
-        "properties": {
-          "prAuc": {
-            "type": "number",
-            "example": 0.993979
-          },
-          "recallCombined": {
-            "type": "number",
-            "example": 0.999806
-          },
-          "recallRules": {
-            "type": "number",
-            "example": 0.444919
-          },
-          "recallInScope": {
-            "type": "number",
-            "example": 0.999609
-          },
-          "precision": {
-            "type": "number",
-            "example": 0.507782
-          },
-          "flagsPer1000": {
-            "type": "number",
-            "example": 20.566
-          },
-          "decision": {
-            "type": "string",
-            "enum": [
-              "ACCEPTED",
-              "NO_GO",
-              "PENDING"
-            ],
-            "example": "NO_GO"
-          },
-          "note": {
-            "type": "string",
-            "example": "Giữ chế độ chạy bóng theo ADR-19."
-          }
-        },
-        "required": [
-          "prAuc",
-          "recallCombined",
-          "recallRules",
-          "recallInScope",
-          "precision",
-          "flagsPer1000",
-          "decision",
-          "note"
-        ]
-      },
-      "MlModelCatalogItemDto": {
-        "type": "object",
-        "properties": {
-          "modelId": {
-            "type": "string",
-            "example": "lgbm-v1-20261202"
-          },
-          "featureVersion": {
-            "type": "number",
-            "example": 1
-          },
-          "featureCount": {
-            "type": "number",
-            "example": 15
-          },
-          "treeCount": {
-            "type": "number",
-            "example": 178
-          },
-          "defaultThreshold": {
-            "type": "number",
-            "example": 0.005395
-          },
-          "sizeBytes": {
-            "type": "number",
-            "example": 1995141
-          },
-          "createdOn": {
-            "type": "string",
-            "nullable": true,
-            "example": "2026-12-02"
-          },
-          "active": {
-            "type": "boolean",
-            "example": true
-          },
-          "activeDelayed": {
-            "type": "boolean",
-            "example": false
-          },
-          "shadow": {
-            "type": "boolean",
-            "example": true
-          },
-          "validation": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MlModelMetricsSummaryDto"
-              }
-            ]
-          },
-          "holdout": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MlModelHoldoutDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "modelId",
-          "featureVersion",
-          "featureCount",
-          "treeCount",
-          "defaultThreshold",
-          "sizeBytes",
-          "createdOn",
-          "active",
-          "activeDelayed",
-          "shadow",
-          "validation",
-          "holdout"
-        ]
-      },
-      "MlModelsOverviewDto": {
-        "type": "object",
-        "properties": {
-          "ruleSetVersion": {
-            "type": "number",
-            "nullable": true,
-            "example": 3
-          },
-          "active": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MlActiveConfigDto"
-              }
-            ]
-          },
-          "activeDelayed": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MlActiveConfigDto"
-              }
-            ]
-          },
-          "shadowStats": {
-            "$ref": "#/components/schemas/MlShadowStatsDto"
-          },
-          "models": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MlModelCatalogItemDto"
-            }
-          }
-        },
-        "required": [
-          "ruleSetVersion",
-          "active",
-          "activeDelayed",
-          "shadowStats",
-          "models"
-        ]
       }
     }
   }

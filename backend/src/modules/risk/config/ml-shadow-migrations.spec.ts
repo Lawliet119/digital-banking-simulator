@@ -4,6 +4,7 @@ import type { QueryRunner } from 'typeorm';
 import { AddRuleSetV41795000023000 } from '@database/migrations/1795000023000-AddRuleSetV4';
 import { AddMlDecisionColumns1795000024000 } from '@database/migrations/1795000024000-AddMlDecisionColumns';
 import { AddRuleSetMlShadow1795000025000 } from '@database/migrations/1795000025000-AddRuleSetMlShadow';
+import { AddRuleSetDelayedMlV21795000030000 } from '@database/migrations/1795000030000-AddRuleSetDelayedMlV2';
 import { validateRiskConfig } from '../risk-config-validation';
 import { MlModelRegistry } from '../ml/ml-model-registry';
 import { parseRuleSet } from './rule-set';
@@ -177,5 +178,49 @@ describe('ML M4 migration AddMlDecisionColumns (risk_decisions.ml_*)', () => {
       'DROP COLUMN ml_top_features',
     ]);
     expect(calls.some(c => c.sql.includes('LOCK TABLE public.risk_decisions'))).toBe(true);
+  });
+});
+
+describe('ML M7 migration AddRuleSetDelayedMlV2 (rule set version 4)', () => {
+  it('TC-M7-50 version 4 equals version 3 plus delayedMl shadow for lgbm-v2-20261203', async () => {
+    const v3 = await configWritten(new AddRuleSetMlShadow1795000025000(), 3);
+    const v4 = await configWritten(new AddRuleSetDelayedMlV21795000030000(), 4);
+    const { delayedMl, ...restOfV4 } = v4;
+    expect(restOfV4).toEqual(v3);
+    expect(delayedMl).toEqual({
+      enabled: true,
+      shadow: true,
+      modelId: 'lgbm-v2-20261203',
+      threshold: 0.006686610204244068,
+    });
+  });
+
+  it('TC-M7-51 version 4 passes parseRuleSet, validateRiskConfig, and matches shipped v2 model metadata', async () => {
+    const v4 = await configWritten(new AddRuleSetDelayedMlV21795000030000(), 4);
+    const parsed = parseRuleSet(4, v4);
+    expect(parsed.delayedMl).toEqual({
+      modelId: 'lgbm-v2-20261203',
+      threshold: 0.006686610204244068,
+    });
+    expect(() => validateRiskConfig(v4)).not.toThrow();
+
+    const registry = MlModelRegistry.load();
+    const model = registry.get('lgbm-v2-20261203');
+    expect(model).toBeDefined();
+    expect(model!.meta.featureVersion).toBe(2);
+    expect(model!.meta.threshold).toBe(0.006686610204244068);
+  });
+
+  it('TC-M7-52 down refuses outside a transaction, outside READ COMMITTED, or while rows use version 4', async () => {
+    const migration = new AddRuleSetDelayedMlV21795000030000();
+    await expect(migration.down(fakeRunner({ transaction: false }).runner)).rejects.toMatchObject({
+      code: '55000',
+    });
+    await expect(
+      migration.down(fakeRunner({ isolation: 'repeatable read' }).runner),
+    ).rejects.toMatchObject({ code: '55000' });
+    const used = fakeRunner({ used: '2' });
+    await expect(migration.down(used.runner)).rejects.toMatchObject({ code: '55000' });
+    expect(used.calls.some(c => c.sql.includes('DELETE'))).toBe(false);
   });
 });

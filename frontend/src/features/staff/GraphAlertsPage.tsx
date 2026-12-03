@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { call, type Schemas } from '../../api/client';
 import { ApiProblem } from '../../api/problem';
 import { useApi } from '../../auth/AuthProvider';
@@ -7,6 +8,7 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon, type IconName } from '../../components/Icon';
 import { PageHead, Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
+import { formatModelOutput } from '../../lib/ml-contribution';
 import {
   GRAPH_ALERT_STATUS_LABEL,
   GRAPH_ALERT_STATUS_TONE,
@@ -15,7 +17,10 @@ import {
   type GraphAlertStatus,
   type GraphPattern,
 } from '../../lib/ml-models';
+import { formatVnd } from '../../lib/money';
 import { POLL_INTERVAL_MS } from '../../lib/polling';
+import { FlowGraphCanvas } from './FlowGraphCanvas';
+import { REVIEW_STATUS, REVIEW_TONE, RISK_LEVEL, RISK_TONE } from './labels';
 
 type PatternFilter = GraphPattern | '';
 type StatusFilter = GraphAlertStatus | '';
@@ -43,17 +48,23 @@ const COUNTS: [keyof Schemas['GraphAlertCountsDto'], string, string, IconName][]
 ];
 
 const DECISIONS: [ReviewDecision, string][] = [
-  ['REVIEWED', 'Xác nhận đã xem xét và ghi nhận mẫu dòng tiền'],
-  ['DISMISSED', 'Bỏ qua (ví dụ giao dịch bình thường / cửa hàng)'],
+  ['REVIEWED', 'Ghi nhận mẫu bất thường'],
+  ['DISMISSED', 'Giao dịch bình thường'],
 ];
 
-/** `/operator/graph-alerts`: staff view of Neo4j graph alerts (G4) with one-time append-only review. */
+/**
+ * `/operator/graph-alerts`: staff view of Neo4j graph alerts (G4) with an interactive
+ * directed-flow visualizer (`FlowGraphCanvas`), linked rule flags & delayed ML dossier,
+ * and one-time append-only review.
+ */
 export function GraphAlertsPage() {
   const api = useApi();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialAlertId = searchParams.get('alertId');
   const [pattern, setPattern] = useState<PatternFilter>('');
-  const [status, setStatus] = useState<StatusFilter>('OPEN');
-  const [selected, setSelected] = useState<AlertItem | null>(null);
+  const [status, setStatus] = useState<StatusFilter>(initialAlertId ? '' : 'OPEN');
+  const [selectedId, setSelectedId] = useState<string | null>(initialAlertId);
   const [decision, setDecision] = useState<ReviewDecision | ''>('');
   const [note, setNote] = useState('');
 
@@ -74,6 +85,21 @@ export function GraphAlertsPage() {
       ),
   });
 
+  const items = alerts.data?.items ?? [];
+  const counts = alerts.data?.counts;
+  const activeAlertId = selectedId ?? items[0]?.id ?? null;
+
+  const detail = useQuery({
+    queryKey: ['operator', 'graph-alerts', 'detail', activeAlertId],
+    enabled: activeAlertId !== null,
+    queryFn: () =>
+      call(
+        api.GET('/v1/operator/graph-alerts/{alertId}', {
+          params: { path: { alertId: activeAlertId ?? '' } },
+        }),
+      ),
+  });
+
   const review = useMutation({
     mutationFn: ({ alertId, chosen }: { alertId: string; chosen: ReviewDecision }) =>
       call(
@@ -82,48 +108,53 @@ export function GraphAlertsPage() {
           body: { status: chosen, ...(note.trim() ? { note: note.trim() } : {}) },
         }),
       ),
-    onSuccess: updated => {
-      const savedNote = note.trim() || null;
-      setSelected(prev =>
-        prev && prev.id === updated.alertId
-          ? {
-              ...prev,
-              status: updated.status,
-              reviewedAt: updated.reviewedAt,
-              reviewNote: savedNote,
-            }
-          : prev,
-      );
+    onSuccess: () => {
       setDecision('');
       setNote('');
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['operator', 'graph-alerts'] }),
   });
 
-  const items = alerts.data?.items ?? [];
-  const counts = alerts.data?.counts;
   const alreadyReviewed =
     review.error instanceof ApiProblem && review.error.errorCode === 'ALERT_ALREADY_REVIEWED';
 
+  const selectedAlert: AlertItem | null =
+    detail.data?.alert ?? items.find(i => i.id === activeAlertId) ?? null;
+
   function openAlert(item: AlertItem) {
-    setSelected(item);
+    setSelectedId(item.id);
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.set('alertId', item.id);
+      return next;
+    });
     setDecision('');
     setNote('');
     review.reset();
   }
 
+  function closeDetail() {
+    setSelectedId(null);
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.delete('alertId');
+      return next;
+    });
+  }
+
   function submitReview(event: FormEvent) {
     event.preventDefault();
-    if (!selected || !decision) return;
-    review.mutate({ alertId: selected.id, chosen: decision });
+    if (!selectedAlert || !decision) return;
+    review.mutate({ alertId: selectedAlert.id, chosen: decision });
   }
 
   return (
     <>
-      <PageHead
-        title="Cảnh báo đồ thị"
-        sub="Mẫu dòng tiền phát hiện từ lớp đồ thị Neo4j. Tự làm mới mỗi 10 giây."
-      />
+      <PageHead title="Cảnh báo đồ thị">
+        <Link to="/operator/fraud-flags" className="button secondary">
+          Cờ gian lận
+        </Link>
+      </PageHead>
 
       <div className="grid tight">
         {COUNTS.map(([key, label, tone, icon]) => (
@@ -141,138 +172,291 @@ export function GraphAlertsPage() {
         ))}
       </div>
 
-      <p className="notice">
-        Cảnh báo đồ thị chỉ hiển thị cho nhân viên tham khảo, chưa cộng điểm vào cờ gian lận và
-        không tự khóa tài khoản. Mỗi cảnh báo chỉ ghi kết luận một lần vào bảng chỉ-thêm.
-      </p>
+      <section className="panel">
+        <div className="row between">
+          <div className="row" role="group" aria-label="Lọc theo mẫu đồ thị">
+            {PATTERNS.map(([value, label]) => (
+              <button
+                key={label}
+                type="button"
+                className="chip"
+                aria-pressed={pattern === value}
+                onClick={() => setPattern(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="row" role="group" aria-label="Lọc theo trạng thái">
+            {STATUSES.map(([value, label]) => (
+              <button
+                key={label}
+                type="button"
+                className="chip"
+                aria-pressed={status === value}
+                onClick={() => setStatus(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
 
-      <div className={selected ? 'split' : 'col'}>
-        <section className="panel">
-          <div className="row between">
-            <div className="row" role="group" aria-label="Lọc theo mẫu đồ thị">
-              {PATTERNS.map(([value, label]) => (
-                <button
-                  key={label}
-                  type="button"
-                  className="chip"
-                  aria-pressed={pattern === value}
-                  onClick={() => setPattern(value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="row" role="group" aria-label="Lọc theo trạng thái">
-              {STATUSES.map(([value, label]) => (
-                <button
-                  key={label}
-                  type="button"
-                  className="chip"
-                  aria-pressed={status === value}
-                  onClick={() => setStatus(value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+        <ErrorBanner error={alerts.error} />
+        {alerts.isSuccess && items.length === 0 && (
+          <p className="empty">Không có cảnh báo đồ thị nào.</p>
+        )}
+        {items.length > 0 && (
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã</th>
+                  <th>Thời điểm</th>
+                  <th>Mẫu</th>
+                  <th>Điểm</th>
+                  <th>Quy mô</th>
+                  <th>Trạng thái</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {items.map(item => (
+                  <tr key={item.id} data-testid="graph-alert-row">
+                    <td className="mono">#{item.id}</td>
+                    <td>{formatDateTime(item.detectedAt)}</td>
+                    <td>
+                      <Tag tone={GRAPH_PATTERN_TONE[item.pattern]}>
+                        {GRAPH_PATTERN_LABEL[item.pattern]}
+                      </Tag>
+                    </td>
+                    <td>
+                      <b>{item.score}</b>
+                    </td>
+                    <td>
+                      {item.accounts.length} TK · {item.transferIds.length} GD
+                    </td>
+                    <td>
+                      <Tag tone={GRAPH_ALERT_STATUS_TONE[item.status]}>
+                        {GRAPH_ALERT_STATUS_LABEL[item.status]}
+                      </Tag>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="chip"
+                        aria-pressed={activeAlertId === item.id}
+                        onClick={() => openAlert(item)}
+                      >
+                        Xem đồ thị
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {selectedAlert && (
+        <div className="split" data-testid="graph-alert-detail">
+          <div className="col">
+            <section className="panel">
+              <div className="row between">
+                <div className="row">
+                  <h2>Cảnh báo #{selectedAlert.id}</h2>
+                  <Tag tone={GRAPH_PATTERN_TONE[selectedAlert.pattern]}>
+                    {GRAPH_PATTERN_LABEL[selectedAlert.pattern]}
+                  </Tag>
+                  <Tag tone={GRAPH_ALERT_STATUS_TONE[selectedAlert.status]}>
+                    {GRAPH_ALERT_STATUS_LABEL[selectedAlert.status]}
+                  </Tag>
+                </div>
+                {selectedId !== null && (
+                  <button type="button" className="chip" onClick={closeDetail}>
+                    Đóng
+                  </button>
+                )}
+              </div>
+
+              <ErrorBanner error={detail.error} />
+              {detail.isPending && <p aria-busy="true">Đang dựng sơ đồ đồ thị…</p>}
+
+              {detail.data && (
+                <FlowGraphCanvas
+                  pattern={detail.data.alert.pattern}
+                  nodes={detail.data.nodes}
+                  edges={detail.data.edges}
+                />
+              )}
+            </section>
+
+            {detail.data && detail.data.edges.length > 0 && (
+              <section className="panel">
+                <h2>Chuỗi giao dịch trong mẫu ({detail.data.edges.length})</h2>
+                <div className="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Bước</th>
+                        <th>Thời điểm</th>
+                        <th>Từ → Đến</th>
+                        <th className="num">Số tiền</th>
+                        <th>Cờ luật</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {detail.data.edges.map(edge => {
+                        const fromNode = detail.data.nodes.find(
+                          n => n.accountId === edge.fromAccountId,
+                        );
+                        const toNode = detail.data.nodes.find(
+                          n => n.accountId === edge.toAccountId,
+                        );
+                        return (
+                          <tr key={edge.transferId}>
+                            <td className="mono">#{edge.stepIndex}</td>
+                            <td>{formatDateTime(edge.occurredAt)}</td>
+                            <td>
+                              {fromNode?.ownerName ?? edge.fromAccountId.slice(0, 8)} →{' '}
+                              {toNode?.ownerName ?? edge.toAccountId.slice(0, 8)}
+                            </td>
+                            <td className="num">
+                              <b>{formatVnd(edge.amount)}</b>
+                            </td>
+                            <td>
+                              {edge.hasFraudFlag ? (
+                                <Link to={`/operator/fraud-flags/${edge.transferId}`}>
+                                  <Tag tone={edge.riskLevel === 'HIGH' ? 'bad' : 'warn'}>
+                                    {edge.fraudScore}đ · Xem cờ
+                                  </Tag>
+                                </Link>
+                              ) : (
+                                <span className="muted">Không bật luật</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+
+            {detail.data && (
+              <section className="panel" data-testid="graph-linked-flags">
+                <h2>Cờ luật & ML liên kết ({detail.data.linkedFlags.length})</h2>
+                {detail.data.linkedFlags.length === 0 ? (
+                  <p className="muted">Không có cờ luật liên quan.</p>
+                ) : (
+                  <div className="scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Giao dịch</th>
+                          <th>Từ → Đến</th>
+                          <th className="num">Số tiền</th>
+                          <th>Luật</th>
+                          <th>ML bóng</th>
+                          <th>Review</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {detail.data.linkedFlags.map(flag => (
+                          <tr key={flag.transferId}>
+                            <td>
+                              <Link
+                                to={`/operator/fraud-flags/${flag.transferId}`}
+                                className="mono"
+                              >
+                                {flag.transferId.slice(0, 8)}…
+                              </Link>
+                            </td>
+                            <td>
+                              {flag.fromOwnerName ?? '—'} → {flag.toOwnerName ?? '—'}
+                            </td>
+                            <td className="num">{formatVnd(flag.amount)}</td>
+                            <td>
+                              <Tag tone={RISK_TONE[flag.riskLevel]}>
+                                {flag.score} · {RISK_LEVEL[flag.riskLevel]}
+                              </Tag>
+                            </td>
+                            <td>
+                              {flag.mlProbability !== null ? (
+                                <span className="mono">
+                                  {formatModelOutput(flag.mlProbability)}
+                                  {flag.mlThreshold !== null &&
+                                  flag.mlProbability >= flag.mlThreshold
+                                    ? ' (bắt cờ)'
+                                    : ''}
+                                </span>
+                              ) : (
+                                <span className="muted">—</span>
+                              )}
+                            </td>
+                            <td>
+                              <Tag tone={REVIEW_TONE[flag.reviewStatus]}>
+                                {REVIEW_STATUS[flag.reviewStatus]}
+                              </Tag>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {detail.data.delayedScores.length > 0 && (
+                  <>
+                    <h3>Chấm điểm ML trễ 24 giờ (20 đặc trưng có đồ thị)</h3>
+                    <ul className="items">
+                      {detail.data.delayedScores.map(score => (
+                        <li key={`${score.transferId}-${score.modelId}`} className="item">
+                          <div className="grow">
+                            <b className="mono">{score.modelId}</b> · GD{' '}
+                            <span className="mono">{score.transferId.slice(0, 8)}…</span>
+                            <div className="muted">
+                              Đầu ra {formatModelOutput(score.probability)} / ngưỡng{' '}
+                              {formatModelOutput(score.threshold)} ·{' '}
+                              {formatDateTime(score.scoredAt)}
+                            </div>
+                          </div>
+                          <Tag tone={score.wouldFlag ? 'warn' : 'ok'}>
+                            {score.wouldFlag ? 'Sẽ gắn cờ' : 'Không gắn cờ'}
+                          </Tag>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </section>
+            )}
           </div>
 
-          <ErrorBanner error={alerts.error} />
-          {alerts.isSuccess && items.length === 0 && (
-            <p className="empty">Không có cảnh báo đồ thị nào.</p>
-          )}
-          {items.length > 0 && (
-            <div className="scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Mã</th>
-                    <th>Thời điểm</th>
-                    <th>Mẫu</th>
-                    <th>Điểm</th>
-                    <th>Quy mô</th>
-                    <th>Trạng thái</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map(item => (
-                    <tr key={item.id} data-testid="graph-alert-row">
-                      <td className="mono">#{item.id}</td>
-                      <td>{formatDateTime(item.detectedAt)}</td>
-                      <td>
-                        <Tag tone={GRAPH_PATTERN_TONE[item.pattern]}>
-                          {GRAPH_PATTERN_LABEL[item.pattern]}
-                        </Tag>
-                      </td>
-                      <td>
-                        <b>{item.score}</b>
-                      </td>
-                      <td>
-                        {item.accounts.length} TK · {item.transferIds.length} GD
-                      </td>
-                      <td>
-                        <Tag tone={GRAPH_ALERT_STATUS_TONE[item.status]}>
-                          {GRAPH_ALERT_STATUS_LABEL[item.status]}
-                        </Tag>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="chip"
-                          aria-pressed={selected?.id === item.id}
-                          onClick={() => openAlert(item)}
-                        >
-                          Chi tiết
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        {selected && (
-          <section className="panel" data-testid="graph-alert-detail">
-            <div className="row between">
-              <h2>Cảnh báo #{selected.id}</h2>
-              <button type="button" className="chip" onClick={() => setSelected(null)}>
-                Đóng
-              </button>
-            </div>
+          <section className="panel">
+            <h2>Thông tin & kết luận</h2>
             <dl className="facts">
-              <dt>Mẫu phát hiện</dt>
+              <dt>Điểm cảnh báo đồ thị</dt>
               <dd>
-                <Tag tone={GRAPH_PATTERN_TONE[selected.pattern]}>
-                  {GRAPH_PATTERN_LABEL[selected.pattern]}
-                </Tag>
-              </dd>
-              <dt>Điểm cảnh báo</dt>
-              <dd>
-                <b>{selected.score}</b> / 100
+                <b>{selectedAlert.score}</b> / 100
               </dd>
               <dt>Thời điểm phát hiện</dt>
-              <dd>{formatDateTime(selected.detectedAt)}</dd>
-              <dt>Trạng thái</dt>
+              <dd>{formatDateTime(selectedAlert.detectedAt)}</dd>
+              <dt>Số tài khoản / giao dịch</dt>
               <dd>
-                <Tag tone={GRAPH_ALERT_STATUS_TONE[selected.status]}>
-                  {GRAPH_ALERT_STATUS_LABEL[selected.status]}
-                </Tag>
+                {selectedAlert.accounts.length} tài khoản · {selectedAlert.transferIds.length} giao
+                dịch
               </dd>
-              <dt>Tài khoản liên quan ({selected.accounts.length})</dt>
-              <dd className="mono">{selected.accounts.map(id => id.slice(0, 8)).join(', ')}</dd>
-              <dt>Giao dịch liên quan ({selected.transferIds.length})</dt>
-              <dd className="mono">{selected.transferIds.map(id => id.slice(0, 8)).join(', ')}</dd>
             </dl>
 
-            {selected.status !== 'OPEN' || alreadyReviewed ? (
+            {selectedAlert.status !== 'OPEN' || alreadyReviewed ? (
               <p role="status" className="notice" data-testid="graph-review-closed">
                 {alreadyReviewed
                   ? 'Cảnh báo này đã được xử lý trước đó.'
-                  : `Đã xử lý: ${GRAPH_ALERT_STATUS_LABEL[selected.status]}`}
-                {selected.reviewNote ? ` · ${selected.reviewNote}` : ''}
+                  : `Đã xử lý: ${GRAPH_ALERT_STATUS_LABEL[selectedAlert.status]}`}
+                {selectedAlert.reviewNote ? ` · ${selectedAlert.reviewNote}` : ''}
               </p>
             ) : (
               <form className="col" onSubmit={submitReview}>
@@ -309,8 +493,8 @@ export function GraphAlertsPage() {
               </form>
             )}
           </section>
-        )}
-      </div>
+        </div>
+      )}
     </>
   );
 }

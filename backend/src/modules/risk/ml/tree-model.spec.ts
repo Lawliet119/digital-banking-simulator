@@ -313,4 +313,50 @@ describe('topFeatures (ML M4): the three features that moved a score most', () =
     expect(new Set(labels).size).toBe(ML_V2_FEATURE_NAMES.length);
     expect(Object.keys(ML_V2_FEATURE_LABELS).sort()).toEqual([...ML_V2_FEATURE_NAMES].sort());
   });
+
+  it('TC-M7-12 real trained lgbm-v2-20261203 (20 features) matches Python LightGBM on all 1,000 golden rows', () => {
+    const v2Id = 'lgbm-v2-20261203';
+    const v2Dump = JSON.parse(readFileSync(join(dir, 'models', `${v2Id}.json`), 'utf8')) as Record<
+      string,
+      unknown
+    >;
+    const v2Model = TreeModel.fromDump(v2Dump);
+    expect(v2Model.meta.modelId).toBe(v2Id);
+    expect(v2Model.meta.featureVersion).toBe(2);
+    expect(v2Model.meta.featureNames).toEqual(ML_V2_FEATURE_NAMES);
+    expect(v2Model.meta.threshold).toBeCloseTo(0.006686610204244068, 15);
+    expect(v2Model.treeCount).toBeGreaterThan(10);
+
+    const lines = readFileSync(join(dir, 'testdata', `${v2Id}.golden.csv`), 'utf8')
+      .trim()
+      .split('\n');
+    const header = lines[0].split(',');
+    const rows = lines.slice(1).map(line => {
+      const cells = line.split(',');
+      const row = Object.fromEntries(header.map((h, i) => [h, cells[i]]));
+      return {
+        x: ML_V2_FEATURE_NAMES.map(name => Number(row[name])),
+        probability: Number(row.probability),
+        raw: Number(row.raw_score),
+      };
+    });
+    expect(rows).toHaveLength(1000);
+
+    let worstProb = 0;
+    let worstRaw = 0;
+    for (const row of rows) {
+      worstProb = Math.max(worstProb, Math.abs(v2Model.probability(row.x) - row.probability));
+      worstRaw = Math.max(worstRaw, Math.abs(v2Model.rawScore(row.x) - row.raw));
+    }
+    expect(worstProb).toBeLessThan(1e-6);
+    expect(worstRaw).toBeLessThan(1e-9);
+
+    for (const row of rows.slice(0, 100)) {
+      const { bias, values } = v2Model.contributions(row.x);
+      expect(values).toHaveLength(20);
+      expect(
+        Math.abs(bias + values.reduce((a, b) => a + b, 0) - v2Model.rawScore(row.x)),
+      ).toBeLessThan(1e-9);
+    }
+  });
 });

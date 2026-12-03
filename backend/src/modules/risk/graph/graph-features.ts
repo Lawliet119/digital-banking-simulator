@@ -46,7 +46,8 @@ export const NOT_IN_GRAPH: GraphFeatures = {
 
 /** 7 days: the window `W` after a transfer. */
 export const WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** 24 hours: shared window for parallel-mule detection and 24h delayed scoring. */
+export const DAY_MS = 24 * 60 * 60 * 1000;
 /** Longest route that closes a cycle: 5 edges from the receiver back to the sender (6 with the transfer). */
 const MAX_CYCLE_TAIL = 5;
 /** Longest onward route counted for column 20. */
@@ -55,6 +56,30 @@ const MAX_ONWARD = 3;
 /** `a` is after `b` in the total order of the plan (section 2). */
 export function isAfter(a: GraphEdge, b: GraphEdge): boolean {
   return a.atMs > b.atMs || (a.atMs === b.atMs && a.transferId > b.transferId);
+}
+
+/** First index `i` in sorted `list` where `isAfter(list[i], after)` holds. */
+function firstIndexAfter(list: readonly GraphEdge[], after: GraphEdge): number {
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (isAfter(list[mid], after)) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+
+/** First index `i` in sorted `list` where `list[i].atMs >= minMs`. */
+function firstIndexAtOrAfter(list: readonly GraphEdge[], minMs: number): number {
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (list[mid].atMs >= minMs) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
 }
 
 export class GraphAsOfError extends Error {
@@ -94,42 +119,51 @@ export class GraphIndex {
     return this.byId.get(transferId);
   }
 
-  /** Edges that leave `account`, in time order, that are visible at `asOf` and strictly after `after`. */
-  private leaving(account: string, after: GraphEdge, windowEnd: number): GraphEdge[] {
-    const all = this.outgoing.get(account) ?? [];
-    return all.filter(e => isAfter(e, after) && e.atMs <= windowEnd);
-  }
-
   features(transferId: string, asOfMs: number): GraphFeatures {
     const x = this.byId.get(transferId);
     if (!x) return NOT_IN_GRAPH;
     if (!Number.isSafeInteger(asOfMs) || asOfMs < x.atMs) throw new GraphAsOfError();
     const windowEnd = Math.min(asOfMs, x.atMs + WINDOW_MS);
-    const after = (account: string, edge: GraphEdge) => this.leaving(account, edge, windowEnd);
 
     return {
       inGraph: true,
-      cycleLength: this.cycleLength(x, after),
+      cycleLength: this.cycleLength(x, windowEnd),
       parallelMuleCount: this.parallelMules(x, asOfMs),
-      dwellTimeMin: this.dwell(x, after),
-      forwardedAmountMatch: this.forwarded(x, after),
-      receiverOnwardReach7d: this.onwardReach(x, after),
+      dwellTimeMin: this.dwell(x, windowEnd),
+      forwardedAmountMatch: this.forwarded(x, windowEnd),
+      receiverOnwardReach7d: this.onwardReach(x, windowEnd),
     };
   }
 
-  /** Column 16: breadth-first over routes `R -> ... -> S` of 1 to 5 edges, each edge after the one before. */
-  private cycleLength(
-    x: GraphEdge,
-    after: (account: string, edge: GraphEdge) => GraphEdge[],
-  ): number {
-    let frontier: { account: string; last: GraphEdge }[] = [{ account: x.to, last: x }];
+  /**
+   * Column 16: breadth-first over routes `R -> ... -> S` of 1 to 5 edges, each edge after the one
+   * before. Prunes states dominated by an earlier arrival at the same account (monotone in time:
+   * every continuation valid after a later arrival is already valid after an earlier arrival).
+   */
+  private cycleLength(x: GraphEdge, windowEnd: number): number {
+    const bestArrival = new Map<string, GraphEdge>([[x.to, x]]);
+    let frontier = new Map<string, GraphEdge>([[x.to, x]]);
     for (let length = 1; length <= MAX_CYCLE_TAIL; length++) {
-      const next: { account: string; last: GraphEdge }[] = [];
-      for (const { account, last } of frontier) {
-        for (const edge of after(account, last)) {
+      if (frontier.size === 0) break;
+      const next = new Map<string, GraphEdge>();
+      for (const [account, last] of frontier) {
+        const list = this.outgoing.get(account);
+        if (!list) continue;
+        for (let i = firstIndexAfter(list, last); i < list.length; i++) {
+          const edge = list[i];
+          if (edge.atMs > windowEnd) break;
           if (edge.to === x.from) return length + 1;
-          next.push({ account: edge.to, last: edge });
+          if (length === MAX_CYCLE_TAIL) continue;
+          const prevBest = bestArrival.get(edge.to);
+          if (prevBest && !isAfter(prevBest, edge)) continue;
+          const prevNext = next.get(edge.to);
+          if (prevNext && !isAfter(prevNext, edge)) continue;
+          next.set(edge.to, edge);
         }
+      }
+      for (const [acc, edge] of next) {
+        const prevBest = bestArrival.get(acc);
+        if (!prevBest || isAfter(prevBest, edge)) bestArrival.set(acc, edge);
       }
       frontier = next;
     }
@@ -143,20 +177,29 @@ export class GraphIndex {
    * over `D`, kept only if it is at least 2.
    */
   private parallelMules(x: GraphEdge, asOfMs: number): number {
-    const fromS = (this.outgoing.get(x.from) ?? []).filter(
-      e => e.atMs >= x.atMs - DAY_MS && e.atMs <= x.atMs && !isAfter(e, x) && e.to !== x.from,
-    );
+    const fromList = this.outgoing.get(x.from);
+    if (!fromList) return 0;
+    const minAtMs = x.atMs - DAY_MS;
     const byDestination = new Map<string, Set<string>>();
-    for (const toM of fromS) {
+    for (let i = firstIndexAtOrAfter(fromList, minAtMs); i < fromList.length; i++) {
+      const toM = fromList[i];
+      if (isAfter(toM, x)) break;
       const m = toM.to;
-      for (const out of this.outgoing.get(m) ?? []) {
-        if (!isAfter(out, toM)) continue;
-        if (out.atMs > toM.atMs + DAY_MS || out.atMs > asOfMs) continue;
+      if (m === x.from) continue;
+      const mList = this.outgoing.get(m);
+      if (!mList) continue;
+      const maxOutMs = Math.min(toM.atMs + DAY_MS, asOfMs);
+      for (let j = firstIndexAfter(mList, toM); j < mList.length; j++) {
+        const out = mList[j];
+        if (out.atMs > maxOutMs) break;
         const d = out.to;
         if (d === x.from || d === m) continue;
-        const set = byDestination.get(d) ?? new Set<string>();
+        let set = byDestination.get(d);
+        if (!set) {
+          set = new Set<string>();
+          byDestination.set(d, set);
+        }
         set.add(m);
-        byDestination.set(d, set);
       }
     }
     let best = 0;
@@ -165,14 +208,21 @@ export class GraphIndex {
   }
 
   /** Column 18: whole minutes to the first edge out of `R` inside the window. */
-  private dwell(x: GraphEdge, after: (account: string, edge: GraphEdge) => GraphEdge[]): number {
-    const first = after(x.to, x)[0];
-    return first ? Math.floor((first.atMs - x.atMs) / 60_000) : -1;
+  private dwell(x: GraphEdge, windowEnd: number): number {
+    const list = this.outgoing.get(x.to);
+    if (!list) return -1;
+    const idx = firstIndexAfter(list, x);
+    const first = list[idx];
+    return first && first.atMs <= windowEnd ? Math.floor((first.atMs - x.atMs) / 60_000) : -1;
   }
 
   /** Column 19: some edge out of `R` in the window with `100 * |amount - a| <= a` (exactly 1% counts). */
-  private forwarded(x: GraphEdge, after: (account: string, edge: GraphEdge) => GraphEdge[]): 0 | 1 {
-    for (const edge of after(x.to, x)) {
+  private forwarded(x: GraphEdge, windowEnd: number): 0 | 1 {
+    const list = this.outgoing.get(x.to);
+    if (!list) return 0;
+    for (let i = firstIndexAfter(list, x); i < list.length; i++) {
+      const edge = list[i];
+      if (edge.atMs > windowEnd) break;
       const diff = edge.amount > x.amount ? edge.amount - x.amount : x.amount - edge.amount;
       if (100n * diff <= x.amount) return 1;
     }
@@ -180,19 +230,31 @@ export class GraphIndex {
   }
 
   /** Column 20: distinct accounts other than `R` reached from `R` by 1 to 3 edges in time order. */
-  private onwardReach(
-    x: GraphEdge,
-    after: (account: string, edge: GraphEdge) => GraphEdge[],
-  ): number {
+  private onwardReach(x: GraphEdge, windowEnd: number): number {
     const reached = new Set<string>();
-    let frontier: { account: string; last: GraphEdge }[] = [{ account: x.to, last: x }];
+    const bestArrival = new Map<string, GraphEdge>([[x.to, x]]);
+    let frontier = new Map<string, GraphEdge>([[x.to, x]]);
     for (let length = 1; length <= MAX_ONWARD; length++) {
-      const next: { account: string; last: GraphEdge }[] = [];
-      for (const { account, last } of frontier) {
-        for (const edge of after(account, last)) {
+      if (frontier.size === 0) break;
+      const next = new Map<string, GraphEdge>();
+      for (const [account, last] of frontier) {
+        const list = this.outgoing.get(account);
+        if (!list) continue;
+        for (let i = firstIndexAfter(list, last); i < list.length; i++) {
+          const edge = list[i];
+          if (edge.atMs > windowEnd) break;
           if (edge.to !== x.to) reached.add(edge.to);
-          next.push({ account: edge.to, last: edge });
+          if (length === MAX_ONWARD) continue;
+          const prevBest = bestArrival.get(edge.to);
+          if (prevBest && !isAfter(prevBest, edge)) continue;
+          const prevNext = next.get(edge.to);
+          if (prevNext && !isAfter(prevNext, edge)) continue;
+          next.set(edge.to, edge);
         }
+      }
+      for (const [acc, edge] of next) {
+        const prevBest = bestArrival.get(acc);
+        if (!prevBest || isAfter(prevBest, edge)) bestArrival.set(acc, edge);
       }
       frontier = next;
     }

@@ -1,9 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { FraudMlFeatureDto } from './fraud-http.dto';
 
 export type GraphAlertStatus = 'OPEN' | 'REVIEWED' | 'DISMISSED';
 export type GraphAlertReviewDecision = 'REVIEWED' | 'DISMISSED';
 export type GraphAlertPatternDto = 'LAYERING_CYCLE' | 'SMURF_GATHER' | 'PASS_THROUGH';
+export type GraphNodeRoleDto = 'SOURCE' | 'INTERMEDIARY' | 'DESTINATION' | 'CYCLE_MEMBER';
 
 export class GraphAlertItemDto {
   @ApiProperty({ type: String, example: '1' })
@@ -94,4 +96,141 @@ export class ReviewGraphAlertResultDto {
 
   @ApiProperty({ type: String, format: 'date-time', example: '2026-12-03T07:05:00.000Z' })
   reviewedAt!: string;
+}
+
+export class GraphNodeDto {
+  @ApiProperty({ format: 'uuid', example: '10000000-0000-4000-8000-000000000001' })
+  accountId!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: '100000000002' })
+  accountNumber!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Nguyễn Văn An' })
+  ownerName!: string | null;
+
+  @ApiProperty({
+    enum: ['SOURCE', 'INTERMEDIARY', 'DESTINATION', 'CYCLE_MEMBER'],
+    example: 'CYCLE_MEMBER',
+  })
+  role!: GraphNodeRoleDto;
+
+  @ApiProperty({ type: Number, example: 1 })
+  inDegree!: number;
+
+  @ApiProperty({ type: Number, example: 1 })
+  outDegree!: number;
+
+  @ApiProperty({ type: Boolean, example: true })
+  hasOpenFlag!: boolean;
+}
+
+export class GraphEdgeDto {
+  @ApiProperty({ format: 'uuid', example: '20000000-0000-4000-8000-000000000001' })
+  transferId!: string;
+
+  @ApiProperty({ format: 'uuid', example: '10000000-0000-4000-8000-000000000001' })
+  fromAccountId!: string;
+
+  @ApiProperty({ format: 'uuid', example: '10000000-0000-4000-8000-000000000002' })
+  toAccountId!: string;
+
+  @ApiProperty({ type: String, example: '16000000' })
+  amount!: string;
+
+  @ApiProperty({ type: String, format: 'date-time', example: '2026-12-03T07:00:00.000Z' })
+  occurredAt!: string;
+
+  @ApiProperty({
+    type: Number,
+    example: 1,
+    description: '1-based chronological order in the pattern',
+  })
+  stepIndex!: number;
+
+  @ApiProperty({ type: Boolean, example: false })
+  hasFraudFlag!: boolean;
+
+  @ApiProperty({ type: Number, nullable: true, example: 70 })
+  fraudScore!: number | null;
+
+  @ApiProperty({ enum: ['MEDIUM', 'HIGH'], nullable: true, example: 'HIGH' })
+  riskLevel!: 'MEDIUM' | 'HIGH' | null;
+}
+
+export class LinkedFraudFlagDto {
+  @ApiProperty({ format: 'uuid', example: '20000000-0000-4000-8000-000000000001' })
+  transferId!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: '100000000002' })
+  fromAccountNumber!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Nguyễn Văn An' })
+  fromOwnerName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '100000000003' })
+  toAccountNumber!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Trần Thị Bình' })
+  toOwnerName!: string | null;
+
+  @ApiProperty({ type: String, example: '16000000' })
+  amount!: string;
+
+  @ApiProperty({ type: Number, example: 75 })
+  score!: number;
+
+  @ApiProperty({ enum: ['MEDIUM', 'HIGH'], example: 'HIGH' })
+  riskLevel!: 'MEDIUM' | 'HIGH';
+
+  @ApiProperty({ enum: ['OPEN', 'CONFIRMED_FRAUD', 'FALSE_POSITIVE'], example: 'OPEN' })
+  reviewStatus!: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
+
+  @ApiProperty({ type: Number, nullable: true, example: 0.91 })
+  mlProbability!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true, example: 0.0054 })
+  mlThreshold!: number | null;
+
+  @ApiProperty({ type: String, format: 'date-time', example: '2026-12-03T07:00:00.000Z' })
+  createdAt!: string;
+}
+
+export class DelayedMlScoreDto {
+  @ApiProperty({ format: 'uuid', example: '20000000-0000-4000-8000-000000000001' })
+  transferId!: string;
+
+  @ApiProperty({ type: String, example: 'lgbm-v2-20261203' })
+  modelId!: string;
+
+  @ApiProperty({ type: Number, example: 0.87 })
+  probability!: number;
+
+  @ApiProperty({ type: Number, example: 0.4 })
+  threshold!: number;
+
+  @ApiProperty({ type: Boolean, example: true })
+  wouldFlag!: boolean;
+
+  @ApiProperty({ type: [FraudMlFeatureDto] })
+  topFeatures!: FraudMlFeatureDto[];
+
+  @ApiProperty({ type: String, format: 'date-time', example: '2026-12-04T07:00:00.000Z' })
+  scoredAt!: string;
+}
+
+export class GraphAlertDetailDto {
+  @ApiProperty({ type: GraphAlertItemDto })
+  alert!: GraphAlertItemDto;
+
+  @ApiProperty({ type: [GraphNodeDto] })
+  nodes!: GraphNodeDto[];
+
+  @ApiProperty({ type: [GraphEdgeDto] })
+  edges!: GraphEdgeDto[];
+
+  @ApiProperty({ type: [LinkedFraudFlagDto] })
+  linkedFlags!: LinkedFraudFlagDto[];
+
+  @ApiProperty({ type: [DelayedMlScoreDto] })
+  delayedScores!: DelayedMlScoreDto[];
 }

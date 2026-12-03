@@ -6,11 +6,13 @@ import { AuditReason, AuditService } from '@modules/audit';
 import { buildHistorySql, transferCorrelationId, type TransactionItemDto } from '@modules/ledger';
 import { ErrorCode } from '@common/errors/error-code.enum';
 import {
+  FraudDelayedMlDto,
   FraudDetailDto,
   FraudFlagDto,
   FraudListDto,
   FraudMlDto,
   FraudSummaryDto,
+  RelatedGraphAlertDto,
   ReviewFraudDto,
 } from './fraud-http.dto';
 import { cursorFor, type FraudQuery } from './fraud-http.query';
@@ -164,6 +166,80 @@ export class FraudHttpService {
         [id],
       );
       const ml = await this.mlOf(manager, id);
+      const [delayedRow] = await manager.query<
+        {
+          model_id: string;
+          probability: number;
+          threshold: number;
+          would_flag: boolean;
+          top_features: { label: string; contribution: number }[];
+          scored_at: Date | string;
+        }[]
+      >(
+        `SELECT model_id, probability, threshold, would_flag, top_features, scored_at
+           FROM public.delayed_risk_scores
+          WHERE transfer_id = $1::uuid
+          ORDER BY scored_at DESC
+          LIMIT 1`,
+        [id],
+      );
+      const delayedMl: FraudDelayedMlDto | null = delayedRow
+        ? {
+            modelId: delayedRow.model_id,
+            probability: delayedRow.probability,
+            threshold: delayedRow.threshold,
+            wouldFlag: delayedRow.would_flag,
+            topFeatures: (delayedRow.top_features ?? []).map(({ label, contribution }) => ({
+              label,
+              contribution,
+            })),
+            scoredAt:
+              delayedRow.scored_at instanceof Date
+                ? delayedRow.scored_at.toISOString()
+                : new Date(delayedRow.scored_at).toISOString(),
+          }
+        : null;
+
+      const graphAlertRows = await manager.query<
+        {
+          id: string;
+          pattern: 'LAYERING_CYCLE' | 'SMURF_GATHER' | 'PASS_THROUGH';
+          score: number;
+          status: 'OPEN' | 'REVIEWED' | 'DISMISSED';
+          detected_at: Date | string;
+          account_count: number;
+          transfer_count: number;
+        }[]
+      >(
+        `SELECT a.id::text AS id,
+                a.pattern,
+                a.score,
+                COALESCE(r.status, a.status) AS status,
+                a.detected_at,
+                cardinality(a.accounts)::int AS account_count,
+                cardinality(a.transfer_ids)::int AS transfer_count
+           FROM public.graph_alerts a
+           LEFT JOIN public.graph_alert_reviews r ON r.alert_id = a.id
+          WHERE $1::uuid = ANY(a.transfer_ids)
+             OR $2::uuid = ANY(a.accounts)
+             OR $3::uuid = ANY(a.accounts)
+          ORDER BY a.score DESC, a.detected_at DESC
+          LIMIT 10`,
+        [id, rows[0].fromAccountId, rows[0].toAccountId],
+      );
+      const relatedGraphAlerts: RelatedGraphAlertDto[] = graphAlertRows.map(g => ({
+        id: g.id,
+        pattern: g.pattern,
+        score: g.score,
+        status: g.status,
+        detectedAt:
+          g.detected_at instanceof Date
+            ? g.detected_at.toISOString()
+            : new Date(g.detected_at).toISOString(),
+        accountCount: g.account_count,
+        transferCount: g.transfer_count,
+      }));
+
       const history = buildHistorySql(rows[0].fromAccountId, {
         from: null,
         to: null,
@@ -208,7 +284,7 @@ export class FraudHttpService {
         metadata: { id: correlationId },
       });
       const [flag] = await this.named(manager, rows);
-      return { ...flag, hits, ml, recentTransactions };
+      return { ...flag, hits, ml, delayedMl, relatedGraphAlerts, recentTransactions };
     });
   }
 
