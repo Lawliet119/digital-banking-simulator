@@ -1,8 +1,8 @@
-# Lớp đồ thị (Neo4j), chặng G1–G2: Docker, schema, bộ nạp và 5 đặc trưng Cypher
+# Lớp đồ thị (Neo4j), chặng G1–G3: Docker, schema, bộ nạp, 5 đặc trưng Cypher và 3 luật cảnh báo
 
-> **Status:** Implemented (chặng G1–G2; chặng G0 xem [`12-graph-layer-g0.md`](12-graph-layer-g0.md))
+> **Status:** Implemented (chặng G1–G3; chặng G0 xem [`12-graph-layer-g0.md`](12-graph-layer-g0.md))
 
-Chặng G1 dựng hạ tầng cục bộ Neo4j 5 Community, schema/index, bộ nạp hàng loạt từ `edges.csv` và bộ nạp lại (`reload`) phân trang theo khóa từ view `v_graph_edges` của PostgreSQL. Chặng G2 cài đặt đủ 5 đặc trưng đồ thị bằng Cypher ở chế độ batch (`queries.csv` → `features.csv`), khớp từng byte với `docs/components/risk/graph-sample/expected.csv`. Lớp đồ thị vẫn nằm ngoài đường chuyển tiền; khi `NEO4J_URI` để trống, toàn bộ hệ thống chạy bình thường mà không chạm Neo4j.
+Chặng G1 dựng hạ tầng cục bộ Neo4j 5 Community, schema/index, bộ nạp hàng loạt từ `edges.csv` và bộ nạp lại (`reload`) phân trang theo khóa từ view `v_graph_edges` của PostgreSQL. Chặng G2 cài đặt đủ 5 đặc trưng đồ thị bằng Cypher ở chế độ batch (`queries.csv` → `features.csv`), khớp từng byte với `docs/components/risk/graph-sample/expected.csv`. Chặng G3 cài đặt 3 luật cảnh báo bảo thủ (`LAYERING_CYCLE` = 80, `SMURF_GATHER` = 70, `PASS_THROUGH` = 40) cùng bản đối chiếu trong bộ nhớ, bảo đảm 0 cảnh báo trên `HN_FAMILY_LOOP` và 150 cạnh nhiễu nền, kèm lệnh đo tốc độ `graph:bench`. Lớp đồ thị vẫn nằm ngoài đường chuyển tiền; khi `NEO4J_URI` để trống, toàn bộ hệ thống chạy bình thường mà không chạm Neo4j.
 
 ## Thành phần
 
@@ -16,6 +16,8 @@ Chặng G1 dựng hạ tầng cục bộ Neo4j 5 Community, schema/index, bộ n
 | Lệnh nạp CLI (G1) | `backend/src/scripts/graph-load.ts` (`npm run graph:load`) | Chạy `--csv <edges.csv>` hoặc `--reload` |
 | Năm đặc trưng Cypher (G2) | `backend/src/modules/risk/graph/neo4j/neo4j-features.ts` | Truy vấn gộp 5 đặc trưng theo lô (`UNWIND` + `CALL {}`), cửa sổ 7 ngày, thứ tự `(at, transferId)`, so 1% bằng số nguyên 64-bit |
 | Lệnh batch CLI (G2) | `backend/src/scripts/graph-features.ts` (`npm run graph:features`) | Chạy luồng `--queries <queries.csv> --output <features.csv>` |
+| Ba luật cảnh báo (G3) | `backend/src/modules/risk/graph/graph-alerts.ts`, `neo4j/neo4j-alerts.ts` | `LAYERING_CYCLE` (80), `SMURF_GATHER` (70), `PASS_THROUGH` (40); cả quét toàn đồ thị và quét tăng dần theo 1 giao dịch cho G4 |
+| Lệnh benchmark CLI (G3) | `backend/src/scripts/graph-bench.ts` (`npm run graph:bench`) | Đo tốc độ batch (mục tiêu ≥ 100 tx/s) và đếm cảnh báo theo mẫu |
 
 ## Lưu ý Neo4j Community Edition
 
