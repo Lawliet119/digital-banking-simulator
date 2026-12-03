@@ -525,6 +525,7 @@ sequenceDiagram
 | POST | `/v1/operator/graph-alerts/{alertId}/review` | operator | UC-10 | Ghi kết luận `REVIEWED` hoặc `DISMISSED` một lần vào bảng chỉ-thêm `graph_alert_reviews` (G4), lần hai trả 409; audit `graph_alert.review` |
 | GET | `/v1/audit/entries` | auditor | UC-8 | Lọc theo người, hành động, thời gian, `correlationId` |
 | GET | `/v1/admin/risk-config` | admin | UC-12 | Phiên bản cấu hình mới nhất đã commit; 404 nếu chưa có phiên bản nào (DBS-160) |
+| GET | `/v1/admin/risk-config/ml-models` | admin | UC-12 | Danh sách mô hình ML đóng gói, số đo đánh giá, cấu hình chạy bóng đang hiệu lực (mốc 0 và 24 giờ) và thống kê lượt chấm bóng; chỉ đọc (ML M5) |
 | GET | `/v1/admin/risk-config/versions` | admin | UC-12 | Danh sách phiên bản bất biến, mới nhất trước; `limit` 1–100 (mặc định 50), `before` là cursor phiên bản (loại trừ) |
 | GET | `/v1/admin/risk-config/versions/{version}` | admin | UC-12 | Một phiên bản; 404 nếu không tồn tại |
 | POST | `/v1/admin/risk-config/versions` | admin | UC-12 | Tạo phiên bản mới, không sửa phiên bản cũ; cấu hình được kiểm bằng cùng bộ kiểm tra khi đọc (`parseRuleSet`) trước khi ghi; audit cùng transaction (DBS-160) |

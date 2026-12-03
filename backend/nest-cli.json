@@ -6,7 +6,8 @@
     "deleteOutDir": true,
     "assets": [
       { "include": "scripts/invariants/invariants.sql", "outDir": "dist" },
-      { "include": "modules/risk/ml/models/*.json", "outDir": "dist" }
+      { "include": "modules/risk/ml/models/*.json", "outDir": "dist" },
+      { "include": "modules/risk/ml/metrics/*.json", "outDir": "dist" }
     ]
   }
 }

@@ -27,9 +27,13 @@ const LINKS: Record<Role, Link[]> = {
     { to: '/operator/accounts', label: 'Tìm tài khoản', icon: 'search' },
     { to: '/operator/deposit', label: 'Nạp tiền', icon: 'plus' },
     { to: '/operator/fraud-flags', label: 'Cờ gian lận', icon: 'flag' },
+    { to: '/operator/graph-alerts', label: 'Cảnh báo đồ thị', icon: 'network' },
   ],
   auditor: [{ to: '/audit', label: 'Nhật ký kiểm toán', icon: 'list' }],
-  admin: [{ to: '/admin/risk-config', label: 'Cấu hình luật', icon: 'sliders' }],
+  admin: [
+    { to: '/admin/risk-config', label: 'Cấu hình luật', icon: 'sliders' },
+    { to: '/admin/ml-models', label: 'Mô hình ML', icon: 'cpu' },
+  ],
 };
 
 /** Unread notices of the customer, asked as often as the notification list. */

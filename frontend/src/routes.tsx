@@ -20,6 +20,8 @@ import { AuditPage } from './features/staff/AuditPage';
 import { DepositPage } from './features/staff/DepositPage';
 import { FraudFlagDetailPage } from './features/staff/FraudFlagDetailPage';
 import { FraudFlagsPage } from './features/staff/FraudFlagsPage';
+import { GraphAlertsPage } from './features/staff/GraphAlertsPage';
+import { MlModelsPage } from './features/staff/MlModelsPage';
 import { OperatorAccountsPage } from './features/staff/OperatorAccountsPage';
 import { RiskConfigNewPage } from './features/staff/RiskConfigNewPage';
 import { RiskConfigPage } from './features/staff/RiskConfigPage';
@@ -54,9 +56,11 @@ export const router = createBrowserRouter([
         path: 'operator/fraud-flags/:transferId',
         element: only('operator', <FraudFlagDetailPage />),
       },
+      { path: 'operator/graph-alerts', element: only('operator', <GraphAlertsPage />) },
       { path: 'audit', element: only('auditor', <AuditPage />) },
       { path: 'admin/risk-config', element: only('admin', <RiskConfigPage />) },
       { path: 'admin/risk-config/new', element: only('admin', <RiskConfigNewPage />) },
+      { path: 'admin/ml-models', element: only('admin', <MlModelsPage />) },
       { path: '*', element: <p className="panel">Không tìm thấy trang.</p> },
     ],
   },

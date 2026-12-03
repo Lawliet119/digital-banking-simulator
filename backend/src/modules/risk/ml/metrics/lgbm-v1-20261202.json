@@ -1,0 +1,22 @@
+{
+  "modelId": "lgbm-v1-20261202",
+  "createdOn": "2026-12-02",
+  "validation": {
+    "prAuc": 0.993979,
+    "recallCombined": 0.999806,
+    "recallRules": 0.444919,
+    "recallInScope": 0.999609,
+    "precision": 0.507782,
+    "flagsPer1000": 20.566
+  },
+  "holdout": {
+    "decision": "NO_GO",
+    "prAuc": 0.985539,
+    "recallCombined": 0.998259,
+    "recallRules": 0.390541,
+    "recallInScope": 0.996803,
+    "precision": 0.464901,
+    "flagsPer1000": 21.3855,
+    "note": "Vượt ngưỡng 20 cờ/1.000 giao dịch (21,39) và báo nhầm 156/156 vòng gia đình (HN_FAMILY_LOOP). Giữ chế độ chạy bóng theo ADR-19."
+  }
+}

@@ -24,6 +24,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/admin/risk-config/ml-models': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List bundled ML risk models, evaluation metrics, active shadow binding, and live counts
+     * @description Vai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['RiskConfigHttpController_mlModels_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/admin/risk-config/versions': {
     parameters: {
       query?: never;
@@ -1922,6 +1942,97 @@ export interface components {
        */
       reviewedAt: string;
     };
+    MlActiveConfigDto: {
+      /** @example 3 */
+      ruleSetVersion: number;
+      /** @example true */
+      enabled: boolean;
+      /** @example true */
+      shadow: boolean;
+      /** @example lgbm-v1-20261202 */
+      modelId: string;
+      /** @example 0.005395 */
+      threshold: number;
+    };
+    MlShadowStatsDto: {
+      /** @example 1200 */
+      totalDecisions: number;
+      /** @example 1200 */
+      scoredDecisions: number;
+      /** @example 18 */
+      wouldFlagCount: number;
+      /** @example 0 */
+      delayedScoredCount: number;
+      /** @example 0 */
+      delayedWouldFlagCount: number;
+    };
+    MlModelMetricsSummaryDto: {
+      /** @example 0.993979 */
+      prAuc: number;
+      /** @example 0.999806 */
+      recallCombined: number;
+      /** @example 0.444919 */
+      recallRules: number;
+      /** @example 0.999609 */
+      recallInScope: number;
+      /** @example 0.507782 */
+      precision: number;
+      /** @example 20.566 */
+      flagsPer1000: number;
+    };
+    MlModelHoldoutDto: {
+      /** @example 0.993979 */
+      prAuc: number;
+      /** @example 0.999806 */
+      recallCombined: number;
+      /** @example 0.444919 */
+      recallRules: number;
+      /** @example 0.999609 */
+      recallInScope: number;
+      /** @example 0.507782 */
+      precision: number;
+      /** @example 20.566 */
+      flagsPer1000: number;
+      /**
+       * @example NO_GO
+       * @enum {string}
+       */
+      decision: 'ACCEPTED' | 'NO_GO' | 'PENDING';
+      /** @example Giữ chế độ chạy bóng theo ADR-19. */
+      note: string;
+    };
+    MlModelCatalogItemDto: {
+      /** @example lgbm-v1-20261202 */
+      modelId: string;
+      /** @example 1 */
+      featureVersion: number;
+      /** @example 15 */
+      featureCount: number;
+      /** @example 178 */
+      treeCount: number;
+      /** @example 0.005395 */
+      defaultThreshold: number;
+      /** @example 1995141 */
+      sizeBytes: number;
+      /** @example 2026-12-02 */
+      createdOn: string | null;
+      /** @example true */
+      active: boolean;
+      /** @example false */
+      activeDelayed: boolean;
+      /** @example true */
+      shadow: boolean;
+      validation: components['schemas']['MlModelMetricsSummaryDto'] | null;
+      holdout: components['schemas']['MlModelHoldoutDto'] | null;
+    };
+    MlModelsOverviewDto: {
+      /** @example 3 */
+      ruleSetVersion: number | null;
+      active: components['schemas']['MlActiveConfigDto'] | null;
+      activeDelayed: components['schemas']['MlActiveConfigDto'] | null;
+      shadowStats: components['schemas']['MlShadowStatsDto'];
+      models: components['schemas']['MlModelCatalogItemDto'][];
+    };
   };
   responses: never;
   parameters: never;
@@ -1981,6 +2092,87 @@ export interface operations {
       };
       /** @description No risk configuration exists */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Unexpected failure; creation and audit are rolled back */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  RiskConfigHttpController_mlModels_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MlModelsOverviewDto'];
+        };
+      };
+      /** @description Invalid configuration, version or query */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /**
+       * @description The caller has none of the allowed roles (errorCode FORBIDDEN)
+       *
+       *     FORBIDDEN
+       */
+      403: {
         headers: {
           [name: string]: unknown;
         };

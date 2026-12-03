@@ -121,4 +121,34 @@ test('stage F: the fraud flag list loads for an operator and is blocked for a cu
   const customer = await customerWithAccount(request, 'Tò Mò');
   const api = asUser(request, await tokenFor(request, 'customer', customer.sub));
   expect((await api.get('/v1/operator/fraud-flags')).status()).toBe(403);
+  expect((await api.get('/v1/operator/graph-alerts')).status()).toBe(403);
+  expect((await api.get('/v1/admin/risk-config/ml-models')).status()).toBe(403);
+});
+
+test('ML M5: admin views bundled ML models and shadow status (read-only), operator views graph alerts', async ({
+  page,
+}) => {
+  await signIn(page, 'admin', freshSub('admin'));
+  await expect(page.getByTestId('risk-config-ml-summary')).toBeVisible();
+  await page.getByRole('link', { name: 'Mô hình ML' }).click();
+  await expect(page).toHaveURL(/\/admin\/ml-models$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mô hình ML rủi ro');
+  await expect(page.getByTestId('active-model-id')).toContainText('lgbm-v1-20261202');
+  const card = page.getByTestId('ml-model-card').first();
+  await expect(card.getByTestId('ml-model-id')).toHaveText('lgbm-v1-20261202');
+  await expect(card.getByTestId('ml-model-active')).toBeVisible();
+  await expect(card.getByTestId('ml-model-shadow')).toBeVisible();
+  await expect(card.getByTestId('ml-model-holdout')).toContainText('NO-GO');
+  await expect(page.getByTestId('ml-readonly-notice')).toContainText('không có nút chuyển đổi');
+  // Read-only: no switch/activate button on the ML models screen.
+  await expect(page.getByRole('button', { name: /Chuyển|Kích hoạt|Bật|Đổi/ })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Đăng xuất' }).click();
+  await signIn(page, 'operator', freshSub('operator'));
+  await page.getByRole('link', { name: 'Cảnh báo đồ thị' }).click();
+  await expect(page).toHaveURL(/\/operator\/graph-alerts$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cảnh báo đồ thị');
+  await expect(
+    page.getByText('Không có cảnh báo đồ thị nào.').or(page.getByTestId('graph-alert-row').first()),
+  ).toBeVisible();
 });
