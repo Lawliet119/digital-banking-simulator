@@ -109,10 +109,20 @@ export function Movement({
   );
 }
 
-export function Steps({ at }: { at: 1 | 2 | 3 }) {
+const TRANSFER_STEPS = ['Nhập thông tin', 'Xác nhận', 'Biên lai'];
+
+export function Steps({
+  at,
+  labels = TRANSFER_STEPS,
+  name = 'Các bước chuyển tiền',
+}: {
+  at: 1 | 2 | 3;
+  labels?: string[];
+  name?: string;
+}) {
   return (
-    <ol className="steps" aria-label="Các bước chuyển tiền">
-      {['Nhập thông tin', 'Xác nhận', 'Biên lai'].map((label, index) => (
+    <ol className="steps" aria-label={name}>
+      {labels.map((label, index) => (
         <li
           key={label}
           className={index < at ? 'done' : undefined}

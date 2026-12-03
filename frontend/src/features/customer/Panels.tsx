@@ -51,7 +51,6 @@ export function FlowPanel({ days }: { days: 1 | 30 }) {
               −{formatVnd(data.totalOut)}
             </span>
           </div>
-          <p className="muted">Không tính chuyển giữa các tài khoản của bạn.</p>
         </>
       )}
     </section>

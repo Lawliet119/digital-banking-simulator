@@ -162,7 +162,7 @@ test('stage E: the answer is lost after "Chuyển"; pressing again sends the sam
   await confirmWithPin(page);
   await expect(page.getByRole('alert')).toContainText('Chưa chắc giao dịch đã được thực hiện');
   await expect(page.getByRole('button', { name: 'Quay lại' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Chuyển', exact: true }).click();
+  await page.getByRole('button', { name: 'Thử lại' }).click();
 
   await expect(page.getByTestId('transfer-status')).toHaveText('Hoàn tất');
   expect(keys).toHaveLength(2);
@@ -191,7 +191,7 @@ test('stage E: the notifications page loads for a customer', async ({ page, requ
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Thông báo');
   // Notices are written by the worker; with only the api running the list is empty.
   await expect(
-    page.getByText('Chưa có thông báo.').or(page.getByTestId('notification').first()),
+    page.getByText('Chưa có thông báo').or(page.getByTestId('notification').first()),
   ).toBeVisible();
 });
 
@@ -218,8 +218,7 @@ test('stage E: a wrong PIN moves nothing and keeps the form; the right one sends
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
   await expect(page.getByTestId('confirm-message')).toHaveText('PHAM NHAP SAI chuyen tien an trua');
 
-  // The button waits for six digits; a wrong PIN is refused, counts down, and the form stays.
-  await expect(page.getByRole('button', { name: 'Chuyển', exact: true })).toBeDisabled();
+  // The dialog sends on the sixth digit; a wrong PIN is refused, counts down, and the form stays.
   await confirmWithPin(page, '000111');
   await expect(page.getByTestId('pin-error')).toContainText('Bạn còn 4 lần thử');
   await expect(page.getByTestId('pin-error')).toContainText('Tiền chưa bị trừ');
@@ -227,7 +226,7 @@ test('stage E: a wrong PIN moves nothing and keeps the form; the right one sends
   await expect(page.getByTestId('confirm-amount')).toHaveText('100.000 ₫');
 
   // The right PIN completes the SAME attempt: the key of the first press was never spent.
-  await confirmWithPin(page);
+  await page.getByTestId('confirm-pin').fill(E2E_PIN);
   await expect(page.getByTestId('transfer-status')).toHaveText('Hoàn tất');
   await expect(page.getByTestId('transfer-note')).toHaveText('PHAM NHAP SAI chuyen tien an trua');
   expect(keys).toHaveLength(2);
@@ -254,9 +253,14 @@ test('stage E: five wrong PINs lock transfers with a clear message', async ({ pa
   await expect(page.getByTestId('recipient')).toBeVisible();
   await page.getByLabel('Số tiền (đồng)').fill('50000');
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
-  for (let i = 0; i < 5; i++) await confirmWithPin(page, '000111');
+  await confirmWithPin(page, '000111');
+  for (let i = 1; i < 5; i++) {
+    await expect(page.getByTestId('pin-error')).toBeVisible();
+    await page.getByTestId('confirm-pin').fill('000111');
+  }
   await expect(page.getByTestId('pin-error')).toContainText('tạm khóa');
   await expect(page.getByTestId('pin-error')).toContainText('15 phút');
   await expect(page.getByTestId('confirm-pin')).toBeDisabled();
+  await page.getByRole('button', { name: 'Hủy' }).click();
   await expect(page.getByRole('button', { name: 'Chuyển', exact: true })).toBeDisabled();
 });
