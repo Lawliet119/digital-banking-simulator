@@ -439,4 +439,59 @@ describe('graph layer G0: v_graph_edges, graph_features, graph_alerts', () => {
       await clean.drop();
     }
   });
+
+  it('TC-G4-01 graph_alert_reviews is append-only, enforces one review per alert, and down refuses while rows exist', async () => {
+    const [user] = await q<{ id: string }>(
+      'INSERT INTO users(cognito_sub) VALUES($1) RETURNING id',
+      [randomUUID()],
+    );
+    const [a] = await fixture.accounts(1);
+    const [b] = await fixture.accounts(1);
+    const t = await fixture.transfer({ from: a, to: b, at: '2026-10-26T00:00:00.000000Z' });
+    const [alert] = await q<{ id: string }>(
+      `INSERT INTO graph_alerts(pattern, accounts, transfer_ids, score)
+       VALUES ('PASS_THROUGH', $1::uuid[], $2::uuid[], 40) RETURNING id::text AS id`,
+      [[a, b], [t.id]],
+    );
+
+    await q(
+      `INSERT INTO graph_alert_reviews(alert_id, status, reviewed_by, note)
+       VALUES ($1::bigint, 'REVIEWED', $2::uuid, 'verified')`,
+      [alert.id, user.id],
+    );
+
+    // Duplicate review for the same alert is rejected by unique constraint.
+    await expect(
+      q(
+        `INSERT INTO graph_alert_reviews(alert_id, status, reviewed_by)
+         VALUES ($1::bigint, 'DISMISSED', $2::uuid)`,
+        [alert.id, user.id],
+      ),
+    ).rejects.toMatchObject({ driverError: { constraint: 'graph_alert_reviews_alert_id_key' } });
+
+    // Append-only: UPDATE, DELETE, TRUNCATE all fail.
+    for (const sql of [
+      `UPDATE graph_alert_reviews SET status = 'DISMISSED'`,
+      'DELETE FROM graph_alert_reviews',
+      'TRUNCATE graph_alert_reviews',
+    ]) {
+      await expect(q(sql)).rejects.toThrow(/append-only/);
+    }
+
+    // Empty database: undoLast drops graph_alert_reviews cleanly and re-applying restores it.
+    const clean = await createTempDatabase();
+    try {
+      await migrateThrough(clean.url, 'AddGraphAlertReviews1795000028000');
+      await migrate(clean.url, 'undoLast');
+      expect(
+        await clean.runner.query("SELECT to_regclass('public.graph_alert_reviews')::text AS t"),
+      ).toEqual([{ t: null }]);
+      await migrateThrough(clean.url, 'AddGraphAlertReviews1795000028000');
+      expect(
+        await clean.runner.query("SELECT to_regclass('public.graph_alert_reviews')::text AS t"),
+      ).toEqual([{ t: 'graph_alert_reviews' }]);
+    } finally {
+      await clean.drop();
+    }
+  });
 });

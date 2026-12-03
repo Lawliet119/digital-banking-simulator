@@ -60,6 +60,7 @@ export interface Env {
   SQS_ENDPOINT?: string;
   SQS_RISK_QUEUE_URL?: string;
   SQS_NOTIFICATION_QUEUE_URL?: string;
+  SQS_GRAPH_QUEUE_URL?: string;
 
   COGNITO_USER_POOL_ID?: string;
   COGNITO_CLIENT_ID?: string;
@@ -182,6 +183,8 @@ export const validationSchema = Joi.object<Env>({
   SQS_NOTIFICATION_QUEUE_URL: Joi.string()
     .uri()
     .when('APP_ROLE', { is: Joi.valid('worker', 'both'), then: Joi.required() }),
+  // Graph layer (G4): optional queue for graph-sync consumer. Unset = relay does not publish to it.
+  SQS_GRAPH_QUEUE_URL: Joi.string().uri().allow('').optional(),
 
   // DBS-53, ADR-06, threat T3: the test-key path (`local`) must never be reachable in a deployed
   // environment. `Joi.invalid('local')` and not `valid('cognito')`: inside `when`, `valid()` ADDS

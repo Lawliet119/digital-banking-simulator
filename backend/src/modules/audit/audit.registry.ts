@@ -45,6 +45,8 @@ export const AUDIT_ACTIONS = [
   'fraud_flag.search',
   'fraud_flag.view',
   'fraud_flag.review',
+  'graph_alert.list',
+  'graph_alert.review',
   // Auditor and admin
   'audit.search',
   'risk_config.create',
@@ -74,6 +76,8 @@ export const AUDIT_TARGET_TYPES = [
   'customer',
   'fraud_flag',
   'fraud_flag_search',
+  'graph_alert',
+  'graph_alert_search',
   'risk_rule_set',
   /** `<METHOD> <route template>` of a request RolesGuard refused. Never a URL. */
   'route',

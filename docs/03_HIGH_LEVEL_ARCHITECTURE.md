@@ -521,6 +521,8 @@ sequenceDiagram
 | GET | `/v1/operator/fraud-flags/summary` | operator | UC-9 | Số cờ theo trạng thái review: `{open, confirmedFraud, falsePositive}`. Audit `fraud_flag.search`. Danh sách và chi tiết cờ có thêm `amount`, số tài khoản và tên chủ hai bên |
 | GET | `/v1/operator/fraud-flags/{transferId}` | operator | UC-10 | Chi tiết cờ: điểm, mức, luật kích hoạt kèm giải thích, 10 giao dịch gần nhất của tài khoản nguồn; mỗi lần xem ghi audit |
 | POST | `/v1/operator/fraud-flags/{transferId}/review` | operator | UC-10 | Chỉ review một lần; lần hai trả 409 `FLAG_ALREADY_REVIEWED` |
+| GET | `/v1/operator/graph-alerts` | operator | UC-10 | Danh sách cảnh báo lớp đồ thị (G4) kèm trạng thái hiệu lực (`OPEN`, `REVIEWED`, `DISMISSED`) và đếm theo trạng thái; audit `graph_alert.list` |
+| POST | `/v1/operator/graph-alerts/{alertId}/review` | operator | UC-10 | Ghi kết luận `REVIEWED` hoặc `DISMISSED` một lần vào bảng chỉ-thêm `graph_alert_reviews` (G4), lần hai trả 409; audit `graph_alert.review` |
 | GET | `/v1/audit/entries` | auditor | UC-8 | Lọc theo người, hành động, thời gian, `correlationId` |
 | GET | `/v1/admin/risk-config` | admin | UC-12 | Phiên bản cấu hình mới nhất đã commit; 404 nếu chưa có phiên bản nào (DBS-160) |
 | GET | `/v1/admin/risk-config/versions` | admin | UC-12 | Danh sách phiên bản bất biến, mới nhất trước; `limit` 1–100 (mặc định 50), `before` là cursor phiên bản (loại trừ) |
