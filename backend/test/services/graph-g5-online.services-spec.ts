@@ -2,6 +2,7 @@ import { installSilentRootLogger } from '../support/silent-root-logger';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import type { RuleSet } from '@modules/risk/config/rule-set';
+import type { RuleSetRepository } from '@modules/risk/config/rule-set.repository';
 import {
   DELAYED_MARK_MS,
   DelayedGraphScoringService,
@@ -14,6 +15,7 @@ import { ensureGraphSchema } from '@modules/risk/graph/neo4j/neo4j-schema';
 import { ML_V2_FEATURE_LABELS } from '@modules/risk/ml/explain';
 import { MlDelayedShadowScorer } from '@modules/risk/ml/ml-delayed-scorer';
 import { ML_V2_FEATURE_NAMES, type MlFeatures } from '@modules/risk/ml/ml-features';
+import type { MlModelRegistry } from '@modules/risk/ml/ml-model-registry';
 import { TreeModel } from '@modules/risk/ml/tree-model';
 import { startNeo4jContainer, type StartedNeo4j } from '../support/neo4j.container';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
@@ -379,8 +381,10 @@ describe('graph layer G5: online graph features and 24h delayed scoring (Postgre
             version: 4,
             delayedMl: { modelId: 'lgbm-v2-e2e', threshold: 0.5 },
           } as RuleSet),
-      },
-      { get: id => (id === 'lgbm-v2-e2e' ? v2Model : undefined) },
+      } as unknown as RuleSetRepository,
+      {
+        get: (id: string) => (id === 'lgbm-v2-e2e' ? v2Model : undefined),
+      } as unknown as MlModelRegistry,
     );
 
     const delayedService = new DelayedGraphScoringService(source, graphFeatureService, realScorer);

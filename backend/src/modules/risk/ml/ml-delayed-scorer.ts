@@ -25,8 +25,8 @@ import { MlModelRegistry } from './ml-model-registry';
 @Injectable()
 export class MlDelayedShadowScorer implements DelayedMlScorer {
   constructor(
-    private readonly ruleSets: Pick<RuleSetRepository, 'current'>,
-    private readonly models: Pick<MlModelRegistry, 'get'>,
+    private readonly ruleSets: RuleSetRepository,
+    private readonly models: MlModelRegistry,
   ) {}
 
   async scoreDelayed(input: DelayedMlScoringInput): Promise<DelayedMlScore | null> {

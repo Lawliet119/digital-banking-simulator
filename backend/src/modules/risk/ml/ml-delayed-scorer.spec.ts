@@ -1,6 +1,8 @@
 import type { RuleSet } from '../config/rule-set';
+import type { RuleSetRepository } from '../config/rule-set.repository';
 import { ML_FEATURE_NAMES, ML_V2_FEATURE_NAMES, type MlFeatures } from './ml-features';
 import { MlDelayedShadowScorer } from './ml-delayed-scorer';
+import type { MlModelRegistry } from './ml-model-registry';
 import { TreeModel } from './tree-model';
 
 const leaf = (value: number, count: number) => ({ leaf_value: value, leaf_count: count });
@@ -71,8 +73,8 @@ function makeV1Model(modelId = 'lgbm-v1-20261202'): TreeModel {
 describe('MlDelayedShadowScorer (ML M7)', () => {
   it('returns null when current rule set has no delayedMl block', async () => {
     const scorer = new MlDelayedShadowScorer(
-      { current: () => Promise.resolve({ version: 3 } as RuleSet) },
-      { get: () => makeV2Model() },
+      { current: () => Promise.resolve({ version: 3 } as RuleSet) } as unknown as RuleSetRepository,
+      { get: () => makeV2Model() } as unknown as MlModelRegistry,
     );
     const result = await scorer.scoreDelayed({
       transferId: '00000000-0000-4000-8000-000000000001',
@@ -99,8 +101,10 @@ describe('MlDelayedShadowScorer (ML M7)', () => {
             version: 4,
             delayedMl: { modelId: 'lgbm-v2-20261203', threshold: 0.5 },
           } as RuleSet),
-      },
-      { get: id => (id === 'lgbm-v2-20261203' ? model : undefined) },
+      } as unknown as RuleSetRepository,
+      {
+        get: (id: string) => (id === 'lgbm-v2-20261203' ? model : undefined),
+      } as unknown as MlModelRegistry,
     );
 
     const cycleResult = await scorer.scoreDelayed({
@@ -147,8 +151,8 @@ describe('MlDelayedShadowScorer (ML M7)', () => {
             version: 4,
             delayedMl: { modelId: 'lgbm-v1-20261202', threshold: 0.5 },
           } as RuleSet),
-      },
-      { get: () => v1 },
+      } as unknown as RuleSetRepository,
+      { get: () => v1 } as unknown as MlModelRegistry,
     );
     await expect(
       scorer.scoreDelayed({
