@@ -35,7 +35,7 @@ export function OperatorAccountsPage() {
 
   return (
     <>
-      <PageHead title="Tìm tài khoản" sub="Theo tên khách, số tài khoản hoặc mã tài khoản." />
+      <PageHead title="Tìm tài khoản" />
       <form className="panel" onSubmit={search}>
         <div className="row bottom">
           <div className="field">

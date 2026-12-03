@@ -23,7 +23,7 @@ export function FundsPage() {
 
   return (
     <>
-      <PageHead title="Quỹ" sub="Các quỹ đang nhận ủng hộ qua ngân hàng" />
+      <PageHead title="Quỹ" />
       <ErrorBanner error={funds.error} />
       {funds.isPending && <p aria-busy="true">Đang tải…</p>}
       {funds.isSuccess && items.length === 0 && (

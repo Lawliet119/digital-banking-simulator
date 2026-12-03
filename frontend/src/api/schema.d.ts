@@ -642,6 +642,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/operator/graph-alerts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List graph alerts with effective review status and counts
+     * @description Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['GraphAlertsHttpController_list_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/operator/graph-alerts/{alertId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read visualizable graph subgraph (nodes + chronological directed edges) and unified risk dossier for one alert
+     * @description Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['GraphAlertsHttpController_detail_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/operator/graph-alerts/{alertId}/review': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record an append-only operator conclusion (REVIEWED or DISMISSED) once per graph alert
+     * @description Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    post: operations['GraphAlertsHttpController_review_v1'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/notifications': {
     parameters: {
       query?: never;
@@ -684,46 +744,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/v1/operator/graph-alerts': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * List graph alerts with effective review status and counts
-     * @description Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
-     */
-    get: operations['GraphAlertsHttpController_list_v1'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/v1/operator/graph-alerts/{alertId}/review': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Record an append-only operator conclusion (REVIEWED or DISMISSED) once per graph alert
-     * @description Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
-     */
-    post: operations['GraphAlertsHttpController_review_v1'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -753,6 +773,97 @@ export interface components {
        * @example 2026-11-10T09:15:00.123Z
        */
       createdAt: string;
+    };
+    MlActiveConfigDto: {
+      /** @example 3 */
+      ruleSetVersion: number;
+      /** @example true */
+      enabled: boolean;
+      /** @example true */
+      shadow: boolean;
+      /** @example lgbm-v1-20261202 */
+      modelId: string;
+      /** @example 0.005395 */
+      threshold: number;
+    };
+    MlShadowStatsDto: {
+      /** @example 1200 */
+      totalDecisions: number;
+      /** @example 1200 */
+      scoredDecisions: number;
+      /** @example 18 */
+      wouldFlagCount: number;
+      /** @example 0 */
+      delayedScoredCount: number;
+      /** @example 0 */
+      delayedWouldFlagCount: number;
+    };
+    MlModelMetricsSummaryDto: {
+      /** @example 0.993979 */
+      prAuc: number;
+      /** @example 0.999806 */
+      recallCombined: number;
+      /** @example 0.444919 */
+      recallRules: number;
+      /** @example 0.999609 */
+      recallInScope: number;
+      /** @example 0.507782 */
+      precision: number;
+      /** @example 20.566 */
+      flagsPer1000: number;
+    };
+    MlModelHoldoutDto: {
+      /** @example 0.993979 */
+      prAuc: number;
+      /** @example 0.999806 */
+      recallCombined: number;
+      /** @example 0.444919 */
+      recallRules: number;
+      /** @example 0.999609 */
+      recallInScope: number;
+      /** @example 0.507782 */
+      precision: number;
+      /** @example 20.566 */
+      flagsPer1000: number;
+      /**
+       * @example NO_GO
+       * @enum {string}
+       */
+      decision: 'ACCEPTED' | 'NO_GO' | 'PENDING';
+      /** @example Giữ chế độ chạy bóng theo ADR-19. */
+      note: string;
+    };
+    MlModelCatalogItemDto: {
+      /** @example lgbm-v1-20261202 */
+      modelId: string;
+      /** @example 1 */
+      featureVersion: number;
+      /** @example 15 */
+      featureCount: number;
+      /** @example 178 */
+      treeCount: number;
+      /** @example 0.005395 */
+      defaultThreshold: number;
+      /** @example 1995141 */
+      sizeBytes: number;
+      /** @example 2026-12-02 */
+      createdOn: string | null;
+      /** @example true */
+      active: boolean;
+      /** @example false */
+      activeDelayed: boolean;
+      /** @example true */
+      shadow: boolean;
+      validation: components['schemas']['MlModelMetricsSummaryDto'] | null;
+      holdout: components['schemas']['MlModelHoldoutDto'] | null;
+    };
+    MlModelsOverviewDto: {
+      /** @example 3 */
+      ruleSetVersion: number | null;
+      active: components['schemas']['MlActiveConfigDto'] | null;
+      activeDelayed: components['schemas']['MlActiveConfigDto'] | null;
+      shadowStats: components['schemas']['MlShadowStatsDto'];
+      models: components['schemas']['MlModelCatalogItemDto'][];
     };
     RiskConfigListDto: {
       items: components['schemas']['RiskConfigVersionDto'][];
@@ -1650,6 +1761,47 @@ export interface components {
       /** @description Up to three, largest effect first */
       topFeatures: components['schemas']['FraudMlFeatureDto'][];
     };
+    FraudDelayedMlDto: {
+      /** @example lgbm-v2-20261203 */
+      modelId: string;
+      /** @example 0.87 */
+      probability: number;
+      /** @example 0.4 */
+      threshold: number;
+      /** @example true */
+      wouldFlag: boolean;
+      topFeatures: components['schemas']['FraudMlFeatureDto'][];
+      /**
+       * Format: date-time
+       * @example 2026-12-04T07:00:00.000Z
+       */
+      scoredAt: string;
+    };
+    RelatedGraphAlertDto: {
+      /** @example 1 */
+      id: string;
+      /**
+       * @example LAYERING_CYCLE
+       * @enum {string}
+       */
+      pattern: 'LAYERING_CYCLE' | 'SMURF_GATHER' | 'PASS_THROUGH';
+      /** @example 80 */
+      score: number;
+      /**
+       * @example OPEN
+       * @enum {string}
+       */
+      status: 'OPEN' | 'REVIEWED' | 'DISMISSED';
+      /**
+       * Format: date-time
+       * @example 2026-12-03T07:00:00.000Z
+       */
+      detectedAt: string;
+      /** @example 3 */
+      accountCount: number;
+      /** @example 3 */
+      transferCount: number;
+    };
     FraudDetailDto: {
       /**
        * Format: uuid
@@ -1704,6 +1856,10 @@ export interface components {
       hits: components['schemas']['FraudHitDto'][];
       /** @description Shadow model result (ML M4); null when no model ran for this transfer. It is not part of score */
       ml: components['schemas']['FraudMlDto'] | null;
+      /** @description 24-hour delayed shadow ML result with graph features (M7), or null if not scored */
+      delayedMl: components['schemas']['FraudDelayedMlDto'] | null;
+      /** @description Neo4j graph alerts involving this transfer or either participating account (unified dossier) */
+      relatedGraphAlerts: components['schemas']['RelatedGraphAlertDto'][];
       /** @description Latest 10 movements of the sender account */
       recentTransactions: components['schemas']['TransactionItemDto'][];
     };
@@ -1715,6 +1871,216 @@ export interface components {
       decision: 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
       /** @example Đã xác minh với khách hàng */
       note?: string;
+    };
+    GraphAlertItemDto: {
+      /** @example 1 */
+      id: string;
+      /**
+       * @example LAYERING_CYCLE
+       * @enum {string}
+       */
+      pattern: 'LAYERING_CYCLE' | 'SMURF_GATHER' | 'PASS_THROUGH';
+      /**
+       * @example [
+       *       "10000000-0000-4000-8000-000000000001",
+       *       "10000000-0000-4000-8000-000000000002",
+       *       "10000000-0000-4000-8000-000000000003"
+       *     ]
+       */
+      accounts: string[];
+      /**
+       * @example [
+       *       "20000000-0000-4000-8000-000000000001",
+       *       "20000000-0000-4000-8000-000000000002",
+       *       "20000000-0000-4000-8000-000000000003"
+       *     ]
+       */
+      transferIds: string[];
+      /** @example 80 */
+      score: number;
+      /**
+       * Format: date-time
+       * @example 2026-12-03T07:00:00.000Z
+       */
+      detectedAt: string;
+      /**
+       * @example OPEN
+       * @enum {string}
+       */
+      status: 'OPEN' | 'REVIEWED' | 'DISMISSED';
+      /**
+       * Format: uuid
+       * @example null
+       */
+      reviewedBy: string | null;
+      /** @example null */
+      reviewNote: string | null;
+      /**
+       * Format: date-time
+       * @example null
+       */
+      reviewedAt: string | null;
+    };
+    GraphAlertCountsDto: {
+      /** @example 1 */
+      open: number;
+      /** @example 0 */
+      reviewed: number;
+      /** @example 0 */
+      dismissed: number;
+    };
+    GraphAlertListDto: {
+      items: components['schemas']['GraphAlertItemDto'][];
+      counts: components['schemas']['GraphAlertCountsDto'];
+    };
+    GraphNodeDto: {
+      /**
+       * Format: uuid
+       * @example 10000000-0000-4000-8000-000000000001
+       */
+      accountId: string;
+      /** @example 100000000002 */
+      accountNumber: string | null;
+      /** @example Nguyễn Văn An */
+      ownerName: string | null;
+      /**
+       * @example CYCLE_MEMBER
+       * @enum {string}
+       */
+      role: 'SOURCE' | 'INTERMEDIARY' | 'DESTINATION' | 'CYCLE_MEMBER';
+      /** @example 1 */
+      inDegree: number;
+      /** @example 1 */
+      outDegree: number;
+      /** @example true */
+      hasOpenFlag: boolean;
+    };
+    GraphEdgeDto: {
+      /**
+       * Format: uuid
+       * @example 20000000-0000-4000-8000-000000000001
+       */
+      transferId: string;
+      /**
+       * Format: uuid
+       * @example 10000000-0000-4000-8000-000000000001
+       */
+      fromAccountId: string;
+      /**
+       * Format: uuid
+       * @example 10000000-0000-4000-8000-000000000002
+       */
+      toAccountId: string;
+      /** @example 16000000 */
+      amount: string;
+      /**
+       * Format: date-time
+       * @example 2026-12-03T07:00:00.000Z
+       */
+      occurredAt: string;
+      /**
+       * @description 1-based chronological order in the pattern
+       * @example 1
+       */
+      stepIndex: number;
+      /** @example false */
+      hasFraudFlag: boolean;
+      /** @example 70 */
+      fraudScore: number | null;
+      /**
+       * @example HIGH
+       * @enum {string|null}
+       */
+      riskLevel: 'MEDIUM' | 'HIGH' | null;
+    };
+    LinkedFraudFlagDto: {
+      /**
+       * Format: uuid
+       * @example 20000000-0000-4000-8000-000000000001
+       */
+      transferId: string;
+      /** @example 100000000002 */
+      fromAccountNumber: string | null;
+      /** @example Nguyễn Văn An */
+      fromOwnerName: string | null;
+      /** @example 100000000003 */
+      toAccountNumber: string | null;
+      /** @example Trần Thị Bình */
+      toOwnerName: string | null;
+      /** @example 16000000 */
+      amount: string;
+      /** @example 75 */
+      score: number;
+      /**
+       * @example HIGH
+       * @enum {string}
+       */
+      riskLevel: 'MEDIUM' | 'HIGH';
+      /**
+       * @example OPEN
+       * @enum {string}
+       */
+      reviewStatus: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
+      /** @example 0.91 */
+      mlProbability: number | null;
+      /** @example 0.0054 */
+      mlThreshold: number | null;
+      /**
+       * Format: date-time
+       * @example 2026-12-03T07:00:00.000Z
+       */
+      createdAt: string;
+    };
+    DelayedMlScoreDto: {
+      /**
+       * Format: uuid
+       * @example 20000000-0000-4000-8000-000000000001
+       */
+      transferId: string;
+      /** @example lgbm-v2-20261203 */
+      modelId: string;
+      /** @example 0.87 */
+      probability: number;
+      /** @example 0.4 */
+      threshold: number;
+      /** @example true */
+      wouldFlag: boolean;
+      topFeatures: components['schemas']['FraudMlFeatureDto'][];
+      /**
+       * Format: date-time
+       * @example 2026-12-04T07:00:00.000Z
+       */
+      scoredAt: string;
+    };
+    GraphAlertDetailDto: {
+      alert: components['schemas']['GraphAlertItemDto'];
+      nodes: components['schemas']['GraphNodeDto'][];
+      edges: components['schemas']['GraphEdgeDto'][];
+      linkedFlags: components['schemas']['LinkedFraudFlagDto'][];
+      delayedScores: components['schemas']['DelayedMlScoreDto'][];
+    };
+    ReviewGraphAlertDto: {
+      /**
+       * @example REVIEWED
+       * @enum {string}
+       */
+      status: 'REVIEWED' | 'DISMISSED';
+      /** @example Đã kiểm tra chuỗi giao dịch */
+      note?: string;
+    };
+    ReviewGraphAlertResultDto: {
+      /** @example 1 */
+      alertId: string;
+      /**
+       * @example REVIEWED
+       * @enum {string}
+       */
+      status: 'REVIEWED' | 'DISMISSED';
+      /**
+       * Format: date-time
+       * @example 2026-12-03T07:05:00.000Z
+       */
+      reviewedAt: string;
     };
     NotificationTransferDto: {
       /**
@@ -1857,181 +2223,6 @@ export interface components {
       /** Format: uuid */
       correlationId: string;
       errors?: Record<string, never>[];
-    };
-    GraphAlertItemDto: {
-      /** @example 1 */
-      id: string;
-      /**
-       * @example LAYERING_CYCLE
-       * @enum {string}
-       */
-      pattern: 'LAYERING_CYCLE' | 'SMURF_GATHER' | 'PASS_THROUGH';
-      /**
-       * @example [
-       *       "10000000-0000-4000-8000-000000000001",
-       *       "10000000-0000-4000-8000-000000000002",
-       *       "10000000-0000-4000-8000-000000000003"
-       *     ]
-       */
-      accounts: string[];
-      /**
-       * @example [
-       *       "20000000-0000-4000-8000-000000000001",
-       *       "20000000-0000-4000-8000-000000000002",
-       *       "20000000-0000-4000-8000-000000000003"
-       *     ]
-       */
-      transferIds: string[];
-      /** @example 80 */
-      score: number;
-      /**
-       * Format: date-time
-       * @example 2026-12-03T07:00:00.000Z
-       */
-      detectedAt: string;
-      /**
-       * @example OPEN
-       * @enum {string}
-       */
-      status: 'OPEN' | 'REVIEWED' | 'DISMISSED';
-      /**
-       * Format: uuid
-       * @example null
-       */
-      reviewedBy: string | null;
-      /** @example null */
-      reviewNote: string | null;
-      /**
-       * Format: date-time
-       * @example null
-       */
-      reviewedAt: string | null;
-    };
-    GraphAlertCountsDto: {
-      /** @example 1 */
-      open: number;
-      /** @example 0 */
-      reviewed: number;
-      /** @example 0 */
-      dismissed: number;
-    };
-    GraphAlertListDto: {
-      items: components['schemas']['GraphAlertItemDto'][];
-      counts: components['schemas']['GraphAlertCountsDto'];
-    };
-    ReviewGraphAlertDto: {
-      /**
-       * @example REVIEWED
-       * @enum {string}
-       */
-      status: 'REVIEWED' | 'DISMISSED';
-      /** @example Đã kiểm tra chuỗi giao dịch */
-      note?: string;
-    };
-    ReviewGraphAlertResultDto: {
-      /** @example 1 */
-      alertId: string;
-      /**
-       * @example REVIEWED
-       * @enum {string}
-       */
-      status: 'REVIEWED' | 'DISMISSED';
-      /**
-       * Format: date-time
-       * @example 2026-12-03T07:05:00.000Z
-       */
-      reviewedAt: string;
-    };
-    MlActiveConfigDto: {
-      /** @example 3 */
-      ruleSetVersion: number;
-      /** @example true */
-      enabled: boolean;
-      /** @example true */
-      shadow: boolean;
-      /** @example lgbm-v1-20261202 */
-      modelId: string;
-      /** @example 0.005395 */
-      threshold: number;
-    };
-    MlShadowStatsDto: {
-      /** @example 1200 */
-      totalDecisions: number;
-      /** @example 1200 */
-      scoredDecisions: number;
-      /** @example 18 */
-      wouldFlagCount: number;
-      /** @example 0 */
-      delayedScoredCount: number;
-      /** @example 0 */
-      delayedWouldFlagCount: number;
-    };
-    MlModelMetricsSummaryDto: {
-      /** @example 0.993979 */
-      prAuc: number;
-      /** @example 0.999806 */
-      recallCombined: number;
-      /** @example 0.444919 */
-      recallRules: number;
-      /** @example 0.999609 */
-      recallInScope: number;
-      /** @example 0.507782 */
-      precision: number;
-      /** @example 20.566 */
-      flagsPer1000: number;
-    };
-    MlModelHoldoutDto: {
-      /** @example 0.993979 */
-      prAuc: number;
-      /** @example 0.999806 */
-      recallCombined: number;
-      /** @example 0.444919 */
-      recallRules: number;
-      /** @example 0.999609 */
-      recallInScope: number;
-      /** @example 0.507782 */
-      precision: number;
-      /** @example 20.566 */
-      flagsPer1000: number;
-      /**
-       * @example NO_GO
-       * @enum {string}
-       */
-      decision: 'ACCEPTED' | 'NO_GO' | 'PENDING';
-      /** @example Giữ chế độ chạy bóng theo ADR-19. */
-      note: string;
-    };
-    MlModelCatalogItemDto: {
-      /** @example lgbm-v1-20261202 */
-      modelId: string;
-      /** @example 1 */
-      featureVersion: number;
-      /** @example 15 */
-      featureCount: number;
-      /** @example 178 */
-      treeCount: number;
-      /** @example 0.005395 */
-      defaultThreshold: number;
-      /** @example 1995141 */
-      sizeBytes: number;
-      /** @example 2026-12-02 */
-      createdOn: string | null;
-      /** @example true */
-      active: boolean;
-      /** @example false */
-      activeDelayed: boolean;
-      /** @example true */
-      shadow: boolean;
-      validation: components['schemas']['MlModelMetricsSummaryDto'] | null;
-      holdout: components['schemas']['MlModelHoldoutDto'] | null;
-    };
-    MlModelsOverviewDto: {
-      /** @example 3 */
-      ruleSetVersion: number | null;
-      active: components['schemas']['MlActiveConfigDto'] | null;
-      activeDelayed: components['schemas']['MlActiveConfigDto'] | null;
-      shadowStats: components['schemas']['MlShadowStatsDto'];
-      models: components['schemas']['MlModelCatalogItemDto'][];
     };
   };
   responses: never;
@@ -4804,6 +4995,288 @@ export interface operations {
       };
     };
   };
+  GraphAlertsHttpController_list_v1: {
+    parameters: {
+      query?: {
+        limit?: number;
+        pattern?: 'LAYERING_CYCLE' | 'SMURF_GATHER' | 'PASS_THROUGH';
+        status?: 'OPEN' | 'REVIEWED' | 'DISMISSED';
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['GraphAlertListDto'];
+        };
+      };
+      /** @description Malformed query, alert id or body */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /**
+       * @description The caller has none of the allowed roles (errorCode FORBIDDEN)
+       *
+       *     FORBIDDEN
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Internal server error; audit failure returns no data and rolls back review */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  GraphAlertsHttpController_detail_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        alertId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['GraphAlertDetailDto'];
+        };
+      };
+      /** @description Malformed query, alert id or body */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /**
+       * @description The caller has none of the allowed roles (errorCode FORBIDDEN)
+       *
+       *     FORBIDDEN
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Graph alert not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Internal server error; audit failure returns no data and rolls back review */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  GraphAlertsHttpController_review_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        alertId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReviewGraphAlertDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReviewGraphAlertResultDto'];
+        };
+      };
+      /** @description Malformed query, alert id or body */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /**
+       * @description The caller has none of the allowed roles (errorCode FORBIDDEN)
+       *
+       *     FORBIDDEN
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Graph alert not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Graph alert already reviewed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Internal server error; audit failure returns no data and rolls back review */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
   NotificationsController_list_v1: {
     parameters: {
       query?: {
@@ -4958,196 +5431,6 @@ export interface operations {
         };
       };
       /** @description SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds */
-      503: {
-        headers: {
-          /** @description Seconds to wait before retrying */
-          'Retry-After'?: number;
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-    };
-  };
-  GraphAlertsHttpController_list_v1: {
-    parameters: {
-      query?: {
-        limit?: number;
-        pattern?: 'LAYERING_CYCLE' | 'SMURF_GATHER' | 'PASS_THROUGH';
-        status?: 'OPEN' | 'REVIEWED' | 'DISMISSED';
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['GraphAlertListDto'];
-        };
-      };
-      /** @description Malformed query, alert id or body */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /**
-       * @description The caller has none of the allowed roles (errorCode FORBIDDEN)
-       *
-       *     FORBIDDEN
-       */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description Too Many Requests (errorCode RATE_LIMITED) */
-      429: {
-        headers: {
-          /** @description Seconds to wait before retrying */
-          'Retry-After'?: number;
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description Internal server error; audit failure returns no data and rolls back review */
-      500: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description SERVICE_TEMPORARILY_UNAVAILABLE */
-      503: {
-        headers: {
-          /** @description Seconds to wait before retrying */
-          'Retry-After'?: number;
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-    };
-  };
-  GraphAlertsHttpController_review_v1: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        alertId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['ReviewGraphAlertDto'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ReviewGraphAlertResultDto'];
-        };
-      };
-      /** @description Malformed query, alert id or body */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /**
-       * @description The caller has none of the allowed roles (errorCode FORBIDDEN)
-       *
-       *     FORBIDDEN
-       */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description Graph alert not found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description Graph alert already reviewed */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description Too Many Requests (errorCode RATE_LIMITED) */
-      429: {
-        headers: {
-          /** @description Seconds to wait before retrying */
-          'Retry-After'?: number;
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description Internal server error; audit failure returns no data and rolls back review */
-      500: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description SERVICE_TEMPORARILY_UNAVAILABLE */
       503: {
         headers: {
           /** @description Seconds to wait before retrying */

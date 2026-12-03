@@ -43,6 +43,16 @@ export function FraudFlagsPage() {
     refetchInterval: POLL_INTERVAL_MS,
     queryFn: () => call(api.GET('/v1/operator/fraud-flags/summary')),
   });
+  const graphSummary = useQuery({
+    queryKey: ['operator', 'graph-alerts', 'open-count'],
+    refetchInterval: POLL_INTERVAL_MS,
+    queryFn: () =>
+      call(
+        api.GET('/v1/operator/graph-alerts', {
+          params: { query: { status: 'OPEN', limit: 1 } },
+        }),
+      ),
+  });
   const flags = useInfiniteQuery({
     queryKey: ['operator', 'fraud-flags', level, review],
     refetchInterval: POLL_INTERVAL_MS,
@@ -66,7 +76,7 @@ export function FraudFlagsPage() {
 
   return (
     <>
-      <PageHead title="Cờ gian lận" sub="Tự làm mới mỗi 10 giây." />
+      <PageHead title="Cờ gian lận" />
       <ErrorBanner error={summary.error} />
       <div className="grid tight">
         {COUNTS.map(([key, label, tone, icon]) => (
@@ -82,6 +92,17 @@ export function FraudFlagsPage() {
             </div>
           </section>
         ))}
+        <Link to="/operator/graph-alerts" className="card row nowrap" style={{ color: 'inherit' }}>
+          <span className="tile info">
+            <Icon name="network" />
+          </span>
+          <div>
+            <div className="eyebrow">Cảnh báo đồ thị đang mở</div>
+            <div className="big" data-testid="count-graph-open">
+              {graphSummary.data?.counts.open ?? '—'}
+            </div>
+          </div>
+        </Link>
       </div>
       <section className="panel">
         <div className="row between">

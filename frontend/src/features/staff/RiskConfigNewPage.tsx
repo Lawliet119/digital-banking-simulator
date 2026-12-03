@@ -68,8 +68,7 @@ function ConfigEditor({ initial }: { initial: string }) {
         </button>
       </PageHead>
       <p role="note" className="warning" data-testid="freeze-warning">
-        Phiên bản mới áp dụng cho mọi giao dịch từ lúc lưu. Không tạo phiên bản mới trong giai đoạn
-        đóng băng cấu hình.
+        Áp dụng ngay khi lưu. Không tạo mới trong giai đoạn đóng băng cấu hình.
       </p>
       {parseError && (
         <p role="alert" className="error">

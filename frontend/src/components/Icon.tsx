@@ -1,35 +1,38 @@
 const PATHS = {
-  home: 'M3 11l9-8 9 8M5 10v10h14V10',
-  send: 'M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z',
-  bell: 'M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0',
-  search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-3.5-3.5',
+  home: 'M3 10.5L12 3l9 7.5M5 9.5V20a1 1 0 001 1h4.5v-5.5h3V21H18a1 1 0 001-1V9.5',
+  send: 'M21 3L10 14M21 3l-6.5 18-3.8-7.7L3 9.5 21 3z',
+  bell: 'M18 8a6 6 0 10-12 0c0 6.5-2.5 8.5-2.5 8.5h17S18 14.5 18 8zM13.7 20.5a2 2 0 01-3.4 0',
+  search: 'M11 4.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM20 20l-4.2-4.2',
   plus: 'M12 5v14M5 12h14',
-  in: 'M17 7L7 17M7 8v9h9',
-  out: 'M7 17L17 7M8 7h9v9',
-  flag: 'M4 22V4M4 4h13l-2 4 2 4H4',
-  lock: 'M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1zM8 11V7a4 4 0 018 0v4',
-  shield: 'M12 3L4 6v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V6l-8-3zM9 12l2 2 4-4',
-  list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
-  sliders: 'M4 6h16M4 12h16M4 18h16M16 4v4M8 10v4M18 16v4',
-  check: 'M20 6L9 17l-5-5',
-  scale: 'M12 3v18M5 7h14M5 7l-3 7a4 4 0 006 0L5 7zm14 0l-3 7a4 4 0 006 0l-3-7z',
-  arrow: 'M5 12h14M13 6l6 6-6 6',
-  wallet: 'M3 7a2 2 0 012-2h12v4M3 7v11a2 2 0 002 2h15V9H5a2 2 0 01-2-2zM16 14.5h.01',
+  in: 'M17 7L7 17M7 9v8h8',
+  out: 'M7 17L17 7M9 7h8v8',
+  flag: 'M5 21V4m0 0h12.5l-2 4.5 2 4.5H5',
+  lock: 'M6 11h12a1.5 1.5 0 011.5 1.5v7A1.5 1.5 0 0118 21H6a1.5 1.5 0 01-1.5-1.5v-7A1.5 1.5 0 016 11zM8.5 11V7.5a3.5 3.5 0 017 0V11',
+  shield:
+    'M12 3l7.5 3v5.5c0 4.8-3.2 7.8-7.5 9.5-4.3-1.7-7.5-4.7-7.5-9.5V6L12 3zm-2.5 9l1.8 1.8 3.7-3.8',
+  list: 'M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.01M4 12h.01M4 17.5h.01',
+  sliders: 'M4 6h16M4 12h16M4 18h16M15.5 4v4M8.5 10v4M16.5 16v4',
+  check: 'M19.5 6.5L9.5 17l-5-4.5',
+  scale:
+    'M12 3v18M8 21h8M5 7h14M6 7l-2.5 6.5a3.5 3.5 0 005 0L6 7zm12 0l-2.5 6.5a3.5 3.5 0 005 0L18 7z',
+  arrow: 'M5 12h14M13.5 6.5L19 12l-5.5 5.5',
+  wallet:
+    'M3.5 7.5A2 2 0 015.5 5.5H18v3M3.5 7.5V18a2 2 0 002 2H19a1.5 1.5 0 001.5-1.5v-8A1.5 1.5 0 0019 9H5.5a2 2 0 01-2-1.5zM16.5 14.5h.01',
   piggy:
-    'M19 11c0-3.3-3.1-6-7-6S5 7.7 5 11c0 1.8.9 3.4 2.4 4.5V19h3v-1.8h3.2V19h3v-3.5A5.6 5.6 0 0019 11zM15.5 10h.01M3 10c.9.4 1.6 1.1 2 2',
-  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
-  user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0',
+    'M19 11c0-3.2-3-5.8-6.8-5.8S5.5 7.8 5.5 11c0 1.7.9 3.3 2.3 4.3V19h2.8v-1.6h3V19h2.8v-3.4A5.4 5.4 0 0019 11zM15.5 10h.01M3.5 10c.8.4 1.5 1 2 1.8',
+  copy: 'M9.5 9.5h10v10h-10zM5.5 14.5h-1v-10h10v1',
+  user: 'M12 11.5a3.75 3.75 0 100-7.5 3.75 3.75 0 000 7.5zM4.5 20.5a7.5 7.5 0 0115 0',
   heart:
-    'M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z',
-  cpu: 'M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2M7 7h10v10H7zM10 10h4v4h-4z',
+    'M20.4 5.2a5.2 5.2 0 00-7.4 0L12 6.2l-1-1a5.2 5.2 0 00-7.4 7.4l1 1L12 20.8l7.4-7.2 1-1a5.2 5.2 0 000-7.4z',
+  cpu: 'M9 3.5v2.5M15 3.5v2.5M9 18v2.5M15 18v2.5M3.5 9h2.5M3.5 15h2.5M18 9h2.5M18 15h2.5M7 6h10a1 1 0 011 1v10a1 1 0 01-1 1H7a1 1 0 01-1-1V7a1 1 0 011-1zm3 4h4v4h-4z',
   network:
-    'M12 5a2 2 0 100-4 2 2 0 000 4zM5 20a2 2 0 100-4 2 2 0 000 4zM19 20a2 2 0 100-4 2 2 0 000 4zM12 5v6M12 11l-6 5M12 11l6 5',
+    'M12 6.5a2 2 0 100-4 2 2 0 000 4zM5.5 20.5a2 2 0 100-4 2 2 0 000 4zM18.5 20.5a2 2 0 100-4 2 2 0 000 4zM12 6.5v5.5m0 0l-5.2 4.8M12 12l5.2 4.8',
 } as const;
 
 export type IconName = keyof typeof PATHS;
 
-/** A decorative line icon: the words beside it carry the meaning. */
-export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+/** Minimalist 24px vector line icon with balanced optical stroke weight. */
+export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   return (
     <svg
       width={size}
@@ -37,7 +40,7 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={2}
+      strokeWidth={1.65}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

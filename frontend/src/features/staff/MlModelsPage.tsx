@@ -140,8 +140,8 @@ export function MlModelsPage() {
         title="Mô hình ML rủi ro"
         sub={
           data?.ruleSetVersion !== null && data?.ruleSetVersion !== undefined
-            ? `Bộ luật đang hiệu lực: phiên bản ${data.ruleSetVersion}`
-            : 'Danh sách mô hình đóng gói và trạng thái chạy bóng.'
+            ? `Bộ luật v${data.ruleSetVersion}`
+            : undefined
         }
       >
         <Link to="/admin/risk-config" className="button secondary">
@@ -207,9 +207,7 @@ export function MlModelsPage() {
           </div>
 
           <p className="notice" data-testid="ml-readonly-notice">
-            Mô hình chỉ chạy ở chế độ bóng (shadow): kết quả chỉ ghi nhận tham khảo, không cộng vào
-            điểm cờ gian lận và không chặn giao dịch. Việc đổi mô hình thực hiện qua migration bộ
-            luật bất biến nên trang này không có nút chuyển đổi trực tiếp.
+            Chế độ chạy bóng (chỉ đọc) — không có nút chuyển đổi trực tiếp.
           </p>
 
           <div className="col">

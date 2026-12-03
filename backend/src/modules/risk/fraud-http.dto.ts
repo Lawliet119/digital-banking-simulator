@@ -80,6 +80,52 @@ export class FraudMlDto {
   topFeatures!: FraudMlFeatureDto[];
 }
 
+export class RelatedGraphAlertDto {
+  @ApiProperty({ type: String, example: '1' })
+  id!: string;
+
+  @ApiProperty({
+    enum: ['LAYERING_CYCLE', 'SMURF_GATHER', 'PASS_THROUGH'],
+    example: 'LAYERING_CYCLE',
+  })
+  pattern!: 'LAYERING_CYCLE' | 'SMURF_GATHER' | 'PASS_THROUGH';
+
+  @ApiProperty({ type: Number, example: 80 })
+  score!: number;
+
+  @ApiProperty({ enum: ['OPEN', 'REVIEWED', 'DISMISSED'], example: 'OPEN' })
+  status!: 'OPEN' | 'REVIEWED' | 'DISMISSED';
+
+  @ApiProperty({ type: String, format: 'date-time', example: '2026-12-03T07:00:00.000Z' })
+  detectedAt!: string;
+
+  @ApiProperty({ type: Number, example: 3 })
+  accountCount!: number;
+
+  @ApiProperty({ type: Number, example: 3 })
+  transferCount!: number;
+}
+
+export class FraudDelayedMlDto {
+  @ApiProperty({ type: String, example: 'lgbm-v2-20261203' })
+  modelId!: string;
+
+  @ApiProperty({ type: Number, example: 0.87 })
+  probability!: number;
+
+  @ApiProperty({ type: Number, example: 0.4 })
+  threshold!: number;
+
+  @ApiProperty({ type: Boolean, example: true })
+  wouldFlag!: boolean;
+
+  @ApiProperty({ type: [FraudMlFeatureDto] })
+  topFeatures!: FraudMlFeatureDto[];
+
+  @ApiProperty({ type: String, format: 'date-time', example: '2026-12-04T07:00:00.000Z' })
+  scoredAt!: string;
+}
+
 export class FraudDetailDto extends FraudFlagDto {
   @ApiProperty({ type: [FraudHitDto] }) hits!: FraudHitDto[];
   @ApiProperty({
@@ -89,6 +135,18 @@ export class FraudDetailDto extends FraudFlagDto {
       'Shadow model result (ML M4); null when no model ran for this transfer. It is not part of score',
   })
   ml!: FraudMlDto | null;
+  @ApiProperty({
+    type: () => FraudDelayedMlDto,
+    nullable: true,
+    description: '24-hour delayed shadow ML result with graph features (M7), or null if not scored',
+  })
+  delayedMl!: FraudDelayedMlDto | null;
+  @ApiProperty({
+    type: [RelatedGraphAlertDto],
+    description:
+      'Neo4j graph alerts involving this transfer or either participating account (unified dossier)',
+  })
+  relatedGraphAlerts!: RelatedGraphAlertDto[];
   @ApiProperty({
     type: [TransactionItemDto],
     description: 'Latest 10 movements of the sender account',

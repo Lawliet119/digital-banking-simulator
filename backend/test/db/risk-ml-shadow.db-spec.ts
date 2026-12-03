@@ -124,11 +124,11 @@ describe('ML M4 shadow scoring on PostgreSQL', () => {
     }
   });
 
-  it('TC-ML4-70 a fresh database scores with version 3, which names the shipped model in shadow mode', async () => {
+  it('TC-ML4-70 a fresh database scores with version 4, which names the shipped models in shadow mode', async () => {
     const [row] = await q<{ version: number; config: { ml: unknown } }>(
       'SELECT version, config FROM risk_rule_sets ORDER BY version DESC LIMIT 1',
     );
-    expect(row.version).toBe(3);
+    expect(row.version).toBe(4);
     expect(row.config.ml).toEqual({
       enabled: true,
       shadow: true,
@@ -144,7 +144,7 @@ describe('ML M4 shadow scoring on PostgreSQL', () => {
     await parts.consumer.handle(event);
 
     const decision = await decisionOf(transferId);
-    expect(decision).toMatchObject({ rule_set_version: 3, rule_score: 65, ml_model_id: MODEL_ID });
+    expect(decision).toMatchObject({ rule_set_version: 4, rule_score: 65, ml_model_id: MODEL_ID });
     expect(decision.ml_probability).toBeGreaterThanOrEqual(0);
     expect(decision.ml_probability).toBeLessThanOrEqual(1);
     const top = decision.ml_top_features as {
@@ -178,7 +178,7 @@ describe('ML M4 shadow scoring on PostgreSQL', () => {
         'SELECT score, risk_level, rule_set_version FROM fraud_flags WHERE transfer_id = $1',
         [transferId],
       ),
-    ).toEqual([{ score: 65, risk_level: 'MEDIUM', rule_set_version: 3 }]);
+    ).toEqual([{ score: 65, risk_level: 'MEDIUM', rule_set_version: 4 }]);
     expect(
       (
         await q<{ rule_id: string }>(

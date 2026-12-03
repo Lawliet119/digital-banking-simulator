@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { assertEvent } from '@common/events';
 import { TransactionService } from '@database/transaction.service';
 import { SqsClient } from '@libs/sqs';
+import { AccountHolderReader } from '@modules/accounts';
 import { AuditService } from '@modules/audit';
 import { OutboxRelayService } from '@modules/outbox';
 import { GraphAlertsHttpService } from '@modules/risk/graph-alerts-http.service';
@@ -81,7 +82,7 @@ describe('graph layer G4: graph-sync consumer and graph_alerts review (PostgreSQ
     } as never);
     relay = new OutboxRelayService(tx, sqs, sqsCfg);
     consumer = new GraphSyncConsumer(tx, sqs, sqsCfg, neoCfg, source);
-    alertsService = new GraphAlertsHttpService(tx, new AuditService(tx));
+    alertsService = new GraphAlertsHttpService(tx, new AuditService(tx), new AccountHolderReader());
   });
 
   afterAll(async () => {

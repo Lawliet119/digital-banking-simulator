@@ -8,6 +8,12 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { Movement, PageHead, Progress, Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
 import { formatContribution, formatModelOutput, mlBars } from '../../lib/ml-contribution';
+import {
+  GRAPH_ALERT_STATUS_LABEL,
+  GRAPH_ALERT_STATUS_TONE,
+  GRAPH_PATTERN_LABEL,
+  GRAPH_PATTERN_TONE,
+} from '../../lib/ml-models';
 import { formatVnd } from '../../lib/money';
 import { TRANSFER_TYPE } from '../customer/labels';
 import { REVIEW_STATUS, REVIEW_TONE, RISK_LEVEL, RISK_TONE, RULE_NAME } from './labels';
@@ -70,10 +76,7 @@ function ModelPanel({ ml }: { ml: Ml }) {
   const wouldFlag = ml.probability >= ml.threshold;
   return (
     <section className="panel" data-testid="flag-model">
-      <h2>Điểm model (thử nghiệm)</h2>
-      <p className="muted">
-        Chỉ để tham khảo. Không nằm trong điểm ở trên và không tạo ra cờ: cờ này do các luật.
-      </p>
+      <h2>Điểm model (shadow)</h2>
       <dl className="facts">
         <dt>Đầu ra của model</dt>
         <dd data-testid="flag-model-output">{formatModelOutput(ml.probability)}</dd>
@@ -104,7 +107,6 @@ function ModelPanel({ ml }: { ml: Ml }) {
           </li>
         ))}
       </ul>
-      <p className="muted">Dấu + đẩy về phía gắn cờ, dấu − kéo ra xa.</p>
     </section>
   );
 }
@@ -220,6 +222,68 @@ export function FraudFlagDetailPage() {
               )}
             </section>
             {data.ml && <ModelPanel ml={data.ml} />}
+            {data.delayedMl && (
+              <section className="panel" data-testid="flag-delayed-ml">
+                <h2>Điểm ML trễ 24 giờ (20 đặc trưng có đồ thị)</h2>
+                <dl className="facts">
+                  <dt>Đầu ra / ngưỡng</dt>
+                  <dd className="mono">
+                    {formatModelOutput(data.delayedMl.probability)} /{' '}
+                    {formatModelOutput(data.delayedMl.threshold)}
+                  </dd>
+                  <dt>Kết quả bóng</dt>
+                  <dd>
+                    <Tag tone={data.delayedMl.wouldFlag ? 'warn' : 'ok'}>
+                      {data.delayedMl.wouldFlag ? 'Model v2 sẽ gắn cờ' : 'Model v2 không gắn cờ'}
+                    </Tag>
+                  </dd>
+                  <dt>Mã model</dt>
+                  <dd className="mono">{data.delayedMl.modelId}</dd>
+                  <dt>Thời điểm chấm</dt>
+                  <dd>{formatDateTime(data.delayedMl.scoredAt)}</dd>
+                </dl>
+              </section>
+            )}
+            <section className="panel" data-testid="flag-related-graph-alerts">
+              <div className="row between">
+                <h2>Cảnh báo đồ thị liên quan ({data.relatedGraphAlerts.length})</h2>
+                <Link to="/operator/graph-alerts" className="chip">
+                  Tất cả đồ thị
+                </Link>
+              </div>
+              {data.relatedGraphAlerts.length === 0 ? (
+                <p className="muted">Không có cảnh báo đồ thị liên quan.</p>
+              ) : (
+                <ul className="items">
+                  {data.relatedGraphAlerts.map(alert => (
+                    <li key={alert.id} className="item">
+                      <div className="grow">
+                        <div className="row">
+                          <Tag tone={GRAPH_PATTERN_TONE[alert.pattern]}>
+                            {GRAPH_PATTERN_LABEL[alert.pattern]}
+                          </Tag>
+                          <Tag tone={GRAPH_ALERT_STATUS_TONE[alert.status]}>
+                            {GRAPH_ALERT_STATUS_LABEL[alert.status]}
+                          </Tag>
+                          <b>{alert.score} điểm</b>
+                        </div>
+                        <div className="muted">
+                          #{alert.id} · {alert.accountCount} TK · {alert.transferCount} GD ·{' '}
+                          {formatDateTime(alert.detectedAt)}
+                        </div>
+                      </div>
+                      <Link
+                        to={`/operator/graph-alerts?alertId=${alert.id}`}
+                        className="chip"
+                        aria-pressed="true"
+                      >
+                        Xem sơ đồ đồ thị →
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
             <section className="panel">
               <h2>Giao dịch gần đây của tài khoản gửi</h2>
               {data.recentTransactions.length === 0 ? (

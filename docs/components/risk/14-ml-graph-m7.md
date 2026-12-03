@@ -31,5 +31,18 @@ Tất cả 20 tên cột đều được kiểm tự động trong `ml-features.
 
 ## Kiểm thử
 
-- **Unit (`unit`):** `ml-features.spec.ts` (`TC-M7-01`), `tree-model.spec.ts` (`TC-M7-10`, `TC-M7-11`), `ml-delayed-scorer.spec.ts`, `export-ml-graph-features.spec.ts` (`TC-M7-20`..`TC-M7-22`, bao gồm kiểm 0 rò tương lai và khớp từng byte giữa chế độ `GraphIndex` với chế độ ghép `--graph-features`).
+- **Unit (`unit`):** `ml-features.spec.ts` (`TC-M7-01`), `tree-model.spec.ts` (`TC-M7-10`..`TC-M7-12`, đối chiếu khớp xác suất Python ↔ TypeScript trên toàn bộ 1.000 dòng `lgbm-v2-20261203.golden.csv`), `ml-delayed-scorer.spec.ts`, `ml-shadow-migrations.spec.ts` (`TC-M7-50`..`TC-M7-52`), `export-ml-graph-features.spec.ts` (`TC-M7-20`..`TC-M7-22`).
 - **Tích hợp thật (`e2e` trên CI):** `TC-M7-01` trong `backend/test/services/graph-g5-online.services-spec.ts` nạp model `featureVersion: 2` thật qua `TreeModel.fromDump` + `MlDelayedShadowScorer` + `DelayedGraphScoringService` trên PostgreSQL 17 + Neo4j 5.26, xác minh phân biệt `LAYERING_CYCLE` (gắn cờ bóng, đặc trưng hàng đầu `cycle_length`) và `HN_FAMILY_LOOP` (không gắn cờ).
+
+## Kết quả huấn luyện thật `lgbm-v2-20261203` (2026-12-03)
+
+- **Artifact đóng gói:** `backend/src/modules/risk/ml/models/lgbm-v2-20261203.json` (`1.737.616 B`, SHA-256 `51523a9eca1afeff42431c31b15d5bbe6b2ade7e39716ce0925eee9078ee47b9`, ngưỡng đóng băng `0.006686610204244068`), golden đối chiếu `testdata/lgbm-v2-20261203.golden.csv`, bằng chứng đầy đủ tại `docs/components/risk/evidence/ml-metrics-lgbm-v2-20261203.json` và `ml-shap-lgbm-v2-20261203.png`.
+- **Bộ luật v4 (`1795000030000-AddRuleSetDelayedMlV2.ts`):** bật `delayedMl` ở chế độ bóng (`shadow: true`) song song với `ml` mốc 0 (`lgbm-v1-20261202`); không thay đổi trọng số luật R1–R6 và không tự tạo cờ gian lận.
+
+| Tập đánh giá | Số dòng | PR-AUC | Recall (luật + model) | Recall luật v4 | Cờ / 1.000 GD | Báo nhầm `HN_FAMILY_LOOP` |
+|---|---:|---:|---:|---:|---:|---:|
+| Validation (15 cột, so sánh) | 493.631 | 99,10% | 99,96% | 44,49% | 20,76 | 38 / 114 (33,3%) |
+| **Validation (20 cột có đồ thị)** | 493.631 | **99,55%** | **100,00%** | 44,49% | 20,76 | 37 / 114 (32,5%) |
+| **Tập hạt giống khác (`ml-v2-tune`, 20 cột)** | 1.647.393 | **99,74%** | **99,99%** | 38,83% | 20,19 | 92 / 374 (24,6%) |
+
+*(Chưa chạy cổng holdout một lần `holdout-m7.py` trên hạt giống mới — giữ trạng thái `PENDING` và chế độ chạy bóng trên `/admin/ml-models`.)*

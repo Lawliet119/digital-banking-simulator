@@ -2,6 +2,7 @@ import {
   CYCLE_MAX_SPAN_MS,
   PASS_THROUGH_MAX_MS,
   SMURF_WINDOW_MS,
+  deriveGraphAlertSignals,
   detectGraphAlertsFromEdges,
 } from './graph-alerts';
 import type { GraphEdge } from './graph-features';
@@ -111,5 +112,51 @@ describe('graph layer G3: conservative graph alert rules (reference)', () => {
 
     const tooFar: GraphEdge[] = [ok[0], { ...ok[1], amount: 989_999n }];
     expect(detectGraphAlertsFromEdges(tooFar)).toEqual([]);
+  });
+
+  it('deriveGraphAlertSignals shares thresholds with graph alerts and suppresses PASS_THROUGH under higher patterns', () => {
+    expect(
+      deriveGraphAlertSignals({
+        inGraph: true,
+        cycleLength: 3,
+        parallelMuleCount: 0,
+        dwellTimeMin: 10,
+        forwardedAmountMatch: 1,
+        receiverOnwardReach7d: 2,
+      }).map(s => s.pattern),
+    ).toEqual(['LAYERING_CYCLE']);
+
+    expect(
+      deriveGraphAlertSignals({
+        inGraph: true,
+        cycleLength: 0,
+        parallelMuleCount: 5,
+        dwellTimeMin: 30,
+        forwardedAmountMatch: 1,
+        receiverOnwardReach7d: 1,
+      }).map(s => s.pattern),
+    ).toEqual(['SMURF_GATHER']);
+
+    expect(
+      deriveGraphAlertSignals({
+        inGraph: true,
+        cycleLength: 0,
+        parallelMuleCount: 4,
+        dwellTimeMin: 120,
+        forwardedAmountMatch: 1,
+        receiverOnwardReach7d: 1,
+      }).map(s => s.pattern),
+    ).toEqual(['PASS_THROUGH']);
+
+    expect(
+      deriveGraphAlertSignals({
+        inGraph: true,
+        cycleLength: 2,
+        parallelMuleCount: 0,
+        dwellTimeMin: 15,
+        forwardedAmountMatch: 0,
+        receiverOnwardReach7d: 1,
+      }),
+    ).toEqual([]);
   });
 });

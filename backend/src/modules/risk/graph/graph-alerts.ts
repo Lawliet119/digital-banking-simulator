@@ -1,4 +1,4 @@
-import { isAfter, type GraphEdge } from './graph-features';
+import { DAY_MS, isAfter, type GraphEdge, type GraphFeatures } from './graph-features';
 
 export type GraphAlertPattern = 'LAYERING_CYCLE' | 'SMURF_GATHER' | 'PASS_THROUGH';
 
@@ -18,13 +18,76 @@ export interface DetectedGraphAlert {
   readonly score: number;
 }
 
-export const CYCLE_MAX_SPAN_MS = 48 * 60 * 60 * 1000;
+export const CYCLE_MAX_SPAN_MS = 2 * DAY_MS;
 export const CYCLE_MIN_EDGES = 3;
 export const CYCLE_MAX_EDGES = 5;
 export const CYCLE_MIN_ACCOUNTS = 3;
-export const SMURF_WINDOW_MS = 24 * 60 * 60 * 1000;
+export const SMURF_WINDOW_MS = DAY_MS;
 export const SMURF_MIN_MULES = 5;
-export const PASS_THROUGH_MAX_MS = 6 * 60 * 60 * 1000;
+export const PASS_THROUGH_MAX_MIN = 6 * 60;
+export const PASS_THROUGH_MAX_MS = PASS_THROUGH_MAX_MIN * 60 * 1000;
+
+/**
+ * Single source of truth for graph-alert thresholds shared between Cypher detectors,
+ * reference in-memory detectors, and ML v2 / delayed-scoring feature signals.
+ */
+export const GRAPH_ALERT_THRESHOLDS = {
+  cycleMinEdges: CYCLE_MIN_EDGES,
+  cycleMaxEdges: CYCLE_MAX_EDGES,
+  cycleMinAccounts: CYCLE_MIN_ACCOUNTS,
+  cycleMaxSpanMs: CYCLE_MAX_SPAN_MS,
+  smurfMinMules: SMURF_MIN_MULES,
+  smurfWindowMs: SMURF_WINDOW_MS,
+  passThroughMaxMin: PASS_THROUGH_MAX_MIN,
+  passThroughMaxMs: PASS_THROUGH_MAX_MS,
+} as const;
+
+export interface GraphFeatureSignal {
+  readonly pattern: GraphAlertPattern;
+  readonly score: number;
+  readonly reason: string;
+}
+
+/**
+ * Derives conservative graph-alert signals directly from the five `GraphFeatures` computed by
+ * `GraphFeatureService` / `GraphIndex`, so feature extraction and alert thresholds stay aligned
+ * in one place. Lower-priority `PASS_THROUGH` is suppressed when a higher-priority signal fires.
+ */
+export function deriveGraphAlertSignals(features: GraphFeatures): GraphFeatureSignal[] {
+  if (!features.inGraph) return [];
+  const signals: GraphFeatureSignal[] = [];
+
+  if (features.cycleLength >= CYCLE_MIN_EDGES && features.cycleLength <= CYCLE_MAX_EDGES) {
+    signals.push({
+      pattern: 'LAYERING_CYCLE',
+      score: GRAPH_ALERT_SCORE.LAYERING_CYCLE,
+      reason: `Chu trình dòng tiền ${features.cycleLength} bước quay lại nguồn`,
+    });
+  }
+
+  if (features.parallelMuleCount >= SMURF_MIN_MULES) {
+    signals.push({
+      pattern: 'SMURF_GATHER',
+      score: GRAPH_ALERT_SCORE.SMURF_GATHER,
+      reason: `${features.parallelMuleCount} tài khoản trung gian song song cùng đổ về một đích trong 24 giờ`,
+    });
+  }
+
+  if (
+    signals.length === 0 &&
+    features.forwardedAmountMatch === 1 &&
+    features.dwellTimeMin >= 0 &&
+    features.dwellTimeMin <= PASS_THROUGH_MAX_MIN
+  ) {
+    signals.push({
+      pattern: 'PASS_THROUGH',
+      score: GRAPH_ALERT_SCORE.PASS_THROUGH,
+      reason: `Tiền lưu lại ${features.dwellTimeMin} phút rồi chuyển tiếp số tiền tương đương (±1%)`,
+    });
+  }
+
+  return signals;
+}
 
 function retainsAtLeast95Pct(prev: bigint, next: bigint): boolean {
   return next >= prev || 100n * next >= 95n * prev;

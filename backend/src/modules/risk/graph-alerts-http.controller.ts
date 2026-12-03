@@ -16,6 +16,7 @@ import {
 import type { RequestWithCorrelationId } from '@common/middleware/correlation-id.middleware';
 import { CurrentUser, type CurrentUserInfo, Roles } from '@modules/identity';
 import {
+  GraphAlertDetailDto,
   GraphAlertListDto,
   ReviewGraphAlertDto,
   ReviewGraphAlertResultDto,
@@ -62,6 +63,23 @@ export class GraphAlertsHttpController {
   ): Promise<GraphAlertListDto> {
     if (!request.correlationId) throw new Error('Missing server correlation context');
     return this.alerts.list(parseGraphAlertsQuery(rawQuery), user.userId, request.correlationId);
+  }
+
+  @Get(':alertId')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary:
+      'Read visualizable graph subgraph (nodes + chronological directed edges) and unified risk dossier for one alert',
+  })
+  @ApiOkResponse({ type: GraphAlertDetailDto })
+  @ApiNotFoundResponse({ description: 'Graph alert not found' })
+  detail(
+    @Param('alertId') alertId: string,
+    @CurrentUser() user: CurrentUserInfo,
+    @Req() request: RequestWithCorrelationId,
+  ): Promise<GraphAlertDetailDto> {
+    if (!request.correlationId) throw new Error('Missing server correlation context');
+    return this.alerts.detail(parseGraphAlertId(alertId), user.userId, request.correlationId);
   }
 
   @Post(':alertId/review')

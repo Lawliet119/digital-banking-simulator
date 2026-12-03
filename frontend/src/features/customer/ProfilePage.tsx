@@ -15,7 +15,7 @@ export function ProfilePage() {
 
   return (
     <>
-      <PageHead title="Hồ sơ của tôi" sub="Thông tin lấy từ CCCD khi bạn mở tài khoản" />
+      <PageHead title="Hồ sơ của tôi" />
       <ErrorBanner error={profile.error} />
       {data && (
         <div className="split">
