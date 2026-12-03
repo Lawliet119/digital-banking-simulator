@@ -40,7 +40,7 @@ Kế hoạch ghi bản chính `--customers 80000` (~4,4 triệu giao dịch). **
 | **Bản chính** | `--seed dbs-ml-v1 --customers 50000 --days 90 --structured` | 35.000 | 1.643.091 | 16.392 (0,998%) | `8998888ba15c2c2b2f72752f914bf5ed7ca2cd2f590604c274c66eae07158312` | 51 giây, 2,9 GB |
 | Kiểm khái quát | `--seed dbs-ml-v2 --customers 50000 --days 90 --structured` (chỉ tune) | 35.000 | 1.647.393 | 16.395 (0,995%) | `c6c8ad363b1cc7a0dae16fbbb253a9e6dcf2d35bf9f8e4e84bd360e542ecd501` | 31 giây, 2,9 GB |
 
-Hash `tune.csv` bằng hash trong `manifest.json` của từng gói. Mã sinh là mã ở commit `3297cbb6` của nhánh `feat/ml-m1` (squash merge sẽ đổi SHA; bất biến thật là hash CSV). Dấu vân tay các tệp sinh (16 ký tự đầu của sha256): `scenarios.mjs` `cbed11192cf095c9`, `generate-fraud.mjs` `98784a4b6e9fc396`, `generate.mjs` `7ec8a41231c6b7c2`, `split.mjs` `4d6e186c13131d9f`.
+Hash `tune.csv` bằng hash trong `manifest.json` của từng gói. Mã sinh là mã ở commit `2281103b` trên `main` (PR #277, squash merge của nhánh `feat/ml-m1`; bất biến thật là hash CSV). Dấu vân tay các tệp sinh (16 ký tự đầu của sha256): `scenarios.mjs` `cbed11192cf095c9`, `generate-fraud.mjs` `98784a4b6e9fc396`, `generate.mjs` `7ec8a41231c6b7c2`, `split.mjs` `4d6e186c13131d9f`.
 
 Bản chính gồm cả **holdout** (15.000 khách), sinh cùng lệnh với `--private-dir` là một thư mục mới **ngoài mọi checkout Git**. Holdout không được mở ra xem tới M6; tài liệu này không ghi bất kỳ số nào của nó.
 
