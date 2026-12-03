@@ -473,47 +473,67 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
   });
 
   it('TC-G0-50 graph layer: the worker reads the graph view and writes features and alerts but never touches transfers; the api only reads alerts', async () => {
-    await expect(db.runner.query(sql)).resolves.not.toThrow(); // db-roles.sql is repeatable with the graph objects present
-    const fx = new TransferFixture(db.runner);
-    const [a] = await fx.accounts(1);
-    const [b] = await fx.accounts(1);
-    const t = await fx.transfer({ from: a, to: b, at: '2026-10-25T00:00:00.000000Z' });
+    // A private database: TransferFixture inserts a COMPLETED transfer without ledger entries,
+    // which must not reach the reconciliation check of TC-117-10 on this file's shared database.
+    const own = await createTempDatabase();
+    let worker: DataSource | undefined;
+    let api: DataSource | undefined;
+    try {
+      await migrate(own.url);
+      await expect(own.runner.query(sql)).resolves.not.toThrow(); // db-roles.sql is repeatable with the graph objects present
+      const fx = new TransferFixture(own.runner);
+      const [a] = await fx.accounts(1);
+      const [b] = await fx.accounts(1);
+      const t = await fx.transfer({ from: a, to: b, at: '2026-10-25T00:00:00.000000Z' });
 
-    // dbs_worker: the view works although the role has no SELECT on transfers, accounts or audit_log.
-    await expect(
-      workerSource.query('SELECT transfer_id FROM v_graph_edges WHERE transfer_id = $1', [t.id]),
-    ).resolves.toHaveLength(1);
-    await denied(workerSource.query('SELECT 1 FROM transfers'));
-    await denied(workerSource.query('SELECT 1 FROM audit_log'));
-    await workerSource.query(
-      'INSERT INTO graph_features VALUES ($1, 9, true, 0, 0, -1, 0, 0, now())',
-      [t.id],
-    );
-    await workerSource.query(
-      "INSERT INTO graph_alerts(pattern, accounts, transfer_ids, score) VALUES ('PASS_THROUGH', $1::uuid[], $2::uuid[], 40)",
-      [[a, b], [t.id]],
-    );
-    await expect(
-      workerSource.query('SELECT count(*)::int AS n FROM graph_alerts'),
-    ).resolves.toEqual([{ n: 1 }]);
-    await denied(workerSource.query("UPDATE graph_alerts SET status = 'DISMISSED'"));
-    await denied(workerSource.query('DELETE FROM graph_features'));
+      const connectOwn = (role: string): Promise<DataSource> => {
+        const url = new URL(own.url);
+        url.username = role;
+        url.password = PASSWORD;
+        return new DataSource({ type: 'postgres', url: url.toString() }).initialize();
+      };
+      worker = await connectOwn('dbs_worker');
+      api = await connectOwn('dbs_api');
 
-    // dbs_api: reads the alerts for the staff screen, nothing else of the graph layer.
-    await expect(apiSource.query('SELECT count(*)::int AS n FROM graph_alerts')).resolves.toEqual([
-      { n: 1 },
-    ]);
-    await denied(apiSource.query('SELECT 1 FROM v_graph_edges'));
-    await denied(apiSource.query('SELECT 1 FROM graph_features'));
-    await denied(
-      apiSource.query(
-        "INSERT INTO graph_alerts(pattern, accounts, transfer_ids, score) VALUES ('PASS_THROUGH', '{}', '{}', 1)",
-      ),
-    );
-    const owner = await db.runner.query(
-      "SELECT pg_get_userbyid(c.relowner) AS owner FROM pg_class c WHERE c.oid = 'public.v_graph_edges'::regclass",
-    );
-    expect(owner).toEqual([{ owner: 'dbs_migrator' }]);
+      // dbs_worker: the view works although the role has no SELECT on transfers, accounts or audit_log.
+      await expect(
+        worker.query('SELECT transfer_id FROM v_graph_edges WHERE transfer_id = $1', [t.id]),
+      ).resolves.toHaveLength(1);
+      await denied(worker.query('SELECT 1 FROM transfers'));
+      await denied(worker.query('SELECT 1 FROM audit_log'));
+      await worker.query('INSERT INTO graph_features VALUES ($1, 9, true, 0, 0, -1, 0, 0, now())', [
+        t.id,
+      ]);
+      await worker.query(
+        "INSERT INTO graph_alerts(pattern, accounts, transfer_ids, score) VALUES ('PASS_THROUGH', $1::uuid[], $2::uuid[], 40)",
+        [[a, b], [t.id]],
+      );
+      await expect(worker.query('SELECT count(*)::int AS n FROM graph_alerts')).resolves.toEqual([
+        { n: 1 },
+      ]);
+      await denied(worker.query("UPDATE graph_alerts SET status = 'DISMISSED'"));
+      await denied(worker.query('DELETE FROM graph_features'));
+
+      // dbs_api: reads the alerts for the staff screen, nothing else of the graph layer.
+      await expect(api.query('SELECT count(*)::int AS n FROM graph_alerts')).resolves.toEqual([
+        { n: 1 },
+      ]);
+      await denied(api.query('SELECT 1 FROM v_graph_edges'));
+      await denied(api.query('SELECT 1 FROM graph_features'));
+      await denied(
+        api.query(
+          "INSERT INTO graph_alerts(pattern, accounts, transfer_ids, score) VALUES ('PASS_THROUGH', '{}', '{}', 1)",
+        ),
+      );
+      const owner = await own.runner.query(
+        "SELECT pg_get_userbyid(c.relowner) AS owner FROM pg_class c WHERE c.oid = 'public.v_graph_edges'::regclass",
+      );
+      expect(owner).toEqual([{ owner: 'dbs_migrator' }]);
+    } finally {
+      await api?.destroy();
+      await worker?.destroy();
+      await own.drop();
+    }
   });
 
   it('TC-117-10 the real reconciliation job runs as dbs_worker and enforces reconciliation_runs grants', async () => {
