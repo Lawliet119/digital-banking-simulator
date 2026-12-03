@@ -4,6 +4,7 @@ export { databaseConfig } from './database.config';
 export { idCardConfig } from './id-card.config';
 export { limitsConfig } from './limits.config';
 export { metricsConfig } from './metrics.config';
+export { neo4jConfig, type Neo4jConfig } from './neo4j.config';
 export { redisConfig } from './redis.config';
 export { sqsConfig } from './sqs.config';
 export { ConfigValidationError, validateEnv, validationSchema } from './validation.schema';
