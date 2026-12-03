@@ -12,6 +12,7 @@
     "export-features": "ts-node -r tsconfig-paths/register src/scripts/export-features.ts",
     "evaluate-rules": "ts-node -r tsconfig-paths/register src/scripts/evaluate-rules.ts",
     "graph:load": "ts-node -r tsconfig-paths/register src/scripts/graph-load.ts",
+    "graph:features": "ts-node -r tsconfig-paths/register src/scripts/graph-features.ts",
     "build": "nest build",
     "start": "nest start",
     "start:dev": "nest start --watch",

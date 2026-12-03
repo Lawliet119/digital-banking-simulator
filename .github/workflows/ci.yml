@@ -184,6 +184,8 @@ jobs:
         run: npm run test:services -- --runInBand --runTestsByPath test/services/risk-config-switch.services-spec.ts
       - name: Graph layer G1 - Neo4j schema, CSV load and PostgreSQL keyset reload
         run: npm run test:services -- --runInBand --runTestsByPath test/services/graph-g1-loader.services-spec.ts
+      - name: Graph layer G2 - 5 Cypher features match expected.csv 100% on Neo4j
+        run: npm run test:services -- --runInBand --runTestsByPath test/services/graph-g2-features.services-spec.ts
 
   db:
     name: db

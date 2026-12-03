@@ -1,8 +1,8 @@
-# Lớp đồ thị (Neo4j), chặng G1: Docker, schema và bộ nạp
+# Lớp đồ thị (Neo4j), chặng G1–G2: Docker, schema, bộ nạp và 5 đặc trưng Cypher
 
-> **Status:** Implemented (chặng G1; chặng G0 xem [`12-graph-layer-g0.md`](12-graph-layer-g0.md))
+> **Status:** Implemented (chặng G1–G2; chặng G0 xem [`12-graph-layer-g0.md`](12-graph-layer-g0.md))
 
-Chặng G1 dựng hạ tầng cục bộ Neo4j 5 Community, schema/index, bộ nạp hàng loạt từ `edges.csv` và bộ nạp lại (`reload`) phân trang theo khóa từ view `v_graph_edges` của PostgreSQL. Lớp đồ thị vẫn nằm ngoài đường chuyển tiền; khi `NEO4J_URI` để trống, toàn bộ hệ thống chạy bình thường mà không chạm Neo4j.
+Chặng G1 dựng hạ tầng cục bộ Neo4j 5 Community, schema/index, bộ nạp hàng loạt từ `edges.csv` và bộ nạp lại (`reload`) phân trang theo khóa từ view `v_graph_edges` của PostgreSQL. Chặng G2 cài đặt đủ 5 đặc trưng đồ thị bằng Cypher ở chế độ batch (`queries.csv` → `features.csv`), khớp từng byte với `docs/components/risk/graph-sample/expected.csv`. Lớp đồ thị vẫn nằm ngoài đường chuyển tiền; khi `NEO4J_URI` để trống, toàn bộ hệ thống chạy bình thường mà không chạm Neo4j.
 
 ## Thành phần
 
@@ -12,8 +12,10 @@ Chặng G1 dựng hạ tầng cục bộ Neo4j 5 Community, schema/index, bộ n
 | Cấu hình môi trường | `backend/src/config/neo4j.config.ts`, `validation.schema.ts` | Biến `NEO4J_URI` (tùy chọn), `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` |
 | Client Bolt | `backend/src/modules/risk/graph/neo4j/neo4j-client.ts` | Kết nối `neo4j-driver`, giữ nguyên số nguyên 64-bit không mất độ chính xác |
 | Schema DDL | `backend/src/modules/risk/graph/neo4j/neo4j-schema.ts` | Ràng buộc duy nhất `Account.id`, index `SENT.transferId` và `SENT.at` (chạy lặp idempotent) |
-| Bộ nạp | `backend/src/modules/risk/graph/neo4j/neo4j-loader.ts` | Nạp luồng `edges.csv`, nạp lại từ `v_graph_edges` phân trang khóa `(at_ms, transfer_id)` (không `OFFSET`), đối chiếu đếm cạnh |
-| Lệnh CLI | `backend/src/scripts/graph-load.ts` (`npm run graph:load`) | Chạy `--csv <edges.csv>` hoặc `--reload` |
+| Bộ nạp (G1) | `backend/src/modules/risk/graph/neo4j/neo4j-loader.ts` | Nạp luồng `edges.csv`, nạp lại từ `v_graph_edges` phân trang khóa `(at_ms, transfer_id)` (không `OFFSET`), đối chiếu đếm cạnh |
+| Lệnh nạp CLI (G1) | `backend/src/scripts/graph-load.ts` (`npm run graph:load`) | Chạy `--csv <edges.csv>` hoặc `--reload` |
+| Năm đặc trưng Cypher (G2) | `backend/src/modules/risk/graph/neo4j/neo4j-features.ts` | Truy vấn gộp 5 đặc trưng theo lô (`UNWIND` + `CALL {}`), cửa sổ 7 ngày, thứ tự `(at, transferId)`, so 1% bằng số nguyên 64-bit |
+| Lệnh batch CLI (G2) | `backend/src/scripts/graph-features.ts` (`npm run graph:features`) | Chạy luồng `--queries <queries.csv> --output <features.csv>` |
 
 ## Lưu ý Neo4j Community Edition
 
