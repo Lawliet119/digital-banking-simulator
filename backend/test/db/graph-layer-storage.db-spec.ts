@@ -7,7 +7,12 @@ import { GraphIndex } from '@modules/risk/graph/graph-features';
 import { GRAPH_SAMPLE_CASES } from '@modules/risk/graph/graph-sample';
 import { AddGraphLayerStorage1795000026000 } from '@database/migrations/1795000026000-AddGraphLayerStorage';
 import { TransferFixture } from '../support/transfer-facts-fixture';
-import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
+import {
+  createTempDatabase,
+  migrate,
+  migrateThrough,
+  type TempDatabase,
+} from '../support/temp-database';
 
 /**
  * Graph layer, step G0, on real PostgreSQL: the view `v_graph_edges` (cases 8 and 9 of the plan) and
@@ -349,17 +354,18 @@ describe('graph layer G0: v_graph_edges, graph_features, graph_alerts', () => {
       await expect(migration.down(own.runner)).rejects.toMatchObject({ code: '55000' });
       await own.runner.rollbackTransaction();
 
-      // An empty database: nothing is lost, so it goes.
+      // An empty database: nothing is lost, so it goes. Pinned to this migration so a later one
+      // (such as AddAuditLogDeferredCreditIndex1795000027000) does not absorb undoLast.
       const clean = await createTempDatabase();
       try {
-        await migrate(clean.url);
+        await migrateThrough(clean.url, 'AddGraphLayerStorage1795000026000');
         await migrate(clean.url, 'undoLast');
         expect(
           await clean.runner.query(
             `SELECT count(*)::int AS n FROM pg_class WHERE relname IN ('v_graph_edges','graph_features','graph_alerts')`,
           ),
         ).toEqual([{ n: 0 }]);
-        await migrate(clean.url); // and back up again
+        await migrateThrough(clean.url, 'AddGraphLayerStorage1795000026000'); // and back up again
         expect(
           await clean.runner.query(
             `SELECT count(*)::int AS n FROM pg_class WHERE relname IN ('v_graph_edges','graph_features','graph_alerts')`,
@@ -373,15 +379,64 @@ describe('graph layer G0: v_graph_edges, graph_features, graph_alerts', () => {
     }
   });
 
-  it('TC-G0-42 the migration is the last one and the data source sees it', async () => {
+  it('TC-G0-42 the graph storage migration is applied and visible in migrations', async () => {
     const source = await new DataSource({ type: 'postgres', url: db.url }).initialize();
     try {
-      const [last] = await source.query<{ name: string }[]>(
-        'SELECT name FROM migrations ORDER BY id DESC LIMIT 1',
+      const rows = await source.query<{ name: string }[]>(
+        "SELECT name FROM migrations WHERE name = 'AddGraphLayerStorage1795000026000'",
       );
-      expect(last.name).toBe('AddGraphLayerStorage1795000026000');
+      expect(rows).toEqual([{ name: 'AddGraphLayerStorage1795000026000' }]);
     } finally {
       await source.destroy();
+    }
+  });
+
+  it('TC-G0-43 audit_log partial index supports v_graph_edges lookup and reverts cleanly', async () => {
+    const indexes = await q<{ indexname: string; indexdef: string }>(
+      `SELECT indexname, indexdef FROM pg_indexes
+        WHERE schemaname = 'public'
+          AND tablename = 'audit_log'
+          AND indexname = 'audit_log_deferred_credit_enable_target_idx'`,
+    );
+    expect(indexes).toHaveLength(1);
+    expect(indexes[0].indexdef).toContain('USING btree (target_id)');
+    expect(indexes[0].indexdef).toContain("action = 'account.deferred_credit.enable'::text");
+    expect(indexes[0].indexdef).toContain("target_type = 'account'::text");
+
+    await q('ANALYZE public.audit_log');
+    await db.runner.startTransaction();
+    try {
+      await q('SET LOCAL enable_seqscan = off');
+      const plan = await q('EXPLAIN (FORMAT JSON) SELECT transfer_id FROM public.v_graph_edges');
+      expect(JSON.stringify(plan)).toContain('audit_log_deferred_credit_enable_target_idx');
+    } finally {
+      await db.runner.rollbackTransaction();
+    }
+
+    const clean = await createTempDatabase();
+    try {
+      await migrateThrough(clean.url, 'AddAuditLogDeferredCreditIndex1795000027000');
+      expect(
+        await clean.runner.query(
+          "SELECT to_regclass('public.audit_log_deferred_credit_enable_target_idx')::text AS idx",
+        ),
+      ).toEqual([{ idx: 'audit_log_deferred_credit_enable_target_idx' }]);
+
+      await migrate(clean.url, 'undoLast');
+      expect(
+        await clean.runner.query(
+          "SELECT to_regclass('public.audit_log_deferred_credit_enable_target_idx')::text AS idx",
+        ),
+      ).toEqual([{ idx: null }]);
+
+      await migrateThrough(clean.url, 'AddAuditLogDeferredCreditIndex1795000027000');
+      expect(
+        await clean.runner.query(
+          "SELECT to_regclass('public.audit_log_deferred_credit_enable_target_idx')::text AS idx",
+        ),
+      ).toEqual([{ idx: 'audit_log_deferred_credit_enable_target_idx' }]);
+    } finally {
+      await clean.drop();
     }
   });
 });
