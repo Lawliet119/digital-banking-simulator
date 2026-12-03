@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { exportFeaturesFile } from '../modules/risk/features/export-features';
+import { exportGraphEdgesFile } from '../modules/risk/graph/export-graph-edges';
 import { exportMlFeaturesFile } from '../modules/risk/ml/export-ml-features';
 
 const USAGE =
   'Usage: export-features --input <file> --output <file> [--per-tx-limit <amount>] ' +
-  '[--ml [--rule-config <rule-set.json>] [--rule-config-version <n>]]';
+  '[--ml [--rule-config <rule-set.json>] [--rule-config-version <n>] | --graph-edges]';
 /** The tuned rule set the ML table is compared against; loaded as version 2, as in the database. */
 const DEFAULT_RULE_CONFIG = join(__dirname, '../modules/risk/evaluation/configs/v4.json');
 
@@ -14,6 +15,7 @@ export async function runExportFeatures(args: string[]): Promise<void> {
   let output: string | undefined;
   let perTxLimit: bigint | undefined;
   let ml = false;
+  let graphEdges = false;
   let ruleConfig: string | undefined;
   let ruleConfigVersion = 2;
 
@@ -31,6 +33,8 @@ export async function runExportFeatures(args: string[]): Promise<void> {
       perTxLimit = BigInt(val);
     } else if (arg === '--ml') {
       ml = true;
+    } else if (arg === '--graph-edges') {
+      graphEdges = true;
     } else if (arg === '--rule-config') {
       ruleConfig = args[++i];
       if (!ruleConfig) throw new Error('Missing value for --rule-config');
@@ -52,6 +56,15 @@ export async function runExportFeatures(args: string[]): Promise<void> {
     throw new Error('Missing required option: --output <path>');
   }
 
+  if (ml && graphEdges) {
+    throw new Error(`--ml and --graph-edges are two different outputs; choose one. ${USAGE}`);
+  }
+  if (
+    graphEdges &&
+    (perTxLimit !== undefined || ruleConfig !== undefined || args.includes('--rule-config-version'))
+  ) {
+    throw new Error(`--graph-edges takes only --input and --output. ${USAGE}`);
+  }
   if (!ml && (ruleConfig !== undefined || args.includes('--rule-config-version'))) {
     throw new Error(`--rule-config and --rule-config-version only apply with --ml. ${USAGE}`);
   }
@@ -61,7 +74,15 @@ export async function runExportFeatures(args: string[]): Promise<void> {
 
   const start = performance.now();
   let rowCount: number;
-  if (ml) {
+  if (graphEdges) {
+    const edges = await exportGraphEdgesFile(inputPath, outputPath);
+    rowCount = edges.rows;
+    if (edges.sameOwnerSkipped > 0) {
+      console.log(
+        `[export-features] Left out ${edges.sameOwnerSkipped} transfer(s) between two accounts of one customer (not graph edges)`,
+      );
+    }
+  } else if (ml) {
     const meta = await exportMlFeaturesFile({
       inputPath,
       outputPath,

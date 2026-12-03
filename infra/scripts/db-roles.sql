@@ -164,6 +164,21 @@ BEGIN
   END IF;
 END $$;
 
+-- Graph layer G0 (migration 1795000026000): the worker reads the graph view (never transfers, accounts
+-- or audit_log: the view runs with its owner's rights) and writes the computed features and alerts, which
+-- nothing may change afterwards; the api only reads the alerts for the staff screen.
+DO $
+BEGIN
+  IF to_regclass('public.v_graph_edges') IS NOT NULL THEN
+    ALTER VIEW public.v_graph_edges OWNER TO dbs_migrator;
+    GRANT SELECT ON public.v_graph_edges TO dbs_worker;
+    GRANT SELECT, INSERT ON public.graph_features TO dbs_worker;
+    GRANT SELECT, INSERT ON public.graph_alerts TO dbs_worker;
+    GRANT USAGE, SELECT ON SEQUENCE public.graph_alerts_id_seq TO dbs_worker;
+    GRANT SELECT ON public.graph_alerts TO dbs_api;
+  END IF;
+END $;
+
 -- RSK-02: gate functions only; no gate-table privileges and no API execution.
 DO $$
 BEGIN
