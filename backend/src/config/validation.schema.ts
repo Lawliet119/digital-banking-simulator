@@ -89,6 +89,11 @@ export interface Env {
   OUTBOX_RELAY_BATCH_SIZE: number;
   METRICS_EMF?: boolean;
   METRICS_FLUSH_MS: number;
+
+  NEO4J_URI?: string;
+  NEO4J_USER: string;
+  NEO4J_PASSWORD?: string;
+  NEO4J_DATABASE: string;
 }
 
 const isDeployed = Joi.valid('staging', 'production');
@@ -281,6 +286,21 @@ export const validationSchema = Joi.object<Env>({
   // DBS-144. Unset = on in staging and production, off elsewhere (config/metrics.config.ts).
   METRICS_EMF: Joi.boolean().optional(),
   METRICS_FLUSH_MS: Joi.number().integer().min(1000).max(600_000).default(60_000),
+
+  // Graph layer (Neo4j, G1): optional. Unset/empty means graph features & sync stay disabled.
+  NEO4J_URI: Joi.string()
+    .uri({ scheme: ['bolt', 'bolt+s', 'bolt+ssc', 'neo4j', 'neo4j+s', 'neo4j+ssc'] })
+    .allow('')
+    .optional(),
+  NEO4J_USER: Joi.string().min(1).max(128).default('neo4j'),
+  NEO4J_PASSWORD: Joi.string().when('NEO4J_URI', {
+    is: Joi.string().min(1).required(),
+    then: Joi.string().min(1).required(),
+    otherwise: Joi.string().allow('').optional(),
+  }),
+  NEO4J_DATABASE: Joi.string()
+    .pattern(/^[a-zA-Z0-9.-]{1,63}$/)
+    .default('neo4j'),
 }).custom((env: Env, helpers) => {
   try {
     const perTx = parsePositiveMoney(env.TRANSFER_LIMIT_PER_TX);

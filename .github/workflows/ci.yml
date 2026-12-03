@@ -182,6 +182,8 @@ jobs:
         run: npm run test:services -- --runInBand --runTestsByPath test/services/dlq-age-check.services-spec.ts
       - name: Rule-set switch while Valkey caches the old latest version (RSK-06 DoD 4, BL-239)
         run: npm run test:services -- --runInBand --runTestsByPath test/services/risk-config-switch.services-spec.ts
+      - name: Graph layer G1 - Neo4j schema, CSV load and PostgreSQL keyset reload
+        run: npm run test:services -- --runInBand --runTestsByPath test/services/graph-g1-loader.services-spec.ts
 
   db:
     name: db
