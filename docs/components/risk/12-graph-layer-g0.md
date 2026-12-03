@@ -9,6 +9,7 @@ Chặng này làm phần **phía hệ thống** của hợp đồng với phía 
 | | Ở đâu | Vai trò |
 |---|---|---|
 | View `v_graph_edges` | migration `1795000026000-AddGraphLayerStorage` | nguồn sự thật duy nhất của đồ thị |
+| Index một phần trên `audit_log` | migration `1795000027000-AddAuditLogDeferredCreditIndex` | tăng tốc điều kiện `NOT EXISTS` kiểm tài khoản quỹ trong `v_graph_edges` |
 | Bảng `graph_features` | cùng migration | đặc trưng đồ thị ở mốc 24 giờ (chỉ thêm) |
 | Bảng `graph_alerts` | cùng migration | cảnh báo cho nhân viên (chỉ thêm) |
 | `export-features --graph-edges` | `src/scripts/export-features.ts` | xuất `edges.csv` từ dữ liệu sinh |
@@ -26,9 +27,9 @@ Một giao dịch là cạnh khi **cả bốn** điều kiện đúng: là `TRAN
 
 View chạy với quyền của chủ view (không `security_invoker`), như `v_transfer_facts`: `dbs_worker` đọc view mà không cần `SELECT` trên `transfers`, `accounts` hay `audit_log`. View do `dbs_migrator` sở hữu, cả trong migration lẫn trong `infra/scripts/db-roles.sql`.
 
-### Chi phí của view (chưa đo, đọc kỹ trước khi nạp lại)
+### Chi phí của view
 
-Điều kiện «chưa từng là quỹ» là một `NOT EXISTS` trên `audit_log` theo `action`, `target_type` và `target_id`. **Chưa có index theo `target_id`** (chỉ có theo `correlation_id`, `actor_user_id` + thời gian và `action` + thời gian). Trên bảng `audit_log` lớn, nạp lại đồ thị từ view có thể chậm. Tôi chưa đo vì bộ dữ liệu cục bộ không có audit log. Hai cách chữa nếu đo thấy chậm, **chưa làm**: thêm index một phần cho riêng hành động bật quỹ, hoặc đổi sang bảng nhỏ liệt kê tài khoản quỹ. Hỏi bạn trước khi thêm index vào bảng `audit_log` (bảng đang nhận ghi liên tục).
+Điều kiện «chưa từng là quỹ» là một `NOT EXISTS` trên `audit_log` theo `action`, `target_type` và `target_id`. Migration `1795000027000-AddAuditLogDeferredCreditIndex` đã thêm index một phần `audit_log_deferred_credit_enable_target_idx` trên `audit_log (target_id) WHERE action = 'account.deferred_credit.enable' AND target_type = 'account'`: chỉ các dòng bật quỹ mới vào index nên gần như không ảnh hưởng đường ghi `audit_log` bình thường, đồng thời giúp planner tra `target_id` qua index thay vì quét bảng. Thời gian nạp lại thực tế trên dữ liệu AWS vẫn chưa đo.
 
 ## Hai bảng kết quả
 
@@ -88,6 +89,6 @@ Ba file nằm ngoài repo (`dbs-ml-data/graph/`, 87 đến 218 MB); chỉ hash �
 ## Test
 
 - **Đơn vị (job `unit`):** `graph-sample.spec.ts` (mười lăm ca, các biên, không nhìn tương lai), `graph-batch.spec.ts` (đọc ghi CSV, thứ tự, từng byte, lỗi nêu số dòng không nêu nội dung, xuất cạnh), các ca `--graph-edges` trong `export-features.spec.ts`.
-- **DB (job `db`, chỉ chạy trên CI):** `test/db/graph-layer-storage.db-spec.ts` (các cột của view, ca 8 và 9, quỹ từng bật rồi tắt, ràng buộc của hai bảng, chỉ-thêm, `down`, và `expected.csv` khớp bản tham chiếu) và một ca trong `db-roles.db-spec.ts` chạy dưới **đúng role** `dbs_worker` và `dbs_api` thật.
+- **DB (job `db`, chỉ chạy trên CI):** `test/db/graph-layer-storage.db-spec.ts` (các cột của view, ca 8 và 9, quỹ từng bật rồi tắt, ràng buộc của hai bảng, chỉ-thêm, `down`, `expected.csv` khớp bản tham chiếu, và `TC-G0-43` kiểm index một phần trên `audit_log` cùng đường hoàn tác) và một ca trong `db-roles.db-spec.ts` chạy dưới **đúng role** `dbs_worker` và `dbs_api` thật.
 
 Các test DB chưa từng chạy cục bộ (máy 16 GB); CI là lần chạy đầu tiên của chúng.
