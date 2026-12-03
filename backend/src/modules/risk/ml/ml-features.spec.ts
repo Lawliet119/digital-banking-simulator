@@ -1,10 +1,16 @@
+import { NOT_IN_GRAPH } from '../graph/graph-features';
 import {
   FORBIDDEN_FEATURE_FRAGMENTS,
   FORBIDDEN_FEATURE_NAMES,
   ML_FEATURE_NAMES,
   ML_FEATURE_VERSION,
+  ML_GRAPH_FEATURE_NAMES,
+  ML_V2_FEATURE_NAMES,
+  ML_V2_FEATURE_VERSION,
+  combineMlWithGraphFeatures,
   deriveMlFeatures,
   mlFeatureVector,
+  mlV2FeatureVector,
   timeOfDayRisk,
   type MlRawFacts,
 } from './ml-features';
@@ -52,7 +58,7 @@ describe('ML features: the definition of the table (plan §4.1)', () => {
   });
 
   it('TC-ML2-02 no feature name carries personal data', () => {
-    for (const name of ML_FEATURE_NAMES) {
+    for (const name of ML_V2_FEATURE_NAMES) {
       for (const forbidden of FORBIDDEN_FEATURE_NAMES) {
         expect(name.toLowerCase()).not.toBe(forbidden.toLowerCase());
       }
@@ -68,6 +74,37 @@ describe('ML features: the definition of the table (plan §4.1)', () => {
       'phoneNumber',
       'fullName',
     ]);
+  });
+
+  it('TC-M7-01 v2 feature contract appends the 5 graph columns in exact plan order', () => {
+    expect(ML_V2_FEATURE_VERSION).toBe(2);
+    expect(ML_GRAPH_FEATURE_NAMES).toEqual([
+      'cycle_length',
+      'parallel_mule_count',
+      'dwell_time_min',
+      'forwarded_amount_match',
+      'receiver_onward_reach_7d',
+    ]);
+    expect(ML_V2_FEATURE_NAMES).toHaveLength(20);
+    expect(new Set(ML_V2_FEATURE_NAMES).size).toBe(20);
+    expect(ML_V2_FEATURE_NAMES.slice(0, 15)).toEqual(ML_FEATURE_NAMES);
+    expect(ML_V2_FEATURE_NAMES.slice(15)).toEqual(ML_GRAPH_FEATURE_NAMES);
+
+    const hist = deriveMlFeatures(RAW);
+    const v2 = combineMlWithGraphFeatures(hist, {
+      inGraph: true,
+      cycleLength: 3,
+      parallelMuleCount: 5,
+      dwellTimeMin: 120,
+      forwardedAmountMatch: 1,
+      receiverOnwardReach7d: 4,
+    });
+    const vec = mlV2FeatureVector(v2);
+    expect(vec).toHaveLength(20);
+    expect(vec.slice(15)).toEqual([3, 5, 120, 1, 4]);
+
+    const missingVec = mlV2FeatureVector(combineMlWithGraphFeatures(hist, NOT_IN_GRAPH));
+    expect(missingVec.slice(15)).toEqual([0, 0, -1, 0, 0]);
   });
 });
 

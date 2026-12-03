@@ -93,3 +93,19 @@ npx ts-node -r tsconfig-paths/register src/tmp-splitcheck.ts
 ## Chạy thử cục bộ (không bắt buộc)
 
 Notebook đọc ba biến môi trường để chạy được ngoài Colab trên mẫu nhỏ: `DBS_ML_DATA_DIR` (thư mục chứa bảng đặc trưng), `DBS_ML_OUT_DIR` (nơi ghi kết quả), `DBS_ML_SMOKE_SHARE` (phần khách giữ lại, ví dụ `0.1`). Khi `DBS_ML_SMOKE_SHARE` nhỏ hơn 1, các file ra có tiền tố `smoke-` và **không** được dùng làm model.
+
+## Chặng M7: 20 đặc trưng (lịch sử + đồ thị mốc 24 giờ)
+
+Sau khi lớp đồ thị Neo4j (G0–G5) hoàn tất, pipeline huấn luyện model `featureVersion: 2` gồm 15 đặc trưng lịch sử + 5 đặc trưng đồ thị tại `as_of = t + 24h`:
+
+1. **Xuất bảng 20 đặc trưng** (chạy từ `backend/`, có thể ghép trực tiếp từ Neo4j qua `--graph-features` hoặc tính bằng bản tham chiếu `GraphIndex`):
+   ```bash
+   NODE_OPTIONS=--max-old-space-size=8192 npm run export-features -- \
+     --ml-graph --as-of-hours 24 \
+     --input <thư mục ngoài repo>/ml-v1-tune/tune.csv \
+     --output <thư mục ngoài repo>/features/ml-v1-tune-ml-graph-24h.csv
+   ```
+   Làm tương tự cho `ml-v2-tune/tune.csv`. Để so sánh mốc 0 và mốc 24 giờ, chạy thêm với `--as-of-hours 0`.
+2. **Huấn luyện trên Colab Pro**: tải hai bảng 20 đặc trưng (kèm `.meta.json`) lên `MyDrive/dbs-ml/`, mở `ml/train-m7.ipynb` và **Run all**. Notebook so sánh trực tiếp model 15 đặc trưng và 20 đặc trưng trên cùng tập validation (kể cả số cờ nhầm `HN_FAMILY_LOOP`) rồi xuất `lgbm-v2-<ngày>.json`, `metrics-v2.json`, `lgbm-v2-<ngày>.golden.csv`, `shap_importance_v2.png`.
+3. **Holdout mới một lần (`ml/holdout-m7.py`)**: sinh một bộ holdout **hạt giống mới** (ví dụ `dbs-ml-v3`, không bao giờ dùng lại holdout đã khóa của M6 — script tự từ chối hash M6), xuất bảng 20 đặc trưng mốc 24 giờ rồi chạy `ml/holdout-m7.py` đúng một lần.
+4. **Đưa vào worker**: đặt `lgbm-v2-<ngày>.json` vào `backend/src/modules/risk/ml/models/` và bật khối `delayedMl` trong bộ luật (`shadow: true`). Worker tự kiểm `featureVersion === 2` và ghi kết quả bóng mốc 24 giờ vào bảng `delayed_risk_scores` mà không sửa `risk_decisions` hay `fraud_flags`.

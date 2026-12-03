@@ -36,7 +36,7 @@ function keys(value: unknown, required: readonly string[], optional: readonly st
  * shipped model, a `threshold` in (0, 1)).
  */
 export function validateRiskConfig(raw: unknown): Record<string, unknown> {
-  keys(raw, ['thresholds', 'rules'], ['mode', 'ml']);
+  keys(raw, ['thresholds', 'rules'], ['mode', 'ml', 'delayedMl']);
   if (!object(raw)) throw new BadRequestException('Invalid risk configuration');
   if (Object.hasOwn(raw, 'mode') && raw.mode !== 'rule_only') {
     throw new BadRequestException('Invalid risk configuration');
@@ -48,17 +48,20 @@ export function validateRiskConfig(raw: unknown): Record<string, unknown> {
     const optional = id === 'R5' || id === 'R6' ? EXEMPTION_KEY : NO_OPTIONAL_KEYS;
     keys(raw.rules[id], expected, optional);
   }
-  if (Object.hasOwn(raw, 'ml')) {
-    if (!object(raw.ml)) throw new BadRequestException('Invalid risk configuration');
-    if (raw.ml.enabled === true) {
-      keys(raw.ml, ['enabled', 'shadow', 'modelId', 'threshold']);
-      // A version can only name a model that ships with this build (the files of `ml/models`).
-      if (typeof raw.ml.modelId !== 'string' || !listMlModelIds().includes(raw.ml.modelId)) {
-        throw new BadRequestException('Invalid risk configuration');
+  for (const mlKey of ['ml', 'delayedMl'] as const) {
+    if (Object.hasOwn(raw, mlKey)) {
+      const block = raw[mlKey];
+      if (!object(block)) throw new BadRequestException('Invalid risk configuration');
+      if (block.enabled === true) {
+        keys(block, ['enabled', 'shadow', 'modelId', 'threshold']);
+        // A version can only name a model that ships with this build (the files of `ml/models`).
+        if (typeof block.modelId !== 'string' || !listMlModelIds().includes(block.modelId)) {
+          throw new BadRequestException('Invalid risk configuration');
+        }
+      } else {
+        keys(block, ['enabled']);
+        if (block.enabled !== false) throw new BadRequestException('Invalid risk configuration');
       }
-    } else {
-      keys(raw.ml, ['enabled']);
-      if (raw.ml.enabled !== false) throw new BadRequestException('Invalid risk configuration');
     }
   }
   try {
