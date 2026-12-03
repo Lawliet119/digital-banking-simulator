@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router';
 import { useAuth } from '../../auth/AuthProvider';
 import { Icon, type IconName } from '../../components/Icon';
 import { Brand, Tag } from '../../components/ui';
+import { BlueprintMotion } from './BlueprintMotion';
 
 const PROMISES: { icon: IconName; tone: string; title: string; text: string }[] = [
   {
@@ -117,6 +118,7 @@ export function LandingPage() {
             <Brand />
             <nav className="row" aria-label="Trang giới thiệu" style={{ gap: '2.25rem' }}>
               <a href="#cam-ket">Cam kết</a>
+              <a href="#kien-truc">Kiến trúc</a>
               <a href="#cach-chuyen">Cách chuyển tiền</a>
             </nav>
             <Link to="/login" className="button">
@@ -223,6 +225,8 @@ export function LandingPage() {
           ))}
         </div>
       </section>
+
+      <BlueprintMotion />
 
       <section id="cach-chuyen" className="wrap section">
         <h2 className="reveal">
