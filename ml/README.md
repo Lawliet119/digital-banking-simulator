@@ -36,6 +36,12 @@ Thời gian chạy trọn trên Colab chưa được đo. Bản thử cục bộ
 
 Lần chạy ngày 2026-12-02 (model `lgbm-v1-20261202`): model ở `backend/src/modules/risk/ml/models/`, dữ liệu đối chiếu ở `backend/src/modules/risk/ml/testdata/`, số đo ở `docs/components/risk/evidence/`, báo cáo ở [`10-ml-evaluation.md`](../docs/components/risk/10-ml-evaluation.md).
 
+## Holdout (đã chạy một lần, đừng chạy lại)
+
+`ml/holdout.py` chấm điểm bảng đặc trưng của holdout bằng model và ngưỡng đã đóng băng ở M3: nó kiểm hash của model, ngưỡng và hash của holdout rồi mới đo, và **ghi file khóa** để lần chạy thứ hai dừng ngay. Nó không huấn luyện gì và không có tham số để chỉnh sau khi xem số.
+
+Đã chạy một lần ngày 2026-12-03, kết quả NO-GO: [ADR-19](../docs/adr/0019-ml-risk-scoring.md), số ở `docs/components/risk/evidence/ml-holdout-lgbm-v1-20261202.json`. Holdout nằm ngoài repo và đã dùng; một model mới (ví dụ có đặc trưng đồ thị, M7) phải qua cổng với **holdout mới**.
+
 ## Notebook làm gì
 
 1. Đọc hai bảng, kiểm hợp đồng cột (danh sách 15 tên được dán từ `ML_FEATURE_NAMES`).
