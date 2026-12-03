@@ -495,4 +495,61 @@ describe('graph layer G0: v_graph_edges, graph_features, graph_alerts', () => {
       await clean.drop();
     }
   });
+
+  it('TC-G5-01 delayed_risk_scores enforces checks, append-only triggers, and down safety', async () => {
+    const [a] = await fixture.accounts(1);
+    const [b] = await fixture.accounts(1);
+    const t = await fixture.transfer({ from: a, to: b, at: '2026-10-27T00:00:00.000000Z' });
+    const asOf = Date.parse('2026-10-28T00:00:00.000Z');
+
+    await q(
+      `INSERT INTO delayed_risk_scores(transfer_id, as_of_ms, model_id, probability, threshold, would_flag, top_features)
+       VALUES ($1::uuid, $2::bigint, 'lgbm-v2-test', 0.82, 0.5, true, '[{"feature":"cycle_length","label":"Chu trinh","contribution":1.1}]'::jsonb)`,
+      [t.id, String(asOf)],
+    );
+
+    // Invalid probability or threshold is refused by CHECK constraints.
+    await expect(
+      q(
+        `INSERT INTO delayed_risk_scores(transfer_id, as_of_ms, model_id, probability, threshold, would_flag, top_features)
+         VALUES ($1::uuid, $2::bigint, 'lgbm-v2-bad-p', 1.5, 0.5, true, '[]'::jsonb)`,
+        [t.id, String(asOf)],
+      ),
+    ).rejects.toMatchObject({
+      driverError: { constraint: 'delayed_risk_scores_probability_check' },
+    });
+
+    await expect(
+      q(
+        `INSERT INTO delayed_risk_scores(transfer_id, as_of_ms, model_id, probability, threshold, would_flag, top_features)
+         VALUES ($1::uuid, $2::bigint, 'lgbm-v2-bad-t', 0.2, 1.0, false, '[]'::jsonb)`,
+        [t.id, String(asOf)],
+      ),
+    ).rejects.toMatchObject({ driverError: { constraint: 'delayed_risk_scores_threshold_check' } });
+
+    // Append-only: UPDATE, DELETE, TRUNCATE all fail.
+    for (const sql of [
+      'UPDATE delayed_risk_scores SET would_flag = false',
+      'DELETE FROM delayed_risk_scores',
+      'TRUNCATE delayed_risk_scores',
+    ]) {
+      await expect(q(sql)).rejects.toThrow(/append-only/);
+    }
+
+    // Empty database: undoLast drops delayed_risk_scores cleanly and re-applying restores it.
+    const clean = await createTempDatabase();
+    try {
+      await migrateThrough(clean.url, 'AddDelayedRiskScores1795000029000');
+      await migrate(clean.url, 'undoLast');
+      expect(
+        await clean.runner.query("SELECT to_regclass('public.delayed_risk_scores')::text AS t"),
+      ).toEqual([{ t: null }]);
+      await migrateThrough(clean.url, 'AddDelayedRiskScores1795000029000');
+      expect(
+        await clean.runner.query("SELECT to_regclass('public.delayed_risk_scores')::text AS t"),
+      ).toEqual([{ t: 'delayed_risk_scores' }]);
+    } finally {
+      await clean.drop();
+    }
+  });
 });

@@ -182,6 +182,10 @@ BEGIN
     GRANT USAGE, SELECT ON SEQUENCE public.graph_alert_reviews_id_seq TO dbs_api;
     GRANT SELECT ON public.graph_alert_reviews TO dbs_worker;
   END IF;
+  IF to_regclass('public.delayed_risk_scores') IS NOT NULL THEN
+    GRANT SELECT, INSERT ON public.delayed_risk_scores TO dbs_worker;
+    GRANT SELECT ON public.delayed_risk_scores TO dbs_api;
+  END IF;
 END $$;
 
 -- RSK-02: gate functions only; no gate-table privileges and no API execution.

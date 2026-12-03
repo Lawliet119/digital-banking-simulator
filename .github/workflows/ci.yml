@@ -190,6 +190,8 @@ jobs:
         run: npm run test:services -- --runInBand --runTestsByPath test/services/graph-g3-alerts.services-spec.ts
       - name: Graph layer G4 - graph-sync consumer, append-only alert reviews and Neo4j fault isolation
         run: npm run test:services -- --runInBand --runTestsByPath test/services/graph-g4-sync.services-spec.ts
+      - name: Graph layer G5 - online graph features (p95 < 1s) and 24h delayed worker scoring
+        run: npm run test:services -- --runInBand --runTestsByPath test/services/graph-g5-online.services-spec.ts
 
   db:
     name: db
