@@ -327,7 +327,8 @@ describe('graph layer G0: v_graph_edges, graph_features, graph_alerts', () => {
       for (const sql of [
         `UPDATE graph_alerts SET status = 'DISMISSED'`,
         'DELETE FROM graph_alerts',
-        'TRUNCATE graph_alerts',
+        // CASCADE bypasses the FK check from graph_alert_reviews so the BEFORE TRUNCATE trigger fires.
+        'TRUNCATE graph_alerts CASCADE',
         'UPDATE graph_features SET cycle_length = 0',
         'DELETE FROM graph_features',
         'TRUNCATE graph_features',

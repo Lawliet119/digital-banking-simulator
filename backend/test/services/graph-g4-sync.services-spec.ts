@@ -2,6 +2,7 @@ import { installSilentRootLogger } from '../support/silent-root-logger';
 import { randomUUID } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { assertEvent } from '@common/events';
 import { TransactionService } from '@database/transaction.service';
 import { SqsClient } from '@libs/sqs';
 import { AuditService } from '@modules/audit';
@@ -97,6 +98,7 @@ describe('graph layer G4: graph-sync consumer and graph_alerts review (PostgreSQ
   });
 
   async function enqueueTransferEvent(payload: Record<string, unknown>): Promise<void> {
+    assertEvent(payload);
     await db.runner.query(
       `INSERT INTO outbox_events(event_id, event_type, aggregate_id, payload, correlation_id)
        VALUES ($1, 'TransferCompleted', $2, $3::jsonb, $4)`,
@@ -122,13 +124,13 @@ describe('graph layer G4: graph-sync consumer and graph_alerts review (PostgreSQ
     const t2 = await fx.transfer({
       from: b,
       to: c,
-      amount: '990000',
+      amount: '980000',
       at: '2026-11-10T02:00:00.000000Z',
     });
     const t3 = await fx.transfer({
       from: c,
       to: a,
-      amount: '985000',
+      amount: '960000',
       at: '2026-11-10T05:00:00.000000Z',
     });
     const sameOwn = await fx.transfer({
@@ -155,33 +157,36 @@ describe('graph layer G4: graph-sync consumer and graph_alerts review (PostgreSQ
     ) => ({
       eventId: randomUUID(),
       eventType: 'TransferCompleted',
-      eventVersion: 1,
       occurredAt: tx.at,
       correlationId: randomUUID(),
       transferId: tx.id,
       type,
       fromAccountId: tx.from,
       toAccountId: tx.to,
-      fromUserId: u1,
+      fromUserId: type === 'DEPOSIT' ? null : u1,
       toUserId: u2,
       sameOwner,
       amount,
+      fromBalanceBefore: '5000000',
+      fromAccountCreatedAt: '2026-01-01T00:00:00.000Z',
+      toAccountCreatedAt: '2026-01-01T00:00:00.000Z',
     });
 
-    const p3 = makePayload(t3, 'TRANSFER', false, '985000');
-    await enqueueTransferEvent(makePayload(t1, 'TRANSFER', false, '1000000'));
-    await enqueueTransferEvent(makePayload(t2, 'TRANSFER', false, '990000'));
-    await enqueueTransferEvent(p3);
-    await enqueueTransferEvent(makePayload(sameOwn, 'TRANSFER', true, '500000'));
-    await enqueueTransferEvent(makePayload(dep, 'DEPOSIT', false, '1000000'));
-
-    const relayed = await relay.relayOnce();
-    expect(relayed.published).toBe(5);
-
-    // Drain graph-events queue via GraphSyncConsumer.
-    for (let i = 0; i < 6; i++) {
+    const p3 = makePayload(t3, 'TRANSFER', false, '960000');
+    const orderedEvents = [
+      makePayload(t1, 'TRANSFER', false, '1000000'),
+      makePayload(t2, 'TRANSFER', false, '980000'),
+      p3,
+      makePayload(sameOwn, 'TRANSFER', true, '500000'),
+      makePayload(dep, 'DEPOSIT', false, '1000000'),
+    ];
+    for (const ev of orderedEvents) {
+      await enqueueTransferEvent(ev);
+      const relayed = await relay.relayOnce();
+      expect(relayed.published).toBe(1);
       const batch = await consumer.consumeOnce(1);
-      if (batch.length === 0) break;
+      expect(batch).toHaveLength(1);
+      expect(batch[0].status).toBe('acknowledged');
     }
 
     // Only the 3 real customer-to-customer transfers exist in Neo4j.
@@ -257,7 +262,6 @@ describe('graph layer G4: graph-sync consumer and graph_alerts review (PostgreSQ
     await enqueueTransferEvent({
       eventId: randomUUID(),
       eventType: 'TransferCompleted',
-      eventVersion: 1,
       occurredAt: t.at,
       correlationId: randomUUID(),
       transferId: t.id,
@@ -268,6 +272,9 @@ describe('graph layer G4: graph-sync consumer and graph_alerts review (PostgreSQ
       toUserId: randomUUID(),
       sameOwner: false,
       amount: '100000',
+      fromBalanceBefore: '5000000',
+      fromAccountCreatedAt: '2026-01-01T00:00:00.000Z',
+      toAccountCreatedAt: '2026-01-01T00:00:00.000Z',
     });
 
     // Outbox relay still publishes normally even though Neo4j is stopped.
