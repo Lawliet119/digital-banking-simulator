@@ -32,6 +32,8 @@ test('BL-042: with rules hit, the score is still the server value, not the sum o
           { ruleId: 'R3', weight: 35, explanation: 'Tài khoản mới chuyển số tiền lớn' },
           { ruleId: 'R6', weight: 30, explanation: 'Chuyển gần hết số dư' },
         ],
+        delayedMl: null,
+        relatedGraphAlerts: [],
         recentTransactions: [],
       }),
     }),

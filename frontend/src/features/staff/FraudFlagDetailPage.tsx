@@ -76,7 +76,7 @@ function ModelPanel({ ml }: { ml: Ml }) {
   const wouldFlag = ml.probability >= ml.threshold;
   return (
     <section className="panel" data-testid="flag-model">
-      <h2>Điểm model (shadow)</h2>
+      <h2>Điểm model (thử nghiệm)</h2>
       <dl className="facts">
         <dt>Đầu ra của model</dt>
         <dd data-testid="flag-model-output">{formatModelOutput(ml.probability)}</dd>
