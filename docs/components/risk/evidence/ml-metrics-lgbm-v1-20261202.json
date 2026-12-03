@@ -1,0 +1,403 @@
+{
+  "modelId": "lgbm-v1-20261202",
+  "createdOn": "2026-12-02",
+  "smokeShare": 1.0,
+  "data": {
+    "main": {
+      "file": "ml-v1-tune-features.csv",
+      "rows": 1643091,
+      "fileSha256": "cb7c6b99099af3892ad4cc581cdd8d6b18581f016f617f352c6aa36f980d2fb2",
+      "inputCsvSha256": "8998888ba15c2c2b2f72752f914bf5ed7ca2cd2f590604c274c66eae07158312"
+    },
+    "otherSeed": {
+      "file": "ml-v2-tune-features.csv",
+      "rows": 1647393,
+      "fileSha256": "3f2ff4cf89cbf1160bf6306a89a17e9f597d753b8d5822fac8a5f46bbe18f8a4",
+      "inputCsvSha256": "c6c8ad363b1cc7a0dae16fbbb253a9e6dcf2d35bf9f8e4e84bd360e542ecd501"
+    },
+    "trainRows": 1149460,
+    "validationRows": 493631,
+    "trainCustomers": 21780,
+    "validationCustomers": 9300
+  },
+  "typescriptSplitSample": [
+    [
+      "fffd3bb8-2f98-478d-a6f9-88dc996b6b1c",
+      "train"
+    ],
+    [
+      "be3815ea-1c00-4d31-ab49-f8492d995779",
+      "train"
+    ],
+    [
+      "e252b13d-26fb-47a4-aac9-4f0a4e127d01",
+      "train"
+    ],
+    [
+      "9330cfb4-20f1-436a-a361-09f30f45c682",
+      "validation"
+    ],
+    [
+      "23d8420b-90eb-44af-ad9b-411dbc78d985",
+      "validation"
+    ]
+  ],
+  "hyperparameters": {
+    "objective": "binary",
+    "metric": "average_precision",
+    "learning_rate": 0.05,
+    "num_leaves": 31,
+    "min_data_in_leaf": 100,
+    "feature_fraction": 0.9,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 1.0,
+    "scale_pos_weight": 99.33599912357582,
+    "seed": 20261202,
+    "deterministic": true,
+    "force_row_wise": true,
+    "num_threads": 4
+  },
+  "numTrees": 178,
+  "modelJsonBytes": 1995141,
+  "threshold": 0.005394810875904343,
+  "train": {
+    "combined": {
+      "flags": 22976,
+      "flagsPer1000": 19.988516346806325,
+      "recall": 1.0,
+      "recallInScope": 1.0,
+      "precision": 0.48903203342618384
+    },
+    "rulesV4": {
+      "flags": 5995,
+      "flagsPer1000": 5.215492492126738,
+      "recall": 0.36427554289782843,
+      "recallInScope": 0.7587334014300307,
+      "precision": 0.6827356130108424
+    }
+  },
+  "validation": {
+    "rows": 493631,
+    "laundering": 5156,
+    "launderingInScope": 2557,
+    "threshold": 0.005394810875904343,
+    "prAuc": 0.9939785450660992,
+    "rulesV4": {
+      "flags": 3136,
+      "flagsPer1000": 6.352923540053197,
+      "recall": 0.4449185415050427,
+      "recallInScope": 0.8240125146656238,
+      "precision": 0.7315051020408163
+    },
+    "modelAlone": {
+      "flags": 9387,
+      "flagsPer1000": 19.016228721453878,
+      "recall": 0.9994181536074477,
+      "recallInScope": 0.9988267500977708,
+      "precision": 0.548950676467455
+    },
+    "combined": {
+      "flags": 10152,
+      "flagsPer1000": 20.56596931716201,
+      "recall": 0.9998060512024826,
+      "recallInScope": 0.9996089166992569,
+      "precision": 0.5077817178881009
+    },
+    "perScenario": {
+      "ATO_DRAIN": {
+        "rows": 546,
+        "recallRules": 0.6666666666666666,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "BUST_OUT": {
+        "rows": 467,
+        "recallRules": 1.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "FAN_IN": {
+        "rows": 437,
+        "recallRules": 0.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "LAYERING_CYCLE": {
+        "rows": 410,
+        "recallRules": 0.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "MULE_FANOUT": {
+        "rows": 372,
+        "recallRules": 0.6666666666666666,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "PASS_THROUGH": {
+        "rows": 436,
+        "recallRules": 0.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "ROUND_TRIP": {
+        "rows": 746,
+        "recallRules": 0.9973190348525469,
+        "recallModelAlone": 0.9959785522788204,
+        "recallCombined": 0.9986595174262735
+      },
+      "SLOW_DRIP": {
+        "rows": 392,
+        "recallRules": 0.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "SMURF_GATHER": {
+        "rows": 462,
+        "recallRules": 0.40476190476190477,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "STRUCTURING": {
+        "rows": 462,
+        "recallRules": 0.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "VELOCITY_BURST": {
+        "rows": 426,
+        "recallRules": 0.6666666666666666,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      }
+    },
+    "hardNegatives": {
+      "HN_BORROW_REPAY": {
+        "rows": 1,
+        "flaggedByRules": 1,
+        "flaggedCombined": 1
+      },
+      "HN_FAMILY_LOOP": {
+        "rows": 114,
+        "flaggedByRules": 0,
+        "flaggedCombined": 114
+      },
+      "HN_NEW_SALARY": {
+        "rows": 1,
+        "flaggedByRules": 0,
+        "flaggedCombined": 1
+      }
+    },
+    "bootstrap": {
+      "customers": 9300,
+      "rounds": 2000,
+      "recallTotal": {
+        "difference": 0.5548875096974399,
+        "ci95Low": 0.4203025970251965,
+        "ci95High": 0.6650832477486619
+      },
+      "recallInScope": {
+        "difference": 0.17559640203363314,
+        "ci95Low": 0.10532250695922711,
+        "ci95High": 0.25477757934621703
+      }
+    }
+  },
+  "otherSeed": {
+    "rows": 1647393,
+    "laundering": 16395,
+    "launderingInScope": 7472,
+    "threshold": 0.005394810875904343,
+    "prAuc": 0.9960163611222148,
+    "rulesV4": {
+      "flags": 9086,
+      "flagsPer1000": 5.51538096859705,
+      "recall": 0.38828911253430926,
+      "recallInScope": 0.7810492505353319,
+      "precision": 0.7006383447061413
+    },
+    "modelAlone": {
+      "flags": 30611,
+      "flagsPer1000": 18.581479950442912,
+      "recall": 0.9995730405611467,
+      "recallInScope": 0.9991970021413277,
+      "precision": 0.5353631047662605
+    },
+    "combined": {
+      "flags": 33060,
+      "flagsPer1000": 20.06807118884201,
+      "recall": 0.9996340347666972,
+      "recallInScope": 0.999330835117773,
+      "precision": 0.4957350272232305
+    },
+    "perScenario": {
+      "ATO_DRAIN": {
+        "rows": 1494,
+        "recallRules": 0.6666666666666666,
+        "recallModelAlone": 0.999330655957162,
+        "recallCombined": 0.999330655957162
+      },
+      "BUST_OUT": {
+        "rows": 1497,
+        "recallRules": 1.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "FAN_IN": {
+        "rows": 1494,
+        "recallRules": 0.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "LAYERING_CYCLE": {
+        "rows": 1518,
+        "recallRules": 0.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "MULE_FANOUT": {
+        "rows": 1491,
+        "recallRules": 0.5720992622401073,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "PASS_THROUGH": {
+        "rows": 1496,
+        "recallRules": 0.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "ROUND_TRIP": {
+        "rows": 1496,
+        "recallRules": 0.9986631016042781,
+        "recallModelAlone": 0.9986631016042781,
+        "recallCombined": 0.9993315508021391
+      },
+      "SLOW_DRIP": {
+        "rows": 1491,
+        "recallRules": 0.0,
+        "recallModelAlone": 0.9993293091884641,
+        "recallCombined": 0.9993293091884641
+      },
+      "SMURF_GATHER": {
+        "rows": 1430,
+        "recallRules": 0.3706293706293706,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "STRUCTURING": {
+        "rows": 1494,
+        "recallRules": 0.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "VELOCITY_BURST": {
+        "rows": 1494,
+        "recallRules": 0.6666666666666666,
+        "recallModelAlone": 0.9979919678714859,
+        "recallCombined": 0.9979919678714859
+      }
+    },
+    "hardNegatives": {
+      "HN_BORROW_REPAY": {
+        "rows": 2,
+        "flaggedByRules": 1,
+        "flaggedCombined": 2
+      },
+      "HN_FAMILY_LOOP": {
+        "rows": 374,
+        "flaggedByRules": 0,
+        "flaggedCombined": 374
+      },
+      "HN_GROUP_MEAL": {
+        "rows": 5,
+        "flaggedByRules": 3,
+        "flaggedCombined": 5
+      },
+      "HN_NEW_SALARY": {
+        "rows": 1,
+        "flaggedByRules": 0,
+        "flaggedCombined": 1
+      },
+      "HN_RENT": {
+        "rows": 4,
+        "flaggedByRules": 0,
+        "flaggedCombined": 0
+      },
+      "HN_SELF_TRANSFER": {
+        "rows": 1,
+        "flaggedByRules": 0,
+        "flaggedCombined": 1
+      }
+    },
+    "bootstrap": {
+      "customers": 31100,
+      "rounds": 2000,
+      "recallTotal": {
+        "difference": 0.6113449222323879,
+        "ci95Low": 0.5344447626730564,
+        "ci95High": 0.6789713040695249
+      },
+      "recallInScope": {
+        "difference": 0.21828158458244107,
+        "ci95Low": 0.15839002135391003,
+        "ci95High": 0.29808441261690505
+      }
+    }
+  },
+  "baselineLogisticValidation": {
+    "prAuc": 0.5670593915823288,
+    "modelAlone": {
+      "flags": 9574,
+      "flagsPer1000": 19.395054200404754,
+      "recall": 0.9294026377036463,
+      "recallInScope": 0.9210011732499023,
+      "precision": 0.5005222477543346
+    },
+    "combined": {
+      "flags": 10324,
+      "flagsPer1000": 20.914407725608804,
+      "recall": 0.9346392552366175,
+      "recallInScope": 0.9249120062573328,
+      "precision": 0.46677644323905465
+    },
+    "threshold": 0.8556356885113144
+  },
+  "shapImportanceMeanAbs": {
+    "in_out_ratio": 0.9053807962953567,
+    "unique_recipients_24h": 0.4395165129383412,
+    "time_delta_seconds": 0.43295979520718336,
+    "amount_diff": 0.3242960403423991,
+    "unique_senders_to_account_24h": 0.24361165994816833,
+    "velocity_sum_amount_1h": 0.22589641127885737,
+    "amount_received": 0.18009163901773728,
+    "amount_diff_ratio": 0.1747036148857122,
+    "time_of_day_risk": 0.08858562030910158,
+    "is_first_time_interaction": 0.07332974034380016,
+    "velocity_spike_ratio": 0.06260649391371154,
+    "velocity_count_1h": 0.04549336021703538,
+    "velocity_count_1m": 0.019472713551153962,
+    "unique_recipients_1h": 0.01338778783388527,
+    "amount_log": 0.0066076245670513515
+  },
+  "gate": {
+    "recallTotalAtLeast10pointsAndCiAboveZero": true,
+    "recallInScopeNotBelowRules": true,
+    "flagsPer1000AtMost20": false,
+    "notMeasuredHere": [
+      "latency (M4)",
+      "explanations (M4)",
+      "no forbidden features (M2 test)",
+      "holdout (M6, once)"
+    ],
+    "allMeasuredHerePass": false
+  },
+  "environment": {
+    "python": "3.13.18",
+    "lightgbm": "4.6.0",
+    "shap": "0.54.1",
+    "numpy": "2.4.6",
+    "pandas": "2.2.3"
+  }
+}

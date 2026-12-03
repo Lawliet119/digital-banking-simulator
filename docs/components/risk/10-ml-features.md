@@ -70,6 +70,6 @@ Các test DB chỉ chạy trên CI (máy 16 GB không chạy DB cục bộ); tr�
 
 ## Điểm lệch so với kế hoạch
 
-1. **Ngoại lệ quỹ** cho `unique_senders_to_account_24h` (online = 1): kế hoạch không có; thêm để không đọc heap trên tài khoản quỹ.
+1. **Ngoại lệ quỹ** cho `unique_senders_to_account_24h` (online = 1) do kế hoạch (mục 4.1) quy định. Phần thêm của M2 chỉ là **không chạy** truy vấn đếm người gửi trong trường hợp đó, để không đọc heap trên tài khoản quỹ. Không phải điểm lệch so với kế hoạch.
 2. **Số dòng** 1,64 triệu thay vì 4,4 triệu (xem M1).
 3. Thứ tự "giao dịch trước" theo `(mili giây, id)` thay vì micro giây, để bảng huấn luyện tái tạo được đúng.
