@@ -1,4 +1,9 @@
-import type { MlFeatureName, MlGraphFeatureName, MlV2FeatureName } from './ml-features';
+import type {
+  MlFeatureName,
+  MlGraphFeatureName,
+  MlV2FeatureName,
+  MlV3FeatureName,
+} from './ml-features';
 import type { TreeModel } from './tree-model';
 
 /** Vietnamese label of every ML v1 feature, for the person who reviews a flag. One entry per `ML_FEATURE_NAMES`. */
@@ -35,9 +40,15 @@ export const ML_V2_FEATURE_LABELS: Readonly<Record<MlV2FeatureName, string>> = {
   ...ML_GRAPH_FEATURE_LABELS,
 };
 
+/** All 21 labels of the three-mark model (ML M9). */
+export const ML_V3_FEATURE_LABELS: Readonly<Record<MlV3FeatureName, string>> = {
+  ...ML_V2_FEATURE_LABELS,
+  as_of_hours: 'Số giờ kể từ giao dịch tại lúc chấm',
+};
+
 /** One feature's share of a model score; `contribution` is in log-odds, positive pushes toward a flag. */
 export interface TopFeature {
-  readonly feature: MlV2FeatureName;
+  readonly feature: MlV3FeatureName;
   readonly label: string;
   readonly contribution: number;
 }
@@ -45,7 +56,7 @@ export interface TopFeature {
 /**
  * The `count` features that moved the score most (largest absolute contribution along the decision
  * paths), most influential first. Ties keep the order of the model's `featureNames`, so the result
- * is the same on every run. Works for both v1 (15 features) and v2 (20 features) models.
+ * is the same on every run. Works for v1 (15), v2 (20) and v3 (21 features) models; a NaN column takes the branch the model sends it down.
  */
 export function topFeatures(
   model: TreeModel,
@@ -53,10 +64,10 @@ export function topFeatures(
   count = 3,
 ): readonly TopFeature[] {
   const { values } = model.contributions(vector);
-  return (model.meta.featureNames as readonly MlV2FeatureName[])
+  return (model.meta.featureNames as readonly MlV3FeatureName[])
     .map((feature, index) => ({
       feature,
-      label: ML_V2_FEATURE_LABELS[feature],
+      label: ML_V3_FEATURE_LABELS[feature],
       contribution: values[index],
     }))
     .sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution))

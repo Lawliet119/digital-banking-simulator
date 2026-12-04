@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ML_FEATURE_NAMES, ML_V2_FEATURE_NAMES } from './ml-features';
+import { ML_FEATURE_NAMES, ML_FEATURE_SETS, ML_V2_FEATURE_NAMES } from './ml-features';
 import { InvalidMlModelError, sigmoid, TreeModel } from './tree-model';
-import { ML_FEATURE_LABELS, ML_V2_FEATURE_LABELS, topFeatures } from './explain';
+import {
+  ML_FEATURE_LABELS,
+  ML_V2_FEATURE_LABELS,
+  ML_V3_FEATURE_LABELS,
+  topFeatures,
+} from './explain';
 
 const MODEL_ID = 'lgbm-v1-20261202';
 const dir = __dirname;
@@ -179,8 +184,9 @@ describe('TreeModel (ML M4): the walker of a LightGBM dump', () => {
       { ...split(0, 1, leaf(0, 1), leaf(0, 1)), threshold: 'x' },
       { ...split(0, 1, leaf(0, 1), leaf(0, 1)), threshold: Infinity },
       { ...split(0, 1, leaf(0, 1), leaf(0, 1)), decision_type: '==' },
-      { ...split(0, 1, leaf(0, 1), leaf(0, 1)), missing_type: 'NaN' },
-      { ...split(0, 1, leaf(0, 1), leaf(0, 1)), missing_type: 'Zero' },
+      { ...split(0, 1, leaf(0, 1), leaf(0, 1)), missing_type: 'Other' },
+      { ...split(0, 1, leaf(0, 1), leaf(0, 1)), missing_type: 'NaN', default_left: 'yes' },
+      { ...split(0, 1, leaf(0, 1), leaf(0, 1)), missing_type: 'Zero', default_left: undefined },
       split(0, 1, leaf(Number.NaN, 1), leaf(0, 1)),
       split(0, 1, leaf(0, -1), leaf(0, 1)),
       split(0, 1, leaf(0, 1), undefined),
@@ -225,7 +231,7 @@ describe('topFeatures (ML M4): the three features that moved a score most', () =
       expect(top).toHaveLength(3);
       const magnitudes = top.map(t => Math.abs(t.contribution));
       expect([...magnitudes].sort((a, b) => b - a)).toEqual(magnitudes);
-      for (const entry of top) expect(entry.label).toBe(ML_V2_FEATURE_LABELS[entry.feature]);
+      for (const entry of top) expect(entry.label).toBe(ML_V3_FEATURE_LABELS[entry.feature]);
     }
   });
 
@@ -357,6 +363,169 @@ describe('topFeatures (ML M4): the three features that moved a score most', () =
       expect(
         Math.abs(bias + values.reduce((a, b) => a + b, 0) - v2Model.rawScore(row.x)),
       ).toBeLessThan(1e-9);
+    }
+  });
+});
+
+/** ML M9: one model for the three marks. Its five graph columns are NaN at t=0 (no graph yet). */
+describe('TreeModel (ML M9): missing values and featureVersion 3', () => {
+  const V3_ID = 'lgbm-v3-20261204';
+  const v3Dump = JSON.parse(readFileSync(join(dir, 'models', `${V3_ID}.json`), 'utf8')) as Record<
+    string,
+    unknown
+  >;
+  const v3Golden = (() => {
+    const lines = readFileSync(join(dir, 'testdata', `${V3_ID}.golden.csv`), 'utf8')
+      .trim()
+      .split('\n');
+    const header = lines[0].split(',');
+    return lines.slice(1).map(line => {
+      const row = Object.fromEntries(line.split(',').map((cell, i) => [header[i], cell]));
+      return {
+        x: ML_FEATURE_SETS[3].map(name => Number(row[name])),
+        probability: Number(row.probability),
+        raw: Number(row.raw_score),
+      };
+    });
+  })();
+  const graphStart = ML_FEATURE_NAMES.length;
+
+  /** One tree, one split on `feature` with the given missing-value handling. */
+  const missingDump = (
+    missingType: string,
+    defaultLeft: boolean,
+    names: readonly string[] = ML_V2_FEATURE_NAMES,
+    version: 1 | 2 | 3 = 2,
+  ) => ({
+    objective: 'binary sigmoid:1',
+    average_output: false,
+    num_class: 1,
+    num_tree_per_iteration: 1,
+    max_feature_idx: names.length - 1,
+    feature_names: [...names],
+    tree_info: [
+      {
+        tree_structure: {
+          ...split(graphStart, 2, leaf(-1, 10), leaf(3, 10)),
+          missing_type: missingType,
+          default_left: defaultLeft,
+        },
+      },
+    ],
+    meta: {
+      modelId: 'tiny-miss-1',
+      featureNames: [...names],
+      featureVersion: version,
+      threshold: 0.5,
+    },
+  });
+  const v2Vector = (cycleLength: number) =>
+    ML_V2_FEATURE_NAMES.map((_, i) => (i === graphStart ? cycleLength : 0));
+
+  it('TC-M9-01 equals LightGBM 4.7 to 1e-12 on the 200 golden rows, 86 of them with NaN graph columns', () => {
+    const model = TreeModel.fromDump(v3Dump);
+    expect(model.meta.featureVersion).toBe(3);
+    expect(model.meta.featureNames).toEqual(ML_FEATURE_SETS[3]);
+    expect(model.treeCount).toBe(202);
+    expect(v3Golden).toHaveLength(200);
+    expect(v3Golden.filter(row => row.x.some(Number.isNaN))).toHaveLength(86);
+    let worstProbability = 0;
+    let worstRaw = 0;
+    for (const row of v3Golden) {
+      worstProbability = Math.max(
+        worstProbability,
+        Math.abs(model.probability(row.x) - row.probability),
+      );
+      worstRaw = Math.max(worstRaw, Math.abs(model.rawScore(row.x) - row.raw));
+    }
+    expect(worstProbability).toBeLessThan(1e-12);
+    expect(worstRaw).toBeLessThan(1e-12);
+  });
+
+  it('TC-M9-02 reads the three marks and their thresholds from the meta block', () => {
+    const model = TreeModel.fromDump(v3Dump);
+    expect(model.meta.marks).toEqual([
+      { hours: 0, threshold: 0.0016464291365832246 },
+      { hours: 24, threshold: 0.014607583145735136 },
+      { hours: 168, threshold: 0.014607583145735136 },
+    ]);
+    expect(model.meta.threshold).toBe(0.014607583145735136);
+  });
+
+  it('TC-M9-03 contributions add up to the raw score on rows with NaN, and NaN features get a share', () => {
+    const model = TreeModel.fromDump(v3Dump);
+    let nanWithShare = 0;
+    for (const row of v3Golden) {
+      const { bias, values } = model.contributions(row.x);
+      expect(
+        Math.abs(bias + values.reduce((a, b) => a + b, 0) - model.rawScore(row.x)),
+      ).toBeLessThan(1e-9);
+      if (row.x.some(Number.isNaN) && values.slice(graphStart, graphStart + 5).some(v => v !== 0)) {
+        nanWithShare++;
+      }
+    }
+    expect(nanWithShare).toBeGreaterThan(20);
+  });
+
+  it('TC-M9-04 missing_type NaN sends NaN the default way and every other value by "<="', () => {
+    const left = TreeModel.fromDump(missingDump('NaN', true));
+    const right = TreeModel.fromDump(missingDump('NaN', false));
+    expect(left.rawScore(v2Vector(Number.NaN))).toBe(-1);
+    expect(right.rawScore(v2Vector(Number.NaN))).toBe(3);
+    for (const model of [left, right]) {
+      expect(model.rawScore(v2Vector(2))).toBe(-1);
+      expect(model.rawScore(v2Vector(2.0000001))).toBe(3);
+      expect(model.rawScore(v2Vector(0))).toBe(-1);
+    }
+  });
+
+  it('TC-M9-05 missing_type Zero sends zero the default way (LightGBM kZeroThreshold)', () => {
+    const left = TreeModel.fromDump(missingDump('Zero', true));
+    const right = TreeModel.fromDump(missingDump('Zero', false));
+    expect(left.rawScore(v2Vector(0))).toBe(-1);
+    expect(right.rawScore(v2Vector(0))).toBe(3);
+    expect(right.rawScore(v2Vector(1e-36))).toBe(3);
+    // A value that is not zero goes by "<=" whatever the default says.
+    expect(right.rawScore(v2Vector(1))).toBe(-1);
+    expect(left.rawScore(v2Vector(3))).toBe(3);
+  });
+
+  it('TC-M9-06 NaN is valid only in a column that has missing_type NaN', () => {
+    const model = TreeModel.fromDump(v3Dump);
+    const ok = v3Golden.find(row => row.x.slice(graphStart, graphStart + 5).every(Number.isNaN))!;
+    expect(() => model.probability(ok.x)).not.toThrow();
+    for (let i = 0; i < ML_FEATURE_SETS[3].length; i++) {
+      if (i >= graphStart && i < graphStart + 5) continue;
+      const x = ok.x.slice();
+      x[i] = Number.NaN;
+      expect(() => model.probability(x)).toThrow(RangeError);
+      expect(() => model.contributions(x)).toThrow(RangeError);
+    }
+    const x = ok.x.slice();
+    x[graphStart] = Number.POSITIVE_INFINITY;
+    expect(() => model.probability(x)).toThrow(RangeError);
+  });
+
+  it('TC-M9-07 a model that mixes missing types on one column is refused', () => {
+    const dumpMixed = missingDump('NaN', true);
+    (dumpMixed.tree_info as unknown[]).push({
+      tree_structure: split(graphStart, 1, leaf(0, 1), leaf(1, 1)), // None on the same column
+    });
+    expect(() => TreeModel.fromDump(dumpMixed)).toThrow(/mixes missing types/);
+  });
+
+  it('TC-M9-08 featureVersion 3 needs the marks and thresholds of the experiment', () => {
+    const meta = v3Dump.meta as Record<string, unknown>;
+    const bad: Record<string, unknown>[] = [
+      { ...meta, marks: [0, 24] },
+      { ...meta, marks: [0, 24, 168, 336] },
+      { ...meta, thresholds: undefined },
+      { ...meta, thresholds: { '0': 0.1, '24': 0.2 } },
+      { ...meta, thresholds: { '0': 0.1, '24': 0.2, '168': 1 } },
+      { ...meta, thresholds: { '0': 0, '24': 0.2, '168': 0.2 } },
+    ];
+    for (const m of bad) {
+      expect(() => TreeModel.fromDump({ ...v3Dump, meta: m })).toThrow(InvalidMlModelError);
     }
   });
 });
