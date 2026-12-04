@@ -5,7 +5,7 @@ import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { PageHead, Progress, Tag } from '../../components/ui';
-import { formatModelOutput } from '../../lib/ml-contribution';
+import { formatModelScore } from '../../lib/ml-contribution';
 import {
   formatBytes,
   formatFlagsPer1000,
@@ -63,7 +63,7 @@ function ModelCard({ model }: { model: ModelItem }) {
         <dt>Kích thước gói</dt>
         <dd>{formatBytes(model.sizeBytes)}</dd>
         <dt>Ngưỡng đóng băng</dt>
-        <dd className="mono">{formatModelOutput(model.defaultThreshold)}</dd>
+        <dd className="mono">{formatModelScore(model.defaultThreshold)}</dd>
       </dl>
 
       {model.validation && (
@@ -171,7 +171,7 @@ export function MlModelsPage() {
                 </div>
                 <div className="muted">
                   {data.active
-                    ? `Chạy bóng · ngưỡng ${formatModelOutput(data.active.threshold)}`
+                    ? `Chạy bóng · ngưỡng ${formatModelScore(data.active.threshold)}`
                     : 'Chỉ chạy 6 luật R1–R6'}
                 </div>
               </div>

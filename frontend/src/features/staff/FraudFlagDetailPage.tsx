@@ -5,9 +5,9 @@ import { call, type Schemas } from '../../api/client';
 import { ApiProblem } from '../../api/problem';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
-import { Movement, PageHead, Progress, Tag } from '../../components/ui';
+import { Movement, PageHead, Progress, Tag, type Tone } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
-import { formatContribution, formatModelOutput, mlBars } from '../../lib/ml-contribution';
+import { formatContribution, formatModelScore, mlBars } from '../../lib/ml-contribution';
 import {
   GRAPH_ALERT_STATUS_LABEL,
   GRAPH_ALERT_STATUS_TONE,
@@ -98,25 +98,24 @@ function TopFeatures({ features }: { features: Ml['topFeatures'] }) {
 }
 
 /**
- * What the shadow model said about the transfer (ML M5). It is **not** part of the score above: the
- * flag, the level and the hits are the rules'. The number is the model's output, not a calibrated
- * probability, so it is shown next to the value at which the model would have flagged, and nothing here
- * says whether the transfer is fraud.
+ * The t = 0 model's opinion (ML M5). It never decides: the flag, the level and the hits are the rules'.
+ * Its score is not a probability and is not on the scale of the 24-hour model, so it is only shown next
+ * to its own threshold.
  */
 function ModelPanel({ ml }: { ml: Ml }) {
-  const wouldFlag = ml.probability >= ml.threshold;
+  const above = ml.probability >= ml.threshold;
   return (
     <section className="panel" data-testid="flag-model">
-      <h2>Điểm model (thử nghiệm)</h2>
+      <h2>Model t=0 (tham khảo)</h2>
       <dl className="facts">
-        <dt>Đầu ra của model</dt>
-        <dd data-testid="flag-model-output">{formatModelOutput(ml.probability)}</dd>
-        <dt>Ngưỡng của model</dt>
-        <dd>{formatModelOutput(ml.threshold)}</dd>
+        <dt>Điểm / ngưỡng</dt>
+        <dd className="mono" data-testid="flag-model-output">
+          {formatModelScore(ml.probability)} / {formatModelScore(ml.threshold)}
+        </dd>
         <dt>Kết quả</dt>
         <dd>
-          <Tag tone={wouldFlag ? 'warn' : 'ok'} data-testid="flag-model-verdict">
-            {wouldFlag ? 'Model cũng sẽ gắn cờ' : 'Model sẽ không gắn cờ'}
+          <Tag tone={above ? 'warn' : 'ok'} data-testid="flag-model-verdict">
+            {above ? 'Vượt ngưỡng' : 'Dưới ngưỡng'}
           </Tag>
         </dd>
         <dt>Mã model</dt>
@@ -124,6 +123,105 @@ function ModelPanel({ ml }: { ml: Ml }) {
       </dl>
       <h3>Ba yếu tố ảnh hưởng nhiều nhất</h3>
       <TopFeatures features={ml.topFeatures} />
+    </section>
+  );
+}
+
+type Detail = Schemas['FraudDetailDto'];
+
+interface Assessment {
+  key: string;
+  at: string;
+  stage: string;
+  name: string;
+  deciding: boolean;
+  score: string;
+  result: string;
+  tone: Tone;
+}
+
+/**
+ * Every assessment of the transfer, oldest first. Each one keeps the model or rule set, threshold and
+ * result it had when it ran: a later one is added, it never rewrites an earlier one.
+ */
+export function assessmentsOf(data: Detail): Assessment[] {
+  const list: Assessment[] = [
+    {
+      key: 'rules',
+      at: data.decidedAt,
+      stage: 't=0',
+      name: `Sáu luật · bộ luật v${data.ruleSetVersion}`,
+      deciding: true,
+      score: `${data.score} điểm`,
+      result: data.source === 'RULES' ? 'Mở cờ' : 'Không mở cờ',
+      tone: data.source === 'RULES' ? 'warn' : 'ok',
+    },
+  ];
+  if (data.ml) {
+    const above = data.ml.probability >= data.ml.threshold;
+    list.push({
+      key: 'ml',
+      at: data.decidedAt,
+      stage: 't=0',
+      name: `Model ${data.ml.modelId}`,
+      deciding: false,
+      score: `${formatModelScore(data.ml.probability)} / ${formatModelScore(data.ml.threshold)}`,
+      result: above ? 'Vượt ngưỡng' : 'Dưới ngưỡng',
+      tone: above ? 'warn' : 'ok',
+    });
+  }
+  if (data.delayedMl) {
+    list.push({
+      key: 'delayed',
+      at: data.delayedMl.scoredAt,
+      stage: 't+24h',
+      name: `Model ${data.delayedMl.modelId}`,
+      deciding: data.delayedMl.flagOutcome !== 'SHADOW',
+      score: `${formatModelScore(data.delayedMl.probability)} / ${formatModelScore(data.delayedMl.threshold)}`,
+      result: DELAYED_OUTCOME[data.delayedMl.flagOutcome],
+      tone: DELAYED_OUTCOME_TONE[data.delayedMl.flagOutcome],
+    });
+  }
+  return list;
+}
+
+function AssessmentsPanel({ data }: { data: Detail }) {
+  return (
+    <section className="panel" data-testid="flag-assessments">
+      <h2>Các lần đánh giá</h2>
+      <div className="scroll">
+        <table className="compact">
+          <thead>
+            <tr>
+              <th>Thời điểm</th>
+              <th>Đánh giá</th>
+              <th>Vai trò</th>
+              <th>Điểm / ngưỡng</th>
+              <th>Kết quả</th>
+            </tr>
+          </thead>
+          <tbody>
+            {assessmentsOf(data).map(item => (
+              <tr key={item.key} data-testid="flag-assessment">
+                <td>{formatDateTime(item.at)}</td>
+                <td>
+                  <b className="mono">{item.stage}</b>
+                  <div className="muted">{item.name}</div>
+                </td>
+                <td>
+                  <Tag tone={item.deciding ? 'bad' : 'info'}>
+                    {item.deciding ? 'Quyết định' : 'Tham khảo'}
+                  </Tag>
+                </td>
+                <td className="mono">{item.score}</td>
+                <td>
+                  <Tag tone={item.tone}>{item.result}</Tag>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -225,6 +323,7 @@ export function FraudFlagDetailPage() {
                 </dd>
               </dl>
             </section>
+            <AssessmentsPanel data={data} />
             {data.source === 'RULES' && (
               <section className="panel">
                 <h2>Luật trúng</h2>
@@ -250,15 +349,13 @@ export function FraudFlagDetailPage() {
             {data.delayedMl && (
               <section className="panel" data-testid="flag-delayed-ml">
                 <h2>
-                  {data.source === 'DELAYED_ML_V2'
-                    ? 'Lý do model mở cờ (20 đặc trưng có đồ thị)'
-                    : 'Điểm ML sau 24 giờ (20 đặc trưng có đồ thị)'}
+                  {data.source === 'DELAYED_ML_V2' ? 'Model t+24h: lý do mở cờ' : 'Model t+24h'}
                 </h2>
                 <dl className="facts">
-                  <dt>Đầu ra / ngưỡng</dt>
+                  <dt>Điểm / ngưỡng</dt>
                   <dd className="mono">
-                    {formatModelOutput(data.delayedMl.probability)} /{' '}
-                    {formatModelOutput(data.delayedMl.threshold)}
+                    {formatModelScore(data.delayedMl.probability)} /{' '}
+                    {formatModelScore(data.delayedMl.threshold)}
                   </dd>
                   <dt>Kết quả</dt>
                   <dd>

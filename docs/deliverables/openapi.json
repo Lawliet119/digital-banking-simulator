@@ -10818,6 +10818,12 @@
             "format": "date-time",
             "example": "2026-11-10T10:00:00.123456Z"
           },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-03T07:00:00.000000Z",
+            "description": "When the t = 0 assessment (rules, and the t = 0 model if any) was made. For a DELAYED_ML_V2 flag createdAt is later: the 24-hour assessment"
+          },
           "hits": {
             "type": "array",
             "items": {
@@ -10874,6 +10880,7 @@
           "ruleSetVersion",
           "source",
           "createdAt",
+          "decidedAt",
           "hits",
           "ml",
           "delayedMl",
@@ -11196,16 +11203,6 @@
             ],
             "example": "OPEN"
           },
-          "mlProbability": {
-            "type": "number",
-            "nullable": true,
-            "example": 0.91
-          },
-          "mlThreshold": {
-            "type": "number",
-            "nullable": true,
-            "example": 0.0054
-          },
           "source": {
             "type": "string",
             "enum": [
@@ -11231,8 +11228,6 @@
           "score",
           "riskLevel",
           "reviewStatus",
-          "mlProbability",
-          "mlThreshold",
           "source",
           "createdAt"
         ]

@@ -266,6 +266,13 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
       const res = await get(`/${id}`).expect(200);
       expect(res.body.score).toBe(55);
       expect(res.body.hits).toHaveLength(2);
+      // The t = 0 assessment's own time, so the detail can order it before a 24-hour one.
+      const [decision] = await q(
+        `SELECT to_char(decided_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at
+           FROM risk_decisions WHERE transfer_id=$1`,
+        [id],
+      );
+      expect(res.body.decidedAt).toBe(decision.at);
       expect(res.body).not.toHaveProperty('aiAssessment');
       expect(JSON.stringify(res.body)).not.toMatch(
         /feature_snapshot|inputSha|requestId|provider|Authorization|private note/,

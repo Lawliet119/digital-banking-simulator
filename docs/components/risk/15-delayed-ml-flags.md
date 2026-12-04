@@ -22,7 +22,8 @@ Từ Rule Set v5 (2026-12-04), model `lgbm-v2-20261203` ở mốc 24 giờ khôn
 4. Từ ngưỡng trở lên và giao dịch **đã có cờ**: không tạo cờ thứ hai, không đổi cờ cũ; kết quả được ghi `CONFIRMED` và hiện thêm trong hồ sơ cờ như xác nhận của model.
 5. Cờ, kết quả `delayed_risk_scores` và dòng audit được ghi trong **một transaction**; lỗi ở bước nào thì hoàn tác cả ba.
 6. **Chấm lại khi lỗi.** Đặc trưng đồ thị (`graph_features`) được lưu trước khi chấm, nên giao dịch đã có đặc trưng không còn nằm trong truy vấn «đến hạn». Mỗi 5 phút worker chạy thêm `FIND_RETRY_TRANSFERS_SQL`: giao dịch có đặc trưng 24 giờ, có snapshot ML ở t=0, chưa có kết quả, mốc 24 giờ trong 7 ngày gần nhất. Lần chấm lại dùng **đặc trưng đã lưu**, không hỏi lại Neo4j, để bằng chứng trùng với cái model đã dùng. Giao dịch lỗi tiếp được hoãn 5, 10, 20 phút… (tối đa 6 giờ) và bị loại khỏi truy vấn trong lúc hoãn, nên không chắn các giao dịch khác. Không có snapshot ML ở t=0, hoặc bộ luật không có model mốc 24 giờ, thì không chấm lại.
-7. Worker chỉ có `SELECT, INSERT` trên `fraud_flags`; không có đường nào sửa hoặc xóa cờ. Người vận hành review cờ ML như cờ luật (một lần).
+7. **Model mốc 24 giờ phụ thuộc vào khối `ml` mốc 0.** 15 đặc trưng lịch sử mà model mốc 24 giờ dùng là bản chụp `risk_decisions.feature_snapshot->'ml'` ghi lúc t=0, và bản chụp này chỉ được ghi khi bộ luật có khối `ml` (`risk-scoring.consumer.ts`). Tắt khối `ml` thì giao dịch mới không được chấm ở mốc 24 giờ.
+8. Worker chỉ có `SELECT, INSERT` trên `fraud_flags`; không có đường nào sửa hoặc xóa cờ. Người vận hành review cờ ML như cờ luật (một lần).
 
 ## Cơ sở dữ liệu
 
@@ -32,9 +33,14 @@ Từ Rule Set v5 (2026-12-04), model `lgbm-v2-20261203` ở mốc 24 giờ khôn
 
 ## Giao diện
 
+Mỗi lần đánh giá được hiện với model hoặc bộ luật, ngưỡng và kết quả của chính nó. Điểm model hiện dạng số thập phân (`0,206 / 0,105`), không dạng phần trăm (ADR-19, mục «Cần hiểu» số 3), và không đặt điểm của hai model cạnh nhau như cùng một thang.
+
 - `/operator/fraud-flags`: cột **Nguồn** (cờ tức thì hoặc cờ ML sau giao dịch).
-- `/operator/fraud-flags/:transferId`: nguồn cờ; cờ ML ẩn khối «Luật trúng» và hiện ba lý do của model; kết quả `Mở cờ mới` hoặc `Xác nhận cờ luật`.
-- `/operator/graph-alerts`: chi tiết cảnh báo chia tab (Sơ đồ, Chuỗi giao dịch, Cờ liên kết, ML sau 24 giờ), mỗi bảng phân trang; bảng cờ liên kết có cột nguồn; tab ML sau 24 giờ hiện kết quả thay cho «sẽ gắn cờ». Panel kết luận dính khi cuộn.
+- `/operator/fraud-flags/:transferId`:
+  - khối **Các lần đánh giá**: sáu luật t=0 (quyết định), model t=0 (tham khảo), model t+24h (quyết định khi bộ luật không còn bóng), theo thứ tự thời gian, mỗi dòng có điểm / ngưỡng và kết quả; thời điểm t=0 là `decidedAt` của API;
+  - cờ ML ẩn khối «Luật trúng» và hiện ba lý do của model; kết quả `Mở cờ mới` hoặc `Xác nhận cờ luật`;
+  - khối model t=0 ghi «tham khảo», kết quả «Vượt ngưỡng» hoặc «Dưới ngưỡng».
+- `/operator/graph-alerts`: chi tiết cảnh báo chia tab (Sơ đồ, Chuỗi giao dịch, Cờ liên kết, ML sau 24 giờ), mỗi bảng phân trang. Bảng cờ liên kết có cột **Căn cứ mở cờ** (`Luật t=0 · 110 điểm` hoặc `ML t+24h · vượt ngưỡng`) và cột **Mức**; không còn hiện điểm model t=0. Tab ML sau 24 giờ hiện kết quả thay cho «sẽ gắn cờ». Panel kết luận dính khi cuộn.
 - `/admin/ml-models`: thẻ model mốc 24 giờ có nhãn «Mở cờ thật (t+24h)» khi bộ luật hiệu lực không còn bóng.
 - `/admin/risk-config`: trạng thái mốc t+24h (đang tắt, chạy bóng, mở cờ thật).
 

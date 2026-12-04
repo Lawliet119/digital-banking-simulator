@@ -26,12 +26,17 @@ export function mlBars(items: readonly MlContribution[]): MlBar[] {
   }));
 }
 
-/** The model output as a percentage with a precision that keeps small values readable: `0,54%`, `2,1%`, `47%`. */
-export function formatModelOutput(value: number): string {
+/**
+ * A model score as a plain decimal with a decimal comma: `0,0054`, `0,021`, `0,253`. Never a percentage:
+ * the models are trained with a heavy class weight and are not calibrated (ADR-19), so a score only
+ * means something next to the threshold of the same model, and a `%` would read as a fraud probability.
+ */
+export function formatModelScore(value: number): string {
   if (!Number.isFinite(value) || value < 0 || value > 1) return '–';
-  const percent = value * 100;
-  const digits = percent >= 10 ? 0 : percent >= 1 ? 1 : 2;
-  return `${percent.toFixed(digits).replace('.', ',')}%`;
+  if (value === 0) return '0';
+  if (value < 0.0001) return '< 0,0001';
+  const text = value >= 0.1 ? value.toFixed(3) : value.toPrecision(2);
+  return text.replace('.', ',');
 }
 
 /** A signed number in log-odds with one decimal and a real minus sign: `+1,8`, `−0,6`. */

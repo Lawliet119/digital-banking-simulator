@@ -24,7 +24,7 @@ Tất cả 20 tên cột đều được kiểm tự động trong `ml-features.
 |---|---|---|
 | Hợp đồng v1 & v2 | `backend/src/modules/risk/ml/ml-features.ts` | Định nghĩa `ML_V2_FEATURE_NAMES`, `ML_FEATURE_SETS`, `combineMlWithGraphFeatures`, `mlV2FeatureVector` |
 | Bộ duyệt cây & giải thích | `tree-model.ts`, `explain.ts` | Hỗ trợ cả `featureVersion: 1` (15 cột) và `featureVersion: 2` (20 cột); tự kiểm `feature_names`, `max_feature_idx`, `split_feature` và trả nhãn tiếng Việt |
-| Cấu hình bộ luật | `config/rule-set.ts`, `risk-config-validation.ts` | Thêm khối tùy chọn `delayedMl` (chế độ bóng `shadow: true`, `modelId`, `threshold`) tách biệt khỏi `ml` mốc 0 |
+| Cấu hình bộ luật | `config/rule-set.ts`, `risk-config-validation.ts` | Thêm khối tùy chọn `delayedMl` (`shadow`, `modelId`, `threshold`) tách biệt khỏi `ml` mốc 0. Bộ luật v4 đặt `shadow: true`; từ v5 `shadow: false`, model mở cờ thật ([15-delayed-ml-flags.md](15-delayed-ml-flags.md)) |
 | Chấm điểm trễ 24 giờ | `ml/ml-delayed-scorer.ts`, `risk-worker.module.ts` | `MlDelayedShadowScorer` nối vào `DelayedGraphScoringService` (G5) qua token `DELAYED_ML_SCORER`, kiểm `featureVersion === 2`, ghi bóng vào `delayed_risk_scores` |
 | Xuất bảng huấn luyện 20 cột | `ml/export-ml-graph-features.ts`, `scripts/export-features.ts` | Cờ `--ml-graph [--as-of-hours 0\|24] [--graph-features <features.csv>]`; không rò tương lai vượt `occurred_at + asOfHours` |
 | Huấn luyện & holdout mới | `ml/train-m7.ipynb`, `ml/holdout-m7.py`, `ml/README.md` | So sánh trực tiếp 15 cột vs 20 cột trên cùng tập khách, xuất `lgbm-v2-*.json` (< 2 MB); `holdout-m7.py` khóa một lần và từ chối hash holdout M6 |

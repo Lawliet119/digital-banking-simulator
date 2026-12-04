@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatContribution, formatModelOutput, mlBars } from './ml-contribution';
+import { formatContribution, formatModelScore, mlBars } from './ml-contribution';
 
 describe('mlBars', () => {
   it('scales every bar against the largest effect, keeping the sign as a direction', () => {
@@ -30,17 +30,21 @@ describe('mlBars', () => {
   });
 });
 
-describe('formatModelOutput', () => {
-  it('keeps small values readable and uses a decimal comma', () => {
-    expect(formatModelOutput(0.0054)).toBe('0,54%');
-    expect(formatModelOutput(0.0213)).toBe('2,1%');
-    expect(formatModelOutput(0.47)).toBe('47%');
-    expect(formatModelOutput(0)).toBe('0,00%');
-    expect(formatModelOutput(1)).toBe('100%');
+describe('formatModelScore', () => {
+  it('writes a plain decimal with a comma, never a percentage', () => {
+    expect(formatModelScore(0.005394810875904343)).toBe('0,0054');
+    expect(formatModelScore(0.0213)).toBe('0,021');
+    expect(formatModelScore(0.10508542398757115)).toBe('0,105');
+    expect(formatModelScore(0.2533)).toBe('0,253');
+    expect(formatModelScore(0.47)).toBe('0,470');
+    expect(formatModelScore(1)).toBe('1,000');
+    expect(formatModelScore(0)).toBe('0');
+    expect(formatModelScore(0.00001)).toBe('< 0,0001');
+    for (const value of [0.0054, 0.2533, 0.99]) expect(formatModelScore(value)).not.toContain('%');
   });
 
   it('shows a dash for anything that is not a value in [0, 1]', () => {
-    for (const bad of [Number.NaN, Infinity, -0.1, 1.2]) expect(formatModelOutput(bad)).toBe('–');
+    for (const bad of [Number.NaN, Infinity, -0.1, 1.2]) expect(formatModelScore(bad)).toBe('–');
   });
 });
 

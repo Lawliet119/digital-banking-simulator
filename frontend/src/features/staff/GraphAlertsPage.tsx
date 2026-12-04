@@ -9,7 +9,7 @@ import { Icon, type IconName } from '../../components/Icon';
 import { Pagination } from '../../components/Pagination';
 import { PageHead, Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
-import { formatModelOutput } from '../../lib/ml-contribution';
+import { formatModelScore } from '../../lib/ml-contribution';
 import { clampPage, pageOfIndex, pageSlice } from '../../lib/pagination';
 import {
   GRAPH_ALERT_STATUS_LABEL,
@@ -537,9 +537,8 @@ export function GraphAlertsPage() {
                     <tr>
                       <th>Từ → Đến</th>
                       <th className="num">Số tiền</th>
-                      <th>Nguồn</th>
-                      <th>Luật</th>
-                      <th>ML</th>
+                      <th>Căn cứ mở cờ</th>
+                      <th>Mức</th>
                       <th>Review</th>
                     </tr>
                   }
@@ -551,35 +550,17 @@ export function GraphAlertsPage() {
                         </Link>
                       </td>
                       <td className="num">{formatVnd(flag.amount)}</td>
-                      <td>
+                      <td data-testid="linked-flag-basis">
                         <Tag tone={FLAG_SOURCE_TONE[flag.source]}>
-                          <span title={FLAG_SOURCE[flag.source]}>{SOURCE_SHORT[flag.source]}</span>
-                        </Tag>
-                      </td>
-                      <td>
-                        <Tag tone={RISK_TONE[flag.riskLevel]}>
-                          {flag.score} · {RISK_LEVEL[flag.riskLevel]}
-                        </Tag>
-                      </td>
-                      <td>
-                        {flag.mlProbability !== null ? (
-                          <span
-                            className="mono"
-                            title={
-                              flag.mlThreshold !== null && flag.mlProbability >= flag.mlThreshold
-                                ? 'Vượt ngưỡng'
-                                : undefined
-                            }
-                          >
-                            {flag.mlThreshold !== null && flag.mlProbability >= flag.mlThreshold ? (
-                              <b>{formatModelOutput(flag.mlProbability)} ▲</b>
-                            ) : (
-                              formatModelOutput(flag.mlProbability)
-                            )}
+                          <span title={FLAG_SOURCE[flag.source]}>
+                            {flag.source === 'RULES'
+                              ? `${SOURCE_SHORT.RULES} · ${flag.score} điểm`
+                              : `${SOURCE_SHORT.DELAYED_ML_V2} · vượt ngưỡng`}
                           </span>
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
+                        </Tag>
+                      </td>
+                      <td>
+                        <Tag tone={RISK_TONE[flag.riskLevel]}>{RISK_LEVEL[flag.riskLevel]}</Tag>
                       </td>
                       <td>
                         <Tag tone={REVIEW_TONE[flag.reviewStatus]}>
@@ -617,8 +598,7 @@ export function GraphAlertsPage() {
                       </td>
                       <td className="mono">{score.modelId}</td>
                       <td className="num mono">
-                        {formatModelOutput(score.probability)} /{' '}
-                        {formatModelOutput(score.threshold)}
+                        {formatModelScore(score.probability)} / {formatModelScore(score.threshold)}
                       </td>
                       <td>{formatDateTime(score.scoredAt)}</td>
                       <td>

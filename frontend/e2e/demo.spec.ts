@@ -142,11 +142,9 @@ test('ML M5: the operator sees what the shadow model said about a real flagged t
   // The worker runs the model in shadow mode (rule set 3): the block is there with its three effects.
   const panel = operator.getByTestId('flag-model');
   await expect(panel).toBeVisible(ASYNC);
-  await expect(panel).toContainText('Điểm model (thử nghiệm)');
-  await expect(panel.getByTestId('flag-model-output')).toHaveText(/^\d+(,\d+)?%$/);
-  await expect(panel.getByTestId('flag-model-verdict')).toHaveText(
-    /Model (cũng sẽ|sẽ không) gắn cờ/,
-  );
+  await expect(panel).toContainText('Model t=0 (tham khảo)');
+  await expect(panel.getByTestId('flag-model-output')).toHaveText(/^[^%]+ \/ [^%]+$/);
+  await expect(panel.getByTestId('flag-model-verdict')).toHaveText(/Vượt ngưỡng|Dưới ngưỡng/);
   await expect(panel.getByTestId('flag-model-feature')).toHaveCount(3);
   // It does not change what the rules decided.
   await expect(operator.getByTestId('flag-score')).toHaveText(score ?? '');

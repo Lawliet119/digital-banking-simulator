@@ -185,12 +185,6 @@ export class LinkedFraudFlagDto {
   @ApiProperty({ enum: ['OPEN', 'CONFIRMED_FRAUD', 'FALSE_POSITIVE'], example: 'OPEN' })
   reviewStatus!: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
 
-  @ApiProperty({ type: Number, nullable: true, example: 0.91 })
-  mlProbability!: number | null;
-
-  @ApiProperty({ type: Number, nullable: true, example: 0.0054 })
-  mlThreshold!: number | null;
-
   @ApiProperty({
     enum: ['RULES', 'DELAYED_ML_V2'],
     example: 'RULES',
