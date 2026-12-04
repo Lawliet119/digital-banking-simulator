@@ -61,7 +61,8 @@ def load(data: Path, seed_dir: str) -> pd.DataFrame:
         base[f"{column}@168"] = week[column].to_numpy()
     del week
     times = pd.read_csv(data / seed_dir / "tune.csv", usecols=["tx_id", "occurred_at"])
-    at_ms = pd.to_datetime(times["occurred_at"], utc=True).astype("int64").to_numpy() // 1_000_000
+    at_ms = pd.to_datetime(times["occurred_at"], utc=True).to_numpy().astype("datetime64[ms]").astype("int64")
+    assert 1.5e12 < at_ms.min() and at_ms.max() < 2.5e12, "occurred_at is not in milliseconds"
     position = pd.Series(np.arange(len(times)), index=times["tx_id"].to_numpy())
     order = position.loc[base["tx_id"].to_numpy()].to_numpy()
     base["at_ms"] = at_ms[order]

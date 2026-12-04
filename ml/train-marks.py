@@ -34,6 +34,7 @@ MODEL_ID = "lgbm-v3-" + date.today().strftime("%Y%m%d")
 main = load(DATA, "v1")
 other = load(DATA, "v2")
 MAIN_ATTRS, OTHER_ATTRS = dict(main.attrs), dict(other.attrs)
+assert eligible(main, 168).mean() > 0.8, "right-censoring removed too much: check the time unit"
 print("main", len(main), "other", len(other), "eligible 24/168:", int(eligible(main, 24).sum()), int(eligible(main, 168).sum()))
 
 cats = main["from_customer"].cat.categories
