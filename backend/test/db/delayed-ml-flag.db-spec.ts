@@ -2,12 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { INSERT_DELAYED_FLAG_SQL } from '@modules/risk/graph/delayed-graph-scoring.service';
 import { insertFlaggedDecision, insertRuleOnlyDecision } from '../support/risk-decisions';
 import { TransferFixture } from '../support/transfer-facts-fixture';
-import {
-  createTempDatabase,
-  migrate,
-  migrateThrough,
-  type TempDatabase,
-} from '../support/temp-database';
+import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 
 /**
  * ML M7, post-hoc flagging, on real PostgreSQL: the model flag of t + 24h (`source = 'DELAYED_ML_V2'`)
@@ -156,26 +151,14 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
     ).rejects.toThrow();
   });
 
-  it('TC-M7-97 undoing the two migrations: refused while a model flag exists, clean on an empty database', async () => {
-    const clean = await createTempDatabase();
-    try {
-      await migrateThrough(clean.url, 'AddRuleSetDelayedMlLive1795000032000');
-      await migrate(clean.url, 'undoLast');
-      expect(await clean.runner.query('SELECT max(version)::int AS v FROM risk_rule_sets')).toEqual(
-        [{ v: 4 }],
-      );
-      await migrate(clean.url, 'undoLast');
-      expect(
-        await clean.runner.query(
-          `SELECT count(*)::int AS n FROM information_schema.columns
-            WHERE table_name = 'fraud_flags' AND column_name = 'source'`,
-        ),
-      ).toEqual([{ n: 0 }]);
-      await migrateThrough(clean.url, 'AddRuleSetDelayedMlLive1795000032000');
-    } finally {
-      await clean.drop();
-    }
-    // This database holds a model flag (TC-M7-91): the revert must not erase it.
+  it('TC-M7-97 undoing the migrations is refused while a model flag exists, and nothing is lost', async () => {
+    // This database holds a model flag (TC-M7-91) and decisions of version 5. The down paths of both
+    // migrations on an empty database are unit tests (TC-M7-62, TC-M7-64): a second full migration here
+    // cost minutes of the db job.
     await expect(migrate(db.url, 'undoLast')).rejects.toThrow(/version 5|recorded/);
+    expect(
+      await q(`SELECT count(*)::int AS n FROM fraud_flags WHERE source = 'DELAYED_ML_V2'`),
+    ).toEqual([{ n: 1 }]);
+    expect(await q('SELECT max(version)::int AS v FROM risk_rule_sets')).toEqual([{ v: 5 }]);
   });
 });
