@@ -15,6 +15,7 @@ import type { GraphFeatures } from './graph-features';
 import type { GraphClientConnector } from './graph-sync.consumer';
 import { Neo4jGraphClient, type GraphQueryRunner } from './neo4j/neo4j-client';
 import { computeGraphFeaturesBatch, computeGraphFeaturesOne } from './neo4j/neo4j-features';
+import { refillGraph } from './neo4j/neo4j-loader';
 import { ensureGraphSchema } from './neo4j/neo4j-schema';
 
 /** CloudWatch EMF distribution metric for online single-transfer graph feature latency (AC #6). */
@@ -165,6 +166,13 @@ export class GraphFeatureService implements BeforeApplicationShutdown {
     try {
       const client = await this.getClient();
       computed = await computeGraphFeaturesBatch(client, queries, queries.length);
+      if (computed.some(features => !features.inGraph)) {
+        // The callers only ask about edges of `v_graph_edges`: a missing one means the graph lost data,
+        // and the answer is stored for good, so load it again before answering.
+        this.logger.warn('Transfers missing from the graph; reloading it from PostgreSQL');
+        await refillGraph(client, (sql, params) => this.db.query(sql, params));
+        computed = await computeGraphFeaturesBatch(client, queries, queries.length);
+      }
     } catch (error) {
       await this.resetClient();
       throw error;

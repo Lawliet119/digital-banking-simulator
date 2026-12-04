@@ -39,6 +39,7 @@ class FakeNeo4j implements GraphQueryRunner {
   closed = false;
   failWrite = false;
   passThroughRows: Record<string, unknown>[] = [];
+  edgeCount = 1;
 
   runSchema(): Promise<void> {
     return Promise.resolve();
@@ -46,6 +47,10 @@ class FakeNeo4j implements GraphQueryRunner {
 
   runRead<T extends RecordShape = RecordShape>(cypher: string): Promise<QueryResult<T>> {
     this.reads.push(cypher);
+    if (cypher.includes('count(r)'))
+      return Promise.resolve({
+        records: [{ get: () => this.edgeCount }],
+      } as unknown as QueryResult<T>);
     const rows =
       cypher.includes('PASS_THROUGH') || cypher.includes('$maxMs') ? this.passThroughRows : [];
     return Promise.resolve({
@@ -143,6 +148,30 @@ describe('graph layer G4: GraphSyncConsumer (unit)', () => {
     expect(neo.writes).toHaveLength(0);
   });
 
+  it('reloads the graph from PostgreSQL when Neo4j comes up empty (restart without a volume)', async () => {
+    const fakeNeo = new FakeNeo4j();
+    fakeNeo.edgeCount = 0;
+    const { consumer, db } = makeConsumer({
+      graphQueueUrl: 'http://q/graph',
+      fakeNeo,
+      viewRows: [
+        {
+          transfer_id: TX_1,
+          from_account: A,
+          to_account: B,
+          amount: '1000000',
+          at_ms: '1',
+          total: '0',
+        },
+      ],
+    });
+    await (
+      consumer as unknown as { prepare(ev: TransferCompletedEvent): Promise<unknown> }
+    ).prepare(baseTransferEvent());
+    expect(db.query).toHaveBeenCalledWith(expect.stringContaining('LIMIT $3'), [null, null, 2000]);
+    expect(fakeNeo.writes).toHaveLength(2); // the reload, then the edge of this event
+  });
+
   it('TC-G4-U04 upserts valid edge to Neo4j and persists detected alerts in apply()', async () => {
     const fakeNeo = new FakeNeo4j();
     fakeNeo.passThroughRows = [
@@ -178,8 +207,8 @@ describe('graph layer G4: GraphSyncConsumer (unit)', () => {
       }
     ).apply(event, manager, prepared);
 
-    expect(manager.query).toHaveBeenCalledTimes(1);
-    expect((manager.query as jest.Mock).mock.calls[0][1]).toEqual([
+    expect(manager.query).toHaveBeenCalledTimes(2); // the lock, then the alert
+    expect((manager.query as jest.Mock).mock.calls[1][1]).toEqual([
       'PASS_THROUGH',
       [A, B, C],
       [TX_1, '20000000-0000-4000-8000-000000000002'],

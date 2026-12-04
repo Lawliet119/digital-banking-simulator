@@ -7,6 +7,8 @@ export interface Neo4jConfig {
   readonly user: string;
   readonly password?: string;
   readonly database: string;
+  /** Age at which a transfer gets its delayed score; absent = 24 h. */
+  readonly delayedMarkMs?: number;
 }
 
 /**
@@ -22,5 +24,6 @@ export const neo4jConfig = registerAs('neo4j', (): Neo4jConfig => {
     user: env.NEO4J_USER || 'neo4j',
     password: env.NEO4J_PASSWORD || undefined,
     database: env.NEO4J_DATABASE || 'neo4j',
+    ...(env.GRAPH_DELAYED_MARK_MS ? { delayedMarkMs: Number(env.GRAPH_DELAYED_MARK_MS) } : {}),
   };
 });
