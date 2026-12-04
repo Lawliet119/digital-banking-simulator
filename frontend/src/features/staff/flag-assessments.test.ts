@@ -38,6 +38,7 @@ const delayedFlag: Detail = {
     scoredAt: '2026-12-04T10:03:00.000000Z',
   },
   marks: [],
+  caseState: null,
   relatedGraphAlerts: [],
   recentTransactions: [],
 };
@@ -132,6 +133,7 @@ const threeMarks: Detail = {
   source: 'DELAYED_ML_V3',
   ml: null,
   delayedMl: null,
+  caseState: 'OPEN',
   marks: [
     done(0, { probability: 0.0021, wouldFlag: true }),
     done(24, { probability: 0.31, wouldFlag: true, flagOutcome: 'OPENED' }),
@@ -194,6 +196,17 @@ describe('assessmentsOf with the three-mark model (rule set 6)', () => {
     const items = assessmentsOf(closed);
     expect(items.at(-1)).toMatchObject({ stage: '7 ngày', result: 'Hồ sơ đã đóng' });
     expect(items.find(item => item.stage === '1 ngày')).toMatchObject({ result: 'Mở cờ mới' });
+  });
+
+  it('says a missing t=0 score is missing, not that the dossier closed', () => {
+    const missing: Detail = {
+      ...threeMarks,
+      marks: [
+        { ...done(0, {}), state: 'MISSING', probability: null, threshold: null },
+        ...threeMarks.marks.slice(1),
+      ],
+    };
+    expect(assessmentsOf(missing)[1]).toMatchObject({ stage: 't=0', result: 'Chưa có điểm' });
   });
 
   it('shows a mark that has no time yet as a dash, never as an invalid date', () => {

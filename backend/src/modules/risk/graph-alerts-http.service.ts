@@ -111,6 +111,7 @@ interface LinkedFlagRow {
 
 interface DelayedScoreRow {
   transfer_id: string;
+  mark_hours: 24 | 168;
   model_id: string;
   probability: number;
   threshold: number;
@@ -397,6 +398,7 @@ export class GraphAlertsHttpService {
 
       const delayedRows: DelayedScoreRow[] = await manager.query(
         `SELECT transfer_id::text AS transfer_id,
+                mark_hours,
                 model_id,
                 probability,
                 threshold,
@@ -454,6 +456,7 @@ export class GraphAlertsHttpService {
 
       const delayedScores: DelayedMlScoreDto[] = delayedRows.map(r => ({
         transferId: r.transfer_id,
+        markHours: r.mark_hours,
         modelId: r.model_id,
         probability: r.probability,
         threshold: r.threshold,

@@ -62,12 +62,28 @@ export const FLAG_SOURCE_TONE: Record<FlagSource, Tone> = {
 /** The marks of the three-mark model, as the operator reads them. */
 export const MARK_LABEL: Record<0 | 24 | 168, string> = { 0: 't=0', 24: '1 ngày', 168: '7 ngày' };
 
-export type MarkState = 'DONE' | 'PENDING' | 'CLOSED';
+export type MarkState = 'DONE' | 'PENDING' | 'CLOSED' | 'MISSING';
 
-/** A mark with no result yet: still to come, or the dossier closed before it. */
+/** A mark with no result: still to come, the dossier closed before it, or the score is not there. */
 export const MARK_STATE: Record<Exclude<MarkState, 'DONE'>, string> = {
   PENDING: 'Chưa đến mốc',
   CLOSED: 'Hồ sơ đã đóng',
+  MISSING: 'Chưa có điểm',
+};
+
+export type CaseState = 'OPEN' | 'CLOSED_REVIEWED' | 'CLOSED_AFTER_7_DAYS';
+
+/** The dossier of the three-mark model: open until the flag is reviewed or the 7-day mark is scored. */
+export const CASE_STATE: Record<CaseState, string> = {
+  OPEN: 'Hồ sơ đang theo dõi',
+  CLOSED_REVIEWED: 'Hồ sơ đã đóng · đã review',
+  CLOSED_AFTER_7_DAYS: 'Hồ sơ đã đóng · sau 7 ngày',
+};
+
+export const CASE_STATE_TONE: Record<CaseState, Tone> = {
+  OPEN: 'warn',
+  CLOSED_REVIEWED: 'ok',
+  CLOSED_AFTER_7_DAYS: 'info',
 };
 
 export type DelayedOutcome = 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';

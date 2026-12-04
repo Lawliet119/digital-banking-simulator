@@ -55,7 +55,7 @@ describe('DelayedGraphScoringService (G5 24h delayed mark)', () => {
       { enabled: true, user: 'neo4j', database: 'neo4j', delayedMarkMs: 180_000 },
     );
     await service.scoreDueOnce({ nowMs: 1_000_000, limit: 10 });
-    expect(query).toHaveBeenCalledWith(expect.any(String), ['180000', '1000000', 10]);
+    expect(query).toHaveBeenCalledWith(expect.any(String), ['180000', '1000000', 10, false]);
   });
 
   it('computes 24h graph features for due transfers and persists delayed shadow score', async () => {

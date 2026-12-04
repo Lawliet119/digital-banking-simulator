@@ -1858,11 +1858,11 @@ export interface components {
        */
       role: 'ADVISORY' | 'FLAG';
       /**
-       * @description DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (đã review hoặc đã qua 7 ngày).
+       * @description DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (operator đã review). MISSING: mốc đáng lẽ có điểm nhưng không có (ví dụ model t=0 lỗi lúc đó).
        * @example DONE
        * @enum {string}
        */
-      state: 'DONE' | 'PENDING' | 'CLOSED';
+      state: 'DONE' | 'PENDING' | 'CLOSED' | 'MISSING';
       /** @example lgbm-v3-20261204 */
       modelId: string | null;
       /** @example 0.2057 */
@@ -1982,6 +1982,12 @@ export interface components {
       delayedMl: components['schemas']['FraudDelayedMlDto'] | null;
       /** @description Mọi mốc của model ba mốc (0, 24, 168 giờ), theo thứ tự thời gian; rỗng với cờ chấm bằng bộ luật cũ hơn 6. Mốc chưa đến là PENDING, hồ sơ đã đóng là CLOSED. */
       marks: components['schemas']['FraudMarkDto'][];
+      /**
+       * @description Trạng thái hồ sơ theo dõi của model ba mốc, suy ra từ dữ liệu sẵn có: OPEN (còn mốc chưa chấm), CLOSED_REVIEWED (operator đã review cờ), CLOSED_AFTER_7_DAYS (đã chấm xong mốc 168 giờ). Điểm và cờ giữ nguyên sau khi đóng. null với cờ chấm bằng bộ luật cũ hơn 6.
+       * @example OPEN
+       * @enum {string|null}
+       */
+      caseState: 'OPEN' | 'CLOSED_REVIEWED' | 'CLOSED_AFTER_7_DAYS' | null;
       /** @description Neo4j graph alerts involving this transfer or either participating account (unified dossier) */
       relatedGraphAlerts: components['schemas']['RelatedGraphAlertDto'][];
       /** @description Latest 10 movements of the sender account */
@@ -2163,6 +2169,12 @@ export interface components {
        * @example 20000000-0000-4000-8000-000000000001
        */
       transferId: string;
+      /**
+       * @description Mốc của lần chấm: 24 giờ (1 ngày) hoặc 168 giờ (7 ngày)
+       * @example 24
+       * @enum {number}
+       */
+      markHours: 24 | 168;
       /** @example lgbm-v2-20261203 */
       modelId: string;
       /** @example 0.87 */

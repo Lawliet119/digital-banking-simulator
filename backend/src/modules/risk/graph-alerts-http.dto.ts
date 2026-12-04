@@ -201,6 +201,13 @@ export class DelayedMlScoreDto {
   @ApiProperty({ format: 'uuid', example: '20000000-0000-4000-8000-000000000001' })
   transferId!: string;
 
+  @ApiProperty({
+    enum: [24, 168],
+    example: 24,
+    description: 'Mốc của lần chấm: 24 giờ (1 ngày) hoặc 168 giờ (7 ngày)',
+  })
+  markHours!: 24 | 168;
+
   @ApiProperty({ type: String, example: 'lgbm-v2-20261203' })
   modelId!: string;
 

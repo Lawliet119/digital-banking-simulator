@@ -10710,10 +10710,11 @@
             "enum": [
               "DONE",
               "PENDING",
-              "CLOSED"
+              "CLOSED",
+              "MISSING"
             ],
             "example": "DONE",
-            "description": "DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (đã review hoặc đã qua 7 ngày)."
+            "description": "DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (operator đã review). MISSING: mốc đáng lẽ có điểm nhưng không có (ví dụ model t=0 lỗi lúc đó)."
           },
           "modelId": {
             "type": "string",
@@ -10950,6 +10951,17 @@
               "$ref": "#/components/schemas/FraudMarkDto"
             }
           },
+          "caseState": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "CLOSED_REVIEWED",
+              "CLOSED_AFTER_7_DAYS"
+            ],
+            "nullable": true,
+            "example": "OPEN",
+            "description": "Trạng thái hồ sơ theo dõi của model ba mốc, suy ra từ dữ liệu sẵn có: OPEN (còn mốc chưa chấm), CLOSED_REVIEWED (operator đã review cờ), CLOSED_AFTER_7_DAYS (đã chấm xong mốc 168 giờ). Điểm và cờ giữ nguyên sau khi đóng. null với cờ chấm bằng bộ luật cũ hơn 6."
+          },
           "relatedGraphAlerts": {
             "description": "Neo4j graph alerts involving this transfer or either participating account (unified dossier)",
             "type": "array",
@@ -10985,6 +10997,7 @@
           "ml",
           "delayedMl",
           "marks",
+          "caseState",
           "relatedGraphAlerts",
           "recentTransactions"
         ]
@@ -11342,6 +11355,15 @@
             "format": "uuid",
             "example": "20000000-0000-4000-8000-000000000001"
           },
+          "markHours": {
+            "type": "number",
+            "enum": [
+              24,
+              168
+            ],
+            "example": 24,
+            "description": "Mốc của lần chấm: 24 giờ (1 ngày) hoặc 168 giờ (7 ngày)"
+          },
           "modelId": {
             "type": "string",
             "example": "lgbm-v2-20261203"
@@ -11382,6 +11404,7 @@
         },
         "required": [
           "transferId",
+          "markHours",
           "modelId",
           "probability",
           "threshold",

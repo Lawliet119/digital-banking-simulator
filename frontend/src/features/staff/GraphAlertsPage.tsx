@@ -27,6 +27,7 @@ import {
   DELAYED_OUTCOME_TONE,
   FLAG_SOURCE,
   FLAG_SOURCE_TONE,
+  MARK_LABEL,
   REVIEW_STATUS,
   REVIEW_TONE,
   RISK_LEVEL,
@@ -70,7 +71,7 @@ const DETAIL_TABS: [DetailTab, string][] = [
   ['graph', 'Sơ đồ'],
   ['edges', 'Chuỗi giao dịch'],
   ['flags', 'Cờ liên kết'],
-  ['delayed', 'ML sau 24 giờ'],
+  ['delayed', 'ML theo mốc'],
 ];
 
 const SOURCE_SHORT: Record<keyof typeof FLAG_SOURCE, string> = {
@@ -584,6 +585,7 @@ export function GraphAlertsPage() {
                   head={
                     <tr>
                       <th>Giao dịch</th>
+                      <th>Mốc</th>
                       <th>Model</th>
                       <th className="num">Đầu ra / ngưỡng</th>
                       <th>Thời điểm chấm</th>
@@ -591,12 +593,13 @@ export function GraphAlertsPage() {
                     </tr>
                   }
                   row={score => (
-                    <tr key={`${score.transferId}-${score.modelId}`}>
+                    <tr key={`${score.transferId}-${score.markHours}-${score.modelId}`}>
                       <td>
                         <Link to={`/operator/fraud-flags/${score.transferId}`} className="mono">
                           {score.transferId.slice(0, 8)}…
                         </Link>
                       </td>
+                      <td className="mono">{MARK_LABEL[score.markHours]}</td>
                       <td className="mono">{score.modelId}</td>
                       <td className="num mono">
                         {formatModelScore(score.probability)} / {formatModelScore(score.threshold)}

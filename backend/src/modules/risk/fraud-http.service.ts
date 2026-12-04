@@ -106,7 +106,7 @@ export class FraudHttpService {
     transferId: string,
     ml: FraudMlDto | null,
     flag: FlagRow & { decidedAt: string },
-  ): Promise<FraudMarkDto[]> {
+  ): Promise<{ marks: FraudMarkDto[]; caseState: FraudDetailDto['caseState'] }> {
     const [cfg] = await manager.query<
       {
         model: {
@@ -118,7 +118,7 @@ export class FraudHttpService {
       flag.ruleSetVersion,
     ]);
     const model = cfg?.model;
-    if (!model || !Array.isArray(model.marks)) return [];
+    if (!model || !Array.isArray(model.marks)) return { marks: [], caseState: null };
     const stored = await manager.query<
       {
         mark_hours: number;
@@ -139,7 +139,14 @@ export class FraudHttpService {
       (value instanceof Date ? value : new Date(value)).toISOString();
     const closed = flag.reviewStatus !== 'OPEN';
     const lastDone = stored.some(row => row.mark_hours === 168);
-    return model.marks.map((mark): FraudMarkDto => {
+    // The dossier needs no table of its own: it is open until an operator reviews the flag or the 168-hour
+    // mark has been scored, and both are already stored. Closing deletes nothing.
+    const caseState: FraudDetailDto['caseState'] = closed
+      ? 'CLOSED_REVIEWED'
+      : lastDone
+        ? 'CLOSED_AFTER_7_DAYS'
+        : 'OPEN';
+    const marks = model.marks.map((mark): FraudMarkDto => {
       const hours = mark.hours as 0 | 24 | 168;
       const role = mark.role as 'ADVISORY' | 'FLAG';
       if (hours === 0) {
@@ -147,7 +154,7 @@ export class FraudHttpService {
         return {
           hours,
           role,
-          state: ml ? 'DONE' : 'CLOSED',
+          state: ml ? 'DONE' : 'MISSING',
           modelId: ml?.modelId ?? null,
           probability: ml?.probability ?? null,
           threshold: ml?.threshold ?? null,
@@ -179,7 +186,7 @@ export class FraudHttpService {
         hours,
         role,
         // Nothing scored: still to come while the dossier is open, otherwise closed before the mark.
-        state: closed || lastDone ? 'CLOSED' : 'PENDING',
+        state: closed ? 'CLOSED' : 'PENDING',
         modelId: null,
         probability: null,
         threshold: null,
@@ -189,6 +196,7 @@ export class FraudHttpService {
         scoredAt: null,
       };
     });
+    return { marks, caseState };
   }
 
   /** How many flags are in each review state. */
@@ -284,7 +292,7 @@ export class FraudHttpService {
           LIMIT 1`,
         [id],
       );
-      const marks = await this.marksOf(manager, id, ml, rows[0]);
+      const { marks, caseState } = await this.marksOf(manager, id, ml, rows[0]);
       const delayedMl: FraudDelayedMlDto | null = delayedRow
         ? {
             modelId: delayedRow.model_id,
@@ -387,7 +395,16 @@ export class FraudHttpService {
         metadata: { id: correlationId },
       });
       const [flag] = await this.named(manager, rows);
-      return { ...flag, hits, ml, delayedMl, marks, relatedGraphAlerts, recentTransactions };
+      return {
+        ...flag,
+        hits,
+        ml,
+        delayedMl,
+        marks,
+        caseState,
+        relatedGraphAlerts,
+        recentTransactions,
+      };
     });
   }
 

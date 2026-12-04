@@ -17,6 +17,8 @@ import {
 import { formatVnd } from '../../lib/money';
 import { TRANSFER_TYPE } from '../customer/labels';
 import {
+  CASE_STATE,
+  CASE_STATE_TONE,
   DELAYED_OUTCOME,
   DELAYED_OUTCOME_TONE,
   FLAG_SOURCE,
@@ -172,7 +174,7 @@ export function assessmentsOf(data: Detail): Assessment[] {
           name: 'Model theo mốc',
           deciding: mark.role === 'FLAG',
           score: '–',
-          result: MARK_STATE[mark.state === 'DONE' ? 'CLOSED' : mark.state],
+          result: MARK_STATE[mark.state === 'DONE' ? 'MISSING' : mark.state],
           tone: 'info',
         });
         continue;
@@ -352,6 +354,16 @@ export function FraudFlagDetailPage() {
                 </dd>
                 <dt>Phiên bản luật</dt>
                 <dd>{data.ruleSetVersion}</dd>
+                {data.caseState && (
+                  <>
+                    <dt>Hồ sơ</dt>
+                    <dd>
+                      <Tag tone={CASE_STATE_TONE[data.caseState]} data-testid="flag-case-state">
+                        {CASE_STATE[data.caseState]}
+                      </Tag>
+                    </dd>
+                  </>
+                )}
                 <dt>Review</dt>
                 <dd>
                   <Tag tone={REVIEW_TONE[data.reviewStatus]} data-testid="flag-review-status">

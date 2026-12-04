@@ -116,6 +116,10 @@ SELECT e.transfer_id,
   FROM public.v_graph_edges e
   LEFT JOIN public.risk_decisions d ON d.transfer_id = e.transfer_id
  WHERE e.at_ms + $1::bigint <= $2::bigint
+   AND (NOT $4::boolean OR EXISTS (
+     SELECT 1 FROM public.risk_rule_sets s
+      WHERE s.version = d.rule_set_version AND s.config ? 'model'
+   ))
    AND NOT EXISTS (
      SELECT 1 FROM public.graph_features gf
       WHERE gf.transfer_id = e.transfer_id
@@ -130,7 +134,9 @@ SELECT e.transfer_id,
 `.trim();
 
 /**
- * Due transfers of ONE mark, $1 its length in ms. A transfer closes (it is no longer selected, and nothing of
+ * Due transfers of ONE mark, $1 its length in ms. $4 = true when the active rule set has the three-mark model:
+ * only a transfer DECIDED under a rule set with that model block is scored then, so turning the model on
+ * never scores the history of versions 4 and 5 (every old transfer would be "due" at the 168-hour mark). A transfer closes (it is no longer selected, and nothing of
  * it is deleted) when its flag was reviewed; after the 168-hour mark has its graph features it has none left
  * to do. The score history and the flags stay.
  *
@@ -138,6 +144,8 @@ SELECT e.transfer_id,
  * write of the result failed after `graph_features` was written, and `FIND_DUE_TRANSFERS_SQL` no
  * longer selects them. Only transfers that had a t = 0 ML snapshot can be scored at all. The scan of
  * `graph_features` is bounded by the retry window and runs once per DELAYED_RETRY_INTERVAL_MS.
+ * $4 is the length of the 24-hour mark: a stored row for a longer mark (168 h) belongs to a decision made
+ * under a rule set with a `model` block, never to a version 4 or 5 transfer.
  * $2 are the `transfer|as_of_ms` keys in backoff, left out in SQL so they cannot fill the LIMIT and starve the others.
  */
 export const FIND_RETRY_TRANSFERS_SQL = `
@@ -150,7 +158,9 @@ SELECT gf.transfer_id,
   FROM public.graph_features gf
   JOIN public.risk_decisions d ON d.transfer_id = gf.transfer_id
   JOIN public.v_graph_edges e ON e.transfer_id = gf.transfer_id
+  LEFT JOIN public.risk_rule_sets rs ON rs.version = d.rule_set_version
  WHERE gf.as_of_ms >= $1::bigint
+   AND ((gf.as_of_ms - e.at_ms) <= $4::bigint OR rs.config ? 'model')
    AND jsonb_typeof(d.feature_snapshot->'ml') = 'object'
    AND NOT EXISTS (
      SELECT 1 FROM public.delayed_risk_scores s
@@ -297,6 +307,7 @@ export class DelayedGraphScoringService
         String(markMs),
         String(Math.floor(nowMs)),
         limit,
+        marks.includes(168),
       ]);
       if (due.length === 0) continue;
       const queries = due.map(row => ({
@@ -353,10 +364,12 @@ export class DelayedGraphScoringService
       String(Math.floor(nowMs - DELAYED_RETRY_WINDOW_MS)),
       waiting,
       limit,
+      String(this.markLengthMs(24)),
     ]);
     let scored = 0;
     for (const row of rows) {
-      const hours: DelayedMarkHours = Number(row.offset_ms) === this.markLengthMs(168) ? 168 : 24;
+      // By length, not by equality: the env of the demo may change between two deploys.
+      const hours: DelayedMarkHours = Number(row.offset_ms) > this.markLengthMs(24) ? 168 : 24;
       if (!active.includes(hours)) continue;
       const graph: GraphFeatures = {
         inGraph: row.in_graph,

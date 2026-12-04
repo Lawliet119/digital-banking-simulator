@@ -154,12 +154,12 @@ export class FraudMarkDto {
   role!: 'ADVISORY' | 'FLAG';
 
   @ApiProperty({
-    enum: ['DONE', 'PENDING', 'CLOSED'],
+    enum: ['DONE', 'PENDING', 'CLOSED', 'MISSING'],
     example: 'DONE',
     description:
-      'DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (đã review hoặc đã qua 7 ngày).',
+      'DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (operator đã review). MISSING: mốc đáng lẽ có điểm nhưng không có (ví dụ model t=0 lỗi lúc đó).',
   })
-  state!: 'DONE' | 'PENDING' | 'CLOSED';
+  state!: 'DONE' | 'PENDING' | 'CLOSED' | 'MISSING';
 
   @ApiProperty({ type: String, example: 'lgbm-v3-20261204', nullable: true })
   modelId!: string | null;
@@ -228,6 +228,14 @@ export class FraudDetailDto extends FraudFlagDto {
       'Mọi mốc của model ba mốc (0, 24, 168 giờ), theo thứ tự thời gian; rỗng với cờ chấm bằng bộ luật cũ hơn 6. Mốc chưa đến là PENDING, hồ sơ đã đóng là CLOSED.',
   })
   marks!: FraudMarkDto[];
+  @ApiProperty({
+    enum: ['OPEN', 'CLOSED_REVIEWED', 'CLOSED_AFTER_7_DAYS'],
+    nullable: true,
+    example: 'OPEN',
+    description:
+      'Trạng thái hồ sơ theo dõi của model ba mốc, suy ra từ dữ liệu sẵn có: OPEN (còn mốc chưa chấm), CLOSED_REVIEWED (operator đã review cờ), CLOSED_AFTER_7_DAYS (đã chấm xong mốc 168 giờ). Điểm và cờ giữ nguyên sau khi đóng. null với cờ chấm bằng bộ luật cũ hơn 6.',
+  })
+  caseState!: 'OPEN' | 'CLOSED_REVIEWED' | 'CLOSED_AFTER_7_DAYS' | null;
   @ApiProperty({
     type: [RelatedGraphAlertDto],
     description:
