@@ -2013,3 +2013,61 @@ tr.row-selected td {
   color: #fff;
   font-size: 0.7rem;
 }
+
+.chip[aria-pressed='true'] .count {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* ---------- graph alert dossier ---------- */
+.detail-side {
+  position: sticky;
+  top: 4.5rem;
+  align-self: start;
+}
+
+.mini-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.mini-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  min-height: 0;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.875rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: none;
+  text-align: left;
+}
+
+.mini-stat b {
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
+}
+
+.mini-stat span {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.mini-stat[aria-pressed='true'] {
+  border-color: var(--navy);
+}
+
+@media (max-width: 900px) {
+  .detail-side {
+    position: static;
+  }
+}
+
+.dossier-table th,
+.dossier-table td {
+  white-space: nowrap;
+}
