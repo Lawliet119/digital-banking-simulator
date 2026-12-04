@@ -132,4 +132,32 @@ describe('account bulkhead (TRANSFER_ACCOUNT_CONCURRENCY)', () => {
     await holder.commitTransaction();
     await holder.release();
   }, 60000);
+
+  it('a donation in flight does not hold back the payouts of the fund, nor an operator who locks it', async () => {
+    const fund = await customer('Quy Cuu Tro Mau', '100000');
+    const relief = await customer('Nguoi Nhan Mau');
+    const enable = `/v1/operator/accounts/${fund.accountId}/deferred-credit/enable`;
+    await post(enable, operator, { reason: 'Quy cuu tro' }, null).expect(200);
+    const donation = app.source.createQueryRunner();
+    await donation.connect();
+    await donation.startTransaction();
+    try {
+      // What the foreign key of a donation's INSERT INTO transfers takes on the fund until it commits.
+      await donation.query('SELECT 1 FROM accounts WHERE id=$1 FOR KEY SHARE', [fund.accountId]);
+      await donation.query("SET LOCAL idle_in_transaction_session_timeout = '60s'");
+      const started = Date.now();
+      await transfer(fund, relief, '1000').expect(201);
+      await post(enable, operator, { reason: 'Quy cuu tro' }, null).expect(200);
+      await post(
+        `/v1/operator/accounts/${fund.accountId}/lock`,
+        operator,
+        { reason: 'Nghi ngo gian lan' },
+        null,
+      ).expect(200);
+      expect(Date.now() - started).toBeLessThan(10000); // lock_timeout is 15 s here
+    } finally {
+      await donation.rollbackTransaction();
+      await donation.release();
+    }
+  }, 90000);
 });

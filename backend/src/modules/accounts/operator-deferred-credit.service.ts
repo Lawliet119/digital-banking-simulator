@@ -95,7 +95,7 @@ SELECT a.id, a.type, a.status, a.deferred_credit AS "deferredCredit",
 FROM accounts a
 JOIN customers c ON c.id = a.customer_id
 WHERE a.id = $1::uuid
-FOR UPDATE OF a`;
+FOR NO KEY UPDATE OF a`;
 
 const UPDATE_SQL = `
 UPDATE accounts SET deferred_credit = $2, funds_available_at = $3, updated_at = clock_timestamp()

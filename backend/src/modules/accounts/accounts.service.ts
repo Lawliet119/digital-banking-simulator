@@ -49,12 +49,15 @@ export class AccountsService {
     const normalized = this.distinctIds(ids);
     if (normalized.length === 0) return [];
     // OF a avoids locking the nullable side of the owner join. SQL order governs lock acquisition.
+    // NO KEY UPDATE excludes every other writer of the row, but not the FOR KEY SHARE that a donation's
+    // INSERT INTO transfers takes on the fund for its foreign key: with FOR UPDATE a steady stream of
+    // donations starves the payouts of that fund (ADR-17).
     const rows = await manager.query<LockedRow[]>(
       `SELECT ${SNAPSHOT_COLUMNS}, ${FUND_COLUMNS}, a.sent_today::text AS "sentToday",
               to_char(a.sent_day, 'YYYY-MM-DD') AS "sentDay", pg_current_xact_id()::text AS txid
        FROM accounts a
        LEFT JOIN customers c ON c.id=a.customer_id
-       WHERE a.id=ANY($1::uuid[]) ORDER BY a.id FOR UPDATE OF a`,
+       WHERE a.id=ANY($1::uuid[]) ORDER BY a.id FOR NO KEY UPDATE OF a`,
       [normalized],
     );
     // No row means no lock was taken and no txid is known, so the existing mark stays as it was.
