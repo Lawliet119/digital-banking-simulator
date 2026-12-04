@@ -42,7 +42,6 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
       'LIMIT_PER_TX_EXCEEDED',
       'LIMIT_PER_DAY_EXCEEDED',
       'INSUFFICIENT_FUNDS',
-      'FUND_CLOSED',
       'FUND_NOT_AVAILABLE',
       'IDEMPOTENCY_KEY_REUSED',
       'TRANSACTION_PIN_REQUIRED',

@@ -153,7 +153,8 @@ CREATE INDEX pending_credits_unsettled_idx ON pending_credits (account_id, creat
 
 - Trigger `pending_credits_guard`: không `DELETE`; `UPDATE` chỉ cho `settled_at` đi từ NULL sang có giá trị. Dòng đã ghi chưa có job dọn (BL-450).
 - `accounts.deferred_credit boolean NOT NULL DEFAULT false`, CHECK không bật cho SYSTEM; API nhân viên chỉ bật cho CHECKING.
-- `accounts.funds_available_at timestamptz NULL` (migration `1795000033000`): hết đợt ủng hộ; chỉ có hiệu lực khi `deferred_credit` bật. Trước mốc chuyển ra là `FUND_NOT_AVAILABLE`, từ mốc chuyển vào là `FUND_CLOSED`. `dbs_api` có `UPDATE (funds_available_at)`.
+- `accounts.funds_available_at timestamptz NULL` (migration `1795000033000`): hết đợt ủng hộ; chỉ có hiệu lực khi `deferred_credit` bật. Trước mốc chuyển ra là `FUND_NOT_AVAILABLE`; chuyển vào luôn được nhận. `dbs_api` có `UPDATE (funds_available_at)`.
+- `accounts.funds_open_at timestamptz NULL` (migration `1795000035000`): bắt đầu đợt ủng hộ. Trang Quỹ chỉ tính các khoản từ `funds_open_at` đến trước `funds_available_at`. `dbs_api` có `UPDATE (funds_open_at)`.
 - Quyền: `dbs_api` `INSERT` trên `pending_credits` và `UPDATE (deferred_credit)` trên `accounts`; `dbs_worker` `SELECT` trên `pending_credits` và `EXECUTE` hàm ghi có (không có quyền ghi `ledger_entries`, `accounts`).
 
 #### `donation_notes` (migration `AddDonationNotes1795000020000`)

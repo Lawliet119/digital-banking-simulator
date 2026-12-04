@@ -81,7 +81,8 @@ export function TransferPage() {
   const [pinOpen, setPinOpen] = useState(false);
   const [pinSeq, setPinSeq] = useState(0);
   const profile = useProfile();
-  const donation = recipient?.donationAccount === true;
+  // After its drive a fund still takes the money, but its page does not show it: no name to ask about.
+  const donation = recipient?.donationAccount === true && !hasPassed(recipient.fundsAvailableAt);
   const note = message.normalize('NFC').trim();
   const noteLength = [...note].length;
   const messageError =
@@ -354,7 +355,7 @@ export function TransferPage() {
                   <div className="muted mono">{groupAccountNumber(recipient.accountNumber)}</div>
                 </div>
                 {recipient.donationAccount && hasPassed(recipient.fundsAvailableAt) ? (
-                  <Tag tone="bad" data-testid="fund-closed">
+                  <Tag tone="warn" data-testid="fund-closed">
                     Quỹ đã hết đợt ủng hộ
                   </Tag>
                 ) : recipient.donationAccount ? (

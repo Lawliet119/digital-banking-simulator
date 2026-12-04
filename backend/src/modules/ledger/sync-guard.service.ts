@@ -49,15 +49,6 @@ function inDrive(account: Account, now: Date): boolean {
   );
 }
 
-/** ADR-17: a donation account whose drive has ended, so it takes no more donations. */
-function driveEnded(account: Account, now: Date): boolean {
-  return (
-    account.deferredCredit === true &&
-    account.fundsAvailableAt != null &&
-    now.getTime() >= account.fundsAvailableAt.getTime()
-  );
-}
-
 /**
  * The synchronous guard of a transfer (docs/03 §6.1, BRD UC-5 step 6). It is cheap on purpose
  * (state, three comparisons, no query) and it only ever refuses; it never changes anything.
@@ -80,7 +71,8 @@ export class SyncGuardService {
    *   4. LIMIT_PER_DAY_EXCEEDED  what the source sent today plus this amount above the daily limit
    *                              (read from the locked row, see `sentTodayOf`)
    *   5. INSUFFICIENT_FUNDS      balance below the amount
-   * A transfer into a donation account (`checkDeferredCreditGuards`) adds FUND_CLOSED after rule 1.
+   * A donation account takes transfers whenever it is ACTIVE, before and after its drive too: the
+   * drive only bounds what the "Quỹ" pages show (ADR-17).
    *
    * Call it ONLY after `AccountsService.lockForUpdate` locked both accounts in this transaction,
    * and always `await` it: the day total is trustworthy only while no other transfer from the
@@ -101,9 +93,6 @@ export class SyncGuardService {
       return ErrorCode.ACCOUNT_NOT_ACTIVE;
     }
     const now = this.clock.now();
-    // The transfer service sends a transfer into a donation account through the deferred path;
-    // this is the same rule for a caller that does not.
-    if (driveEnded(lockedTo, now)) return ErrorCode.FUND_CLOSED;
     if (inDrive(lockedFrom, now)) return ErrorCode.FUND_NOT_AVAILABLE;
     return this.limitsAndFunds(manager, lockedFrom, amount, now);
   }
@@ -126,9 +115,6 @@ export class SyncGuardService {
       return ErrorCode.ACCOUNT_NOT_ACTIVE;
     }
     const now = this.clock.now();
-    // The end of the drive comes from the same unlocked read as the status: an operator who moves
-    // it concurrently is honoured by the next transfer.
-    if (driveEnded(target, now)) return ErrorCode.FUND_CLOSED;
     if (inDrive(lockedFrom, now)) return ErrorCode.FUND_NOT_AVAILABLE;
     return this.limitsAndFunds(manager, lockedFrom, amount, now);
   }

@@ -93,6 +93,7 @@ const LITERAL_PATTERN = String.raw`'%' || replace(replace(replace(${FOLDED_TERM}
 export function buildSearchSql(search: ParsedSearch): { sql: string; parameters: unknown[] } {
   const select = `SELECT a.id, a.account_number AS "accountNumber", a.type, a.status,
   c.full_name AS "ownerName", a.deferred_credit AS "donationAccount",
+  CASE WHEN a.deferred_credit THEN a.funds_open_at END AS "fundsOpenAt",
   CASE WHEN a.deferred_credit THEN a.funds_available_at END AS "fundsAvailableAt"
 FROM accounts a JOIN customers c ON c.id = a.customer_id`;
   if (search.kind === 'id') {

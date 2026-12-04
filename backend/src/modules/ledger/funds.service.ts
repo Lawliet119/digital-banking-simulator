@@ -10,31 +10,40 @@ const CACHE_MAX_ENTRIES = 1000;
 const MINUTES = 30;
 
 /**
+ * A transfer belongs to the drive of fund `f`: money that arrives outside it is received like any
+ * other, but the "Quỹ" pages do not show it (ADR-17).
+ */
+const IN_DRIVE = `t.created_at >= COALESCE(f.funds_open_at, '-infinity')
+  AND t.created_at < COALESCE(f.funds_available_at, 'infinity')`;
+
+/**
  * The figures of a donation account, from the completed transfers it received (index
  * `transfers_received_completed_idx`). Donations are TRANSFER rows; deposits at the counter are
  * not donations. A transfer counts as soon as it is COMPLETED, before the worker credits it
  * (ADR-17), so the total runs ahead of the balance by about a second.
  */
 const SUMMARY_SQL = `
-SELECT a.id, a.account_number AS "accountNumber", c.full_name AS name, a.balance::text AS balance,
+SELECT f.id, f.account_number AS "accountNumber", c.full_name AS name, f.balance::text AS balance,
   COALESCE(s.total, 0)::text AS "totalReceived",
   COALESCE(s.n, 0)::int AS donations,
   COALESCE(s.last_minute, 0)::int AS "lastMinute",
-  a.funds_available_at AS "availableAt"
-FROM accounts a
-JOIN customers c ON c.id = a.customer_id
+  f.funds_open_at AS "opensAt", f.funds_available_at AS "availableAt"
+FROM accounts f
+JOIN customers c ON c.id = f.customer_id
 LEFT JOIN LATERAL (
   SELECT sum(t.amount) AS total, count(*) AS n,
          count(*) FILTER (WHERE t.created_at >= clock_timestamp() - interval '1 minute') AS last_minute
   FROM transfers t
-  WHERE t.to_account_id = a.id AND t.status = 'COMPLETED' AND t.type = 'TRANSFER'
+  WHERE t.to_account_id = f.id AND t.status = 'COMPLETED' AND t.type = 'TRANSFER'
+    AND ${IN_DRIVE}
 ) s ON true
-WHERE a.deferred_credit AND a.status = 'ACTIVE'`;
+WHERE f.deferred_credit AND f.status = 'ACTIVE'`;
 
 const PER_MINUTE_SQL = `
 SELECT date_trunc('minute', t.created_at) AS minute, count(*)::int AS donations
 FROM transfers t
-WHERE t.to_account_id = $1 AND t.status = 'COMPLETED' AND t.type = 'TRANSFER'
+JOIN accounts f ON f.id = t.to_account_id
+WHERE t.to_account_id = $1 AND t.status = 'COMPLETED' AND t.type = 'TRANSFER' AND ${IN_DRIVE}
   AND t.created_at >= date_trunc('minute', clock_timestamp()) - interval '${MINUTES - 1} minutes'
 GROUP BY 1 ORDER BY 1`;
 
@@ -46,8 +55,9 @@ SELECT CASE WHEN n.show_name IS FALSE THEN NULL ELSE c.full_name END AS name,
 FROM transfers t
 JOIN accounts a ON a.id = t.from_account_id
 JOIN customers c ON c.id = a.customer_id
+JOIN accounts f ON f.id = t.to_account_id
 LEFT JOIN donation_notes n ON n.transfer_id = t.id
-WHERE t.to_account_id = $1 AND t.status = 'COMPLETED' AND t.type = 'TRANSFER'
+WHERE t.to_account_id = $1 AND t.status = 'COMPLETED' AND t.type = 'TRANSFER' AND ${IN_DRIVE}
 ORDER BY t.created_at DESC, t.id DESC
 LIMIT 20`;
 
@@ -60,8 +70,9 @@ WHERE t.from_account_id = $1 AND t.status = 'COMPLETED' AND t.type = 'TRANSFER'
 ORDER BY t.created_at DESC, t.id DESC
 LIMIT 10`;
 
-interface SummaryRow extends Omit<FundSummaryDto, 'availableAt'> {
+interface SummaryRow extends Omit<FundSummaryDto, 'opensAt' | 'availableAt'> {
   balance: string;
+  opensAt: Date | null;
   availableAt: Date | null;
 }
 
@@ -99,6 +110,7 @@ const summary = (row: SummaryRow): FundSummaryDto => ({
   totalReceived: row.totalReceived,
   donations: row.donations,
   lastMinute: row.lastMinute,
+  opensAt: row.opensAt?.toISOString() ?? null,
   availableAt: row.availableAt?.toISOString() ?? null,
 });
 
@@ -122,7 +134,7 @@ export class FundsService {
     return this.cached('list', () =>
       this.tx.run(async manager => {
         const rows = await manager.query<SummaryRow[]>(
-          `${SUMMARY_SQL} ORDER BY c.full_name, a.id LIMIT 50`,
+          `${SUMMARY_SQL} ORDER BY c.full_name, f.id LIMIT 50`,
         );
         return { items: rows.map(summary) };
       }),
@@ -138,7 +150,7 @@ export class FundsService {
   }
 
   private async read(manager: EntityManager, id: string): Promise<FundDetailDto | null> {
-    const [row] = await manager.query<SummaryRow[]>(`${SUMMARY_SQL} AND a.id = $1::uuid`, [id]);
+    const [row] = await manager.query<SummaryRow[]>(`${SUMMARY_SQL} AND f.id = $1::uuid`, [id]);
     if (!row) return null;
     const minutes = await manager.query<{ minute: Date; donations: number }[]>(PER_MINUTE_SQL, [
       id,

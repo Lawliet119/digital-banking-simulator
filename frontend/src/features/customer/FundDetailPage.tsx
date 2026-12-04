@@ -74,7 +74,7 @@ export function FundDetailPage() {
             sub={
               <span className="row">
                 <span className="mono">{groupAccountNumber(data.accountNumber)}</span>
-                <FundWindow availableAt={data.availableAt} />
+                <FundWindow fund={data} />
               </span>
             }
           >
