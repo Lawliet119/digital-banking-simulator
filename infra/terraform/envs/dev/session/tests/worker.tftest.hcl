@@ -229,7 +229,7 @@ run "worker_with_graph" {
   command = apply
 
   variables {
-    worker_desired_count  = 1
+    worker_desired_count      = 1
     graph_enabled             = true
     graph_delayed_mark_ms     = 180000
     graph_delayed_mark_168_ms = 1260000
