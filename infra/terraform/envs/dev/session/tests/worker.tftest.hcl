@@ -261,6 +261,41 @@ run "worker_with_graph" {
   }
 }
 
+# Đợt đo tải có chấm lại ba mốc (ADR-20): task worker lớn, Neo4j heap và page cache lớn theo
+run "worker_with_graph_large_profile" {
+  command = apply
+
+  variables {
+    worker_desired_count = 1
+    graph_enabled        = true
+    worker_graph_profile = "large"
+  }
+
+  assert {
+    condition     = aws_ecs_task_definition.worker.cpu == "2048" && aws_ecs_task_definition.worker.memory == "6144"
+    error_message = "the large profile is 2 vCPU / 6 GB"
+  }
+
+  assert {
+    condition = (
+      { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[1].environment : e.name => e.value }["NEO4J_server_memory_heap_max__size"] == "2g"
+      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[1].environment : e.name => e.value }["NEO4J_server_memory_pagecache_size"] == "1g"
+    )
+    error_message = "neo4j gets the larger heap and page cache with the large profile"
+  }
+}
+
+run "worker_graph_profile_rejects_unknown" {
+  command = plan
+
+  variables {
+    graph_enabled        = true
+    worker_graph_profile = "huge"
+  }
+
+  expect_failures = [var.worker_graph_profile]
+}
+
 run "graph_rejects_two_workers" {
   command = plan
 
