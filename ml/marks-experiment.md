@@ -142,3 +142,41 @@ Model, ngưỡng mốc 0 và ngưỡng mốc 24 **giữ nguyên**. Script huấn
 | **Mốc 0** | Như trên: model chỉ được mở cờ ở t=0 khi holdout cũng đạt cổng t=0 |
 
 GO cuối cùng khi G-24 và G-168 đạt trên holdout.
+
+## Kết quả holdout M9b (2026-12-05): GO
+
+**Cách chạy:**
+- Holdout sinh bằng `split.mjs --seed dbs-ml-v4 --customers 50000 --days 90 --structured` sau khi model `8c10db89…` và ngưỡng đã đóng băng.
+- Phần holdout có 701.330 dòng, `inputSha256` `6165cd50…46ceea`.
+- Sau khi cắt cuối kỳ còn 693.931 dòng ở mốc 24 và 649.822 dòng ở mốc 168.
+- `ml/holdout-marks.py` chạy **một lần** và ghi file khóa.
+- Bằng chứng: `docs/components/risk/evidence/ml-holdout-lgbm-v3-marks-20261205.json`.
+
+**Sự cố khi sinh holdout:** `split.mjs` không ghi được khi thư mục cha là ổ gốc `F:\`, báo `EPERM mkdir 'F:\'`. Đã chuyển sang thư mục con có sẵn; không sửa script.
+
+| Mốc | Model | Cờ / 1.000 | Recall gộp | Precision gộp | `HN_FAMILY_LOOP` bị cờ |
+|---|---|---:|---:|---:|---:|
+| 0 | một model | 20,23 | 99,91% | 49,22% | 158 |
+| 0 | v1 | 21,42 | 99,89% | 46,46% | 158 |
+| 24 | một model | 15,14 | 99,84% | 66,41% | 48 |
+| 24 | v2 | 15,42 | 99,86% | 65,20% | 41 |
+| 168 gộp | một model | 16,06 | 99,97% | 66,59% | 48 |
+
+Mốc 168 mở thêm 67 cờ, trong đó 6 giao dịch gian lận chỉ bị bắt ở mốc này.
+
+**Cổng:**
+
+| Cổng | Kết quả |
+|---|---|
+| G-24 | Đạt: recall −0,02 điểm, precision +1,2 điểm so với v2 |
+| G-168 | Đạt: 16,06 ≤ 20; recall 99,97% ≥ 99,88% |
+| Mở cờ ở t=0 | **Không đạt**: 20,23 cờ / 1.000 > 20 |
+
+Ở t=0, recall hơn luật +60,9 điểm [53,1; 67,8] và recall trong phạm vi 99,91% so với 78,03%. Hai tiêu chí đó đạt; chỉ trần cờ không đạt.
+
+**Quyết định:**
+- **GO** cho một model `lgbm-v3-20261204` (21 đặc trưng) chấm ở ba mốc, thay v1 và v2.
+- **t=0: tham khảo**, luật quyết định.
+- **Mốc 24 và 168: mở cờ**, cùng ngưỡng `0.014607583145735136`.
+- Báo nhầm `HN_FAMILY_LOOP` ở mốc 24 cao hơn v2 (48 so với 41). Techlead đã chấp nhận ở M9b.
+- Dữ liệu tổng hợp tách sạch, nên số cao không chứng minh model tốt ngoài đời thật.
