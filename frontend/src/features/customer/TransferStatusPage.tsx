@@ -6,6 +6,7 @@ import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { PageHead, Steps } from '../../components/ui';
+import { groupAccountNumber } from '../../lib/account-number';
 import { formatDateTime } from '../../lib/dates';
 import { formatVnd } from '../../lib/money';
 import { REJECT_REASON, TRANSFER_STATUS, TRANSFER_TYPE } from './labels';
@@ -69,13 +70,13 @@ export function TransferStatusPage() {
               {data.fromAccountNumber && (
                 <>
                   <dt>Từ tài khoản</dt>
-                  <dd className="mono">{data.fromAccountNumber}</dd>
+                  <dd className="mono">{groupAccountNumber(data.fromAccountNumber)}</dd>
                 </>
               )}
               {data.toAccountNumber && (
                 <>
                   <dt>Đến tài khoản</dt>
-                  <dd className="mono">{data.toAccountNumber}</dd>
+                  <dd className="mono">{groupAccountNumber(data.toAccountNumber)}</dd>
                 </>
               )}
               {data.note && (

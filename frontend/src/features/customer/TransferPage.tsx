@@ -7,6 +7,7 @@ import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Field } from '../../components/Field';
 import { Icon } from '../../components/Icon';
+import { PinModal } from '../../components/PinModal';
 import { initials, PageHead, Steps, Tag } from '../../components/ui';
 import {
   accountNumberError,
@@ -17,11 +18,12 @@ import {
 import { beginAttempt, endAttempt, settleAttempt } from '../../lib/idempotency';
 import { ANONYMOUS_DONOR, DONATION_MESSAGE_MAX, maskName } from '../../lib/mask-name';
 import { formatVnd, isPositive, parseVndInput } from '../../lib/money';
-import { cleanPin, isPin, PIN_LENGTH } from '../../lib/transaction-pin';
+import { isPin } from '../../lib/transaction-pin';
 import { LimitPanel } from './Panels';
 import { keys, useAccounts, useProfile, useRecipients } from './queries';
 
 const FORM = 'transfer';
+const UNKNOWN_MESSAGE = 'Chưa nhận được kết quả. Chưa chắc giao dịch đã được thực hiện.';
 const PRESETS = ['100000', '500000', '1000000', '5000000'];
 
 type Recipient = Schemas['AccountLookupDto'];
@@ -75,6 +77,8 @@ export function TransferPage() {
   const [showName, setShowName] = useState(true);
   // ADR-18: the transaction PIN, typed on the confirm step and never kept after the request.
   const [pin, setPin] = useState('');
+  const [pinOpen, setPinOpen] = useState(false);
+  const [pinSeq, setPinSeq] = useState(0);
   const profile = useProfile();
   const donation = recipient?.donationAccount === true;
   const note = message.normalize('NFC').trim();
@@ -87,9 +91,7 @@ export function TransferPage() {
   const source = active.find(account => account.id === fromId) ?? active[0];
   const amount = parseVndInput(amountText);
   const amountError =
-    amountText && (amount === null || !isPositive(amount))
-      ? 'Số tiền là số nguyên đồng lớn hơn 0, ví dụ 1.500.000.'
-      : undefined;
+    amountText && (amount === null || !isPositive(amount)) ? 'Số tiền không hợp lệ' : undefined;
   const numberError = accountNumberError(number);
   // Only a figure to show: the server decides whether the balance is enough.
   const after =
@@ -118,11 +120,12 @@ export function TransferPage() {
     endAttempt(FORM); // a new transfer starts here: never reuse the key of an earlier one
     setOutcome({ kind: 'none' });
     setPin('');
+    setPinOpen(false);
     setStep('confirm');
   }
 
-  async function send() {
-    if (!source || !recipient || !amount || !isPin(pin)) return;
+  async function send(typed = pin) {
+    if (!source || !recipient || !amount || !isPin(typed)) return;
     const key = beginAttempt(FORM);
     setSending(true);
     let status: number | undefined;
@@ -134,7 +137,7 @@ export function TransferPage() {
             fromAccountId: source.id,
             toAccountId: recipient.accountId,
             amount,
-            transactionPin: pin,
+            transactionPin: typed,
             ...(note ? { message: note } : {}),
             // Only `false` changes anything (and the idempotency hash); other destinations ignore it.
             showName: !donation || showName,
@@ -149,9 +152,12 @@ export function TransferPage() {
       if (isPinProblem(error)) {
         // Nothing was created and the key is not spent: the same attempt goes on with a new PIN.
         setPin('');
+        setPinSeq(n => n + 1);
         setOutcome({ kind: 'pin', error });
         status = undefined;
       } else if (settleOutcome(error, status) === 'definite') {
+        setPinOpen(false);
+        setPin('');
         void queryClient.invalidateQueries({ queryKey: keys.accounts });
       }
     } finally {
@@ -223,46 +229,9 @@ export function TransferPage() {
               </>
             )}
           </dl>
-          {outcome.kind !== 'refused' && (
-            <div className="field">
-              <label htmlFor="confirm-pin">Mã PIN giao dịch</label>
-              <input
-                id="confirm-pin"
-                className="mono"
-                type="password"
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={PIN_LENGTH}
-                value={pin}
-                aria-invalid={outcome.kind === 'pin' ? true : undefined}
-                aria-describedby="confirm-pin-hint"
-                disabled={sending || pinLocked}
-                onChange={event => setPin(cleanPin(event.target.value))}
-                onKeyDown={event => {
-                  if (event.key === 'Enter' && isPin(pin) && !sending && !pinLocked) {
-                    event.preventDefault();
-                    void send();
-                  }
-                }}
-                data-testid="confirm-pin"
-              />
-              <small id="confirm-pin-hint" className="muted">
-                Mã {PIN_LENGTH} chữ số bạn đặt lúc đăng ký.
-              </small>
-            </div>
-          )}
-          {outcome.kind === 'pin' && (
-            <div role="alert" className="error" data-testid="pin-error">
-              <p>{describeError(outcome.error)}</p>
-            </div>
-          )}
-          {outcome.kind === 'unknown' && (
+          {outcome.kind === 'unknown' && !pinOpen && (
             <div role="alert" className="error">
-              <p>{describeError(outcome.error)}</p>
-              <p>
-                Chưa chắc giao dịch đã được thực hiện. Bấm <strong>Chuyển</strong> lần nữa: bạn
-                không bị trừ tiền hai lần.
-              </p>
+              <p>{UNKNOWN_MESSAGE}</p>
             </div>
           )}
           {refused && (
@@ -279,10 +248,10 @@ export function TransferPage() {
             {outcome.kind !== 'refused' && (
               <button
                 type="button"
-                disabled={sending || !isPin(pin) || pinLocked}
-                onClick={() => void send()}
+                disabled={sending || pinLocked}
+                onClick={() => setPinOpen(true)}
               >
-                {sending ? 'Đang chuyển…' : 'Chuyển'}
+                Chuyển
               </button>
             )}
             {/* After an unknown outcome, editing would start a second transfer: only retry. */}
@@ -298,6 +267,35 @@ export function TransferPage() {
             )}
           </div>
         </section>
+        {pinOpen && outcome.kind !== 'refused' && (
+          <PinModal
+            summary={
+              <>
+                <b>{formatVnd(amount)}</b> · {recipient.ownerName}
+              </>
+            }
+            pin={pin}
+            onPinChange={setPin}
+            onComplete={typed => void send(typed)}
+            onCancel={() => {
+              setPin('');
+              setPinOpen(false);
+              if (outcome.kind === 'pin' && !pinLocked) setOutcome({ kind: 'none' });
+            }}
+            busy={sending}
+            locked={pinLocked}
+            lost={outcome.kind === 'unknown'}
+            onRetry={() => void send()}
+            errorSeq={pinSeq}
+            message={
+              outcome.kind === 'pin'
+                ? describeError(outcome.error)
+                : outcome.kind === 'unknown'
+                  ? UNKNOWN_MESSAGE
+                  : undefined
+            }
+          />
+        )}
       </>
     );
   }
@@ -399,10 +397,8 @@ export function TransferPage() {
                 placeholder="Không bắt buộc"
                 onChange={event => setMessage(event.target.value.replace(/\p{Cc}+/gu, ' '))}
               />
-              <small id="transfer-note-hint" className="muted">
-                Người nhận thấy nội dung này trong lịch sử.
-                {donation && ' Cũng hiện ở trang của quỹ trong mục «Quỹ».'} {noteLength}/
-                {DONATION_MESSAGE_MAX} ký tự.
+              <small id="transfer-note-hint" className="muted note-count">
+                {noteLength}/{DONATION_MESSAGE_MAX}
               </small>
               {messageError && <small className="field-error">{messageError}</small>}
             </div>
@@ -415,8 +411,8 @@ export function TransferPage() {
                     onChange={event => setShowName(event.target.checked)}
                   />
                   <span>
-                    Hiện tên tôi ở trang của quỹ, đã che: <b>{maskName(profile.data?.fullName)}</b>.
-                    Bỏ chọn thì hiện "{ANONYMOUS_DONOR}".
+                    Hiện tên tôi ở trang quỹ:{' '}
+                    <b>{showName ? maskName(profile.data?.fullName) : ANONYMOUS_DONOR}</b>
                   </span>
                 </label>
               </>
@@ -434,7 +430,7 @@ export function TransferPage() {
             <h2>Người nhận gần đây</h2>
             <ErrorBanner error={recipients.error} />
             {recipients.isSuccess && recent.length === 0 && (
-              <p className="muted">Chưa có người nhận nào.</p>
+              <p className="empty">Chưa có người nhận</p>
             )}
             <ul className="items">
               {recent.map(item => (

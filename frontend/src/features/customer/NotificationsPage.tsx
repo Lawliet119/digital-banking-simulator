@@ -7,6 +7,7 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { PageHead, Signed, Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
+import { groupByDay } from '../../lib/day-groups';
 import { formatVnd } from '../../lib/money';
 import { POLL_INTERVAL_MS } from '../../lib/polling';
 import { FlowPanel } from './Panels';
@@ -50,10 +51,11 @@ export function NotificationsPage() {
     },
   });
   const newest = items[0];
+  const days = groupByDay(items, item => item.occurredAt, new Date());
 
   return (
     <>
-      <PageHead title="Thông báo" sub={unread ? `${unread} chưa đọc` : undefined}>
+      <PageHead title="Thông báo">
         <button
           type="button"
           className="secondary"
@@ -75,19 +77,31 @@ export function NotificationsPage() {
                 onClick={() => setFilter(value)}
               >
                 {label}
+                {value === 'all' && unread > 0 && <span className="count">{unread}</span>}
               </button>
             ))}
           </div>
           <ErrorBanner error={notices.error ?? markRead.error} />
           {notices.isPending && <p aria-busy="true">Đang tải…</p>}
-          {notices.isSuccess && items.length === 0 && <p className="empty">Chưa có thông báo.</p>}
-          <ul className="items" aria-live="polite">
-            {items.map(item => (
-              <li key={item.id} data-testid="notification" className="item top">
-                <NoticeBody item={item} />
-              </li>
+          {notices.isSuccess && items.length === 0 && <p className="empty">Chưa có thông báo</p>}
+          <div aria-live="polite">
+            {days.map(day => (
+              <div key={day.key} className="day-group">
+                <div className="eyebrow">{day.label}</div>
+                <ul className="items">
+                  {day.items.map(item => (
+                    <li
+                      key={item.id}
+                      data-testid="notification"
+                      className={`item top${item.read ? '' : ' unread'}`}
+                    >
+                      <NoticeBody item={item} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
           {notices.hasNextPage && (
             <button
               type="button"

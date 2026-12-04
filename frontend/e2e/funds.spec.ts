@@ -87,9 +87,7 @@ test('ADR-17: the operator makes a donation account; customers see it under Qu�
   // Every transfer has a note field; only a donation account also asks whether to show the (masked) name.
   await page.getByLabel('Số tiền (đồng)').fill('10000');
   await page.getByLabel('Nội dung chuyển khoản').fill('Thêm một chút');
-  await expect(page.getByText('Hiện tên tôi ở trang của quỹ, đã che:')).toContainText(
-    'Nguyễn ••• Hộ',
-  );
+  await expect(page.getByText('Hiện tên tôi ở trang quỹ:')).toContainText('Nguyễn ••• Hộ');
   await page.getByRole('checkbox').uncheck();
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
   await expect(page.getByTestId('confirm-message')).toHaveText('Thêm một chút');

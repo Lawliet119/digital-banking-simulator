@@ -43,10 +43,10 @@ export function signUpBody(fullName: string) {
   };
 }
 
-/** Types the PIN on the confirm step of a transfer, then presses "Chuyển". */
+/** Presses "Chuyển" on the confirm step and types the PIN in the dialog; the sixth digit sends it. */
 export async function confirmWithPin(page: Page, pin: string = E2E_PIN) {
-  await page.getByTestId('confirm-pin').fill(pin);
   await page.getByRole('button', { name: 'Chuyển', exact: true }).click();
+  await page.getByTestId('confirm-pin').fill(pin);
 }
 
 /** A customer with a profile and one CHECKING account, made through the API. */

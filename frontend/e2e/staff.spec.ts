@@ -149,6 +149,6 @@ test('ML M5: admin views bundled ML models and shadow status (read-only), operat
   await expect(page).toHaveURL(/\/operator\/graph-alerts$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cảnh báo đồ thị');
   await expect(
-    page.getByText('Không có cảnh báo đồ thị nào.').or(page.getByTestId('graph-alert-row').first()),
+    page.getByText('Không có cảnh báo').or(page.getByTestId('graph-alert-row').first()),
   ).toBeVisible();
 });
