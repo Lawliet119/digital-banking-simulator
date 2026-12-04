@@ -232,29 +232,24 @@ function AssessmentsPanel({ data }: { data: Detail }) {
         <table className="compact">
           <thead>
             <tr>
-              <th>Thời điểm</th>
               <th>Đánh giá</th>
-              <th>Vai trò</th>
-              <th>Điểm / ngưỡng</th>
               <th>Kết quả</th>
             </tr>
           </thead>
           <tbody>
             {assessmentsOf(data).map(item => (
               <tr key={item.key} data-testid="flag-assessment">
-                <td>{item.at ? formatDateTime(item.at) : '–'}</td>
                 <td>
-                  <b className="mono">{item.stage}</b>
-                  <div className="muted">{item.name}</div>
-                </td>
-                <td>
+                  <b className="mono">{item.stage}</b>{' '}
                   <Tag tone={item.deciding ? 'bad' : 'info'}>
                     {item.deciding ? 'Quyết định' : 'Tham khảo'}
                   </Tag>
+                  <div className="muted">{item.name}</div>
+                  <div className="muted">{item.at ? formatDateTime(item.at) : '–'}</div>
                 </td>
-                <td className="mono">{item.score}</td>
                 <td>
                   <Tag tone={item.tone}>{item.result}</Tag>
+                  <div className="mono muted">{item.score}</div>
                 </td>
               </tr>
             ))}
@@ -323,12 +318,12 @@ export function FraudFlagDetailPage() {
         <div className="split">
           <div className="col">
             <section className="panel">
-              <div className="row" style={{ gap: '1.75rem' }}>
+              <div className="row" style={{ gap: '1rem 1.75rem' }}>
                 <Gauge
                   score={data.score}
                   color={data.riskLevel === 'HIGH' ? '#dc2626' : '#f59e0b'}
                 />
-                <div className="col grow">
+                <div className="col grow" style={{ minWidth: '11rem' }}>
                   <Tag tone={RISK_TONE[data.riskLevel]}>Mức {RISK_LEVEL[data.riskLevel]}</Tag>
                   <div className="big">{formatVnd(data.amount)}</div>
                 </div>
