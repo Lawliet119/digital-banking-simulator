@@ -117,3 +117,28 @@ Phải đạt trên validation **và** bộ kiểm khái quát, rồi đạt l�
 - báo nhầm `HN_FAMILY_LOOP` gần gấp đôi.
 
 Nguyên nhân là cách chọn ngưỡng đã đăng ký: lấy ngưỡng thấp nhất còn trong ngân sách 20, tức là tiêu hết phần ngân sách còn dư. Trên dữ liệu tổng hợp này, gần như mọi giao dịch gian lận đã bị bắt ở mốc 24 giờ.
+
+## Sửa đổi M9b (2026-12-04, trước holdout)
+
+Techlead đã xem kết quả validation ở trên và quyết định đi tiếp. Holdout `dbs-ml-v4` chưa sinh, chưa ai nhìn. Vì phần sửa đổi được viết sau khi xem validation, chỉ holdout mới có giá trị làm bằng chứng.
+
+**Hai thay đổi:**
+1. **Báo nhầm `HN_FAMILY_LOOP` không còn là cổng.**
+   - Techlead chấp nhận mức tăng khoảng 13–20% so với v2 ở mốc 24 (`Techlead waiver`).
+   - Con số vẫn được báo cáo ở mọi mốc.
+2. **Mốc 168 dùng chung ngưỡng với mốc 24.**
+   - Không chọn ngưỡng riêng để tiêu hết ngân sách nữa.
+   - Một giao dịch chỉ bị mở cờ ở mốc 7 ngày khi điểm của nó, tính với đồ thị 7 ngày, vượt đúng ngưỡng đã dùng ở mốc 1 ngày.
+   - Lý do: đây là một model, nên dùng một ngưỡng cho các mốc mở cờ. Ngưỡng cũ mở thêm khoảng 1.400 cờ để bắt 3 ca.
+
+Model, ngưỡng mốc 0 và ngưỡng mốc 24 **giữ nguyên**. Script huấn luyện chạy lại phải ra đúng hash của model đã đo.
+
+**Cổng trên holdout:**
+
+| | Điều kiện |
+|---|---|
+| **G-24** | Recall gộp ≥ v2 − 0,5 điểm; precision gộp ≥ v2 − 5 điểm |
+| **G-168** | Cờ gộp ≤ 20 / 1.000; recall gộp sau mốc 168 ≥ sau mốc 24 |
+| **Mốc 0** | Như trên: model chỉ được mở cờ ở t=0 khi holdout cũng đạt cổng t=0 |
+
+GO cuối cùng khi G-24 và G-168 đạt trên holdout.
