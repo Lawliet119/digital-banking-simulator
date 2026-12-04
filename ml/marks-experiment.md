@@ -73,6 +73,47 @@ Phải đạt trên validation **và** bộ kiểm khái quát, rồi đạt l�
 - Ở từng mốc: cờ mới mở, recall theo kịch bản, báo nhầm theo từng kịch bản `HN_`.
 - Số giao dịch gian lận mà chỉ mốc 168 bắt được: lợi ích của việc quan sát lâu hơn.
 
-## Kết quả
+## Kết quả (2026-12-04)
 
-(điền sau khi chạy)
+**NO-GO theo tiêu chí đã đăng ký.** G-24 trượt trên cả hai bộ, chỉ vì báo nhầm `HN_FAMILY_LOOP`; recall và precision đạt. Không chạy holdout. Chờ techlead quyết định.
+
+### Chạy thế nào
+
+- `python ml/train-marks.py`, khoảng 15 phút ở máy cục bộ.
+- Bảng 168 giờ:
+  - `v1-g168.csv` `82bbef3b…`;
+  - `v2-g168.csv` `7b7c1d0a…`.
+- Sau khi cắt cuối kỳ, validation còn 1.625.678 dòng ở mốc 24 và 1.521.564 dòng ở mốc 168, trên 1.643.091.
+- Model 202 cây, 3,74 MB, không phải cắt.
+- Ngưỡng: mốc 0 `0.0016464…`, mốc 24 `0.0146076…`, mốc 168 `0.00019806…`.
+- Số đo đầy đủ: `docs/components/risk/evidence/ml-metrics-lgbm-v3-marks-20261204.json`.
+- **Lần chạy đầu bị hỏng.** pandas 3 lưu thời gian theo micro giây, nên mọi dòng 24 và 168 giờ bị cắt. Script dừng ở bước chọn ngưỡng trước khi đo, nên không có số nào được tính. Đã sửa và thêm kiểm tra (commit `fix(ml)`).
+
+### Số đo
+
+| Bộ | Mốc | Model | Cờ / 1.000 | Recall gộp | Precision gộp | `HN_FAMILY_LOOP` bị cờ |
+|---|---|---|---:|---:|---:|---:|
+| Validation | 0 | một model | 20,00 | 99,98% | 52,22% | 114 / 114 |
+| Validation | 0 | v1 | 20,57 | 99,98% | 50,78% | 114 / 114 |
+| Validation | 24 | một model | 15,00 | 99,94% | 70,34% | **42** (trần 39) |
+| Validation | 24 | v2 | 15,14 | 99,92% | 69,65% | 35 |
+| Validation | 168 gộp | một model | 18,95 | 100,00% | 59,40% | 73 |
+| Kiểm khái quát | 0 | một model | 19,43 | 99,98% | 51,21% | 374 / 374 |
+| Kiểm khái quát | 0 | v1 | 20,07 | 99,96% | 49,57% | 374 / 374 |
+| Kiểm khái quát | 24 | một model | 14,30 | 99,93% | 70,27% | **97** (trần 95) |
+| Kiểm khái quát | 24 | v2 | 14,48 | 99,93% | 69,41% | 86 |
+| Kiểm khái quát | 168 gộp | một model | 18,30 | 100,00% | 58,53% | 228 |
+
+**Mốc 0.** Model đạt cổng mở cờ ở t=0 trên cả hai bộ:
+- recall hơn luật +55,5 điểm [41,5; 66,4] và +61,2 điểm [53,4; 68,0];
+- recall trong phạm vi 99,96% so với 82,40% của luật.
+
+Điều kiện còn lại là holdout, nhưng holdout chưa chạy vì G-24 trượt.
+
+**Mốc 24.** Recall và precision ngang hoặc hơn v2. Báo nhầm `HN_FAMILY_LOOP` vượt trần 110%: 42 so với 35 (+20%); 97 so với 86 (+13%).
+
+**Mốc 168.** Đạt G-168 nhưng **gần như vô ích**:
+- mở thêm 1.429 cờ (validation) và 4.866 cờ (kiểm khái quát), chỉ bắt thêm 3 và 11 giao dịch gian lận, precision dưới 0,3%;
+- báo nhầm `HN_FAMILY_LOOP` gần gấp đôi.
+
+Nguyên nhân là cách chọn ngưỡng đã đăng ký: lấy ngưỡng thấp nhất còn trong ngân sách 20, tức là tiêu hết phần ngân sách còn dư. Trên dữ liệu tổng hợp này, gần như mọi giao dịch gian lận đã bị bắt ở mốc 24 giờ.
