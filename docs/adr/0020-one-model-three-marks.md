@@ -63,6 +63,15 @@ Hệ quả cần biết: hồ sơ chỉ có màn chi tiết khi giao dịch **đ
 
 ## Rủi ro và điều chưa đo
 
-- **Truy vấn Neo4j ở mốc 168 giờ** (cửa sổ 7 ngày, truy vấn chu trình đã có điểm yếu) chưa đo trên tải thật; sẽ đo ở lần đo tải cuối trên AWS (xem kế hoạch đo tải).
+- **Truy vấn Neo4j ở mốc 168 giờ** đã đo cục bộ (2026-12-05, `backend/scripts/measure-mark168.ts`, Neo4j 5.26 một nút, heap 1 GB, từng giao dịch một truy vấn như worker):
+
+  | Đồ thị tổng hợp | Mốc 24 giờ p95 | Mốc 168 giờ p95 | Ghi chú |
+  |---|---:|---:|---|
+  | 100.000 cạnh, 20.000 tài khoản | 59 ms | 59 ms | |
+  | 300.000 cạnh, 50.000 tài khoản (bậc ra trung bình 6) | 62 ms | 73 ms | |
+  | 200.000 cạnh, 10.000 tài khoản (bậc ra trung bình 20) | 104 ms | **2.312 ms** (p50 1.342 ms, max 2.709 ms) | 26/40 mẫu có chu trình |
+  | 300.000 cạnh, 3.000 tài khoản (bậc ra trung bình 100) | | | Neo4j hết bộ nhớ giao dịch (716 MB) ở lần chạy đầu |
+
+  Nguyên nhân ở đồ thị dày là truy vấn chu trình `(r)-[:SENT*1..5]->(s)`: Neo4j dựng cả đường đi rồi mới lọc theo thứ tự thời gian, nên số đường đi bùng nổ khi cửa sổ là 7 ngày (truy vấn tiếp cận `*1..3` chỉ mất p50 23 ms). Viết lại thành từng bước hop cho cùng kết quả và p50 giảm 815 → 57 ms, nhưng ca không có chu trình vẫn phải dò đủ 5 bước (khoảng 1 giây), vì đó là chi phí của chính định nghĩa đặc trưng. **Truy vấn không bị đổi** trong thay đổi này: nó được đối chiếu với bộ tham chiếu trong bộ nhớ (G2) và một thay đổi ngữ nghĩa cần phiên có người trông. Hệ quả: ở đồ thị dày worker chấm mốc 168 giờ ở tốc độ khoảng một giao dịch mỗi giây rưỡi, nên lần đo tải cuối trên AWS phải theo dõi độ trễ chấm lại của mốc 168 giờ, và hướng sửa là viết lại chu trình theo từng hop (đã thử, cùng kết quả) cộng giới hạn thời gian mỗi truy vấn.
 - **Mốc 168 giờ chưa chạy thật trên production**: toàn bộ kết quả mốc 168 giờ là từ holdout ngoại tuyến cộng với mốc nén trên AWS dev. Mỗi bước nén thời gian chỉ đổi thời lượng chờ, không đổi `as_of_hours`.
 - **Cờ muộn** (mốc 7 ngày) mở sau khi tiền đã chuyển đi 7 ngày; cờ không chặn hay hoàn tác giao dịch, chỉ đưa vào hàng chờ review.

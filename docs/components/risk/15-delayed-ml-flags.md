@@ -16,6 +16,7 @@
 > - **Hồ sơ tự đóng**: một giao dịch ra khỏi hàng chờ khi cờ của nó đã được review (truy vấn đến hạn và truy vấn chấm lại đều loại `review_status <> 'OPEN'`), hoặc khi đã có đặc trưng ở mốc 168 giờ (không còn mốc nào để chấm). **Không xóa gì**: điểm từng mốc và cờ đã mở là bằng chứng kiểm toán.
 > - **Demo nén thời gian**: `GRAPH_DELAYED_MARK_MS` (24 giờ, ví dụ 180000 = 3 phút) và `GRAPH_DELAYED_MARK_168_MS` (168 giờ, ví dụ 1260000 = 21 phút). Bắt buộc 168 giờ lớn hơn 24 giờ; ở production cả hai bị cố định ở giá trị thật. `as_of_hours` không đổi theo đồng hồ nén.
 > - **Snapshot lịch sử luôn được ghi**: 15 đặc trưng lịch sử vào `feature_snapshot->'ml'` bất kể bộ luật có khối `ml`; mục 7 bên dưới chỉ còn đúng cho bộ luật v4 và v5.
+> - **Chi phí truy vấn ở mốc 168 giờ** (đã đo, số liệu ở [ADR-20](../../adr/0020-one-model-three-marks.md)): p95 73 ms ở đồ thị thưa nhưng 2,3 giây ở đồ thị dày (bậc ra trung bình 20), do truy vấn chu trình. Chỉ chạy lại `backend/scripts/measure-mark168.ts` khi đổi truy vấn.
 > - **API** `GET /v1/operator/fraud-flags/{id}` trả thêm `marks[]` (mọi mốc; mỗi mốc `DONE` / `PENDING` / `CLOSED`, điểm, ngưỡng của chính mốc, vai trò, kết quả). `PENDING` là mốc chưa đến, `CLOSED` là hồ sơ đã đóng trước khi mốc đến.
 > - **Cơ sở dữ liệu** `1795000035000-AddRuleSetMarkModel`: `DELAYED_ML_V3` trong CHECK nguồn cờ, `delayed_risk_scores.mark_hours`, bộ luật v6. Test: `TC-M9-20`..`24` (bộ luật), `TC-M9-30`..`34` (scorer), `TC-M9-40`..`44` (worker), `TC-M9-89`..`92` ở `backend/test/db/mark-model.db-spec.ts`.
 
