@@ -86,7 +86,7 @@ describe('RuleSetRepository (real PostgreSQL + Valkey)', () => {
 
   it('TC-110-01 keys: latest lives at most 60 s and no rule-set content is written to Redis', async () => {
     const set = await repository.current();
-    expect(set.version).toBe(5); // migrations seed v1..v5 (v5 makes the 24h delayed ML live)
+    expect(set.version).toBe(6); // migrations seed v1..v6 (v6 is the three-mark model of ML M9)
     const latestTtl = await admin.ttl(LATEST_KEY);
     expect(latestTtl).toBeGreaterThan(0);
     expect(latestTtl).toBeLessThanOrEqual(60);
@@ -95,16 +95,16 @@ describe('RuleSetRepository (real PostgreSQL + Valkey)', () => {
 
   it('TC-110-01 a new version is used once latest expires (at most 60 s), not sooner', async () => {
     await repository.current();
-    await addVersion(6, 55);
+    await addVersion(7, 55);
     // Within the minute the old version is still the one in use: that is the contract.
     expect(
       (await new RuleSetRepository({ redis: client, db: source, metrics }).current()).version,
-    ).toBe(5);
+    ).toBe(6);
     // "60 seconds later": the key expires. (Valkey drops it after the shortened TTL.)
     await admin.pExpire(LATEST_KEY, 1);
     await wait(30);
     const fresh = await new RuleSetRepository({ redis: client, db: source, metrics }).current();
-    expect(fresh.version).toBe(6);
+    expect(fresh.version).toBe(7);
     expect(fresh.rules.R1.weight).toBe(55);
   });
 
@@ -112,21 +112,21 @@ describe('RuleSetRepository (real PostgreSQL + Valkey)', () => {
     await repository.current();
     await valkey.pause();
     try {
-      await addVersion(7, 61);
+      await addVersion(8, 61);
       const fresh = new RuleSetRepository({ redis: client, db: source, metrics });
       const set = await fresh.current();
-      expect(set.version).toBe(7); // no cache, so no 60 s wait either
+      expect(set.version).toBe(8); // no cache, so no 60 s wait either
       expect(set.rules.R1.weight).toBe(61);
       expect(await metrics.configFallbackCount()).toBeGreaterThanOrEqual(1);
     } finally {
       await valkey.resume();
     }
     await healthy();
-    // Redis is back: the next cold read stores version 7 again.
+    // Redis is back: the next cold read stores version 8 again.
     await admin.flushAll();
     expect(
       (await new RuleSetRepository({ redis: client, db: source, metrics }).current()).version,
-    ).toBe(7);
+    ).toBe(8);
   });
 
   it('BL-208 a Redis entry that is valid but differs from PostgreSQL is never scored', async () => {
