@@ -4627,6 +4627,9 @@ export interface operations {
         cursor?: string;
         /** @description Canonical decimal integer; leading zeros, decimals and repeated values are rejected */
         limit?: number;
+        /** @description Records about this account, and about the transfers, deposits and fraud flags it takes part in */
+        accountNumber?: string;
+        outcome?: 'SUCCESS' | 'REJECTED' | 'DENIED';
         /** @description Exact trace UUID filter, separate from the server correlation of this lookup */
         correlationId?: string;
         /** @description Exclusive UTC Z upper bound; must be later than from when both are present */

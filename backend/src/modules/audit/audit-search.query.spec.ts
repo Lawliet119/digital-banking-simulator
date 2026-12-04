@@ -151,6 +151,8 @@ describe('Audit search query (DBS-103)', () => {
             from: '2026-11-04T08:00:00.100000Z',
             to: null,
             correlationId: CORRELATION.toLowerCase(),
+            outcome: null,
+            accountNumber: null,
           }),
         )
         .digest('hex'),
@@ -168,6 +170,33 @@ describe('Audit search query (DBS-103)', () => {
     validation({ ...filters, correlationId: ACTOR, cursor });
     validation({ cursor });
   });
+
+  it('filters by outcome and account number, and binds the cursor to both', () => {
+    const filters = { outcome: 'REJECTED', accountNumber: '100000000002' };
+    const parsed = parseAuditSearchQuery(filters);
+    expect(parsed).toMatchObject(filters);
+    const cursor = encodeAuditSearchCursor(
+      { id: '10', occurredAt: '2026-11-04T08:10:00.123456Z' },
+      parsed,
+    );
+    expect(parseAuditSearchQuery({ ...filters, cursor }).cursor?.id).toBe('10');
+    validation({ ...filters, outcome: 'DENIED', cursor });
+    validation({ ...filters, accountNumber: '100000000003', cursor });
+    const built = buildAuditSearchSql(parsed, ACTOR);
+    expect(built.sql).toContain('a.outcome = $1');
+    expect(built.parameters).toEqual(['REJECTED', ACTOR, 51]);
+  });
+
+  it.each(['', 'success', 'FAILED', 'SUCCESS\n'])('rejects invalid outcome %#', outcome => {
+    validation({ outcome });
+  });
+
+  it.each(['', '10000000000', '1000000000002', '10000000000a', '100000000002\n'])(
+    'rejects invalid account number %#',
+    accountNumber => {
+      validation({ accountNumber });
+    },
+  );
 
   it('TC-103-03 preserves the maximum bigint ID and six microsecond digits', () => {
     const query = parseAuditSearchQuery({});

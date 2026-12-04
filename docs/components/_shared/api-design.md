@@ -46,7 +46,7 @@
 ### 1.5. Phân trang bằng Con trỏ (Keyset / Cursor Pagination)
 Hệ thống **không dùng `OFFSET`** trên các bảng lớn (`ledger_entries`, `audit_log`, `fraud_flags`). Thay vào đó:
 - Request truyền `limit` và `cursor` (chuỗi `base64url` không đệm, khớp `^[A-Za-z0-9_-]+$`, dài tối đa 512 ký tự).
-- Con trỏ mã hóa vị trí dòng cuối cùng của trang trước kèm chữ ký bộ lọc (`from`, `to`, `actorUserId`, `action`, `correlationId`). Nếu client giữ nguyên `cursor` nhưng đổi bộ lọc ở lần gọi tiếp theo, API trả `400 Bad Request`.
+- Con trỏ mã hóa vị trí dòng cuối cùng của trang trước kèm chữ ký bộ lọc (`from`, `to`, `actorUserId`, `action`, `correlationId`, `outcome`, `accountNumber`). Nếu client giữ nguyên `cursor` nhưng đổi bộ lọc ở lần gọi tiếp theo, API trả `400 Bad Request`.
 - Response trả `{ items/entries: [...], nextCursor: string | null }` (`nextCursor = null` khi đã hết trang).
 
 ---

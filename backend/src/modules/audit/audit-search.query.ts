@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, Injectable, type PipeTransform } from '@nestjs/common';
+import { transferInvolvesAccountSql } from '@modules/ledger';
 import type { AuditOutcome } from './audit.types';
 
 export interface AuditSearchFilters {
@@ -8,6 +9,8 @@ export interface AuditSearchFilters {
   readonly from: string | null;
   readonly to: string | null;
   readonly correlationId: string | null;
+  readonly outcome: AuditOutcome | null;
+  readonly accountNumber: string | null;
 }
 
 export interface AuditSearchCursor {
@@ -40,7 +43,18 @@ export interface AuditEntriesPage {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const FIELDS = ['actorUserId', 'action', 'from', 'to', 'correlationId', 'limit', 'cursor'];
+const FIELDS = [
+  'actorUserId',
+  'action',
+  'from',
+  'to',
+  'correlationId',
+  'outcome',
+  'accountNumber',
+  'limit',
+  'cursor',
+];
+const OUTCOMES: readonly AuditOutcome[] = ['SUCCESS', 'REJECTED', 'DENIED'];
 const BIGINT_MAX = 9223372036854775807n;
 
 function invalid(message: string): never {
@@ -85,6 +99,8 @@ function fingerprint(filters: AuditSearchFilters): string {
         from: filters.from,
         to: filters.to,
         correlationId: filters.correlationId,
+        outcome: filters.outcome,
+        accountNumber: filters.accountNumber,
       }),
     )
     .digest('hex');
@@ -152,12 +168,20 @@ export function parseAuditSearchQuery(raw: unknown): ParsedAuditSearchQuery {
   if (values.from !== undefined && from === null) invalid('from must be a valid UTC timestamp');
   if (values.to !== undefined && to === null) invalid('to must be a valid UTC timestamp');
   if (from !== null && to !== null && from >= to) invalid('from must precede to');
+  const outcome = OUTCOMES.find(known => known === values.outcome) ?? null;
+  if (values.outcome !== undefined && outcome === null)
+    invalid('outcome must be SUCCESS, REJECTED or DENIED');
+  const accountNumber = values.accountNumber ?? null;
+  if (accountNumber !== null && !matches(/^\d{12}$/, accountNumber))
+    invalid('accountNumber must be 12 digits');
   const filters: AuditSearchFilters = {
     actorUserId: uuid(values.actorUserId, 'actorUserId'),
     action,
     from,
     to,
     correlationId: uuid(values.correlationId, 'correlationId'),
+    outcome,
+    accountNumber,
   };
   const limit = values.limit ?? '50';
   if (!matches(/^(?:[1-9]\d?|100)$/, limit)) invalid('limit must be an integer from 1 to 100');
@@ -184,7 +208,11 @@ export function encodeAuditSearchCursor(
   ).toString('base64url');
 }
 
-export function buildAuditSearchSql(query: ParsedAuditSearchQuery): {
+/** `accountId` is the account of `query.accountNumber`, looked up by the caller. */
+export function buildAuditSearchSql(
+  query: ParsedAuditSearchQuery,
+  accountId: string | null = null,
+): {
   sql: string;
   parameters: unknown[];
 } {
@@ -202,6 +230,16 @@ export function buildAuditSearchSql(query: ParsedAuditSearchQuery): {
   if (query.to !== null) predicates.push(`a.occurred_at < ${parameter(query.to)}::timestamptz`);
   if (query.correlationId !== null)
     predicates.push(`a.correlation_id = ${parameter(query.correlationId)}::uuid`);
+  if (query.outcome !== null) predicates.push(`a.outcome = ${parameter(query.outcome)}`);
+  if (accountId !== null) {
+    const account = parameter(accountId);
+    // `fraud_flag` rows carry the transfer id. CASE keeps other target ids (not UUIDs) out of the cast.
+    predicates.push(
+      `CASE WHEN a.target_type = 'account' THEN a.target_id = ${account}::text
+  WHEN a.target_type IN ('transfer', 'fraud_flag') THEN ${transferInvolvesAccountSql('a.target_id', account)}
+  ELSE false END`,
+    );
+  }
   if (query.cursor !== null) {
     predicates.push(
       `(a.occurred_at, a.id) < (${parameter(query.cursor.t)}::timestamptz, ${parameter(query.cursor.id)}::bigint)`,

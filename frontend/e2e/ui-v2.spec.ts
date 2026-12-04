@@ -129,7 +129,7 @@ test('UI v2: the flag list names both sides; the auditor opens one record', asyn
   await signIn(auditor, 'auditor', freshSub('auditor'));
   await auditor.getByLabel('Mã truy vết (correlationId)').fill(sent.correlationId);
   await auditor.getByRole('button', { name: 'Tra cứu' }).click();
-  await auditor.getByTestId('audit-row').first().getByRole('button').click();
+  await auditor.getByTestId('audit-row').first().getByRole('button').first().click();
   await expect(auditor.getByTestId('audit-record')).toContainText(sent.correlationId);
 });
 

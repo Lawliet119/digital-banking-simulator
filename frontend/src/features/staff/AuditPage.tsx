@@ -5,26 +5,35 @@ import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { CopyButton, PageHead, Tag } from '../../components/ui';
+import { cleanAccountNumber } from '../../lib/account-number';
+import {
+  AUDIT_ACTION_LABEL,
+  actionLabel,
+  actorLabel,
+  toFilters,
+  type AuditForm,
+  type AuditOutcome,
+} from '../../lib/audit';
 import { formatDateTime } from '../../lib/dates';
 import { AUDIT_OUTCOME, AUDIT_TONE } from './labels';
 
-interface Filters {
-  actorUserId?: string;
-  action?: string;
-  correlationId?: string;
-  from?: string;
-  to?: string;
-}
-
-/** `datetime-local` (Vietnam time, no seconds) → UTC `Z`, or undefined when empty or invalid. */
-function vietnamLocalToUtc(value: string): string | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return undefined;
-  const date = new Date(`${value}:00+07:00`);
-  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
-}
-
-const EMPTY_FORM = { actor: '', action: '', correlation: '', from: '', to: '' };
-const ACTION_CHIPS = ['transfer', 'deposit', 'fraud_flag.review', 'graph_alert.view'];
+const EMPTY_FORM: AuditForm = {
+  correlation: '',
+  account: '',
+  actor: '',
+  action: '',
+  outcome: '',
+  from: '',
+  to: '',
+};
+const ACTION_CHIPS = [
+  'transfer',
+  'deposit',
+  'account.lock',
+  'fraud_flag.review',
+  'graph_alert.review',
+];
+const OUTCOMES = Object.entries(AUDIT_OUTCOME) as [AuditOutcome, string][];
 const HOUR_MS = 3_600_000;
 
 /** `datetime-local` text for a moment, in Vietnam time (UTC+7). */
@@ -32,69 +41,60 @@ function vietnamLocal(at: number): string {
   return new Date(at + 7 * HOUR_MS).toISOString().slice(0, 16);
 }
 
-/** `[from, to]` of the quick time ranges, ending now. */
-function lastRange(hours: number): { from: string; to: string } {
-  const now = Date.now();
-  return { from: vietnamLocal(now - hours * HOUR_MS), to: vietnamLocal(now) };
-}
-
-function todayRange(): { from: string; to: string } {
-  const now = Date.now();
-  return { from: `${vietnamLocal(now).slice(0, 10)}T00:00`, to: vietnamLocal(now) };
-}
+/** The quick time ranges have no end: the field has no seconds, so "now" would hide the last minute. */
+const lastHours = (hours: number) => ({ from: vietnamLocal(Date.now() - hours * HOUR_MS), to: '' });
 
 const RANGE_CHIPS: [string, () => { from: string; to: string }][] = [
-  ['1 giờ qua', () => lastRange(1)],
-  ['Hôm nay', todayRange],
-  ['7 ngày', () => lastRange(24 * 7)],
+  ['1 giờ qua', () => lastHours(1)],
+  ['Hôm nay', () => ({ from: `${vietnamLocal(Date.now()).slice(0, 10)}T00:00`, to: '' })],
+  ['7 ngày', () => lastHours(24 * 7)],
 ];
 
+const startForm = (): AuditForm => ({ ...EMPTY_FORM, ...lastHours(1) });
+
 /**
- * `/audit`: read-only search of the audit log by actor, action, time window or correlation id.
+ * `/audit`: read-only search of the audit log, opening on the last hour.
  * There is no button that writes anything on this screen.
  */
 export function AuditPage() {
   const api = useApi();
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [filters, setFilters] = useState<Filters | undefined>();
+  const [form, setForm] = useState(startForm);
+  // `run` makes every press of the button a new lookup, also with the same filters.
+  const [lookup, setLookup] = useState(() => ({ filters: toFilters(form), run: 0 }));
   const [chosenId, setChosenId] = useState<string | undefined>();
   const entries = useInfiniteQuery({
-    queryKey: ['auditor', 'entries', filters],
-    enabled: filters !== undefined,
+    queryKey: ['auditor', 'entries', lookup],
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: { nextCursor: string | null }) => last.nextCursor ?? undefined,
     queryFn: ({ pageParam }): Promise<Schemas['AuditEntriesPageDto']> =>
       call(
         api.GET('/v1/audit/entries', {
-          params: { query: { ...filters, limit: 50, ...(pageParam ? { cursor: pageParam } : {}) } },
+          params: {
+            query: { ...lookup.filters, limit: 50, ...(pageParam ? { cursor: pageParam } : {}) },
+          },
         }),
       ),
   });
 
+  function find(next: AuditForm) {
+    setForm(next);
+    setChosenId(undefined);
+    setLookup(current => ({ filters: toFilters(next), run: current.run + 1 }));
+  }
+
   function search(event: FormEvent) {
     event.preventDefault();
-    const next: Filters = {};
-    if (form.actor.trim()) next.actorUserId = form.actor.trim();
-    if (form.action.trim()) next.action = form.action.trim();
-    if (form.correlation.trim()) next.correlationId = form.correlation.trim();
-    const from = vietnamLocalToUtc(form.from);
-    const to = vietnamLocalToUtc(form.to);
-    if (from) next.from = from;
-    if (to) next.to = to;
-    setChosenId(undefined);
-    setFilters(next);
+    find(form);
   }
 
-  function clear() {
-    setForm(EMPTY_FORM);
-    setFilters(undefined);
-    setChosenId(undefined);
-  }
-
-  const set = (key: keyof typeof form) => (event: { target: { value: string } }) =>
-    setForm(current => ({ ...current, [key]: event.target.value }));
+  const set = (patch: Partial<AuditForm>) => setForm(current => ({ ...current, ...patch }));
   const items = entries.data?.pages.flatMap(page => page.entries) ?? [];
   const chosen = items.find(entry => entry.id === chosenId);
+  const actors = new Map(form.actor ? [[form.actor, form.actor.slice(0, 8)]] : []);
+  for (const entry of items) {
+    if (entry.actorUserId)
+      actors.set(entry.actorUserId, actorLabel(entry.actorRole, entry.actorUserId));
+  }
 
   return (
     <>
@@ -106,25 +106,72 @@ export function AuditPage() {
             <input
               aria-label="Mã truy vết (correlationId)"
               value={form.correlation}
-              onChange={set('correlation')}
+              // One code is one request, whenever it was: the time range would only hide it.
+              onChange={event => set({ correlation: event.target.value, from: '', to: '' })}
+              autoComplete="off"
+            />
+          </label>
+          <label>
+            Số tài khoản
+            <input
+              value={form.account}
+              onChange={event => set({ account: cleanAccountNumber(event.target.value) })}
+              inputMode="numeric"
+              pattern="\d{12}"
               autoComplete="off"
             />
           </label>
           <label>
             Người thực hiện
-            <input value={form.actor} onChange={set('actor')} autoComplete="off" />
+            <select value={form.actor} onChange={event => set({ actor: event.target.value })}>
+              <option value="">Tất cả</option>
+              {[...actors].map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </label>
           <label>
             Hành động
-            <input value={form.action} onChange={set('action')} placeholder="transfer" />
+            <select value={form.action} onChange={event => set({ action: event.target.value })}>
+              <option value="">Tất cả</option>
+              {Object.entries(AUDIT_ACTION_LABEL).map(([action, label]) => (
+                <option key={action} value={action}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Kết quả
+            <select
+              value={form.outcome}
+              onChange={event => set({ outcome: event.target.value as AuditForm['outcome'] })}
+            >
+              <option value="">Tất cả</option>
+              {OUTCOMES.map(([outcome, label]) => (
+                <option key={outcome} value={outcome}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </label>
           <label>
             Từ
-            <input type="datetime-local" value={form.from} onChange={set('from')} />
+            <input
+              type="datetime-local"
+              value={form.from}
+              onChange={event => set({ from: event.target.value })}
+            />
           </label>
           <label>
             Đến
-            <input type="datetime-local" value={form.to} onChange={set('to')} />
+            <input
+              type="datetime-local"
+              value={form.to}
+              onChange={event => set({ to: event.target.value })}
+            />
           </label>
         </div>
         <div className="row between">
@@ -135,20 +182,15 @@ export function AuditPage() {
                 type="button"
                 className="chip"
                 aria-pressed={form.action === chip}
-                onClick={() => setForm(current => ({ ...current, action: chip }))}
+                onClick={() => set({ action: form.action === chip ? '' : chip })}
               >
-                {chip}
+                {actionLabel(chip)}
               </button>
             ))}
           </div>
           <div className="row" role="group" aria-label="Khoảng thời gian">
             {RANGE_CHIPS.map(([label, range]) => (
-              <button
-                key={label}
-                type="button"
-                className="chip"
-                onClick={() => setForm(current => ({ ...current, ...range() }))}
-              >
+              <button key={label} type="button" className="chip" onClick={() => set(range())}>
                 {label}
               </button>
             ))}
@@ -158,7 +200,7 @@ export function AuditPage() {
           <button type="submit" className="dark">
             <Icon name="search" size={16} /> Tra cứu
           </button>
-          <button type="button" className="secondary" onClick={clear}>
+          <button type="button" className="secondary" onClick={() => find(startForm())}>
             Xóa lọc
           </button>
         </div>
@@ -173,11 +215,11 @@ export function AuditPage() {
                 <thead>
                   <tr>
                     <th>Thời điểm</th>
+                    <th>Mã truy vết</th>
                     <th>Hành động</th>
                     <th>Kết quả</th>
-                    <th>Vai trò</th>
+                    <th>Người thực hiện</th>
                     <th>Đối tượng</th>
-                    <th>Mã truy vết</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -185,6 +227,7 @@ export function AuditPage() {
                     <tr
                       key={entry.id}
                       data-testid="audit-row"
+                      data-action={entry.action}
                       className={entry.id === chosenId ? 'row-selected' : undefined}
                     >
                       <td>
@@ -197,15 +240,45 @@ export function AuditPage() {
                           {formatDateTime(entry.occurredAt)}
                         </button>
                       </td>
-                      <td className="mono">{entry.action}</td>
+                      <td>
+                        <span className="row nowrap trace">
+                          <button
+                            type="button"
+                            className="link mono"
+                            title={entry.correlationId}
+                            onClick={() =>
+                              find({ ...EMPTY_FORM, correlation: entry.correlationId })
+                            }
+                          >
+                            {entry.correlationId.slice(0, 8)}…
+                          </button>
+                          <CopyButton
+                            text={entry.correlationId}
+                            label="Sao chép mã truy vết"
+                            iconOnly
+                          />
+                        </span>
+                      </td>
+                      <td>{actionLabel(entry.action)}</td>
                       <td>
                         <Tag tone={AUDIT_TONE[entry.outcome]}>{AUDIT_OUTCOME[entry.outcome]}</Tag>
                       </td>
-                      <td>{entry.actorRole}</td>
+                      <td>
+                        {entry.actorUserId ? (
+                          <button
+                            type="button"
+                            className="link"
+                            onClick={() => find({ ...form, actor: entry.actorUserId ?? '' })}
+                          >
+                            {actorLabel(entry.actorRole, entry.actorUserId)}
+                          </button>
+                        ) : (
+                          actorLabel(entry.actorRole, null)
+                        )}
+                      </td>
                       <td className="mono">
                         {entry.target.type}:{entry.target.id.slice(0, 8)}
                       </td>
-                      <td className="mono">{entry.correlationId.slice(0, 8)}…</td>
                     </tr>
                   ))}
                 </tbody>
@@ -228,6 +301,11 @@ export function AuditPage() {
                 <h2>Bản ghi đã chọn</h2>
                 <CopyButton text={JSON.stringify(chosen, null, 2)} label="Sao chép" />
               </div>
+              <CopyButton
+                key={chosen.id}
+                text={chosen.correlationId}
+                label="Sao chép mã truy vết"
+              />
               <pre className="code" data-testid="audit-record">
                 {JSON.stringify(chosen, null, 2)}
               </pre>

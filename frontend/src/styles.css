@@ -351,6 +351,22 @@ button.card-copy {
   box-shadow: none;
 }
 
+.trace button.card-copy {
+  width: 1.75rem;
+  min-height: 1.75rem;
+  background: none;
+  color: var(--link);
+}
+
+.compact button.link {
+  text-align: left;
+}
+
+.grid-form input {
+  width: 100%;
+  min-width: 0;
+}
+
 .balance-card::after {
   content: '';
   position: absolute;

@@ -1,5 +1,6 @@
 import { AppRole } from '@common/app-role/app-role';
-import { AuditHttpModule, AuditModule } from './audit';
+import { AuditModule } from './audit';
+import { AuditHttpModule } from './audit/audit-http.module';
 import { HealthModule } from './health';
 import { AccountsModule } from '@modules/accounts';
 import { LedgerReconciliationModule } from './ledger';

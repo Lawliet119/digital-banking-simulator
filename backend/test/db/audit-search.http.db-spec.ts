@@ -558,7 +558,7 @@ describe('DBS-103 audit search through the real AppModule, JWT and PostgreSQL', 
     expect(await snapshot()).toEqual(before);
   });
 
-  it('TC-103-20 serves the seven-query auditor-only Bearer contract from actual Swagger', async () => {
+  it('TC-103-20 serves the nine-query auditor-only Bearer contract from actual Swagger', async () => {
     await request(app.getHttpServer()).get('/docs').expect(200);
     const response = await request(app.getHttpServer()).get('/docs-json').expect(200);
     const document = response.body;
@@ -570,12 +570,14 @@ describe('DBS-103 audit search through the real AppModule, JWT and PostgreSQL', 
       .map(parameter => parameter.name)
       .sort();
     expect(names).toEqual([
+      'accountNumber',
       'action',
       'actorUserId',
       'correlationId',
       'cursor',
       'from',
       'limit',
+      'outcome',
       'to',
     ]);
     for (const status of ['200', '400', '401', '403', '500', '503']) {

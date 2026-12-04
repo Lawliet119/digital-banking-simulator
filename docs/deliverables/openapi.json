@@ -6475,6 +6475,29 @@
             "description": "Canonical decimal integer; leading zeros, decimals and repeated values are rejected"
           },
           {
+            "name": "accountNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{12}$"
+            },
+            "description": "Records about this account, and about the transfers, deposits and fraud flags it takes part in"
+          },
+          {
+            "name": "outcome",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SUCCESS",
+                "REJECTED",
+                "DENIED"
+              ]
+            }
+          },
+          {
             "name": "correlationId",
             "required": false,
             "in": "query",
