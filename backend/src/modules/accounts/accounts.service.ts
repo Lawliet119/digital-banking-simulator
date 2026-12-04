@@ -29,8 +29,9 @@ interface HeldLocks {
 type LockedRow = LockedAccount & { txid: string };
 
 const SNAPSHOT_COLUMNS = `a.id, a.customer_id AS "customerId", c.user_id AS "userId",
-  a.type, a.status, a.balance, a.created_at AS "createdAt", a.updated_at AS "updatedAt",
-  a.deferred_credit AS "deferredCredit", a.funds_available_at AS "fundsAvailableAt"`;
+  a.type, a.status, a.balance, a.created_at AS "createdAt", a.updated_at AS "updatedAt"`;
+/** ADR-17: what the transfer guard needs about a donation account; not part of an owned read. */
+const FUND_COLUMNS = `a.deferred_credit AS "deferredCredit", a.funds_available_at AS "fundsAvailableAt"`;
 
 @Injectable()
 export class AccountsService {
@@ -49,7 +50,7 @@ export class AccountsService {
     if (normalized.length === 0) return [];
     // OF a avoids locking the nullable side of the owner join. SQL order governs lock acquisition.
     const rows = await manager.query<LockedRow[]>(
-      `SELECT ${SNAPSHOT_COLUMNS}, a.sent_today::text AS "sentToday",
+      `SELECT ${SNAPSHOT_COLUMNS}, ${FUND_COLUMNS}, a.sent_today::text AS "sentToday",
               to_char(a.sent_day, 'YYYY-MM-DD') AS "sentDay", pg_current_xact_id()::text AS txid
        FROM accounts a
        LEFT JOIN customers c ON c.id=a.customer_id
@@ -76,7 +77,7 @@ export class AccountsService {
     this.requireOutermostTransaction(manager);
     const id = this.normalizeId(accountId);
     const [row] = await manager.query<Account[]>(
-      `SELECT ${SNAPSHOT_COLUMNS} FROM accounts a
+      `SELECT ${SNAPSHOT_COLUMNS}, ${FUND_COLUMNS} FROM accounts a
        LEFT JOIN customers c ON c.id=a.customer_id
        WHERE a.id=$1::uuid AND a.deferred_credit`,
       [id],
