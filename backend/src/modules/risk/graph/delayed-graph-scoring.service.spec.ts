@@ -4,7 +4,10 @@ import type { MlFeatures } from '../ml/ml-features';
 import type { AuditService } from '@modules/audit';
 import {
   DELAYED_MARK_MS,
+  DELAYED_RETRY_INTERVAL_MS,
+  DELAYED_RETRY_WINDOW_MS,
   DelayedGraphScoringService,
+  FIND_RETRY_TRANSFERS_SQL,
   type DelayedMlScore,
   type DelayedMlScorer,
 } from './delayed-graph-scoring.service';
@@ -55,6 +58,7 @@ describe('DelayedGraphScoringService (G5 24h delayed mark)', () => {
             { transfer_id: t2, at_ms: String(at2), ml_features: null },
           ]);
         }
+        if (sql.includes('FROM public.graph_features gf')) return Promise.resolve([]);
         insertedScores.push(params);
         return Promise.resolve([]);
       }),
@@ -128,52 +132,6 @@ describe('DelayedGraphScoringService (G5 24h delayed mark)', () => {
     expect(metrics.recordDistribution).toHaveBeenCalledWith('risk_ml_delayed_inference_ms', 0.4);
   });
 
-  it('isolates delayed ML scorer errors without losing computed graph_features', async () => {
-    const t1 = '00000000-0000-4000-8000-000000000201';
-    const at1 = 1_700_000_000_000;
-    const db = {
-      query: jest.fn((sql: string) => {
-        if (sql.includes('FROM public.v_graph_edges')) {
-          return Promise.resolve([
-            { transfer_id: t1, at_ms: String(at1), ml_features: SAMPLE_HISTORICAL },
-          ]);
-        }
-        return Promise.resolve([]);
-      }),
-    } as unknown as DataSource;
-
-    const graphFeatures = {
-      isEnabled: true,
-      computeOnlineBatch: jest.fn(() =>
-        Promise.resolve({
-          items: [
-            {
-              transferId: t1,
-              asOfMs: at1 + DELAYED_MARK_MS,
-              features: {
-                inGraph: true,
-                cycleLength: 0,
-                parallelMuleCount: 0,
-                dwellTimeMin: -1,
-                forwardedAmountMatch: 0 as const,
-                receiverOnwardReach7d: 0,
-              },
-            },
-          ],
-          latencyMs: 4.2,
-        }),
-      ),
-    } as unknown as GraphFeatureService;
-
-    const brokenScorer: DelayedMlScorer = {
-      scoreDelayed: jest.fn(() => Promise.reject(new Error('model boom'))),
-    };
-
-    const service = new DelayedGraphScoringService(db, graphFeatures, brokenScorer);
-    const result = await service.scoreDueOnce({ nowMs: at1 + DELAYED_MARK_MS });
-    expect(result).toEqual({ processed: 1, scored: 0, latencyMs: 4.2 });
-  });
-
   it('rejects out-of-range limit', async () => {
     const db = { query: jest.fn() } as unknown as DataSource;
     const graphFeatures = { isEnabled: true } as unknown as GraphFeatureService;
@@ -229,6 +187,7 @@ describe('DelayedGraphScoringService, live delayed ML (rule set version 5)', () 
             { transfer_id: T1, at_ms: String(AT1), ml_features: SAMPLE_HISTORICAL },
           ]);
         }
+        if (sql.includes('FROM public.graph_features gf')) return Promise.resolve([]);
         direct.push({ sql, params });
         return Promise.resolve([{ transfer_id: T1 }]);
       }),
@@ -324,5 +283,211 @@ describe('DelayedGraphScoringService, live delayed ML (rule set version 5)', () 
     const t = setup({ flagRows: [{ transfer_id: T1 }], score: scoreOf() });
     t.audit.record.mockRejectedValueOnce(new Error('audit boom'));
     await expect(run(t.service)).resolves.toMatchObject({ processed: 1, scored: 0 });
+  });
+});
+
+describe('DelayedGraphScoringService, a result that failed after its graph features were stored', () => {
+  const T1 = '00000000-0000-4000-8000-000000000401';
+  const T2 = '00000000-0000-4000-8000-000000000402';
+  const AT1 = 1_700_000_000_000;
+  const MARK = AT1 + DELAYED_MARK_MS;
+  const STORED = {
+    inGraph: true,
+    cycleLength: 3,
+    parallelMuleCount: 0,
+    dwellTimeMin: 60,
+    forwardedAmountMatch: 1 as const,
+    receiverOnwardReach7d: 2,
+  };
+  const storedRow = (transferId: string) => ({
+    transfer_id: transferId,
+    as_of_ms: String(MARK),
+    in_graph: true,
+    cycle_length: 3,
+    parallel_mule_count: 0,
+    dwell_time_min: 60,
+    forwarded_amount_match: 1,
+    receiver_onward_reach_7d: 2,
+    ml_features: SAMPLE_HISTORICAL,
+  });
+  const LIVE: DelayedMlScore = {
+    modelId: 'lgbm-v2-20261203',
+    probability: 0.91,
+    threshold: 0.105,
+    wouldFlag: true,
+    topFeatures: [{ feature: 'cycle_length', label: 'Độ dài chu trình', contribution: 1.4 }],
+    inferenceMs: 0.3,
+    live: true,
+  };
+
+  /**
+   * `due`: rows of the 24-hour query; `retry`: rows of the retry query (the stored features).
+   * `scores`: what the scorer does on each call in turn.
+   */
+  function setup(options: {
+    due: unknown[];
+    retry: () => unknown[];
+    scores: (() => Promise<DelayedMlScore | null>)[];
+    auditFails?: number;
+  }) {
+    const retryCalls: unknown[][] = [];
+    const stored: { transferId: unknown; outcome: unknown }[] = [];
+    const manager = {
+      query: jest.fn((sql: string, params: unknown[]) => {
+        if (sql.includes('INTO public.fraud_flags')) return Promise.resolve([{ transfer_id: T1 }]);
+        if (sql.includes('INTO public.delayed_risk_scores')) {
+          stored.push({ transferId: params[0], outcome: params[7] });
+          return Promise.resolve([{ transfer_id: params[0] }]);
+        }
+        return Promise.resolve([]);
+      }),
+    };
+    const db = {
+      query: jest.fn((sql: string, params: unknown[]) => {
+        // The real query stops returning a transfer once its graph features are stored.
+        if (sql.includes('FROM public.v_graph_edges'))
+          return Promise.resolve(options.due.splice(0));
+        if (sql.includes('FROM public.graph_features gf')) {
+          retryCalls.push(params);
+          const waiting = params[1] as string[]; // $2: the backoff list, left out by the real SQL
+          return Promise.resolve(
+            options
+              .retry()
+              .filter(row => !waiting.includes((row as { transfer_id: string }).transfer_id)),
+          );
+        }
+        return Promise.resolve([]);
+      }),
+      transaction: jest.fn(async (run: (m: typeof manager) => Promise<unknown>) => {
+        const before = stored.length;
+        try {
+          return await run(manager);
+        } catch (error) {
+          stored.length = before; // rolled back
+          throw error;
+        }
+      }),
+    } as unknown as DataSource;
+    const graphFeatures = {
+      isEnabled: true,
+      computeOnlineBatch: jest.fn((queries: { transferId: string; asOfMs: number }[]) =>
+        Promise.resolve({
+          items: queries.map(q => ({ ...q, features: STORED })),
+          latencyMs: 1,
+        }),
+      ),
+    } as unknown as GraphFeatureService;
+    let call = 0;
+    const scorer: DelayedMlScorer = {
+      scoreDelayed: jest.fn(() => options.scores[Math.min(call++, options.scores.length - 1)]()),
+    };
+    let auditFails = options.auditFails ?? 0;
+    const audit = {
+      record: jest.fn(() =>
+        auditFails-- > 0 ? Promise.reject(new Error('audit boom')) : Promise.resolve(),
+      ),
+    };
+    const service = new DelayedGraphScoringService(
+      db,
+      graphFeatures,
+      scorer,
+      undefined,
+      audit as unknown as AuditService,
+    );
+    return { service, scorer, graphFeatures, retryCalls, stored };
+  }
+
+  const boom = () => Promise.reject(new Error('model boom'));
+  const ok = () => Promise.resolve(LIVE);
+
+  it('TC-M7-86 a scorer that failed at the mark is retried from the STORED graph features, without Neo4j', async () => {
+    let retryRows: unknown[] = [];
+    const t = setup({
+      due: [{ transfer_id: T1, at_ms: String(AT1), ml_features: SAMPLE_HISTORICAL }],
+      retry: () => retryRows,
+      scores: [boom, ok],
+    });
+    await expect(t.service.scoreDueOnce({ nowMs: MARK + 1 })).resolves.toMatchObject({
+      processed: 1,
+      scored: 0,
+    });
+    expect(t.stored).toEqual([]);
+
+    // The row is in backoff for 5 minutes: the next retry pass leaves it out in SQL.
+    expect(t.retryCalls[0][1]).toEqual([T1]);
+
+    retryRows = [storedRow(T1)];
+    const later = MARK + 1 + DELAYED_RETRY_INTERVAL_MS + 60_000;
+    (t.graphFeatures.computeOnlineBatch as jest.Mock).mockClear();
+    await expect(t.service.scoreDueOnce({ nowMs: later })).resolves.toMatchObject({ scored: 1 });
+    expect(t.stored).toEqual([{ transferId: T1, outcome: 'OPENED' }]);
+    expect(t.retryCalls[1][1]).toEqual([]); // backoff over
+    expect(t.scorer.scoreDelayed).toHaveBeenLastCalledWith({
+      transferId: T1,
+      asOfMs: MARK,
+      historical: SAMPLE_HISTORICAL,
+      graph: STORED,
+    });
+  });
+
+  it('TC-M7-87 a failed audit line rolls the flag back and the next retry pass opens it', async () => {
+    let retryRows: unknown[] = [];
+    const t = setup({
+      due: [{ transfer_id: T1, at_ms: String(AT1), ml_features: SAMPLE_HISTORICAL }],
+      retry: () => retryRows,
+      scores: [ok],
+      auditFails: 1,
+    });
+    await t.service.scoreDueOnce({ nowMs: MARK + 1 });
+    expect(t.stored).toEqual([]);
+    retryRows = [storedRow(T1)];
+    await t.service.scoreDueOnce({ nowMs: MARK + 1 + 2 * DELAYED_RETRY_INTERVAL_MS });
+    expect(t.stored).toEqual([{ transferId: T1, outcome: 'OPENED' }]);
+  });
+
+  it('TC-M7-88 the retry pass runs at most once per interval, not on every poll', async () => {
+    const t = setup({ due: [], retry: () => [], scores: [ok] });
+    await t.service.scoreDueOnce({ nowMs: MARK });
+    await t.service.scoreDueOnce({ nowMs: MARK + 30_000 });
+    expect(t.retryCalls).toHaveLength(1);
+    await t.service.scoreDueOnce({ nowMs: MARK + DELAYED_RETRY_INTERVAL_MS });
+    expect(t.retryCalls).toHaveLength(2);
+    expect(t.retryCalls[1][0]).toBe(
+      String(MARK + DELAYED_RETRY_INTERVAL_MS - DELAYED_RETRY_WINDOW_MS),
+    );
+  });
+
+  it('TC-M7-89 a rule set without a delayed model stops the retry pass at the first row', async () => {
+    const t = setup({
+      due: [],
+      retry: () => [storedRow(T1), storedRow(T2)],
+      scores: [() => Promise.resolve(null)],
+    });
+    await expect(t.service.scoreDueOnce({ nowMs: MARK })).resolves.toMatchObject({ scored: 0 });
+    expect(t.scorer.scoreDelayed).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-M7-98 a transfer that keeps failing waits longer each time and never blocks the others', async () => {
+    let retryRows: unknown[] = [storedRow(T1), storedRow(T2)];
+    const t = setup({ due: [], retry: () => retryRows, scores: [boom, ok, boom] });
+    // Pass 1: T1 fails (5 minutes of backoff), T2 behind it is still scored.
+    await expect(t.service.scoreDueOnce({ nowMs: MARK })).resolves.toMatchObject({ scored: 1 });
+    expect(t.stored).toEqual([{ transferId: T2, outcome: 'OPENED' }]);
+    retryRows = [storedRow(T1)];
+    // Pass 2, 5 minutes later: the backoff is over, T1 fails again (10 minutes now).
+    await t.service.scoreDueOnce({ nowMs: MARK + DELAYED_RETRY_INTERVAL_MS });
+    expect(t.retryCalls[1][1]).toEqual([]);
+    // Pass 3, 5 minutes later again: T1 is still waiting and is left out in SQL.
+    await t.service.scoreDueOnce({ nowMs: MARK + 2 * DELAYED_RETRY_INTERVAL_MS });
+    expect(t.retryCalls[2][1]).toEqual([T1]);
+    expect(t.scorer.scoreDelayed).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('FIND_RETRY_TRANSFERS_SQL', () => {
+  it('only takes transfers that had a t = 0 ML snapshot and have no stored result, and honours the backoff list', () => {
+    expect(FIND_RETRY_TRANSFERS_SQL).toContain("jsonb_typeof(d.feature_snapshot->'ml') = 'object'");
+    expect(FIND_RETRY_TRANSFERS_SQL).toContain('FROM public.delayed_risk_scores s');
+    expect(FIND_RETRY_TRANSFERS_SQL).toContain('NOT (gf.transfer_id = ANY($2::uuid[]))');
   });
 });

@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { INSERT_DELAYED_FLAG_SQL } from '@modules/risk/graph/delayed-graph-scoring.service';
+import {
+  DELAYED_MARK_MS,
+  FIND_RETRY_TRANSFERS_SQL,
+  INSERT_DELAYED_FLAG_SQL,
+} from '@modules/risk/graph/delayed-graph-scoring.service';
 import { insertFlaggedDecision, insertRuleOnlyDecision } from '../support/risk-decisions';
 import { TransferFixture } from '../support/transfer-facts-fixture';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
@@ -149,6 +153,53 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
         [randomUUID(), MODEL],
       ),
     ).rejects.toThrow();
+  });
+
+  it('TC-M7-99 the retry query finds a stored 24-hour feature row without a result, and only that one', async () => {
+    const asOf = 1_800_000_000_000 + DELAYED_MARK_MS;
+    const feature = (id: string) =>
+      q(`INSERT INTO graph_features VALUES ($1, $2::bigint, true, 3, 0, 60, 1, 2, now())`, [
+        id,
+        String(asOf),
+      ]);
+    const decisionWithMl = (id: string) =>
+      q(
+        `INSERT INTO risk_decisions (transfer_id, event_id, rule_set_version, rule_score, feature_snapshot)
+         VALUES ($1, $2, 5, 0, '{"ml": {"amount_log": 1}}'::jsonb)`,
+        [id, randomUUID()],
+      );
+    // Waiting: features stored, decision has an ML snapshot, no result yet.
+    const waiting = await transfer();
+    await decisionWithMl(waiting);
+    await feature(waiting);
+    // Done: same, plus a result.
+    const done = await transfer();
+    await decisionWithMl(done);
+    await feature(done);
+    await q(
+      `INSERT INTO delayed_risk_scores(transfer_id, as_of_ms, model_id, probability, threshold, would_flag, top_features, flag_outcome)
+       VALUES ($1::uuid, $2::bigint, $3, 0.01, 0.1, false, '[]'::jsonb, 'NONE')`,
+      [done, String(asOf), MODEL],
+    );
+    // A decision without an ML snapshot at t = 0: never scorable, never retried.
+    const noSnapshot = await transfer();
+    await insertRuleOnlyDecision(db.runner, noSnapshot, { version: 5, ruleScore: 0 });
+    await feature(noSnapshot);
+
+    const found = (excluded: string[]) =>
+      q<{ transfer_id: string; cycle_length: number }>(FIND_RETRY_TRANSFERS_SQL, [
+        String(asOf - 1),
+        excluded,
+        50,
+      ]);
+    const ids = (await found([])).map(r => r.transfer_id);
+    expect(ids).not.toContain(done);
+    expect(ids).not.toContain(noSnapshot);
+    expect(ids).toContain(waiting);
+    expect((await found([])).find(r => r.transfer_id === waiting)?.cycle_length).toBe(3);
+    expect((await found([waiting])).map(r => r.transfer_id)).not.toContain(waiting);
+    // Outside the window: older than $1 is not retried.
+    expect((await q(FIND_RETRY_TRANSFERS_SQL, [String(asOf + 1), [], 50])).length).toBe(0);
   });
 
   it('TC-M7-97 undoing the migrations is refused while a model flag exists, and nothing is lost', async () => {

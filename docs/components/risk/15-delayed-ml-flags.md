@@ -20,8 +20,9 @@ Từ Rule Set v5 (2026-12-04), model `lgbm-v2-20261203` ở mốc 24 giờ khôn
 2. Dưới ngưỡng: ghi kết quả `NONE`, không mở cờ.
 3. Từ ngưỡng trở lên và giao dịch **chưa có cờ**: `INSERT ... ON CONFLICT (transfer_id) DO NOTHING` mở cờ mới (`OPENED`). Phiên bản bộ luật của cờ lấy từ chính `risk_decisions` của giao dịch, nên khóa ngoại `(transfer_id, rule_set_version)` luôn đúng.
 4. Từ ngưỡng trở lên và giao dịch **đã có cờ**: không tạo cờ thứ hai, không đổi cờ cũ; kết quả được ghi `CONFIRMED` và hiện thêm trong hồ sơ cờ như xác nhận của model.
-5. Cờ, kết quả `delayed_risk_scores` và dòng audit được ghi trong **một transaction**; lỗi ở bước nào thì hoàn tác cả ba, lần quét sau thử lại.
-6. Worker chỉ có `SELECT, INSERT` trên `fraud_flags`; không có đường nào sửa hoặc xóa cờ. Người vận hành review cờ ML như cờ luật (một lần).
+5. Cờ, kết quả `delayed_risk_scores` và dòng audit được ghi trong **một transaction**; lỗi ở bước nào thì hoàn tác cả ba.
+6. **Chấm lại khi lỗi.** Đặc trưng đồ thị (`graph_features`) được lưu trước khi chấm, nên giao dịch đã có đặc trưng không còn nằm trong truy vấn «đến hạn». Mỗi 5 phút worker chạy thêm `FIND_RETRY_TRANSFERS_SQL`: giao dịch có đặc trưng 24 giờ, có snapshot ML ở t=0, chưa có kết quả, mốc 24 giờ trong 7 ngày gần nhất. Lần chấm lại dùng **đặc trưng đã lưu**, không hỏi lại Neo4j, để bằng chứng trùng với cái model đã dùng. Giao dịch lỗi tiếp được hoãn 5, 10, 20 phút… (tối đa 6 giờ) và bị loại khỏi truy vấn trong lúc hoãn, nên không chắn các giao dịch khác. Không có snapshot ML ở t=0, hoặc bộ luật không có model mốc 24 giờ, thì không chấm lại.
+7. Worker chỉ có `SELECT, INSERT` trên `fraud_flags`; không có đường nào sửa hoặc xóa cờ. Người vận hành review cờ ML như cờ luật (một lần).
 
 ## Cơ sở dữ liệu
 
@@ -39,10 +40,11 @@ Từ Rule Set v5 (2026-12-04), model `lgbm-v2-20261203` ở mốc 24 giờ khôn
 
 ## Kiểm thử
 
-`TC-M7-60`..`64` (migration, `ml-shadow-migrations.spec.ts`), `TC-M7-70`..`73` (đọc và kiểm bộ luật), `TC-M7-80`..`85` (dịch vụ chấm điểm: mở cờ, xác nhận, dưới ngưỡng, bóng, hoàn tác, lỗi audit) ở unit; `TC-M7-90`..`97` ở `backend/test/db/delayed-ml-flag.db-spec.ts` trên PostgreSQL thật (bộ luật v5, cờ có bằng chứng, không trùng cờ luật, CHECK, trigger bất biến vẫn xét cờ luật, down); hai kịch bản Playwright `ML M7` ở `frontend/e2e/ml-model-block.spec.ts`.
+`TC-M7-60`..`64` (migration, `ml-shadow-migrations.spec.ts`), `TC-M7-70`..`73` (đọc và kiểm bộ luật), `TC-M7-80`..`85` (dịch vụ chấm điểm: mở cờ, xác nhận, dưới ngưỡng, bóng, hoàn tác, lỗi audit) và `TC-M7-86`..`89`, `TC-M7-98` (chấm lại: từ đặc trưng đã lưu, sau lỗi audit, 5 phút một lần, dừng khi không có model, hoãn tăng dần không chắn giao dịch khác) ở unit; `TC-M7-90`..`97`, `TC-M7-99` ở `backend/test/db/delayed-ml-flag.db-spec.ts` trên PostgreSQL thật (bộ luật v5, cờ có bằng chứng, không trùng cờ luật, CHECK, trigger bất biến vẫn xét cờ luật, down, truy vấn chấm lại); hai kịch bản Playwright `ML M7` ở `frontend/e2e/ml-model-block.spec.ts`.
 
 ## Giới hạn
 
 - Dữ liệu holdout là tổng hợp, nên 15 cờ trên 1.000 giao dịch và recall 99,76% không phải số liệu ngoài đời thật.
 - Model vẫn gắn cờ khoảng một phần năm `HN_FAMILY_LOOP` (37/162 ở holdout); người vận hành cần review.
 - Chưa đo tải worker ở mốc 24 giờ trên AWS.
+- Truy vấn chấm lại quét `graph_features` trong cửa sổ 7 ngày mà không có index theo thời gian (5 phút một lần). Danh sách hoãn nằm trong bộ nhớ của từng worker: khởi động lại thì giao dịch đang hoãn được thử ngay ở lượt kế.
