@@ -58,10 +58,19 @@ export const ML_V2_FEATURE_NAMES = [...ML_FEATURE_NAMES, ...ML_GRAPH_FEATURE_NAM
 
 export type MlV2FeatureName = (typeof ML_V2_FEATURE_NAMES)[number];
 
+/** Feature version 3 (ML M9): one model for t=0, 24 h and 168 h, so v2 plus the hours since the transfer. */
+export const ML_V3_FEATURE_VERSION = 3;
+
+/** The 21 features of the three-mark model: the 20 of v2 and `as_of_hours` (0, 24 or 168). */
+export const ML_V3_FEATURE_NAMES = [...ML_V2_FEATURE_NAMES, 'as_of_hours'] as const;
+
+export type MlV3FeatureName = (typeof ML_V3_FEATURE_NAMES)[number];
+
 /** Supported model feature versions -> exact ordered column lists. */
-export const ML_FEATURE_SETS: Readonly<Record<1 | 2, readonly string[]>> = {
+export const ML_FEATURE_SETS: Readonly<Record<1 | 2 | 3, readonly string[]>> = {
   1: ML_FEATURE_NAMES,
   2: ML_V2_FEATURE_NAMES,
+  3: ML_V3_FEATURE_NAMES,
 };
 
 /** One number per column. Money is a `number`: the model needs its magnitude, and sums stay far below 2^53. */
