@@ -113,18 +113,45 @@ export class RiskScoringConsumer extends ConsumerBase {
     const features = await this.features.extract(transfer);
     const result = this.scoring.score(transfer, features, ruleSet);
     if (!result) return null;
-    // The rules have decided; the model only adds what it would have said (shadow mode).
-    const ml = ruleSet.ml ? await this.scoreMl(transfer, ruleSet.ml) : undefined;
+    // The rules have decided; the model only adds what it would have said (shadow mode, and for the
+    // three-mark model of version 6 the t = 0 mark is advisory too: its threshold is only shown).
+    const mlConfig = ruleSet.model
+      ? { modelId: ruleSet.model.modelId, threshold: ruleSet.model.marks[0].threshold }
+      : ruleSet.ml;
+    // The fifteen historical features are read ONCE: they are the input of the t = 0 model and of every
+    // later mark, so they are stored whenever the rule set has any model block, even when the t = 0
+    // model itself fails or is missing (ML M9). A fault reading them is counted once, here.
+    const mlFeatures =
+      ruleSet.ml || ruleSet.delayedMl || ruleSet.model
+        ? await this.extractMlFeatures(transfer)
+        : undefined;
+    const ml =
+      mlConfig && mlFeatures ? await this.scoreMl(transfer, mlConfig, mlFeatures) : undefined;
     const snapshot = toFeatureSnapshot(transfer, features);
     const decision: Prepared = {
       transferId: transfer.transferId,
       ruleSetVersion: ruleSet.version,
       result,
-      snapshot: ml ? { ...snapshot, ml: ml.features } : snapshot,
+      snapshot: mlFeatures ? { ...snapshot, ml: mlFeatures } : snapshot,
       ml,
       won: false,
     };
     return decision;
+  }
+
+  /** The ML features alone; a fault is counted and logged and the decision goes on without them. */
+  private async extractMlFeatures(transfer: TransferEvent): Promise<MlFeatures | undefined> {
+    if (!this.models) return undefined; // built without a registry: the model is off
+    try {
+      return await this.features.extractMl(transfer);
+    } catch {
+      countMlError('failed');
+      this.logger.warn(
+        { transferId: transfer.transferId, reason: 'failed' },
+        'ML features skipped',
+      );
+      return undefined;
+    }
   }
 
   /**
@@ -134,11 +161,12 @@ export class RiskScoringConsumer extends ConsumerBase {
   private async scoreMl(
     transfer: TransferEvent,
     config: MlShadowConfig,
+    features: MlFeatures,
   ): Promise<MlShadowResult | undefined> {
     if (!this.models) return undefined; // built without a registry: the model is off
     try {
       return await scoreMlShadow(
-        { models: this.models, extractMl: event => this.features.extractMl(event) },
+        { models: this.models, extractMl: () => Promise.resolve(features) },
         transfer,
         config,
       );

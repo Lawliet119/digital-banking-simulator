@@ -10,6 +10,7 @@ import {
   FraudDetailDto,
   FraudFlagDto,
   FraudListDto,
+  FraudMarkDto,
   FraudMlDto,
   FraudSummaryDto,
   RelatedGraphAlertDto,
@@ -28,7 +29,8 @@ const PROJECTION = `f.transfer_id AS "transferId", t.from_account_id AS "fromAcc
  * was made under, not the current one. Only what a reviewer needs is returned: no feature values.
  */
 const ML_SQL = `SELECT d.ml_model_id AS "modelId", d.ml_probability AS probability,
-  d.ml_top_features AS "topFeatures", (s.config #>> '{ml,threshold}')::float8 AS threshold
+  d.ml_top_features AS "topFeatures",
+  COALESCE(s.config #>> '{ml,threshold}', s.config #>> '{model,marks,0,threshold}')::float8 AS threshold
   FROM risk_decisions d JOIN risk_rule_sets s ON s.version = d.rule_set_version
   WHERE d.transfer_id = $1 AND d.ml_model_id IS NOT NULL`;
 
@@ -90,6 +92,103 @@ export class FraudHttpService {
       threshold: row.threshold,
       topFeatures: row.topFeatures.map(({ label, contribution }) => ({ label, contribution })),
     };
+  }
+
+  /**
+   * Every mark of the three-mark model for one flag (ML M9), under the rule set the decision was made with.
+   * A mark with a stored result is DONE and shows the threshold it had then. One without is PENDING while
+   * the flag is open and the 7 days are not over, else CLOSED: the dossier closes by itself after the 168-hour
+   * mark, or when an operator reviews the flag, and what was scored and flagged stays.
+   * Under a rule set older than 6 there are no marks; `ml` and `delayedMl` tell that story.
+   */
+  private async marksOf(
+    manager: EntityManager,
+    transferId: string,
+    ml: FraudMlDto | null,
+    flag: FlagRow & { decidedAt: string },
+  ): Promise<FraudMarkDto[]> {
+    const [cfg] = await manager.query<
+      {
+        model: {
+          modelId: string;
+          marks: { hours: number; threshold: number; role: string }[];
+        } | null;
+      }[]
+    >(`SELECT s.config -> 'model' AS model FROM risk_rule_sets s WHERE s.version = $1`, [
+      flag.ruleSetVersion,
+    ]);
+    const model = cfg?.model;
+    if (!model || !Array.isArray(model.marks)) return [];
+    const stored = await manager.query<
+      {
+        mark_hours: number;
+        model_id: string;
+        probability: number;
+        threshold: number;
+        would_flag: boolean;
+        flag_outcome: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
+        top_features: { label: string; contribution: number }[];
+        scored_at: Date | string;
+      }[]
+    >(
+      `SELECT mark_hours, model_id, probability, threshold, would_flag, flag_outcome, top_features, scored_at
+         FROM public.delayed_risk_scores WHERE transfer_id = $1::uuid ORDER BY mark_hours`,
+      [transferId],
+    );
+    const iso = (value: Date | string) =>
+      (value instanceof Date ? value : new Date(value)).toISOString();
+    const closed = flag.reviewStatus !== 'OPEN';
+    const lastDone = stored.some(row => row.mark_hours === 168);
+    return model.marks.map((mark): FraudMarkDto => {
+      const hours = mark.hours as 0 | 24 | 168;
+      const role = mark.role as 'ADVISORY' | 'FLAG';
+      if (hours === 0) {
+        // The t = 0 result is recorded with the decision (`ml`); its role is the rule set's, not the flag's.
+        return {
+          hours,
+          role,
+          state: ml ? 'DONE' : 'CLOSED',
+          modelId: ml?.modelId ?? null,
+          probability: ml?.probability ?? null,
+          threshold: ml?.threshold ?? null,
+          wouldFlag: ml ? ml.probability >= ml.threshold : null,
+          flagOutcome: ml ? 'SHADOW' : null,
+          topFeatures: ml?.topFeatures ?? [],
+          scoredAt: ml ? flag.decidedAt : null,
+        };
+      }
+      const row = stored.find(r => r.mark_hours === hours);
+      if (row) {
+        return {
+          hours,
+          role,
+          state: 'DONE',
+          modelId: row.model_id,
+          probability: row.probability,
+          threshold: row.threshold,
+          wouldFlag: row.would_flag,
+          flagOutcome: row.flag_outcome,
+          topFeatures: (row.top_features ?? []).map(({ label, contribution }) => ({
+            label,
+            contribution,
+          })),
+          scoredAt: iso(row.scored_at),
+        };
+      }
+      return {
+        hours,
+        role,
+        // Nothing scored: still to come while the dossier is open, otherwise closed before the mark.
+        state: closed || lastDone ? 'CLOSED' : 'PENDING',
+        modelId: null,
+        probability: null,
+        threshold: null,
+        wouldFlag: null,
+        flagOutcome: null,
+        topFeatures: [],
+        scoredAt: null,
+      };
+    });
   }
 
   /** How many flags are in each review state. */
@@ -185,6 +284,7 @@ export class FraudHttpService {
           LIMIT 1`,
         [id],
       );
+      const marks = await this.marksOf(manager, id, ml, rows[0]);
       const delayedMl: FraudDelayedMlDto | null = delayedRow
         ? {
             modelId: delayedRow.model_id,
@@ -287,7 +387,7 @@ export class FraudHttpService {
         metadata: { id: correlationId },
       });
       const [flag] = await this.named(manager, rows);
-      return { ...flag, hits, ml, delayedMl, relatedGraphAlerts, recentTransactions };
+      return { ...flag, hits, ml, delayedMl, marks, relatedGraphAlerts, recentTransactions };
     });
   }
 

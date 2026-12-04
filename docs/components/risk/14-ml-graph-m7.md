@@ -58,3 +58,7 @@ Holdout mới: `split.mjs --seed dbs-ml-v3 --customers 50000 --days 90 --structu
 | Cờ trên 1.000 GD ≤ 20 | 15,14 | đạt |
 
 Recall tổng 99,76%, precision 65,52%, PR-AUC 99,34%. `HN_FAMILY_LOOP`: 37/162 báo nhầm (22,8%). Dữ liệu tổng hợp tách sạch, nên số cao không chứng minh model tốt ngoài đời thật. Quyết định: **GO** cho gắn cờ sau giao dịch ở mốc 24 giờ (xem [15-delayed-ml-flags.md](15-delayed-ml-flags.md)). Bộ luật v5 (`1795000032000-AddRuleSetDelayedMlLive.ts`) bật `delayedMl.shadow: false` với ngưỡng này.
+
+## Cập nhật 2026-12-05: ML M9 thay model v2 bằng một model ba mốc
+
+`lgbm-v2-20261203` (20 đặc trưng, một mốc 24 giờ) được thay bằng `lgbm-v3-20261204` (21 đặc trưng, thêm `as_of_hours`) chấm ở t=0, 24 giờ và 168 giờ, trong bộ luật v6. Kết quả holdout `dbs-ml-v4`, thiết kế và vòng đời hồ sơ: [ADR-20](../../adr/0020-one-model-three-marks.md). Số liệu của v2 ở trên giữ nguyên làm lịch sử.

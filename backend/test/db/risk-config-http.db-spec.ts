@@ -47,17 +47,18 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
   });
 
   // Migrations seed v1 (original), v2 (tuned v4 rules), v3 (v2 + t=0 shadow ML), v4 (v3 + 24h delayed
-  // shadow ML v2) and v5 (v4 with the delayed ML live): version 5 is the current one in a fresh database.
+  // shadow ML v2), v5 (v4 with the delayed ML live) and v6 (one model of three marks, ML M9): version 6 is the
+  // current one in a fresh database.
   it('admin reads the seeded current version and immutable history', async () => {
     const current = await request(fixture.url)
       .get(root)
       .auth(admin, { type: 'bearer' })
       .expect(200);
-    expect(current.body.version).toBe(5);
+    expect(current.body.version).toBe(6);
     expect(current.body.config.mode).toBe('rule_only');
     expect(current.body.createdBy).toBeNull();
     const detail = await request(fixture.url)
-      .get(`${root}/versions/5`)
+      .get(`${root}/versions/6`)
       .auth(admin, { type: 'bearer' })
       .expect(200);
     expect(detail.body).toEqual(current.body);
@@ -66,7 +67,7 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
       .auth(admin, { type: 'bearer' })
       .expect(200);
     expect(list.body.items.map((item: { version: number }) => item.version)).toEqual([
-      5, 4, 3, 2, 1,
+      6, 5, 4, 3, 2, 1,
     ]);
     expect(list.body.items[0]).toEqual(current.body);
     expect(list.body.nextBefore).toBeNull();
@@ -88,7 +89,7 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
         .expect(403);
     }
     expect(await fixture.db.runner.query('SELECT count(*)::int AS n FROM risk_rule_sets')).toEqual([
-      { n: 5 },
+      { n: 6 },
     ]);
   });
 
@@ -99,7 +100,7 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
       .auth(admin, { type: 'bearer' })
       .send({ config })
       .expect(201);
-    expect(created.body.version).toBe(6);
+    expect(created.body.version).toBe(7);
     expect(created.body.config).toEqual(config);
     const [actor] = (await fixture.db.runner.query('SELECT id FROM users WHERE cognito_sub=$1', [
       adminSub,
@@ -107,7 +108,7 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
     expect(created.body.createdBy).toBe(actor.id);
     const [audit] = (await fixture.db.runner.query(
       `SELECT actor_user_id,actor_role,action,target_type,target_id,metadata
-       FROM audit_log WHERE action='risk_config.create' AND target_id='6'`,
+       FROM audit_log WHERE action='risk_config.create' AND target_id='7'`,
     )) as {
       actor_user_id: string;
       actor_role: string;
@@ -121,21 +122,21 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
       actor_role: 'admin',
       action: 'risk_config.create',
       target_type: 'risk_rule_set',
-      target_id: '6',
+      target_id: '7',
     });
     expect(JSON.stringify(audit.metadata)).not.toContain(AI.rubric);
     const page = await request(fixture.url)
       .get(`${root}/versions?limit=1`)
       .auth(admin, { type: 'bearer' })
       .expect(200);
-    expect(page.body.items[0].version).toBe(6);
-    expect(page.body.nextBefore).toBe(6);
+    expect(page.body.items[0].version).toBe(7);
+    expect(page.body.nextBefore).toBe(7);
     const next = await request(fixture.url)
-      .get(`${root}/versions?limit=1&before=6`)
+      .get(`${root}/versions?limit=1&before=7`)
       .auth(admin, { type: 'bearer' })
       .expect(200);
-    expect(next.body.items[0].version).toBe(5);
-    expect(next.body.nextBefore).toBe(5);
+    expect(next.body.items[0].version).toBe(6);
+    expect(next.body.nextBefore).toBe(6);
     await request(fixture.url)
       .put(`${root}/versions/1`)
       .auth(admin, { type: 'bearer' })

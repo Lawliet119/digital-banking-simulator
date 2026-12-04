@@ -230,8 +230,9 @@ run "worker_with_graph" {
 
   variables {
     worker_desired_count  = 1
-    graph_enabled         = true
-    graph_delayed_mark_ms = 180000
+    graph_enabled             = true
+    graph_delayed_mark_ms     = 180000
+    graph_delayed_mark_168_ms = 1260000
   }
 
   assert {
@@ -254,8 +255,9 @@ run "worker_with_graph" {
       { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["NEO4J_URI"] == "bolt://127.0.0.1:7687"
       && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_GRAPH_QUEUE_URL"] == "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-graph-events"
       && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["GRAPH_DELAYED_MARK_MS"] == "180000"
+      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["GRAPH_DELAYED_MARK_168_MS"] == "1260000"
     )
-    error_message = "the worker reads the graph queue, the sidecar and the configured mark"
+    error_message = "the worker reads the graph queue, the sidecar and the configured marks (24 h and 168 h)"
   }
 }
 

@@ -76,6 +76,7 @@ const DETAIL_TABS: [DetailTab, string][] = [
 const SOURCE_SHORT: Record<keyof typeof FLAG_SOURCE, string> = {
   RULES: 'Luật t=0',
   DELAYED_ML_V2: 'ML t+24h',
+  DELAYED_ML_V3: 'ML theo mốc',
 };
 
 const STAT_LABEL: Record<DetailTab, string> = {
@@ -555,7 +556,7 @@ export function GraphAlertsPage() {
                           <span title={FLAG_SOURCE[flag.source]}>
                             {flag.source === 'RULES'
                               ? `${SOURCE_SHORT.RULES} · ${flag.score} điểm`
-                              : `${SOURCE_SHORT.DELAYED_ML_V2} · vượt ngưỡng`}
+                              : `${SOURCE_SHORT[flag.source]} · vượt ngưỡng`}
                           </span>
                         </Tag>
                       </td>

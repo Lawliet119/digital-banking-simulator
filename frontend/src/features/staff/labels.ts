@@ -41,15 +41,34 @@ export const RULE_NAME: Record<'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6', string> 
   R6: 'Chuyển gần hết số dư',
 };
 
-export type FlagSource = 'RULES' | 'DELAYED_ML_V2';
+export type FlagSource = 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
 
-/** Where a flag came from: the six rules at t=0, or the 24-hour model after the transfer (t+24h). */
+/**
+ * Where a flag came from: the six rules at t=0, the 24-hour model after the transfer (rule sets 4 and 5),
+ * or the three-mark model (rule set 6), which opens a flag at 1 day or at 7 days.
+ */
 export const FLAG_SOURCE: Record<FlagSource, string> = {
   RULES: 'Cờ tức thì (luật, t=0)',
   DELAYED_ML_V2: 'Cờ ML sau giao dịch (t+24h)',
+  DELAYED_ML_V3: 'Cờ ML theo mốc (1 ngày hoặc 7 ngày)',
 };
 
-export const FLAG_SOURCE_TONE: Record<FlagSource, Tone> = { RULES: 'warn', DELAYED_ML_V2: 'info' };
+export const FLAG_SOURCE_TONE: Record<FlagSource, Tone> = {
+  RULES: 'warn',
+  DELAYED_ML_V2: 'info',
+  DELAYED_ML_V3: 'info',
+};
+
+/** The marks of the three-mark model, as the operator reads them. */
+export const MARK_LABEL: Record<0 | 24 | 168, string> = { 0: 't=0', 24: '1 ngày', 168: '7 ngày' };
+
+export type MarkState = 'DONE' | 'PENDING' | 'CLOSED';
+
+/** A mark with no result yet: still to come, or the dossier closed before it. */
+export const MARK_STATE: Record<Exclude<MarkState, 'DONE'>, string> = {
+  PENDING: 'Chưa đến mốc',
+  CLOSED: 'Hồ sơ đã đóng',
+};
 
 export type DelayedOutcome = 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
 

@@ -7,7 +7,11 @@ import { DataSource } from 'typeorm';
 import { MetricsService } from '@common/metrics';
 import type { EmfDocument } from '@common/metrics/emf';
 import { MlModelRegistry } from '@modules/risk/ml/ml-model-registry';
-import { ML_FEATURE_NAMES } from '@modules/risk/ml/ml-features';
+import {
+  ML_FEATURE_NAMES,
+  ML_V3_FEATURE_NAMES,
+  mlV3FeatureVector,
+} from '@modules/risk/ml/ml-features';
 import { installSilentRootLogger } from '../support/silent-root-logger';
 import { checkLedgerInvariants } from '../support/invariants';
 import { startDepositApp } from '../support/deposit-app';
@@ -19,11 +23,12 @@ installSilentRootLogger();
 /**
  * ML M4: the model runs next to the rules on real PostgreSQL, in shadow mode. A decision records what
  * the model said (`risk_decisions.ml_*`, and the fifteen features under `feature_snapshot.ml`) and
- * nothing the model says can change a score, a level or a flag. Rule set version 3 (migration
- * 1795000025000) is the current one in a fresh database and names the shipped model.
+ * nothing the model says can change a score, a level or a flag. Rule set version 6 (ML M9, migration
+ * 1795000035000) is the current one in a fresh database: ONE model of three marks, whose t = 0 mark is
+ * advisory (the graph columns are NaN, `as_of_hours` is 0) and never opens a flag.
  */
-const MODEL_ID = 'lgbm-v1-20261202';
-const THRESHOLD = 0.005394810875904343;
+const MODEL_ID = 'lgbm-v3-20261204';
+const THRESHOLD = 0.0016464291365832246;
 const OLD_SNAPSHOT_KEYS = [
   'accountAgeHours',
   'amount',
@@ -124,16 +129,20 @@ describe('ML M4 shadow scoring on PostgreSQL', () => {
     }
   });
 
-  it('TC-ML4-70 a fresh database scores with version 5, which names the shipped models in shadow mode', async () => {
-    const [row] = await q<{ version: number; config: { ml: unknown } }>(
+  it('TC-ML4-70 a fresh database scores with version 6, whose model block names the shipped model and its three marks', async () => {
+    const [row] = await q<{ version: number; config: { ml?: unknown; model: unknown } }>(
       'SELECT version, config FROM risk_rule_sets ORDER BY version DESC LIMIT 1',
     );
-    expect(row.version).toBe(5);
-    expect(row.config.ml).toEqual({
+    expect(row.version).toBe(6);
+    expect(row.config.ml).toBeUndefined();
+    expect(row.config.model).toEqual({
       enabled: true,
-      shadow: true,
       modelId: MODEL_ID,
-      threshold: THRESHOLD,
+      marks: [
+        { hours: 0, threshold: THRESHOLD, role: 'ADVISORY' },
+        { hours: 24, threshold: 0.014607583145735136, role: 'FLAG' },
+        { hours: 168, threshold: 0.014607583145735136, role: 'FLAG' },
+      ],
     });
   });
 
@@ -144,7 +153,7 @@ describe('ML M4 shadow scoring on PostgreSQL', () => {
     await parts.consumer.handle(event);
 
     const decision = await decisionOf(transferId);
-    expect(decision).toMatchObject({ rule_set_version: 5, rule_score: 65, ml_model_id: MODEL_ID });
+    expect(decision).toMatchObject({ rule_set_version: 6, rule_score: 65, ml_model_id: MODEL_ID });
     expect(decision.ml_probability).toBeGreaterThanOrEqual(0);
     expect(decision.ml_probability).toBeLessThanOrEqual(1);
     const top = decision.ml_top_features as {
@@ -154,7 +163,7 @@ describe('ML M4 shadow scoring on PostgreSQL', () => {
     }[];
     expect(top).toHaveLength(3);
     for (const entry of top) {
-      expect(ML_FEATURE_NAMES).toContain(entry.feature);
+      expect(ML_V3_FEATURE_NAMES).toContain(entry.feature);
       expect(entry.label.length).toBeGreaterThan(3);
       expect(Number.isFinite(entry.contribution)).toBe(true);
     }
@@ -168,7 +177,8 @@ describe('ML M4 shadow scoring on PostgreSQL', () => {
     // What was saved is what the model saw: the features of this transfer, and the probability of those features.
     expect(saved).toEqual(await parts.provider.extractMl(event as never));
     const model = registry.get(MODEL_ID)!;
-    expect(model.probability(ML_FEATURE_NAMES.map(name => saved[name]))).toBe(
+    // At t = 0 the model sees the graph columns as NaN and as_of_hours 0.
+    expect(model.probability(mlV3FeatureVector(saved as never, null, 0))).toBe(
       decision.ml_probability,
     );
 
@@ -178,7 +188,7 @@ describe('ML M4 shadow scoring on PostgreSQL', () => {
         'SELECT score, risk_level, rule_set_version FROM fraud_flags WHERE transfer_id = $1',
         [transferId],
       ),
-    ).toEqual([{ score: 65, risk_level: 'MEDIUM', rule_set_version: 5 }]);
+    ).toEqual([{ score: 65, risk_level: 'MEDIUM', rule_set_version: 6 }]);
     expect(
       (
         await q<{ rule_id: string }>(

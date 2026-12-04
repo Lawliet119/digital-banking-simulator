@@ -49,15 +49,20 @@ describe('RuleSetRepository (real PostgreSQL)', () => {
     await db?.drop();
   });
 
-  it('TC-110-01 reads the seeded current version 5 and scores a transfer with it (R6 only: 30, LOW)', async () => {
+  it('TC-110-01 reads the seeded current version 6 and scores a transfer with it (R6 only: 30, LOW)', async () => {
     const set = await repository().current();
-    expect(set.version).toBe(5);
-    // ML M4/M7: version 5 carries t=0 shadow ml and the live 24h delayedMl; neither enters the score.
-    expect(set.ml).toEqual({ modelId: 'lgbm-v1-20261202', threshold: 0.005394810875904343 });
-    expect(set.delayedMl).toEqual({
-      modelId: 'lgbm-v2-20261203',
-      threshold: 0.10508542398757115,
-      live: true,
+    expect(set.version).toBe(6);
+    // ML M9: version 6 carries ONE model of three marks (t=0 advisory, 24 h and 168 h flagging) and neither
+    // of the older blocks; none of it enters the score.
+    expect(set.ml).toBeUndefined();
+    expect(set.delayedMl).toBeUndefined();
+    expect(set.model).toEqual({
+      modelId: 'lgbm-v3-20261204',
+      marks: [
+        { hours: 0, threshold: 0.0016464291365832246, role: 'ADVISORY' },
+        { hours: 24, threshold: 0.014607583145735136, role: 'FLAG' },
+        { hours: 168, threshold: 0.014607583145735136, role: 'FLAG' },
+      ],
     });
     const event = {
       ...TRANSFER_SAMPLE,
@@ -89,9 +94,9 @@ describe('RuleSetRepository (real PostgreSQL)', () => {
         R6: { enabled: false, weight: 30, minBalancePercent: 90, minBalance: '1000000' },
       },
     };
-    await q('INSERT INTO risk_rule_sets(version,config) VALUES(6,$1::jsonb)', [JSON.stringify(v3)]);
+    await q('INSERT INTO risk_rule_sets(version,config) VALUES(7,$1::jsonb)', [JSON.stringify(v3)]);
     const set = await repository().current();
-    expect(set.version).toBe(6);
+    expect(set.version).toBe(7);
     expect(set.thresholds.medium).toBe(25);
     expect(set.rules.R6.enabled).toBe(false);
     // The emergency switch: R6 off in the new version, so the same transfer scores nothing.
@@ -128,7 +133,7 @@ describe('RuleSetRepository (real PostgreSQL)', () => {
   });
 
   it('TC-110-03 a stored version that cannot be used is an error naming the field', async () => {
-    await q('INSERT INTO risk_rule_sets(version,config) VALUES(7,$1::jsonb)', [
+    await q('INSERT INTO risk_rule_sets(version,config) VALUES(8,$1::jsonb)', [
       JSON.stringify({ mode: 'rule_only', thresholds: { medium: 40, high: 70 }, rules: {} }),
     ]);
     await expect(repository().current()).rejects.toThrow('Invalid risk rule set: rules.R1');

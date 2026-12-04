@@ -27,8 +27,8 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
     const [a, b] = await fixture.accounts(2);
     return (await fixture.transfer({ from: a, to: b, at: new Date().toISOString() })).id;
   }
-  const openFlag = (id: string, probability = 0.9) =>
-    q(INSERT_DELAYED_FLAG_SQL, [id, MODEL, probability, 0.105, TOP]);
+  const openFlag = (id: string, probability = 0.9, source: string | null = null) =>
+    q(INSERT_DELAYED_FLAG_SQL, [id, MODEL, probability, 0.105, TOP, source]);
 
   beforeAll(async () => {
     db = await createTempDatabase();
@@ -39,9 +39,9 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
     await db?.drop();
   });
 
-  it('TC-M7-90 a fresh database has rule set 5 with the delayed model live', async () => {
+  it('TC-M7-90 a fresh database has rule set 5 with the delayed model live (and 6 on top of it, ML M9)', async () => {
     const [row] = await q<{ version: number; delayed: Record<string, unknown> }>(
-      `SELECT version, config -> 'delayedMl' AS delayed FROM risk_rule_sets ORDER BY version DESC LIMIT 1`,
+      `SELECT version, config -> 'delayedMl' AS delayed FROM risk_rule_sets WHERE version = 5`,
     );
     expect(row.version).toBe(5);
     expect(row.delayed).toEqual({
@@ -197,7 +197,9 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
     expect(ids).not.toContain(noSnapshot);
     expect(ids).toContain(waiting);
     expect((await found([])).find(r => r.transfer_id === waiting)?.cycle_length).toBe(3);
-    expect((await found([waiting])).map(r => r.transfer_id)).not.toContain(waiting);
+    // $2 holds "transfer|as_of_ms" keys: a mark in backoff is left out, the other mark of the transfer is not.
+    expect((await found([`${waiting}|${asOf}`])).map(r => r.transfer_id)).not.toContain(waiting);
+    expect((await found([`${waiting}|${asOf + 1}`])).map(r => r.transfer_id)).toContain(waiting);
     // Outside the window: older than $1 is not retried.
     expect((await q(FIND_RETRY_TRANSFERS_SQL, [String(asOf + 1), [], 50])).length).toBe(0);
   });
@@ -217,5 +219,10 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
       await q(`SELECT count(*)::int AS n FROM fraud_flags WHERE source = 'DELAYED_ML_V2'`),
     ).toEqual([{ n: 1 }]);
     expect(await q('SELECT max(version)::int AS v FROM risk_rule_sets')).toEqual([{ v: 5 }]);
+    // Later migrations (33 to 35) were undone first: version 6 and its columns are gone, the table still reads.
+    expect(
+      await q(`SELECT count(*)::int AS n FROM information_schema.columns
+                 WHERE table_name = 'delayed_risk_scores' AND column_name = 'mark_hours'`),
+    ).toEqual([{ n: 0 }]);
   });
 });

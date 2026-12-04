@@ -99,6 +99,23 @@ export class RiskConfigHttpService {
             threshold: parsed.ml.threshold,
           };
         }
+        if (parsed.model) {
+          // ML M9: ONE model; t = 0 is advisory (the shadow card), 24 h and 168 h flag (the delayed card).
+          active = {
+            ruleSetVersion: latest.version,
+            enabled: true,
+            shadow: true,
+            modelId: parsed.model.modelId,
+            threshold: parsed.model.marks[0].threshold,
+          };
+          activeDelayed = {
+            ruleSetVersion: latest.version,
+            enabled: true,
+            shadow: false,
+            modelId: parsed.model.modelId,
+            threshold: parsed.model.marks[1].threshold,
+          };
+        }
         if (parsed.delayedMl) {
           activeDelayed = {
             ruleSetVersion: latest.version,

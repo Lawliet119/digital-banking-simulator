@@ -86,6 +86,17 @@ variable "graph_delayed_mark_ms" {
   }
 }
 
+variable "graph_delayed_mark_168_ms" {
+  description = "Tuổi giao dịch khi model ba mốc chấm lại ở mốc 168 giờ (GRAPH_DELAYED_MARK_168_MS). Mặc định 7 ngày; rút ngắn chỉ để demo, ứng dụng từ chối ở production."
+  type        = number
+  default     = 604800000
+
+  validation {
+    condition     = var.graph_delayed_mark_168_ms >= 60000 && var.graph_delayed_mark_168_ms <= 604800000
+    error_message = "graph_delayed_mark_168_ms must be between 60000 and 604800000."
+  }
+}
+
 locals {
   worker_graph_environment = var.graph_enabled ? [
     { name = "SQS_GRAPH_QUEUE_URL", value = local.base.sqs_graph_queue_url },
@@ -93,6 +104,7 @@ locals {
     # Neo4j tắt xác thực (chỉ nghe loopback); ứng dụng bắt buộc có một giá trị.
     { name = "NEO4J_PASSWORD", value = "loopback-no-auth" },
     { name = "GRAPH_DELAYED_MARK_MS", value = tostring(var.graph_delayed_mark_ms) },
+    { name = "GRAPH_DELAYED_MARK_168_MS", value = tostring(var.graph_delayed_mark_168_ms) },
   ] : []
 
   worker_graph_containers = var.graph_enabled ? [{

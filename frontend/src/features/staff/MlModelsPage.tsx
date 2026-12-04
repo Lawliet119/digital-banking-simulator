@@ -198,14 +198,14 @@ export function MlModelsPage() {
                 <Icon name="network" />
               </span>
               <div>
-                <div className="eyebrow">Chấm sau 24 giờ (đồ thị)</div>
+                <div className="eyebrow">Chấm lại theo mốc (đồ thị)</div>
                 <div className="big" data-testid="delayed-scored-count">
                   {data.shadowStats.delayedScoredCount}
                 </div>
                 <div className="muted">
                   {data.activeDelayed
                     ? `${data.activeDelayed.modelId} · ${data.activeDelayed.shadow ? 'chạy bóng' : 'mở cờ thật'} · vượt ngưỡng: ${data.shadowStats.delayedWouldFlagCount}`
-                    : 'Chưa bật model v2 (20 đặc trưng)'}
+                    : 'Chưa bật chấm lại theo mốc'}
                 </div>
               </div>
             </section>

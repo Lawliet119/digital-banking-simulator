@@ -33,6 +33,30 @@ export interface DelayedMlConfig extends MlShadowConfig {
   readonly live: boolean;
 }
 
+/** What a mark of the three-mark model does: `FLAG` may open a flag, `ADVISORY` is only shown (ML M9). */
+export type MarkRole = 'ADVISORY' | 'FLAG';
+
+export interface MlMarkConfig {
+  /** Hours after the transfer: 0, 24 or 168. Also the `as_of_hours` feature, whatever the demo clock does. */
+  readonly hours: number;
+  /** Probability at or above which the mark counts as a hit; in (0, 1). */
+  readonly threshold: number;
+  readonly role: MarkRole;
+}
+
+/**
+ * The `model` block (rule set 6, ML M9): ONE `featureVersion: 3` model scored at t = 0 (advisory: the rules
+ * decide), then again at 24 h and 168 h after the transfer with the graph recomputed at that moment
+ * (these two may open a flag). It replaces `ml` and `delayedMl`; a version has either, never both.
+ */
+export interface MarkModelConfig {
+  readonly modelId: string;
+  readonly marks: readonly MlMarkConfig[];
+}
+
+/** The marks of version 6, in order: the only combination the worker and the screens know. */
+export const MARK_HOURS = [0, 24, 168] as const;
+
 /** One immutable version of the rule configuration, ready for `ScoringService`. */
 export interface RuleSet extends ScoringConfig {
   readonly version: number;
@@ -40,6 +64,8 @@ export interface RuleSet extends ScoringConfig {
   readonly ml?: MlShadowConfig;
   /** Present only when the version has `delayedMl.enabled: true` (ML M7, 24h mark). */
   readonly delayedMl?: DelayedMlConfig;
+  /** Present only when the version has `model.enabled: true` (ML M9, version 6 on). */
+  readonly model?: MarkModelConfig;
 }
 
 /** The id of a model file is also a file name, so it is a short lowercase token, never a path. */
@@ -87,6 +113,51 @@ function parseMl(
     throw new InvalidRuleSetError(`${field}.threshold`);
   }
   return { modelId, threshold, shadow };
+}
+
+/**
+ * `model: { enabled: false }` (or no `model`) means none. `enabled: true` needs a `modelId` and exactly the
+ * marks 0, 24 and 168 in that order: 0 is `ADVISORY` (the rules decide at t = 0), the other two `FLAG`.
+ * Anything else is refused by field name, so a version cannot make the t = 0 mark open flags by accident.
+ */
+function parseModel(raw: unknown): MarkModelConfig | undefined {
+  if (raw === undefined) return undefined;
+  if (!isObject(raw)) throw new InvalidRuleSetError('model');
+  const { enabled } = raw;
+  if (typeof enabled !== 'boolean') throw new InvalidRuleSetError('model.enabled');
+  const keys = Object.keys(raw).sort().join(',');
+  if (!enabled) {
+    if (keys !== 'enabled') throw new InvalidRuleSetError('model');
+    return undefined;
+  }
+  if (keys !== 'enabled,marks,modelId') throw new InvalidRuleSetError('model');
+  const { modelId, marks } = raw;
+  if (typeof modelId !== 'string' || !ML_MODEL_ID_PATTERN.test(modelId)) {
+    throw new InvalidRuleSetError('model.modelId');
+  }
+  if (!Array.isArray(marks) || marks.length !== MARK_HOURS.length) {
+    throw new InvalidRuleSetError('model.marks');
+  }
+  const parsed = marks.map((mark: unknown, index): MlMarkConfig => {
+    const field = `model.marks[${index}]`;
+    if (!isObject(mark) || Object.keys(mark).sort().join(',') !== 'hours,role,threshold') {
+      throw new InvalidRuleSetError(field);
+    }
+    const { hours, threshold, role } = mark;
+    if (hours !== MARK_HOURS[index]) throw new InvalidRuleSetError(`${field}.hours`);
+    if (role !== (hours === 0 ? 'ADVISORY' : 'FLAG'))
+      throw new InvalidRuleSetError(`${field}.role`);
+    if (
+      typeof threshold !== 'number' ||
+      !Number.isFinite(threshold) ||
+      threshold <= 0 ||
+      threshold >= 1
+    ) {
+      throw new InvalidRuleSetError(`${field}.threshold`);
+    }
+    return { hours: hours as number, threshold, role: role as MarkRole };
+  });
+  return { modelId, marks: parsed };
 }
 
 function parseRule(id: RuleId, raw: unknown): RuleParams {
@@ -141,11 +212,15 @@ export function parseRuleSet(version: number, raw: unknown): RuleSet {
 
   const ml = parseMl(raw.ml, 'ml');
   const delayed = parseMl(raw.delayedMl, 'delayedMl');
+  const model = parseModel(raw.model);
+  // One model for all marks replaces the two older blocks; both at once would score a transfer twice.
+  if (model && (ml || delayed)) throw new InvalidRuleSetError('model');
   return {
     version,
     thresholds: { medium, high },
     rules,
     ...(ml ? { ml: { modelId: ml.modelId, threshold: ml.threshold } } : {}),
+    ...(model ? { model } : {}),
     ...(delayed
       ? {
           delayedMl: {

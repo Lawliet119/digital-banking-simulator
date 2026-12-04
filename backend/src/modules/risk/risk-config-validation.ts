@@ -34,10 +34,11 @@ function keys(value: unknown, required: readonly string[], optional: readonly st
  * version has no `ai` block, and `mode`, when given, can only be `rule_only`. `ml` is either
  * `{ enabled: false }` or the shadow block of ML M4 (`enabled`, `shadow: true`, a `modelId` that is a
  * shipped model, a `threshold` in (0, 1)). `delayedMl` takes the same block, and also `shadow: false`:
- * the 24-hour model then opens a flag after the transfer (ML M7), never a block.
+ * the 24-hour model then opens a flag after the transfer (ML M7), never a block. `model` (version 6, ML M9) is
+ * the one model of three marks and replaces both; the strict parse of the marks is `parseRuleSet`'s.
  */
 export function validateRiskConfig(raw: unknown): Record<string, unknown> {
-  keys(raw, ['thresholds', 'rules'], ['mode', 'ml', 'delayedMl']);
+  keys(raw, ['thresholds', 'rules'], ['mode', 'ml', 'delayedMl', 'model']);
   if (!object(raw)) throw new BadRequestException('Invalid risk configuration');
   if (Object.hasOwn(raw, 'mode') && raw.mode !== 'rule_only') {
     throw new BadRequestException('Invalid risk configuration');
@@ -63,6 +64,20 @@ export function validateRiskConfig(raw: unknown): Record<string, unknown> {
         keys(block, ['enabled']);
         if (block.enabled !== false) throw new BadRequestException('Invalid risk configuration');
       }
+    }
+  }
+  if (Object.hasOwn(raw, 'model')) {
+    const block = raw.model;
+    if (!object(block)) throw new BadRequestException('Invalid risk configuration');
+    if (block.enabled === true) {
+      keys(block, ['enabled', 'modelId', 'marks']);
+      // The model of a version is a shipped one of featureVersion 3, as for `ml` and `delayedMl`.
+      if (typeof block.modelId !== 'string' || !listMlModelIds().includes(block.modelId)) {
+        throw new BadRequestException('Invalid risk configuration');
+      }
+    } else {
+      keys(block, ['enabled']);
+      if (block.enabled !== false) throw new BadRequestException('Invalid risk configuration');
     }
   }
   try {

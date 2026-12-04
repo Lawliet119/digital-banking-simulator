@@ -21,6 +21,8 @@ import {
   DELAYED_OUTCOME_TONE,
   FLAG_SOURCE,
   FLAG_SOURCE_TONE,
+  MARK_LABEL,
+  MARK_STATE,
   REVIEW_STATUS,
   REVIEW_TONE,
   RISK_LEVEL,
@@ -157,6 +159,41 @@ export function assessmentsOf(data: Detail): Assessment[] {
       tone: data.source === 'RULES' ? 'warn' : 'ok',
     },
   ];
+  // Rule set 6 and later: ONE model scored at every mark. Each row keeps the threshold it had, a mark
+  // that has not come is said so, and a closed dossier says it closed (what was scored stays).
+  if (data.marks.length > 0) {
+    for (const mark of data.marks) {
+      const stage = MARK_LABEL[mark.hours];
+      if (mark.state !== 'DONE' || mark.probability === null || mark.threshold === null) {
+        list.push({
+          key: `mark-${mark.hours}`,
+          at: '',
+          stage,
+          name: 'Model theo mốc',
+          deciding: mark.role === 'FLAG',
+          score: '–',
+          result: MARK_STATE[mark.state === 'DONE' ? 'CLOSED' : mark.state],
+          tone: 'info',
+        });
+        continue;
+      }
+      const above = mark.probability >= mark.threshold;
+      const outcome = mark.flagOutcome ?? 'NONE';
+      list.push({
+        key: `mark-${mark.hours}`,
+        at: mark.scoredAt ?? data.decidedAt,
+        stage,
+        name: `Model ${mark.modelId ?? ''}`.trim(),
+        deciding: mark.role === 'FLAG',
+        score: `${formatModelScore(mark.probability)} / ${formatModelScore(mark.threshold)}`,
+        // t=0 never opens a flag: it only says whether it would have.
+        result:
+          mark.role === 'FLAG' ? DELAYED_OUTCOME[outcome] : above ? 'Vượt ngưỡng' : 'Dưới ngưỡng',
+        tone: mark.role === 'FLAG' ? DELAYED_OUTCOME_TONE[outcome] : above ? 'warn' : 'ok',
+      });
+    }
+    return list;
+  }
   if (data.ml) {
     const above = data.ml.probability >= data.ml.threshold;
     list.push({
@@ -203,7 +240,7 @@ function AssessmentsPanel({ data }: { data: Detail }) {
           <tbody>
             {assessmentsOf(data).map(item => (
               <tr key={item.key} data-testid="flag-assessment">
-                <td>{formatDateTime(item.at)}</td>
+                <td>{item.at ? formatDateTime(item.at) : '–'}</td>
                 <td>
                   <b className="mono">{item.stage}</b>
                   <div className="muted">{item.name}</div>
@@ -345,8 +382,23 @@ export function FraudFlagDetailPage() {
                 )}
               </section>
             )}
-            {data.ml && <ModelPanel ml={data.ml} />}
-            {data.delayedMl && (
+            {data.marks.length === 0 && data.ml && <ModelPanel ml={data.ml} />}
+            {data.marks.length > 0 &&
+              data.marks
+                .filter(
+                  mark => mark.state === 'DONE' && mark.hours !== 0 && mark.flagOutcome !== 'NONE',
+                )
+                .map(mark => (
+                  <section
+                    className="panel"
+                    key={mark.hours}
+                    data-testid={`flag-mark-${mark.hours}`}
+                  >
+                    <h2>Model {MARK_LABEL[mark.hours]}: ba yếu tố ảnh hưởng nhiều nhất</h2>
+                    <TopFeatures features={mark.topFeatures} />
+                  </section>
+                ))}
+            {data.marks.length === 0 && data.delayedMl && (
               <section className="panel" data-testid="flag-delayed-ml">
                 <h2>
                   {data.source === 'DELAYED_ML_V2' ? 'Model t+24h: lý do mở cờ' : 'Model t+24h'}

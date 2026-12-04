@@ -10,7 +10,7 @@ import { PageHead, Progress, Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
 import { formatModelScore } from '../../lib/ml-contribution';
 import { readRules, readThresholds } from '../../lib/risk-config';
-import { RULE_NAME } from './labels';
+import { MARK_LABEL, RULE_NAME } from './labels';
 
 /** The newest committed version, or `null` when none exists yet (404). */
 export function useLatestRiskConfig() {
@@ -76,6 +76,19 @@ export function RiskConfigPage() {
         })
       : null;
   const delayedOn = delayedBlock?.enabled === true && typeof delayedBlock.modelId === 'string';
+  // Rule set 6 (ML M9): ONE model with a threshold and a role per mark replaces the two blocks above.
+  const modelBlock =
+    config && typeof config.model === 'object' && config.model !== null
+      ? (config.model as {
+          enabled?: unknown;
+          modelId?: unknown;
+          marks?: { hours?: unknown; threshold?: unknown; role?: unknown }[];
+        })
+      : null;
+  const modelOn =
+    modelBlock?.enabled === true &&
+    typeof modelBlock.modelId === 'string' &&
+    Array.isArray(modelBlock.marks);
 
   return (
     <>
@@ -139,7 +152,48 @@ export function RiskConfigPage() {
               </div>
             </section>
           )}
-          {latest.data && (
+          {latest.data && modelOn && (
+            <section className="panel" data-testid="risk-config-model-marks">
+              <div className="row between">
+                <h2>Mô hình ML theo mốc</h2>
+                <span className="mono">{String(modelBlock?.modelId)}</span>
+              </div>
+              <div className="scroll">
+                <table className="compact">
+                  <thead>
+                    <tr>
+                      <th>Mốc</th>
+                      <th>Ngưỡng</th>
+                      <th>Vai trò</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(modelBlock?.marks ?? []).map(mark => (
+                      <tr key={String(mark.hours)} data-testid="risk-config-mark">
+                        <td className="mono">
+                          {MARK_LABEL[mark.hours as 0 | 24 | 168] ?? String(mark.hours)}
+                        </td>
+                        <td className="mono">
+                          {typeof mark.threshold === 'number'
+                            ? formatModelScore(mark.threshold)
+                            : '—'}
+                        </td>
+                        <td>
+                          <Tag tone={mark.role === 'FLAG' ? 'bad' : 'info'}>
+                            {mark.role === 'FLAG' ? 'Mở cờ' : 'Tham khảo'}
+                          </Tag>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Link to="/admin/ml-models" className="button secondary">
+                <Icon name="cpu" size={18} /> Xem danh sách mô hình
+              </Link>
+            </section>
+          )}
+          {latest.data && !modelOn && (
             <section className="panel" data-testid="risk-config-ml-summary">
               <div className="row between">
                 <h2>Mô hình ML</h2>
