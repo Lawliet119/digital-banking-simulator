@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { call, type Schemas } from '../../api/client';
 import { ApiProblem } from '../../api/problem';
@@ -63,6 +63,77 @@ const DECISIONS: [ReviewDecision, string][] = [
   ['DISMISSED', 'Giao dịch bình thường'],
 ];
 
+type Detail = Schemas['GraphAlertDetailDto'];
+type DetailTab = 'graph' | 'edges' | 'flags' | 'delayed';
+
+const DETAIL_TABS: [DetailTab, string][] = [
+  ['graph', 'Sơ đồ'],
+  ['edges', 'Chuỗi giao dịch'],
+  ['flags', 'Cờ liên kết'],
+  ['delayed', 'ML sau 24 giờ'],
+];
+
+const SOURCE_SHORT: Record<keyof typeof FLAG_SOURCE, string> = {
+  RULES: 'Luật t=0',
+  DELAYED_ML_V2: 'ML t+24h',
+};
+
+const STAT_LABEL: Record<DetailTab, string> = {
+  graph: 'Tài khoản',
+  edges: 'Giao dịch',
+  flags: 'Cờ liên kết',
+  delayed: 'Cờ ML mở mới',
+};
+
+/** Rows behind a tab; the graph tab has no count. */
+function tabCount(data: Detail, tab: DetailTab): number | null {
+  if (tab === 'edges') return data.edges.length;
+  if (tab === 'flags') return data.linkedFlags.length;
+  if (tab === 'delayed') return data.delayedScores.length;
+  return null;
+}
+
+function tabStat(data: Detail, tab: DetailTab): number {
+  if (tab === 'graph') return data.nodes.length;
+  if (tab === 'delayed') return data.delayedScores.filter(s => s.flagOutcome === 'OPENED').length;
+  return tabCount(data, tab) ?? 0;
+}
+
+/** One table of the detail, a page at a time, so the dossier keeps one height whatever its size. */
+function TabTable<T>({
+  rows,
+  empty,
+  head,
+  row,
+  page,
+  size,
+  onPage,
+  onSize,
+}: {
+  rows: T[];
+  empty: string;
+  head: ReactNode;
+  row: (item: T) => ReactNode;
+  page: number;
+  size: number;
+  onPage: (page: number) => void;
+  onSize: (size: number) => void;
+}) {
+  if (rows.length === 0) return <p className="muted">{empty}</p>;
+  const current = clampPage(page, rows.length, size);
+  return (
+    <>
+      <div className="scroll">
+        <table className="dossier-table compact">
+          <thead>{head}</thead>
+          <tbody>{pageSlice(rows, current, size).map(row)}</tbody>
+        </table>
+      </div>
+      <Pagination page={current} size={size} total={rows.length} onPage={onPage} onSize={onSize} />
+    </>
+  );
+}
+
 /**
  * `/operator/graph-alerts`: staff view of Neo4j graph alerts (G4) with an interactive
  * directed-flow visualizer (`FlowGraphCanvas`), linked rule flags & delayed ML dossier,
@@ -83,6 +154,19 @@ export function GraphAlertsPage() {
   const detailRef = useRef<HTMLDivElement>(null);
   const scrollNext = useRef(false);
   const [flash, setFlash] = useState(false);
+  const [tab, setTabState] = useState<DetailTab>('graph');
+  const [tabPage, setTabPage] = useState(1);
+  const [tabSize, setTabSize] = useState(10);
+
+  function setTab(next: DetailTab) {
+    setTabState(next);
+    setTabPage(1);
+  }
+
+  function changeTabSize(next: number) {
+    setTabSize(next);
+    setTabPage(1);
+  }
 
   const alerts = useQuery({
     queryKey: ['operator', 'graph-alerts', pattern, status],
@@ -149,6 +233,7 @@ export function GraphAlertsPage() {
     });
     setDecision('');
     setNote('');
+    setTab('graph');
     review.reset();
   }
 
@@ -340,188 +425,214 @@ export function GraphAlertsPage() {
               Cảnh báo sau <Icon name="chevron-right" size={16} />
             </button>
           </div>
-          <div className={`split${flash ? ' flash' : ''}`}>
-            <div className="col">
-              <section className="panel">
-                <div className="row between">
-                  <div className="row">
-                    <h2>Cảnh báo #{selectedAlert.id}</h2>
-                    <Tag tone={GRAPH_PATTERN_TONE[selectedAlert.pattern]}>
-                      {GRAPH_PATTERN_LABEL[selectedAlert.pattern]}
-                    </Tag>
-                    <Tag tone={GRAPH_ALERT_STATUS_TONE[selectedAlert.status]}>
-                      {GRAPH_ALERT_STATUS_LABEL[selectedAlert.status]}
-                    </Tag>
-                  </div>
-                  {selectedId !== null && (
-                    <button type="button" className="chip" onClick={closeDetail}>
-                      Đóng
-                    </button>
-                  )}
-                </div>
-
-                <ErrorBanner error={detail.error} />
-                {detail.isPending && <p aria-busy="true">Đang dựng sơ đồ đồ thị…</p>}
-
-                {detail.data && (
-                  <FlowGraphCanvas
-                    pattern={detail.data.alert.pattern}
-                    nodes={detail.data.nodes}
-                    edges={detail.data.edges}
-                  />
-                )}
-              </section>
-
-              {detail.data && detail.data.edges.length > 0 && (
-                <section className="panel">
-                  <h2>Chuỗi giao dịch trong mẫu ({detail.data.edges.length})</h2>
-                  <div className="scroll">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Bước</th>
-                          <th>Thời điểm</th>
-                          <th>Từ → Đến</th>
-                          <th className="num">Số tiền</th>
-                          <th>Cờ luật</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {detail.data.edges.map(edge => {
-                          const fromNode = detail.data.nodes.find(
-                            n => n.accountId === edge.fromAccountId,
-                          );
-                          const toNode = detail.data.nodes.find(
-                            n => n.accountId === edge.toAccountId,
-                          );
-                          return (
-                            <tr key={edge.transferId}>
-                              <td className="mono">#{edge.stepIndex}</td>
-                              <td>{formatDateTime(edge.occurredAt)}</td>
-                              <td>
-                                {fromNode?.ownerName ?? edge.fromAccountId.slice(0, 8)} →{' '}
-                                {toNode?.ownerName ?? edge.toAccountId.slice(0, 8)}
-                              </td>
-                              <td className="num">
-                                <b>{formatVnd(edge.amount)}</b>
-                              </td>
-                              <td>
-                                {edge.hasFraudFlag ? (
-                                  <Link to={`/operator/fraud-flags/${edge.transferId}`}>
-                                    <Tag tone={edge.riskLevel === 'HIGH' ? 'bad' : 'warn'}>
-                                      {edge.fraudScore}đ · Xem cờ
-                                    </Tag>
-                                  </Link>
-                                ) : (
-                                  <span className="muted">Không bật luật</span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              )}
-
-              {detail.data && (
-                <section className="panel" data-testid="graph-linked-flags">
-                  <h2>Cờ luật & ML liên kết ({detail.data.linkedFlags.length})</h2>
-                  {detail.data.linkedFlags.length === 0 ? (
-                    <p className="muted">Không có cờ luật</p>
-                  ) : (
-                    <div className="scroll">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Giao dịch</th>
-                            <th>Từ → Đến</th>
-                            <th className="num">Số tiền</th>
-                            <th>Nguồn</th>
-                            <th>Luật</th>
-                            <th>ML</th>
-                            <th>Review</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {detail.data.linkedFlags.map(flag => (
-                            <tr key={flag.transferId}>
-                              <td>
-                                <Link
-                                  to={`/operator/fraud-flags/${flag.transferId}`}
-                                  className="mono"
-                                >
-                                  {flag.transferId.slice(0, 8)}…
-                                </Link>
-                              </td>
-                              <td>
-                                {flag.fromOwnerName ?? '—'} → {flag.toOwnerName ?? '—'}
-                              </td>
-                              <td className="num">{formatVnd(flag.amount)}</td>
-                              <td>
-                                <Tag tone={FLAG_SOURCE_TONE[flag.source]}>
-                                  {FLAG_SOURCE[flag.source]}
-                                </Tag>
-                              </td>
-                              <td>
-                                <Tag tone={RISK_TONE[flag.riskLevel]}>
-                                  {flag.score} · {RISK_LEVEL[flag.riskLevel]}
-                                </Tag>
-                              </td>
-                              <td>
-                                {flag.mlProbability !== null ? (
-                                  <span className="mono">
-                                    {formatModelOutput(flag.mlProbability)}
-                                    {flag.mlThreshold !== null &&
-                                    flag.mlProbability >= flag.mlThreshold
-                                      ? ' (bắt cờ)'
-                                      : ''}
-                                  </span>
-                                ) : (
-                                  <span className="muted">—</span>
-                                )}
-                              </td>
-                              <td>
-                                <Tag tone={REVIEW_TONE[flag.reviewStatus]}>
-                                  {REVIEW_STATUS[flag.reviewStatus]}
-                                </Tag>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-
-                  {detail.data.delayedScores.length > 0 && (
-                    <>
-                      <h3>Chấm điểm ML sau 24 giờ (20 đặc trưng có đồ thị)</h3>
-                      <ul className="items">
-                        {detail.data.delayedScores.map(score => (
-                          <li key={`${score.transferId}-${score.modelId}`} className="item">
-                            <div className="grow">
-                              <b className="mono">{score.modelId}</b> · GD{' '}
-                              <span className="mono">{score.transferId.slice(0, 8)}…</span>
-                              <div className="muted">
-                                Đầu ra {formatModelOutput(score.probability)} / ngưỡng{' '}
-                                {formatModelOutput(score.threshold)} ·{' '}
-                                {formatDateTime(score.scoredAt)}
-                              </div>
-                            </div>
-                            <Tag tone={DELAYED_OUTCOME_TONE[score.flagOutcome]}>
-                              {DELAYED_OUTCOME[score.flagOutcome]}
-                            </Tag>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                </section>
-              )}
-            </div>
-
+          <div className={`split wide${flash ? ' flash' : ''}`}>
             <section className="panel">
+              <div className="row between">
+                <div className="row">
+                  <h2>Cảnh báo #{selectedAlert.id}</h2>
+                  <Tag tone={GRAPH_PATTERN_TONE[selectedAlert.pattern]}>
+                    {GRAPH_PATTERN_LABEL[selectedAlert.pattern]}
+                  </Tag>
+                  <Tag tone={GRAPH_ALERT_STATUS_TONE[selectedAlert.status]}>
+                    {GRAPH_ALERT_STATUS_LABEL[selectedAlert.status]}
+                  </Tag>
+                </div>
+                {selectedId !== null && (
+                  <button type="button" className="chip" onClick={closeDetail}>
+                    Đóng
+                  </button>
+                )}
+              </div>
+
+              <div className="row" role="tablist" aria-label="Nội dung cảnh báo">
+                {DETAIL_TABS.map(([key, label]) => {
+                  const count = detail.data ? tabCount(detail.data, key) : null;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      className="chip"
+                      aria-selected={tab === key}
+                      aria-pressed={tab === key}
+                      data-testid={`graph-tab-${key}`}
+                      onClick={() => setTab(key)}
+                    >
+                      {label}
+                      {count !== null && <span className="count">{count}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <ErrorBanner error={detail.error} />
+              {detail.isPending && <p aria-busy="true">Đang dựng sơ đồ đồ thị…</p>}
+
+              {detail.data && tab === 'graph' && (
+                <FlowGraphCanvas
+                  pattern={detail.data.alert.pattern}
+                  nodes={detail.data.nodes}
+                  edges={detail.data.edges}
+                />
+              )}
+
+              {detail.data && tab === 'edges' && (
+                <TabTable
+                  rows={detail.data.edges}
+                  empty="Không có giao dịch"
+                  page={tabPage}
+                  size={tabSize}
+                  onPage={setTabPage}
+                  onSize={changeTabSize}
+                  head={
+                    <tr>
+                      <th>Bước</th>
+                      <th>Thời điểm</th>
+                      <th>Từ → Đến</th>
+                      <th className="num">Số tiền</th>
+                      <th>Cờ luật</th>
+                    </tr>
+                  }
+                  row={edge => {
+                    const nodes = detail.data.nodes;
+                    const fromNode = nodes.find(n => n.accountId === edge.fromAccountId);
+                    const toNode = nodes.find(n => n.accountId === edge.toAccountId);
+                    return (
+                      <tr key={edge.transferId}>
+                        <td className="mono">#{edge.stepIndex}</td>
+                        <td>{formatDateTime(edge.occurredAt)}</td>
+                        <td>
+                          {fromNode?.ownerName ?? edge.fromAccountId.slice(0, 8)} →{' '}
+                          {toNode?.ownerName ?? edge.toAccountId.slice(0, 8)}
+                        </td>
+                        <td className="num">
+                          <b>{formatVnd(edge.amount)}</b>
+                        </td>
+                        <td>
+                          {edge.hasFraudFlag ? (
+                            <Link to={`/operator/fraud-flags/${edge.transferId}`}>
+                              <Tag tone={edge.riskLevel === 'HIGH' ? 'bad' : 'warn'}>
+                                {edge.fraudScore}đ · Xem cờ
+                              </Tag>
+                            </Link>
+                          ) : (
+                            <span className="muted">Không bật luật</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  }}
+                />
+              )}
+
+              {detail.data && tab === 'flags' && (
+                <TabTable
+                  rows={detail.data.linkedFlags}
+                  empty="Không có cờ"
+                  page={tabPage}
+                  size={tabSize}
+                  onPage={setTabPage}
+                  onSize={changeTabSize}
+                  head={
+                    <tr>
+                      <th>Từ → Đến</th>
+                      <th className="num">Số tiền</th>
+                      <th>Nguồn</th>
+                      <th>Luật</th>
+                      <th>ML</th>
+                      <th>Review</th>
+                    </tr>
+                  }
+                  row={flag => (
+                    <tr key={flag.transferId}>
+                      <td>
+                        <Link to={`/operator/fraud-flags/${flag.transferId}`}>
+                          {flag.fromOwnerName ?? '—'} → {flag.toOwnerName ?? '—'}
+                        </Link>
+                      </td>
+                      <td className="num">{formatVnd(flag.amount)}</td>
+                      <td>
+                        <Tag tone={FLAG_SOURCE_TONE[flag.source]}>
+                          <span title={FLAG_SOURCE[flag.source]}>{SOURCE_SHORT[flag.source]}</span>
+                        </Tag>
+                      </td>
+                      <td>
+                        <Tag tone={RISK_TONE[flag.riskLevel]}>
+                          {flag.score} · {RISK_LEVEL[flag.riskLevel]}
+                        </Tag>
+                      </td>
+                      <td>
+                        {flag.mlProbability !== null ? (
+                          <span
+                            className="mono"
+                            title={
+                              flag.mlThreshold !== null && flag.mlProbability >= flag.mlThreshold
+                                ? 'Vượt ngưỡng'
+                                : undefined
+                            }
+                          >
+                            {flag.mlThreshold !== null && flag.mlProbability >= flag.mlThreshold ? (
+                              <b>{formatModelOutput(flag.mlProbability)} ▲</b>
+                            ) : (
+                              formatModelOutput(flag.mlProbability)
+                            )}
+                          </span>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
+                      <td>
+                        <Tag tone={REVIEW_TONE[flag.reviewStatus]}>
+                          {REVIEW_STATUS[flag.reviewStatus]}
+                        </Tag>
+                      </td>
+                    </tr>
+                  )}
+                />
+              )}
+
+              {detail.data && tab === 'delayed' && (
+                <TabTable
+                  rows={detail.data.delayedScores}
+                  empty="Chưa có giao dịch nào được chấm"
+                  page={tabPage}
+                  size={tabSize}
+                  onPage={setTabPage}
+                  onSize={changeTabSize}
+                  head={
+                    <tr>
+                      <th>Giao dịch</th>
+                      <th>Model</th>
+                      <th className="num">Đầu ra / ngưỡng</th>
+                      <th>Thời điểm chấm</th>
+                      <th>Kết quả</th>
+                    </tr>
+                  }
+                  row={score => (
+                    <tr key={`${score.transferId}-${score.modelId}`}>
+                      <td>
+                        <Link to={`/operator/fraud-flags/${score.transferId}`} className="mono">
+                          {score.transferId.slice(0, 8)}…
+                        </Link>
+                      </td>
+                      <td className="mono">{score.modelId}</td>
+                      <td className="num mono">
+                        {formatModelOutput(score.probability)} /{' '}
+                        {formatModelOutput(score.threshold)}
+                      </td>
+                      <td>{formatDateTime(score.scoredAt)}</td>
+                      <td>
+                        <Tag tone={DELAYED_OUTCOME_TONE[score.flagOutcome]}>
+                          {DELAYED_OUTCOME[score.flagOutcome]}
+                        </Tag>
+                      </td>
+                    </tr>
+                  )}
+                />
+              )}
+            </section>
+
+            <section className="panel detail-side">
               <h2>Thông tin & kết luận</h2>
               <dl className="facts">
                 <dt>Điểm cảnh báo đồ thị</dt>
@@ -530,12 +641,23 @@ export function GraphAlertsPage() {
                 </dd>
                 <dt>Thời điểm phát hiện</dt>
                 <dd>{formatDateTime(selectedAlert.detectedAt)}</dd>
-                <dt>Số tài khoản / giao dịch</dt>
-                <dd>
-                  {selectedAlert.accounts.length} tài khoản · {selectedAlert.transferIds.length}{' '}
-                  giao dịch
-                </dd>
               </dl>
+              {detail.data && (
+                <div className="mini-stats">
+                  {DETAIL_TABS.map(([key]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className="mini-stat"
+                      aria-pressed={tab === key}
+                      onClick={() => setTab(key)}
+                    >
+                      <b>{tabStat(detail.data, key)}</b>
+                      <span>{STAT_LABEL[key]}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {selectedAlert.status !== 'OPEN' || alreadyReviewed ? (
                 <p role="status" className="notice" data-testid="graph-review-closed">

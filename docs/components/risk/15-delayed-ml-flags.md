@@ -34,7 +34,7 @@ Từ Rule Set v5 (2026-12-04), model `lgbm-v2-20261203` ở mốc 24 giờ khôn
 
 - `/operator/fraud-flags`: cột **Nguồn** (cờ tức thì hoặc cờ ML sau giao dịch).
 - `/operator/fraud-flags/:transferId`: nguồn cờ; cờ ML ẩn khối «Luật trúng» và hiện ba lý do của model; kết quả `Mở cờ mới` hoặc `Xác nhận cờ luật`.
-- `/operator/graph-alerts`: bảng cờ liên kết có cột nguồn; danh sách chấm điểm sau 24 giờ hiện kết quả thay cho «sẽ gắn cờ».
+- `/operator/graph-alerts`: chi tiết cảnh báo chia tab (Sơ đồ, Chuỗi giao dịch, Cờ liên kết, ML sau 24 giờ), mỗi bảng phân trang; bảng cờ liên kết có cột nguồn; tab ML sau 24 giờ hiện kết quả thay cho «sẽ gắn cờ». Panel kết luận dính khi cuộn.
 - `/admin/ml-models`: thẻ model mốc 24 giờ có nhãn «Mở cờ thật (t+24h)» khi bộ luật hiệu lực không còn bóng.
 - `/admin/risk-config`: trạng thái mốc t+24h (đang tắt, chạy bóng, mở cờ thật).
 
