@@ -207,3 +207,26 @@ export function combineMlWithGraphFeatures(
 export function mlV2FeatureVector(features: MlV2Features): number[] {
   return ML_V2_FEATURE_NAMES.map(name => features[name]);
 }
+
+/**
+ * The 21-element vector of the three-mark model (`featureVersion: 3`) in `ML_V3_FEATURE_NAMES` order.
+ * `graph` is `null` at t = 0: the graph is not asked yet, so its five columns are NaN (the model was
+ * trained with that and sends them down the branch it learned). `asOfHours` is the NOMINAL mark (0, 24
+ * or 168), also when a demo compresses the clock.
+ */
+export function mlV3FeatureVector(
+  historical: MlFeatures,
+  graph: GraphFeatures | null,
+  asOfHours: number,
+): number[] {
+  const graphColumns = graph
+    ? [
+        graph.cycleLength,
+        graph.parallelMuleCount,
+        graph.dwellTimeMin,
+        graph.forwardedAmountMatch,
+        graph.receiverOnwardReach7d,
+      ]
+    : ML_GRAPH_FEATURE_NAMES.map(() => Number.NaN);
+  return [...ML_FEATURE_NAMES.map(name => historical[name]), ...graphColumns, asOfHours];
+}

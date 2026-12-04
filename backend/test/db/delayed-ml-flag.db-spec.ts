@@ -23,12 +23,13 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
   const q = <T = Record<string, unknown>>(sql: string, args: unknown[] = []) =>
     db.runner.query(sql, args) as Promise<T[]>;
 
-  async function transfer(): Promise<string> {
+  async function transfer(atMs?: number): Promise<string> {
     const [a, b] = await fixture.accounts(2);
-    return (await fixture.transfer({ from: a, to: b, at: new Date().toISOString() })).id;
+    const at = new Date(atMs ?? Date.now()).toISOString();
+    return (await fixture.transfer({ from: a, to: b, at })).id;
   }
-  const openFlag = (id: string, probability = 0.9) =>
-    q(INSERT_DELAYED_FLAG_SQL, [id, MODEL, probability, 0.105, TOP]);
+  const openFlag = (id: string, probability = 0.9, source: string | null = null) =>
+    q(INSERT_DELAYED_FLAG_SQL, [id, MODEL, probability, 0.105, TOP, source]);
 
   beforeAll(async () => {
     db = await createTempDatabase();
@@ -39,9 +40,9 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
     await db?.drop();
   });
 
-  it('TC-M7-90 a fresh database has rule set 5 with the delayed model live', async () => {
+  it('TC-M7-90 a fresh database has rule set 5 with the delayed model live (and 6 on top of it, ML M9)', async () => {
     const [row] = await q<{ version: number; delayed: Record<string, unknown> }>(
-      `SELECT version, config -> 'delayedMl' AS delayed FROM risk_rule_sets ORDER BY version DESC LIMIT 1`,
+      `SELECT version, config -> 'delayedMl' AS delayed FROM risk_rule_sets WHERE version = 5`,
     );
     expect(row.version).toBe(5);
     expect(row.delayed).toEqual({
@@ -156,7 +157,9 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
   });
 
   it('TC-M7-99 the retry query finds a stored 24-hour feature row without a result, and only that one', async () => {
-    const asOf = 1_800_000_000_000 + DELAYED_MARK_MS;
+    const at = 1_800_000_000_000;
+    // The stored row is the 24-hour one: its as_of is the transfer time plus the mark.
+    const asOf = at + DELAYED_MARK_MS;
     const feature = (id: string) =>
       q(`INSERT INTO graph_features VALUES ($1, $2::bigint, true, 3, 0, 60, 1, 2, now())`, [
         id,
@@ -169,11 +172,11 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
         [id, randomUUID()],
       );
     // Waiting: features stored, decision has an ML snapshot, no result yet.
-    const waiting = await transfer();
+    const waiting = await transfer(at);
     await decisionWithMl(waiting);
     await feature(waiting);
     // Done: same, plus a result.
-    const done = await transfer();
+    const done = await transfer(at);
     await decisionWithMl(done);
     await feature(done);
     await q(
@@ -182,7 +185,7 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
       [done, String(asOf), MODEL],
     );
     // A decision without an ML snapshot at t = 0: never scorable, never retried.
-    const noSnapshot = await transfer();
+    const noSnapshot = await transfer(at);
     await insertRuleOnlyDecision(db.runner, noSnapshot, { version: 5, ruleScore: 0 });
     await feature(noSnapshot);
 
@@ -191,15 +194,21 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
         String(asOf - 1),
         excluded,
         50,
+        String(DELAYED_MARK_MS),
       ]);
     const ids = (await found([])).map(r => r.transfer_id);
     expect(ids).not.toContain(done);
     expect(ids).not.toContain(noSnapshot);
     expect(ids).toContain(waiting);
     expect((await found([])).find(r => r.transfer_id === waiting)?.cycle_length).toBe(3);
-    expect((await found([waiting])).map(r => r.transfer_id)).not.toContain(waiting);
+    // $2 holds "transfer|as_of_ms" keys: a mark in backoff is left out, the other mark of the transfer is not.
+    expect((await found([`${waiting}|${asOf}`])).map(r => r.transfer_id)).not.toContain(waiting);
+    expect((await found([`${waiting}|${asOf + 1}`])).map(r => r.transfer_id)).toContain(waiting);
     // Outside the window: older than $1 is not retried.
-    expect((await q(FIND_RETRY_TRANSFERS_SQL, [String(asOf + 1), [], 50])).length).toBe(0);
+    expect(
+      (await q(FIND_RETRY_TRANSFERS_SQL, [String(asOf + 1), [], 50, String(DELAYED_MARK_MS)]))
+        .length,
+    ).toBe(0);
   });
 
   it('TC-M7-97 undoing the migrations is refused while a model flag exists, and nothing is lost', async () => {
@@ -217,5 +226,10 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
       await q(`SELECT count(*)::int AS n FROM fraud_flags WHERE source = 'DELAYED_ML_V2'`),
     ).toEqual([{ n: 1 }]);
     expect(await q('SELECT max(version)::int AS v FROM risk_rule_sets')).toEqual([{ v: 5 }]);
+    // Later migrations (33 to 35) were undone first: version 6 and its columns are gone, the table still reads.
+    expect(
+      await q(`SELECT count(*)::int AS n FROM information_schema.columns
+                 WHERE table_name = 'delayed_risk_scores' AND column_name = 'mark_hours'`),
+    ).toEqual([{ n: 0 }]);
   });
 });

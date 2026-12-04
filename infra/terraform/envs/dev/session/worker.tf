@@ -86,13 +86,42 @@ variable "graph_delayed_mark_ms" {
   }
 }
 
+variable "graph_delayed_mark_168_ms" {
+  description = "Tuổi giao dịch khi model ba mốc chấm lại ở mốc 168 giờ (GRAPH_DELAYED_MARK_168_MS). Mặc định 7 ngày; rút ngắn chỉ để demo, ứng dụng từ chối ở production."
+  type        = number
+  default     = 604800000
+
+  validation {
+    condition     = var.graph_delayed_mark_168_ms >= 60000 && var.graph_delayed_mark_168_ms <= 604800000
+    error_message = "graph_delayed_mark_168_ms must be between 60000 and 604800000."
+  }
+}
+
+variable "worker_graph_profile" {
+  description = "Cỡ task worker khi graph_enabled: \"standard\" (1 vCPU / 3 GB, Neo4j heap 512m, mặc định) hoặc \"large\" (2 vCPU / 6 GB, Neo4j heap 2g và page cache 1g, cho đợt đo tải có chấm lại ba mốc, ADR-20). Neo4j và worker chung một task nên phải tăng cùng nhau."
+  type        = string
+  default     = "standard"
+
+  validation {
+    condition     = contains(["standard", "large"], var.worker_graph_profile)
+    error_message = "worker_graph_profile must be standard or large."
+  }
+}
+
 locals {
+  worker_graph_profiles = {
+    standard = { cpu = "1024", memory = "3072", heap = "512m", pagecache = "256m" }
+    large    = { cpu = "2048", memory = "6144", heap = "2g", pagecache = "1g" }
+  }
+  worker_graph_size = local.worker_graph_profiles[var.worker_graph_profile]
+
   worker_graph_environment = var.graph_enabled ? [
     { name = "SQS_GRAPH_QUEUE_URL", value = local.base.sqs_graph_queue_url },
     { name = "NEO4J_URI", value = "bolt://127.0.0.1:7687" },
     # Neo4j tắt xác thực (chỉ nghe loopback); ứng dụng bắt buộc có một giá trị.
     { name = "NEO4J_PASSWORD", value = "loopback-no-auth" },
     { name = "GRAPH_DELAYED_MARK_MS", value = tostring(var.graph_delayed_mark_ms) },
+    { name = "GRAPH_DELAYED_MARK_168_MS", value = tostring(var.graph_delayed_mark_168_ms) },
   ] : []
 
   worker_graph_containers = var.graph_enabled ? [{
@@ -104,9 +133,9 @@ locals {
     environment = [
       { name = "NEO4J_AUTH", value = "none" },
       { name = "NEO4J_server_default__listen__address", value = "127.0.0.1" },
-      { name = "NEO4J_server_memory_heap_initial__size", value = "512m" },
-      { name = "NEO4J_server_memory_heap_max__size", value = "512m" },
-      { name = "NEO4J_server_memory_pagecache_size", value = "256m" },
+      { name = "NEO4J_server_memory_heap_initial__size", value = local.worker_graph_size.heap },
+      { name = "NEO4J_server_memory_heap_max__size", value = local.worker_graph_size.heap },
+      { name = "NEO4J_server_memory_pagecache_size", value = local.worker_graph_size.pagecache },
     ]
     logConfiguration = {
       logDriver = "awslogs"
@@ -127,8 +156,8 @@ resource "aws_ecs_task_definition" "worker" {
   family                   = "dbs-worker"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
-  cpu                      = var.graph_enabled ? "1024" : "256"
-  memory                   = var.graph_enabled ? "3072" : "512"
+  cpu                      = var.graph_enabled ? local.worker_graph_size.cpu : "256"
+  memory                   = var.graph_enabled ? local.worker_graph_size.memory : "512"
   execution_role_arn       = aws_iam_role.worker_execution.arn
   task_role_arn            = aws_iam_role.worker_task.arn
 

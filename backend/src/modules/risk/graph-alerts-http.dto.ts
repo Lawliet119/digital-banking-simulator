@@ -186,11 +186,12 @@ export class LinkedFraudFlagDto {
   reviewStatus!: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
 
   @ApiProperty({
-    enum: ['RULES', 'DELAYED_ML_V2'],
+    enum: ['RULES', 'DELAYED_ML_V2', 'DELAYED_ML_V3'],
     example: 'RULES',
-    description: 'RULES: cờ tức thì (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ.',
+    description:
+      'RULES: cờ tức thì (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ. DELAYED_ML_V3: cờ của model ba mốc (24 hoặc 168 giờ).',
   })
-  source!: 'RULES' | 'DELAYED_ML_V2';
+  source!: 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
 
   @ApiProperty({ type: String, format: 'date-time', example: '2026-12-03T07:00:00.000Z' })
   createdAt!: string;
@@ -199,6 +200,13 @@ export class LinkedFraudFlagDto {
 export class DelayedMlScoreDto {
   @ApiProperty({ format: 'uuid', example: '20000000-0000-4000-8000-000000000001' })
   transferId!: string;
+
+  @ApiProperty({
+    enum: [24, 168],
+    example: 24,
+    description: 'Mốc của lần chấm: 24 giờ (1 ngày) hoặc 168 giờ (7 ngày)',
+  })
+  markHours!: 24 | 168;
 
   @ApiProperty({ type: String, example: 'lgbm-v2-20261203' })
   modelId!: string;

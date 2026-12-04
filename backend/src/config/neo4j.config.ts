@@ -9,6 +9,8 @@ export interface Neo4jConfig {
   readonly database: string;
   /** Age at which a transfer gets its delayed score; absent = 24 h. */
   readonly delayedMarkMs?: number;
+  /** Age at which the 168-hour result of the three-mark model is made; absent = 7 days. */
+  readonly delayedMark168Ms?: number;
 }
 
 /**
@@ -25,5 +27,8 @@ export const neo4jConfig = registerAs('neo4j', (): Neo4jConfig => {
     password: env.NEO4J_PASSWORD || undefined,
     database: env.NEO4J_DATABASE || 'neo4j',
     ...(env.GRAPH_DELAYED_MARK_MS ? { delayedMarkMs: Number(env.GRAPH_DELAYED_MARK_MS) } : {}),
+    ...(env.GRAPH_DELAYED_MARK_168_MS
+      ? { delayedMark168Ms: Number(env.GRAPH_DELAYED_MARK_168_MS) }
+      : {}),
   };
 });

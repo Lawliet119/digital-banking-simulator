@@ -22,6 +22,10 @@ import { GraphFeatureService } from './graph-feature.service';
 
 /** 24-hour delayed scoring mark (plan §4.3 / neo4j plan §5.1): 86,400,000 ms. */
 export const DELAYED_MARK_MS = 24 * 60 * 60 * 1000;
+/** The 168-hour (7-day) mark of the three-mark model (ML M9): 604,800,000 ms. */
+export const DELAYED_MARK_168_MS = 7 * DELAYED_MARK_MS;
+/** The marks after t = 0; the feature `as_of_hours` is always this nominal value, also on a compressed clock. */
+export type DelayedMarkHours = 24 | 168;
 export const DEFAULT_DELAYED_BATCH_LIMIT = 50;
 const IDLE_POLL_MS = 30_000;
 const ERROR_DELAY_MS = 15_000;
@@ -52,6 +56,10 @@ export interface DelayedMlScore {
   readonly inferenceMs: number;
   /** The rule set says this model may open flags (`delayedMl.shadow: false`); absent or false = only record. */
   readonly live?: boolean;
+  /** Which mark this result belongs to; absent = 24. */
+  readonly markHours?: DelayedMarkHours;
+  /** `fraud_flags.source` of a flag this result opens; absent = `DELAYED_ML_V2`. */
+  readonly flagSource?: 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
 }
 
 /** What the 24-hour result led to; stored with it, because `delayed_risk_scores` is append-only. */
@@ -65,10 +73,14 @@ export interface DelayedMlScoringInput {
   readonly asOfMs: number;
   readonly historical: MlFeatures;
   readonly graph: GraphFeatures;
+  /** The mark being scored; absent = 24. */
+  readonly markHours?: DelayedMarkHours;
 }
 
 export interface DelayedMlScorer {
   scoreDelayed(input: DelayedMlScoringInput): Promise<DelayedMlScore | null>;
+  /** The marks the current rule set scores; absent = only the 24-hour one. */
+  activeMarks?(): Promise<readonly DelayedMarkHours[]>;
 }
 
 export interface DelayedScoringRunResult {
@@ -86,6 +98,8 @@ interface DueTransferRow {
 interface RetryRow {
   transfer_id: string;
   as_of_ms: string;
+  /** `as_of_ms` minus the time of the transfer: which mark the stored graph features belong to. */
+  offset_ms: string;
   in_graph: boolean;
   cycle_length: number;
   parallel_mule_count: number;
@@ -95,44 +109,68 @@ interface RetryRow {
   ml_features: MlFeatures;
 }
 
-const FIND_DUE_TRANSFERS_SQL = `
+export const FIND_DUE_TRANSFERS_SQL = `
 SELECT e.transfer_id,
        e.at_ms::text AS at_ms,
        d.feature_snapshot->'ml' AS ml_features
   FROM public.v_graph_edges e
   LEFT JOIN public.risk_decisions d ON d.transfer_id = e.transfer_id
  WHERE e.at_ms + $1::bigint <= $2::bigint
+   AND (NOT $4::boolean OR EXISTS (
+     SELECT 1 FROM public.risk_rule_sets s
+      WHERE s.version = d.rule_set_version AND s.config ? 'model'
+   ))
    AND NOT EXISTS (
      SELECT 1 FROM public.graph_features gf
       WHERE gf.transfer_id = e.transfer_id
         AND gf.as_of_ms = e.at_ms + $1::bigint
+   )
+   AND NOT EXISTS (
+     SELECT 1 FROM public.fraud_flags rf
+      WHERE rf.transfer_id = e.transfer_id AND rf.review_status <> 'OPEN'
    )
  ORDER BY e.at_ms ASC, e.transfer_id ASC
  LIMIT $3
 `.trim();
 
 /**
- * Transfers whose 24-hour graph features are stored but whose result is not: the scorer or the
+ * Due transfers of ONE mark, $1 its length in ms. $4 = true when the active rule set has the three-mark model:
+ * only a transfer DECIDED under a rule set with that model block is scored then, so turning the model on
+ * never scores the history of versions 4 and 5 (every old transfer would be "due" at the 168-hour mark). A transfer closes (it is no longer selected, and nothing of
+ * it is deleted) when its flag was reviewed; after the 168-hour mark has its graph features it has none left
+ * to do. The score history and the flags stay.
+ *
+ * Transfers whose graph features of a mark are stored but whose result is not: the scorer or the
  * write of the result failed after `graph_features` was written, and `FIND_DUE_TRANSFERS_SQL` no
  * longer selects them. Only transfers that had a t = 0 ML snapshot can be scored at all. The scan of
  * `graph_features` is bounded by the retry window and runs once per DELAYED_RETRY_INTERVAL_MS.
- * $2 are transfers in backoff, left out in SQL so they cannot fill the LIMIT and starve the others.
+ * $4 is the length of the 24-hour mark: a stored row for a longer mark (168 h) belongs to a decision made
+ * under a rule set with a `model` block, never to a version 4 or 5 transfer.
+ * $2 are the `transfer|as_of_ms` keys in backoff, left out in SQL so they cannot fill the LIMIT and starve the others.
  */
 export const FIND_RETRY_TRANSFERS_SQL = `
 SELECT gf.transfer_id,
        gf.as_of_ms::text AS as_of_ms,
        gf.in_graph, gf.cycle_length, gf.parallel_mule_count, gf.dwell_time_min,
        gf.forwarded_amount_match, gf.receiver_onward_reach_7d,
+       (gf.as_of_ms - e.at_ms)::text AS offset_ms,
        d.feature_snapshot->'ml' AS ml_features
   FROM public.graph_features gf
   JOIN public.risk_decisions d ON d.transfer_id = gf.transfer_id
+  JOIN public.v_graph_edges e ON e.transfer_id = gf.transfer_id
+  LEFT JOIN public.risk_rule_sets rs ON rs.version = d.rule_set_version
  WHERE gf.as_of_ms >= $1::bigint
+   AND ((gf.as_of_ms - e.at_ms) <= $4::bigint OR rs.config ? 'model')
    AND jsonb_typeof(d.feature_snapshot->'ml') = 'object'
    AND NOT EXISTS (
      SELECT 1 FROM public.delayed_risk_scores s
       WHERE s.transfer_id = gf.transfer_id AND s.as_of_ms = gf.as_of_ms
    )
-   AND NOT (gf.transfer_id = ANY($2::uuid[]))
+   AND NOT EXISTS (
+     SELECT 1 FROM public.fraud_flags rf
+      WHERE rf.transfer_id = gf.transfer_id AND rf.review_status <> 'OPEN'
+   )
+   AND NOT ((gf.transfer_id::text || '|' || gf.as_of_ms::text) = ANY($2::text[]))
  ORDER BY gf.as_of_ms ASC, gf.transfer_id ASC
  LIMIT $3
 `.trim();
@@ -146,16 +184,17 @@ INSERT INTO public.delayed_risk_scores (
   threshold,
   would_flag,
   top_features,
-  flag_outcome
+  flag_outcome,
+  mark_hours
 )
-VALUES ($1::uuid, $2::bigint, $3, $4::float8, $5::float8, $6::boolean, $7::jsonb, $8)
+VALUES ($1::uuid, $2::bigint, $3, $4::float8, $5::float8, $6::boolean, $7::jsonb, $8, $9::smallint)
 ON CONFLICT (transfer_id, as_of_ms, model_id) DO NOTHING
 RETURNING transfer_id
 `.trim();
 
 /**
  * The flag of the model: same score as the decision (the invariant `fraud_flags_score_decision`),
- * MEDIUM, no rule hits. `ON CONFLICT DO NOTHING` is the "the transfer already has a flag" test, so
+ * MEDIUM, no rule hits; $6 is the source (`DELAYED_ML_V2` when null). `ON CONFLICT DO NOTHING` is the "the transfer already has a flag" test, so
  * the model never replaces or duplicates the flag of the rules.
  */
 export const INSERT_DELAYED_FLAG_SQL = `
@@ -164,7 +203,7 @@ INSERT INTO public.fraud_flags (
   source, ml_model_id, ml_probability, ml_threshold, ml_top_features
 )
 SELECT d.transfer_id, d.rule_score, 'MEDIUM', d.rule_set_version,
-       'DELAYED_ML_V2', $2, $3::float8, $4::float8, $5::jsonb
+       COALESCE($6::text, 'DELAYED_ML_V2'), $2, $3::float8, $4::float8, $5::jsonb
   FROM public.risk_decisions d
  WHERE d.transfer_id = $1::uuid
 ON CONFLICT (transfer_id) DO NOTHING
@@ -197,7 +236,7 @@ export class DelayedGraphScoringService
       const outcome = await this.scoreDueOnce();
       return outcome.processed >= DEFAULT_DELAYED_BATCH_LIMIT ? 0 : IDLE_POLL_MS;
     },
-    error => this.logger.error(safeErrorMetadata(error), 'Delayed 24h graph scoring poll failed'),
+    error => this.logger.error(safeErrorMetadata(error), 'Delayed graph scoring poll failed'),
     ERROR_DELAY_MS,
   );
 
@@ -210,8 +249,20 @@ export class DelayedGraphScoringService
     @Optional() @Inject(neo4jConfig.KEY) private readonly config?: ConfigType<typeof neo4jConfig>,
   ) {}
 
+  /** Length of the 24-hour mark; a demo shortens it (`GRAPH_DELAYED_MARK_MS`). */
   private get markMs(): number {
     return this.config?.delayedMarkMs ?? DELAYED_MARK_MS;
+  }
+
+  /** Length of a mark in ms: the compressed one when the demo sets it, else the real hours. */
+  private markLengthMs(hours: DelayedMarkHours): number {
+    return hours === 24 ? this.markMs : (this.config?.delayedMark168Ms ?? DELAYED_MARK_168_MS);
+  }
+
+  /** The marks of the current rule set; a scorer that does not say scores the 24-hour one (versions 4 and 5). */
+  private async marks(scorer: DelayedMlScorer | undefined): Promise<readonly DelayedMarkHours[]> {
+    if (!scorer) return [24];
+    return scorer.activeMarks ? await scorer.activeMarks() : [24];
   }
 
   get isPolling(): boolean {
@@ -227,7 +278,12 @@ export class DelayedGraphScoringService
     await this.loop.stop();
   }
 
-  /** Processes one batch of transfers whose 24-hour mark has arrived. */
+  /**
+   * Processes one batch per mark of the rule set: the 24-hour mark and, under a rule set with the
+   * three-mark model (version 6), the 168-hour one. Each mark has its own graph features (at
+   * `t + mark`), its own result row and its own retry; a transfer whose flag was reviewed is not selected
+   * again, and after its 168-hour result nothing is left to do for it.
+   */
   async scoreDueOnce(options?: {
     nowMs?: number;
     limit?: number;
@@ -241,41 +297,44 @@ export class DelayedGraphScoringService
       throw new Error('limit must be an integer between 1 and 1000');
     }
 
-    const due: DueTransferRow[] = await this.db.query(FIND_DUE_TRANSFERS_SQL, [
-      String(this.markMs),
-      String(Math.floor(nowMs)),
-      limit,
-    ]);
-
+    const marks = await this.marks(this.delayedScorer);
     let processed = 0;
     let scored = 0;
     let latencyMs = 0;
-    if (due.length > 0) {
+    for (const hours of marks.length > 0 ? marks : ([24] as const)) {
+      const markMs = this.markLengthMs(hours);
+      const due: DueTransferRow[] = await this.db.query(FIND_DUE_TRANSFERS_SQL, [
+        String(markMs),
+        String(Math.floor(nowMs)),
+        limit,
+        marks.includes(168),
+      ]);
+      if (due.length === 0) continue;
       const queries = due.map(row => ({
         transferId: row.transfer_id,
-        asOfMs: Number(row.at_ms) + this.markMs,
+        asOfMs: Number(row.at_ms) + markMs,
       }));
       const batch = await this.graphFeatures.computeOnlineBatch(queries);
-      processed = batch.items.length;
-      latencyMs = batch.latencyMs;
+      processed += batch.items.length;
+      latencyMs += batch.latencyMs;
       const scorer = this.delayedScorer;
-      if (scorer) {
-        for (let i = 0; i < due.length; i++) {
-          const historical = due[i].ml_features;
-          if (!historical) continue;
-          const item = batch.items[i];
-          const result = await this.scoreOne(
-            scorer,
-            {
-              transferId: item.transferId,
-              asOfMs: item.asOfMs,
-              historical,
-              graph: item.features,
-            },
-            nowMs,
-          );
-          if (result === 'scored') scored += 1;
-        }
+      if (!scorer) continue;
+      for (let i = 0; i < due.length; i++) {
+        const historical = due[i].ml_features;
+        if (!historical) continue;
+        const item = batch.items[i];
+        const result = await this.scoreOne(
+          scorer,
+          {
+            transferId: item.transferId,
+            asOfMs: item.asOfMs,
+            historical,
+            graph: item.features,
+            markHours: hours,
+          },
+          nowMs,
+        );
+        if (result === 'scored') scored += 1;
       }
     }
 
@@ -291,22 +350,27 @@ export class DelayedGraphScoringService
 
   /**
    * Scores again, from the STORED graph features (the evidence must be what the score used), the
-   * transfers whose result is missing. A scorer that answers null means the rule set has no delayed
-   * model: nothing can be scored this pass, so it stops there.
+   * marks whose result is missing. A scorer that answers null means the rule set has no model for that
+   * mark: nothing can be scored this pass, so it stops there.
    */
   private async retryFailed(
     scorer: DelayedMlScorer,
     nowMs: number,
     limit: number,
   ): Promise<number> {
-    const waiting = [...this.backoff].filter(([, b]) => b.nextMs > nowMs).map(([id]) => id);
+    const active = await this.marks(scorer);
+    const waiting = [...this.backoff].filter(([, b]) => b.nextMs > nowMs).map(([key]) => key);
     const rows: RetryRow[] = await this.db.query(FIND_RETRY_TRANSFERS_SQL, [
       String(Math.floor(nowMs - DELAYED_RETRY_WINDOW_MS)),
       waiting,
       limit,
+      String(this.markLengthMs(24)),
     ]);
     let scored = 0;
     for (const row of rows) {
+      // By length, not by equality: the env of the demo may change between two deploys.
+      const hours: DelayedMarkHours = Number(row.offset_ms) > this.markLengthMs(24) ? 168 : 24;
+      if (!active.includes(hours)) continue;
       const graph: GraphFeatures = {
         inGraph: row.in_graph,
         cycleLength: row.cycle_length,
@@ -322,6 +386,7 @@ export class DelayedGraphScoringService
           asOfMs: Number(row.as_of_ms),
           historical: row.ml_features,
           graph,
+          markHours: hours,
         },
         nowMs,
       );
@@ -331,25 +396,26 @@ export class DelayedGraphScoringService
     return scored;
   }
 
-  /** One transfer: score, store, count. A failure is logged and put in backoff, never thrown. */
+  /** One transfer at one mark: score, store, count. A failure is logged and put in backoff, never thrown. */
   private async scoreOne(
     scorer: DelayedMlScorer,
     input: DelayedMlScoringInput,
     nowMs: number,
   ): Promise<'scored' | 'off' | 'failed'> {
     const { transferId, asOfMs } = input;
+    const key = `${transferId}|${asOfMs}`;
     try {
       const result = await scorer.scoreDelayed(input);
       if (!result) return 'off';
       const outcome = await this.record(transferId, asOfMs, result);
-      this.backoff.delete(transferId);
+      this.backoff.delete(key);
       this.metrics?.recordDistribution('risk_ml_delayed_inference_ms', result.inferenceMs);
       if (outcome === 'OPENED') countFlag('MEDIUM');
       return 'scored';
     } catch (error) {
-      const attempts = (this.backoff.get(transferId)?.attempts ?? 0) + 1;
-      this.backoff.delete(transferId);
-      this.backoff.set(transferId, {
+      const attempts = (this.backoff.get(key)?.attempts ?? 0) + 1;
+      this.backoff.delete(key);
+      this.backoff.set(key, {
         attempts,
         nextMs: nowMs + Math.min(RETRY_BACKOFF_BASE_MS * 2 ** (attempts - 1), RETRY_BACKOFF_MAX_MS),
       });
@@ -358,15 +424,20 @@ export class DelayedGraphScoringService
         this.backoff.delete(id);
       }
       this.logger.warn(
-        { transferId, attempts, errorName: (error as Error).name },
-        'Delayed 24h ML scoring failed; it is retried later',
+        {
+          transferId,
+          markHours: input.markHours ?? 24,
+          attempts,
+          errorName: (error as Error).name,
+        },
+        'Delayed ML scoring failed; it is retried later',
       );
       return 'failed';
     }
   }
 
   /**
-   * Stores one 24-hour result. Shadow (version 4) and a result below the threshold are one INSERT.
+   * Stores one result of a mark (24 h unless the result says 168 h). Shadow (version 4) and a result below the threshold are one INSERT.
    * A live result at or above the threshold runs in one transaction: the flag (if the transfer has
    * none), the result with its outcome, and the audit line commit together or not at all, so a
    * flag never exists without the evidence of why, and a result never claims a flag that is not there.
@@ -386,6 +457,7 @@ export class DelayedGraphScoringService
         result.wouldFlag,
         JSON.stringify(result.topFeatures),
         outcome,
+        result.markHours ?? 24,
       ]);
 
     if (!result.live) {
@@ -405,6 +477,7 @@ export class DelayedGraphScoringService
         result.probability,
         result.threshold,
         JSON.stringify(result.topFeatures),
+        result.flagSource ?? 'DELAYED_ML_V2',
       ]);
       const outcome: DelayedFlagOutcome = opened.length > 0 ? 'OPENED' : 'CONFIRMED';
       if ((await store(manager, outcome)).length === 0) {

@@ -119,7 +119,7 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
     );
     expect(decision).toMatchObject({
       event_id: event.eventId,
-      rule_set_version: 5,
+      rule_set_version: 6,
       rule_score: 115,
     });
     const snapshot = decision.feature_snapshot as Record<string, unknown>;
@@ -132,7 +132,7 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
         'SELECT score, risk_level, rule_set_version, review_status FROM fraud_flags WHERE transfer_id = $1',
         [transferId],
       ),
-    ).toEqual([{ score: 115, risk_level: 'HIGH', rule_set_version: 5, review_status: 'OPEN' }]);
+    ).toEqual([{ score: 115, risk_level: 'HIGH', rule_set_version: 6, review_status: 'OPEN' }]);
     const hits = await q<{ rule_id: string; weight: number; explanation: string }>(
       'SELECT rule_id, weight, explanation FROM fraud_rule_hits WHERE transfer_id = $1 ORDER BY rule_id',
       [transferId],

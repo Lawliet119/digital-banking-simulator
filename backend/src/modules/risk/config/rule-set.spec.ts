@@ -284,3 +284,81 @@ describe('ML M7 parseRuleSet reads the delayedMl block, shadow or live', () => {
     }
   });
 });
+
+describe('ML M9 parseRuleSet reads the model block of three marks (version 6)', () => {
+  const marks = () => [
+    { hours: 0, threshold: 0.0016464291365832246, role: 'ADVISORY' },
+    { hours: 24, threshold: 0.014607583145735136, role: 'FLAG' },
+    { hours: 168, threshold: 0.014607583145735136, role: 'FLAG' },
+  ];
+  const model = () => ({ enabled: true, modelId: 'lgbm-v3-20261204', marks: marks() });
+  const withModel = (block: unknown): unknown => {
+    const { ml: _ml, ...base } = clone();
+    return { ...base, model: block };
+  };
+
+  it('TC-M9-20 reads one model with the threshold and the role of each mark', () => {
+    const set = parseRuleSet(6, withModel(model()));
+    expect(set.model).toEqual({ modelId: 'lgbm-v3-20261204', marks: marks() });
+    expect(set.ml).toBeUndefined();
+    expect(set.delayedMl).toBeUndefined();
+  });
+
+  it('TC-M9-21 a disabled or absent block is no model, and adds no key', () => {
+    expect(parseRuleSet(6, withModel({ enabled: false })).model).toBeUndefined();
+    expect('model' in parseRuleSet(6, withModel({ enabled: false }))).toBe(false);
+    expect(parseRuleSet(5, clone()).model).toBeUndefined();
+  });
+
+  it('TC-M9-22 refuses anything but the marks 0, 24, 168 in order, t = 0 advisory, the others flagging', () => {
+    const edit = (change: (m: ReturnType<typeof marks>) => unknown, field: string) => {
+      const list = marks();
+      const replaced = change(list);
+      expect(() => parseRuleSet(6, withModel({ ...model(), marks: replaced ?? list }))).toThrow(
+        field,
+      );
+    };
+    edit(m => m.slice(0, 2), 'model.marks');
+    edit(m => [...m, m[2]], 'model.marks');
+    edit(m => [m[1], m[0], m[2]], 'model.marks[0].hours');
+    edit(m => [{ ...m[0], hours: 1 }, m[1], m[2]], 'model.marks[0].hours');
+    // The t = 0 mark must not be able to open flags, and the later two must be able to.
+    edit(m => [{ ...m[0], role: 'FLAG' }, m[1], m[2]], 'model.marks[0].role');
+    edit(m => [m[0], { ...m[1], role: 'ADVISORY' }, m[2]], 'model.marks[1].role');
+    edit(m => [m[0], m[1], { ...m[2], threshold: 1 }], 'model.marks[2].threshold');
+    edit(m => [m[0], m[1], { ...m[2], threshold: 0 }], 'model.marks[2].threshold');
+    edit(m => [m[0], m[1], { ...m[2], threshold: '0.1' }], 'model.marks[2].threshold');
+    edit(m => [m[0], m[1], { ...m[2], extra: 1 }], 'model.marks[2]');
+    edit(() => 'marks', 'model.marks');
+  });
+
+  it('TC-M9-23 refuses a bad model block, naming the field', () => {
+    const cases: [unknown, string][] = [
+      [{ ...model(), modelId: '../x' }, 'model.modelId'],
+      [{ ...model(), extra: 1 }, 'model'],
+      [{ ...model(), enabled: 'yes' }, 'model.enabled'],
+      [{ enabled: false, modelId: 'lgbm-v3-20261204' }, 'model'],
+      ['model', 'model'],
+    ];
+    for (const [block, field] of cases) {
+      expect(() => parseRuleSet(6, withModel(block))).toThrow(field);
+    }
+  });
+
+  it('TC-M9-24 the model block replaces ml and delayedMl: both together is refused', () => {
+    expect(() =>
+      parseRuleSet(6, {
+        ...clone(),
+        ml: { enabled: true, shadow: true, modelId: 'lgbm-v1-20261202', threshold: 0.005 },
+        model: model(),
+      }),
+    ).toThrow('model');
+    expect(() =>
+      parseRuleSet(6, {
+        ...clone(),
+        delayedMl: { enabled: true, shadow: true, modelId: 'lgbm-v2-20261203', threshold: 0.1 },
+        model: model(),
+      }),
+    ).toThrow('model');
+  });
+});

@@ -3,7 +3,13 @@ import type { MlShadowConfig } from '../config/rule-set';
 import type { TransferEvent } from '../features/feature-provider';
 import { topFeatures, type TopFeature } from './explain';
 import type { MlModelRegistry } from './ml-model-registry';
-import { ML_FEATURE_NAMES, ML_FEATURE_VERSION, type MlFeatures } from './ml-features';
+import {
+  ML_FEATURE_NAMES,
+  ML_FEATURE_VERSION,
+  ML_V3_FEATURE_VERSION,
+  mlV3FeatureVector,
+  type MlFeatures,
+} from './ml-features';
 
 /** Why a transfer got no model result. A fixed set, so it can be a metric label. */
 export type MlShadowFailure = 'model_missing' | 'failed';
@@ -52,14 +58,19 @@ export async function scoreMlShadow(
 ): Promise<MlShadowResult> {
   const model = deps.models.get(config.modelId);
   if (!model) throw new MlShadowError('model_missing');
-  if (model.meta.featureVersion !== ML_FEATURE_VERSION) {
+  // v1 reads the fifteen columns; v3 (ML M9) reads 21, with the graph columns NaN at t = 0 and as_of_hours 0.
+  const featureVersion = model.meta.featureVersion;
+  if (featureVersion !== ML_FEATURE_VERSION && featureVersion !== ML_V3_FEATURE_VERSION) {
     throw new MlShadowError('failed');
   }
   const now = deps.now ?? (() => performance.now());
   try {
     const features = await deps.extractMl(event);
     const started = now();
-    const vector = ML_FEATURE_NAMES.map(name => features[name]);
+    const vector =
+      featureVersion === ML_V3_FEATURE_VERSION
+        ? mlV3FeatureVector(features, null, 0)
+        : ML_FEATURE_NAMES.map(name => features[name]);
     const probability = model.probability(vector);
     const top = topFeatures(model, vector);
     const inferenceMs = now() - started;

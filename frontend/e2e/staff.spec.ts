@@ -191,16 +191,16 @@ test('ML M5: admin views bundled ML models and shadow status (read-only), operat
   page,
 }) => {
   await signIn(page, 'admin', freshSub('admin'));
-  await expect(page.getByTestId('risk-config-ml-summary')).toBeVisible();
+  await expect(page.getByTestId('risk-config-model-marks')).toBeVisible();
   await page.getByRole('link', { name: 'Mô hình ML' }).click();
   await expect(page).toHaveURL(/\/admin\/ml-models$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mô hình ML rủi ro');
-  await expect(page.getByTestId('active-model-id')).toContainText('lgbm-v1-20261202');
-  const card = page.getByTestId('ml-model-card').first();
-  await expect(card.getByTestId('ml-model-id')).toHaveText('lgbm-v1-20261202');
+  await expect(page.getByTestId('active-model-id')).toContainText('lgbm-v3-20261204');
+  const card = page
+    .getByTestId('ml-model-card')
+    .filter({ has: page.getByTestId('ml-model-id').filter({ hasText: 'lgbm-v3-20261204' }) });
   await expect(card.getByTestId('ml-model-active')).toBeVisible();
-  await expect(card.getByTestId('ml-model-shadow')).toBeVisible();
-  await expect(card.getByTestId('ml-model-holdout')).toContainText('NO-GO');
+  await expect(card.getByTestId('ml-model-holdout')).toContainText('Đạt cổng');
   await expect(page.getByTestId('ml-readonly-notice')).toContainText('không có nút chuyển đổi');
   // Read-only: no switch/activate button on the ML models screen.
   await expect(page.getByRole('button', { name: /Chuyển|Kích hoạt|Bật|Đổi/ })).toHaveCount(0);

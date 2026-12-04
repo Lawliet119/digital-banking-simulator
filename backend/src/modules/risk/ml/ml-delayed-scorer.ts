@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { performance } from 'node:perf_hooks';
 import { RuleSetRepository } from '../config/rule-set.repository';
 import type {
+  DelayedMarkHours,
   DelayedMlScore,
   DelayedMlScorer,
   DelayedMlScoringInput,
@@ -9,19 +10,22 @@ import type {
 import { topFeatures } from './explain';
 import {
   ML_V2_FEATURE_VERSION,
+  ML_V3_FEATURE_VERSION,
   combineMlWithGraphFeatures,
   mlV2FeatureVector,
+  mlV3FeatureVector,
 } from './ml-features';
 import { MlModelRegistry } from './ml-model-registry';
 
 /**
- * 20-feature delayed 24-hour shadow ML scorer (ML M7, plan §4.3).
+ * The scorer of the marks after t = 0 (ML M7 and ML M9, plan §4.3).
  *
- * Reads the current rule set's optional `delayedMl` block, validates that the configured model is a
- * `featureVersion: 2` (20-feature) LightGBM dump in `MlModelRegistry`, combines the 15 historical
- * features recorded at t = 0 with the 5 Neo4j graph features computed at t + 24h, and returns the
- * score + top 3 Vietnamese explanations. Whether the result only watches (`live: false`, version 4) or
- * may open a flag (`live: true`, version 5) comes from the same block; the worker decides what to write.
+ * Under a rule set with a `model` block (version 6 on) it is the one `featureVersion: 3` model: at the
+ * 24 h and the 168 h mark it takes the 15 historical features recorded at t = 0 and the 5 graph features
+ * computed at that mark, adds `as_of_hours`, and answers with the threshold of THAT mark. Under the older
+ * `delayedMl` block (versions 4 and 5) it is the `featureVersion: 2` model at the 24 h mark only. Whether
+ * a result only watches (`live: false`) or may open a flag comes from the same block; the worker decides
+ * what to write.
  */
 @Injectable()
 export class MlDelayedShadowScorer implements DelayedMlScorer {
@@ -30,11 +34,47 @@ export class MlDelayedShadowScorer implements DelayedMlScorer {
     private readonly models: MlModelRegistry,
   ) {}
 
+  async activeMarks(): Promise<readonly DelayedMarkHours[]> {
+    const ruleSet = await this.ruleSets.current();
+    if (ruleSet.model) return [24, 168];
+    return ruleSet.delayedMl ? [24] : [];
+  }
+
   async scoreDelayed(input: DelayedMlScoringInput): Promise<DelayedMlScore | null> {
     const ruleSet = await this.ruleSets.current();
-    const config = ruleSet.delayedMl;
-    if (!config) return null;
+    const markHours = input.markHours ?? 24;
 
+    if (ruleSet.model) {
+      const mark = ruleSet.model.marks.find(m => m.hours === markHours);
+      if (!mark) return null;
+      const model = this.models.get(ruleSet.model.modelId);
+      if (!model) throw new Error(`ML model not loaded: ${ruleSet.model.modelId}`);
+      if (model.meta.featureVersion !== ML_V3_FEATURE_VERSION) {
+        throw new Error(
+          `ML model ${ruleSet.model.modelId} has featureVersion ${model.meta.featureVersion}, expected ${ML_V3_FEATURE_VERSION}`,
+        );
+      }
+      const vector = mlV3FeatureVector(input.historical, input.graph, markHours);
+      const started = performance.now();
+      const probability = model.probability(vector);
+      const top = topFeatures(model, vector, 3);
+      const inferenceMs = performance.now() - started;
+      return {
+        modelId: ruleSet.model.modelId,
+        probability,
+        threshold: mark.threshold,
+        wouldFlag: probability >= mark.threshold,
+        topFeatures: top,
+        inferenceMs,
+        live: mark.role === 'FLAG',
+        markHours,
+        flagSource: 'DELAYED_ML_V3',
+      };
+    }
+
+    const config = ruleSet.delayedMl;
+    // The v2 model of versions 4 and 5 knows the 24-hour mark only; a 168-hour result is not its to give.
+    if (!config || markHours !== 24) return null;
     const model = this.models.get(config.modelId);
     if (!model) {
       throw new Error(`Delayed ML model not loaded: ${config.modelId}`);
@@ -61,6 +101,8 @@ export class MlDelayedShadowScorer implements DelayedMlScorer {
       topFeatures: top,
       inferenceMs,
       live: config.live,
+      markHours: 24,
+      flagSource: 'DELAYED_ML_V2',
     };
   }
 }

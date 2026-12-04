@@ -1,4 +1,25 @@
-# 15. Cờ ML sau giao dịch (t+24h)
+# 15. Cờ ML sau giao dịch (t+24h, và theo ba mốc từ bộ luật v6)
+
+> **Từ bộ luật v6 (2026-12-05, [ADR-20](../../adr/0020-one-model-three-marks.md))** một model `lgbm-v3-20261204` thay cho hai model bên dưới và chấm lại giao dịch ở ba mốc. Phần dưới mô tả bộ luật v4 và v5, vẫn đúng cho cờ đã mở trước đó (`source = 'DELAYED_ML_V2'`).
+>
+> ## Ba mốc (bộ luật v6)
+>
+> | Mốc | Ngưỡng | Vai trò | Ở đâu |
+> |---|---:|---|---|
+> | t=0 | 0,0016464291365832246 | **tham khảo**: luật quyết định | `risk-scoring.consumer.ts`, ghi vào `risk_decisions.ml_*`; 5 cột đồ thị là NaN, `as_of_hours = 0` |
+> | 24 giờ | 0,014607583145735136 | **mở cờ** | `DelayedGraphScoringService`, `delayed_risk_scores.mark_hours = 24` |
+> | 168 giờ | 0,014607583145735136 | **mở cờ** | như trên, `mark_hours = 168` |
+>
+> - Cờ mới có `source = 'DELAYED_ML_V3'`; mọi quy tắc 2–5 và 8 bên dưới giữ nguyên (không trùng cờ, một transaction, `CONFIRMED` khi đã có cờ, worker chỉ `SELECT, INSERT`).
+> - **Mỗi mốc tính lại đặc trưng đồ thị** tại `t + mốc` (cửa sổ 7 ngày giữ nguyên) rồi chấm v3 với `as_of_hours` danh nghĩa 24 hoặc 168. Khóa chính `(transfer_id, as_of_ms, model_id)` đã có `as_of_ms`, nên hai mốc là hai dòng.
+> - **Chấm lại khi lỗi** áp cho từng mốc: khóa hoãn là `transfer|as_of_ms`, nên lỗi ở mốc 24 giờ không hoãn mốc 168 giờ của cùng giao dịch.
+> - **Hồ sơ tự đóng**: một giao dịch ra khỏi hàng chờ khi cờ của nó đã được review (truy vấn đến hạn và truy vấn chấm lại đều loại `review_status <> 'OPEN'`), hoặc khi đã có đặc trưng ở mốc 168 giờ (không còn mốc nào để chấm). **Không xóa gì**: điểm từng mốc và cờ đã mở là bằng chứng kiểm toán.
+> - **Demo nén thời gian**: `GRAPH_DELAYED_MARK_MS` (24 giờ, ví dụ 180000 = 3 phút) và `GRAPH_DELAYED_MARK_168_MS` (168 giờ, ví dụ 1260000 = 21 phút). Bắt buộc 168 giờ lớn hơn 24 giờ; ở production cả hai bị cố định ở giá trị thật. `as_of_hours` không đổi theo đồng hồ nén.
+> - **Snapshot lịch sử luôn được ghi**: 15 đặc trưng lịch sử vào `feature_snapshot->'ml'` bất kể bộ luật có khối `ml`; mục 7 bên dưới chỉ còn đúng cho bộ luật v4 và v5.
+> - **Chi phí truy vấn ở mốc 168 giờ** (đã đo, số liệu ở [ADR-20](../../adr/0020-one-model-three-marks.md)): p95 73 ms ở đồ thị thưa nhưng 2,3 giây ở đồ thị dày (bậc ra trung bình 20), do truy vấn chu trình. Chỉ chạy lại `backend/scripts/measure-mark168.ts` khi đổi truy vấn.
+> - **Seed demo** `backend/scripts/seed-ml-marks.mjs`: mỗi đợt một tài khoản mới nhận 21 triệu, chuyển 20 triệu (luật R3 và R6 mở cờ ở t=0), rồi vòng B → C → A để đồ thị có chu trình. Chỉ qua API (sổ cái, outbox, worker), nên tổng sổ cái giữ 0 (`npm run check:invariants` PASS). **Không lùi ngày được**: `transfers` chỉ-ghi-thêm và `created_at` do DB đặt; "lùi ngày" làm bằng mốc nén của worker và giãn cách giữa các đợt.
+> - **API** `GET /v1/operator/fraud-flags/{id}` trả thêm `marks[]` (mọi mốc; mỗi mốc `DONE` / `PENDING` / `CLOSED`, điểm, ngưỡng của chính mốc, vai trò, kết quả). `PENDING` là mốc chưa đến, `CLOSED` là hồ sơ đã đóng trước khi mốc đến.
+> - **Cơ sở dữ liệu** `1795000035000-AddRuleSetMarkModel`: `DELAYED_ML_V3` trong CHECK nguồn cờ, `delayed_risk_scores.mark_hours`, bộ luật v6. Test: `TC-M9-20`..`24` (bộ luật), `TC-M9-30`..`34` (scorer), `TC-M9-40`..`44` (worker), `TC-M9-89`..`92` ở `backend/test/db/mark-model.db-spec.ts`.
 
 Từ Rule Set v5 (2026-12-04), model `lgbm-v2-20261203` ở mốc 24 giờ không còn chạy bóng: khi xác suất ≥ ngưỡng đóng băng `0.10508542398757115`, worker mở cờ gian lận cho giao dịch mà sáu luật không gắn cờ ở t=0. Căn cứ: holdout một lần GO ([14-ml-graph-m7.md](14-ml-graph-m7.md)). Model mốc 0 (`lgbm-v1-20261202`) vẫn chạy bóng.
 

@@ -96,6 +96,7 @@ export interface Env {
   NEO4J_PASSWORD?: string;
   NEO4J_DATABASE: string;
   GRAPH_DELAYED_MARK_MS: number;
+  GRAPH_DELAYED_MARK_168_MS: number;
 }
 
 const isDeployed = Joi.valid('staging', 'production');
@@ -313,7 +314,19 @@ export const validationSchema = Joi.object<Env>({
     .max(86_400_000)
     .default(86_400_000)
     .when('NODE_ENV', { is: 'production', then: Joi.valid(86_400_000) }),
+  // The 168-hour (7-day) mark of the three-mark model; a demo may shorten it, production may not.
+  GRAPH_DELAYED_MARK_168_MS: Joi.number()
+    .integer()
+    .min(60_000)
+    .max(604_800_000)
+    .default(604_800_000)
+    .when('NODE_ENV', { is: 'production', then: Joi.valid(604_800_000) }),
 }).custom((env: Env, helpers) => {
+  if (env.GRAPH_DELAYED_MARK_168_MS <= env.GRAPH_DELAYED_MARK_MS) {
+    return helpers.message({
+      custom: 'GRAPH_DELAYED_MARK_168_MS must be greater than GRAPH_DELAYED_MARK_MS',
+    });
+  }
   try {
     const perTx = parsePositiveMoney(env.TRANSFER_LIMIT_PER_TX);
     const perDay = parsePositiveMoney(env.TRANSFER_LIMIT_PER_DAY);
