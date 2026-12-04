@@ -1110,6 +1110,12 @@ export interface components {
       donationAccount: boolean;
       /**
        * Format: date-time
+       * @description End of the donation drive (ADR-17); always null when opened
+       * @example null
+       */
+      fundsAvailableAt: string | null;
+      /**
+       * Format: date-time
        * @example 2026-11-04T00:00:00.000Z
        */
       createdAt: string;

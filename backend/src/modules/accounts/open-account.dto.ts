@@ -37,6 +37,15 @@ export class OpenedAccountDto {
   })
   donationAccount!: boolean;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+    description: 'End of the donation drive (ADR-17); always null when opened',
+  })
+  fundsAvailableAt!: string | null;
+
   @ApiProperty({ format: 'date-time', example: '2026-11-04T00:00:00.000Z' })
   createdAt!: string;
 

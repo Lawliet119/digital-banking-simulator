@@ -552,6 +552,8 @@ sequenceDiagram
 | `LIMIT_PER_TX_EXCEEDED` | 422 | Vượt hạn mức mỗi lần | BR-06 · lưu ở `reject_reason` |
 | `LIMIT_PER_DAY_EXCEEDED` | 422 | Vượt hạn mức trong ngày | BR-06 · lưu ở `reject_reason` |
 | `INSUFFICIENT_FUNDS` | 422 | Không đủ số dư | BR-03 · lưu ở `reject_reason` |
+| `FUND_CLOSED` | 422 | Chuyển vào tài khoản nhận ủng hộ đã hết đợt (`funds_available_at` đã qua) | ADR-17 · lưu ở `reject_reason` |
+| `FUND_NOT_AVAILABLE` | 422 | Chuyển ra từ tài khoản nhận ủng hộ khi đợt chưa kết thúc | ADR-17 · lưu ở `reject_reason` |
 | `IDEMPOTENCY_KEY_REQUIRED` | 400 | Lệnh chuyển/nạp tiền thiếu header `Idempotency-Key` | BR-07 |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | Cùng `Idempotency-Key` nhưng nội dung khác | BR-07 |
 | `ACCOUNT_LIMIT_REACHED` | 409 | Khách đã có tối đa số tài khoản | BR-14 |

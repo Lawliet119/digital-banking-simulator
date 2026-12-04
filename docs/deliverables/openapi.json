@@ -9322,6 +9322,13 @@
             "example": false,
             "description": "Donation account (ADR-17); always false when opened"
           },
+          "fundsAvailableAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null,
+            "description": "End of the donation drive (ADR-17); always null when opened"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -9340,6 +9347,7 @@
           "status",
           "balance",
           "donationAccount",
+          "fundsAvailableAt",
           "createdAt",
           "updatedAt"
         ]

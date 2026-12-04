@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { startDepositApp, type DepositApp } from '../support/deposit-app';
 import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
+import { REJECT_REASONS } from '../../src/common/errors/reject-reason';
 
 /**
  * ADR-17 UI: the "Quỹ" menu reads donation accounts. Any customer may read them; donor names are
@@ -271,6 +272,15 @@ describe('funds API (ADR-17 UI)', () => {
       null,
     ).expect(400);
   }, 60000);
+
+  it('TC-FUND-21 the full schema keeps transfers.reject_reason in step with REJECT_REASONS', async () => {
+    const rows = (await db.runner.query(
+      `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
+        WHERE conrelid = 'transfers'::regclass AND conname = 'transfers_reject_reason_check'`,
+    )) as { def: string }[];
+    const inDatabase = [...rows[0].def.matchAll(/'([A-Z_]+)'::text/g)].map(m => m[1]).sort();
+    expect(inDatabase).toEqual([...REJECT_REASONS].sort());
+  });
 
   it('a locked fund leaves the list; the list is served from a 5-second cache', async () => {
     const fund = await customer('Quy Tam Thoi'),

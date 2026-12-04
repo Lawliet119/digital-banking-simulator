@@ -49,6 +49,13 @@ describe('DBS-83 refused transfers are stored, committed before the 422, and hid
       .auth(a.token, { type: 'bearer' })
       .set('Idempotency-Key', key)
       .send({ fromAccountId: a.accountId, toAccountId: to, amount });
+  /** ADR-17: make an account a donation account whose drive ends `offsetMs` from now. */
+  const fundDrive = (accountId: string, offsetMs: number) =>
+    db.runner.query(
+      `UPDATE accounts SET deferred_credit = true,
+         funds_available_at = clock_timestamp() + $2 * interval '1 millisecond' WHERE id = $1`,
+      [accountId, offsetMs],
+    );
   /** What the client may compare between two refusals: everything but the two per-request ids. */
   const publicPart = (body: Record<string, unknown>) => {
     const { transferId: _t, correlationId: _c, ...rest } = body;
@@ -104,6 +111,24 @@ describe('DBS-83 refused transfers are stored, committed before the 422, and hid
     [
       'INSUFFICIENT_FUNDS',
       async () => ({ from: await account('100000'), to: await account(), amount: '300000' }),
+    ],
+    [
+      'FUND_CLOSED',
+      async () => {
+        const from = await account('1000000'),
+          to = await account();
+        await fundDrive(to.accountId, -3_600_000);
+        return { from, to, amount: '300000' };
+      },
+    ],
+    [
+      'FUND_NOT_AVAILABLE',
+      async () => {
+        const from = await account('1000000'),
+          to = await account();
+        await fundDrive(from.accountId, 3_600_000);
+        return { from, to, amount: '300000' };
+      },
     ],
   ];
   it('TC-83-01 the scenarios cover every RejectReason', () => {

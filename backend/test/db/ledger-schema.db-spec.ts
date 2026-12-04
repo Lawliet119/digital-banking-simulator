@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
 import { REJECT_REASONS } from '@common/errors/reject-reason';
+import { ErrorCode } from '@common/errors/error-code.enum';
+
+/**
+ * This file checks the schema of migration 2. The two reasons of the fund drive (FUND_CLOSED,
+ * FUND_NOT_AVAILABLE) arrive with migration AddFundAvailableAt; funds.db-spec checks the full list.
+ */
+const MIGRATION_2_REASONS = REJECT_REASONS.filter(
+  reason => reason !== ErrorCode.FUND_CLOSED && reason !== ErrorCode.FUND_NOT_AVAILABLE,
+);
 import {
   attempt,
   createTempDatabase,
@@ -109,7 +118,7 @@ describe('migration 2: transfers, ledger_entries, idempotency_keys', () => {
       await insertTransfer({ from: a, to: b, initiatedBy: user });
       await insertTransfer({ type: 'DEPOSIT', from: FUNDING_ID, to: b, initiatedBy: user });
       await insertTransfer({ from: a, to: b, amount: '1', initiatedBy: user }); // boundary
-      for (const reason of REJECT_REASONS) {
+      for (const reason of MIGRATION_2_REASONS) {
         await insertTransfer({
           from: a,
           to: null, // the destination does not exist (UC-5 6a)
@@ -129,7 +138,7 @@ describe('migration 2: transfers, ledger_entries, idempotency_keys', () => {
       });
 
       const [{ count }] = await runner.query('SELECT count(*)::int AS count FROM transfers');
-      expect(count).toBe(3 + REJECT_REASONS.length + 1);
+      expect(count).toBe(3 + MIGRATION_2_REASONS.length + 1);
     });
 
     it('TC-21-04 rejects an unknown type, status or reject_reason', async () => {
@@ -256,7 +265,7 @@ describe('migration 2: transfers, ledger_entries, idempotency_keys', () => {
       ).rejects.toMatchObject({ code: '22003' });
     });
 
-    it('TC-21-25 keeps transfers.reject_reason in step with REJECT_REASONS', async () => {
+    it('TC-21-25 migration 2 has the four first REJECT_REASONS', async () => {
       const rows = await runner.query(
         `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
           WHERE conrelid = 'transfers'::regclass AND conname = 'transfers_reject_reason_check'`,
@@ -265,7 +274,7 @@ describe('migration 2: transfers, ledger_entries, idempotency_keys', () => {
         .map(m => m[1])
         .sort();
 
-      expect(inDatabase).toEqual([...REJECT_REASONS].sort());
+      expect(inDatabase).toEqual([...MIGRATION_2_REASONS].sort());
     });
   });
 

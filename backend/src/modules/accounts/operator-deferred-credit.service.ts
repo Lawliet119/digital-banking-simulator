@@ -37,7 +37,8 @@ export function parseDeferredCreditBody(
   }
   const { availableAt: raw, ...rest } = rawBody as Record<string, unknown>;
   const reason = parseStatusReason(rest);
-  if (!('availableAt' in rawBody)) return { reason, availableAt: undefined };
+  // The validation pipe hands over a DTO instance, whose declared field exists as undefined.
+  if (raw === undefined) return { reason, availableAt: undefined };
   if (!enabled) throw new BadRequestException({ errors: ['unknown property in request body'] });
   if (raw === null) return { reason, availableAt: null };
   if (typeof raw !== 'string' || !ISO_WITH_ZONE.test(raw) || Number.isNaN(Date.parse(raw))) {

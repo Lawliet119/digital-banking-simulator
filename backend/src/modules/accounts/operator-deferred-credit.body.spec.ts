@@ -1,5 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
-import { parseDeferredCreditBody } from './operator-deferred-credit.service';
+import {
+  OperatorDeferredCreditBodyDto,
+  parseDeferredCreditBody,
+} from './operator-deferred-credit.service';
 
 describe('parseDeferredCreditBody (ADR-17, end of the donation drive)', () => {
   it('TC-FUND-10 enable: absent keeps, null clears, an ISO time with a zone sets', () => {
@@ -15,6 +18,12 @@ describe('parseDeferredCreditBody (ADR-17, end of the donation drive)', () => {
       parseDeferredCreditBody({ reason: 'x', availableAt: '2026-12-31T23:59:00+07:00' }, true)
         .availableAt,
     ).toEqual(new Date('2026-12-31T16:59:00.000Z'));
+  });
+
+  it('TC-FUND-13 a DTO instance from the validation pipe, without availableAt, keeps the end', () => {
+    const body = Object.assign(new OperatorDeferredCreditBodyDto(), { reason: 'x' });
+    expect(parseDeferredCreditBody(body, true)).toEqual({ reason: 'x', availableAt: undefined });
+    expect(parseDeferredCreditBody(body, false)).toEqual({ reason: 'x', availableAt: undefined });
   });
 
   it('TC-FUND-11 refuses a time without a zone, a non-date and a number', () => {
