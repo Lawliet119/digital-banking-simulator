@@ -27,6 +27,7 @@ test('BL-042: with rules hit, the score is still the server value, not the sum o
         riskLevel: 'HIGH',
         reviewStatus: 'OPEN',
         ruleSetVersion: 3,
+        source: 'RULES',
         createdAt: '2026-11-20T02:30:00.000000Z',
         hits: [
           { ruleId: 'R3', weight: 35, explanation: 'Tài khoản mới chuyển số tiền lớn' },

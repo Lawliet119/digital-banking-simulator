@@ -41,6 +41,11 @@ function ModelCard({ model }: { model: ModelItem }) {
             </Tag>
           )}
           {model.activeDelayed && <Tag tone="info">Đang dùng (mốc 24 giờ)</Tag>}
+          {model.activeDelayed && !model.shadow && (
+            <Tag tone="bad" data-testid="ml-model-live">
+              Mở cờ thật (t+24h)
+            </Tag>
+          )}
           {!model.active && !model.activeDelayed && <Tag tone="info">Đóng gói sẵn</Tag>}
           {model.shadow && (
             <Tag tone="warn" data-testid="ml-model-shadow">
@@ -193,13 +198,13 @@ export function MlModelsPage() {
                 <Icon name="network" />
               </span>
               <div>
-                <div className="eyebrow">Chấm trễ 24 giờ (đồ thị)</div>
+                <div className="eyebrow">Chấm sau 24 giờ (đồ thị)</div>
                 <div className="big" data-testid="delayed-scored-count">
                   {data.shadowStats.delayedScoredCount}
                 </div>
                 <div className="muted">
                   {data.activeDelayed
-                    ? `${data.activeDelayed.modelId} · sẽ gắn cờ: ${data.shadowStats.delayedWouldFlagCount}`
+                    ? `${data.activeDelayed.modelId} · ${data.activeDelayed.shadow ? 'chạy bóng' : 'mở cờ thật'} · vượt ngưỡng: ${data.shadowStats.delayedWouldFlagCount}`
                     : 'Chưa bật model v2 (20 đặc trưng)'}
                 </div>
               </div>
@@ -207,7 +212,7 @@ export function MlModelsPage() {
           </div>
 
           <p className="notice" data-testid="ml-readonly-notice">
-            Chế độ chạy bóng (chỉ đọc) — không có nút chuyển đổi trực tiếp.
+            Chỉ đọc — không có nút chuyển đổi trực tiếp.
           </p>
 
           <div className="col">

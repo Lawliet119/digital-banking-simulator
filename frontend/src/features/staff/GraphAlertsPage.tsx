@@ -22,7 +22,16 @@ import {
 import { formatVnd } from '../../lib/money';
 import { POLL_INTERVAL_MS } from '../../lib/polling';
 import { FlowGraphCanvas } from './FlowGraphCanvas';
-import { REVIEW_STATUS, REVIEW_TONE, RISK_LEVEL, RISK_TONE } from './labels';
+import {
+  DELAYED_OUTCOME,
+  DELAYED_OUTCOME_TONE,
+  FLAG_SOURCE,
+  FLAG_SOURCE_TONE,
+  REVIEW_STATUS,
+  REVIEW_TONE,
+  RISK_LEVEL,
+  RISK_TONE,
+} from './labels';
 
 type PatternFilter = GraphPattern | '';
 type StatusFilter = GraphAlertStatus | '';
@@ -429,8 +438,9 @@ export function GraphAlertsPage() {
                             <th>Giao dịch</th>
                             <th>Từ → Đến</th>
                             <th className="num">Số tiền</th>
+                            <th>Nguồn</th>
                             <th>Luật</th>
-                            <th>ML bóng</th>
+                            <th>ML</th>
                             <th>Review</th>
                           </tr>
                         </thead>
@@ -449,6 +459,11 @@ export function GraphAlertsPage() {
                                 {flag.fromOwnerName ?? '—'} → {flag.toOwnerName ?? '—'}
                               </td>
                               <td className="num">{formatVnd(flag.amount)}</td>
+                              <td>
+                                <Tag tone={FLAG_SOURCE_TONE[flag.source]}>
+                                  {FLAG_SOURCE[flag.source]}
+                                </Tag>
+                              </td>
                               <td>
                                 <Tag tone={RISK_TONE[flag.riskLevel]}>
                                   {flag.score} · {RISK_LEVEL[flag.riskLevel]}
@@ -481,7 +496,7 @@ export function GraphAlertsPage() {
 
                   {detail.data.delayedScores.length > 0 && (
                     <>
-                      <h3>Chấm điểm ML trễ 24 giờ (20 đặc trưng có đồ thị)</h3>
+                      <h3>Chấm điểm ML sau 24 giờ (20 đặc trưng có đồ thị)</h3>
                       <ul className="items">
                         {detail.data.delayedScores.map(score => (
                           <li key={`${score.transferId}-${score.modelId}`} className="item">
@@ -494,8 +509,8 @@ export function GraphAlertsPage() {
                                 {formatDateTime(score.scoredAt)}
                               </div>
                             </div>
-                            <Tag tone={score.wouldFlag ? 'warn' : 'ok'}>
-                              {score.wouldFlag ? 'Sẽ gắn cờ' : 'Không gắn cờ'}
+                            <Tag tone={DELAYED_OUTCOME_TONE[score.flagOutcome]}>
+                              {DELAYED_OUTCOME[score.flagOutcome]}
                             </Tag>
                           </li>
                         ))}

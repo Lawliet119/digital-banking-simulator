@@ -57,4 +57,4 @@ Holdout mới: `split.mjs --seed dbs-ml-v3 --customers 50000 --days 90 --structu
 | Recall trong phạm vi không thấp hơn luật v4 | 99,51% so với 78,06% | đạt |
 | Cờ trên 1.000 GD ≤ 20 | 15,14 | đạt |
 
-Recall tổng 99,76%, precision 65,52%, PR-AUC 99,34%. `HN_FAMILY_LOOP`: 37/162 báo nhầm (22,8%). Dữ liệu tổng hợp tách sạch, nên số cao không chứng minh model tốt ngoài đời thật. Quyết định: **GO** cho gắn cờ sau giao dịch ở mốc 24 giờ (xem [15-delayed-ml-flags.md](15-delayed-ml-flags.md)).
+Recall tổng 99,76%, precision 65,52%, PR-AUC 99,34%. `HN_FAMILY_LOOP`: 37/162 báo nhầm (22,8%). Dữ liệu tổng hợp tách sạch, nên số cao không chứng minh model tốt ngoài đời thật. Quyết định: **GO** cho gắn cờ sau giao dịch ở mốc 24 giờ (xem [15-delayed-ml-flags.md](15-delayed-ml-flags.md)). Bộ luật v5 (`1795000032000-AddRuleSetDelayedMlLive.ts`) bật `delayedMl.shadow: false` với ngưỡng này.

@@ -92,6 +92,10 @@ Theo kịch bản (recall luật + model): cả mười một kịch bản gian 
 - Lớp đồ thị (Neo4j) và đặc trưng 16 đến 20 (M7) để xử lý `HN_FAMILY_LOOP`; model mới phải qua cổng này lại, **với holdout mới** (holdout này đã dùng).
 - Nếu sau này cân nhắc lại góp điểm: cần ADR mới, migration bộ luật `shadow: false`, và **sửa trigger bất biến** `fraud_flags.score = rule_score` thành `rule_score + ml_score` (thêm cột `ml_score`), cập nhật `invariants.sql` và test bất biến. Chưa làm gì trong số này.
 
+## Bổ sung 2026-12-04: model mốc 24 giờ mở cờ sau giao dịch
+
+Model đồ thị `lgbm-v2-20261203` qua holdout mới một lần (GO, xem `docs/components/risk/14-ml-graph-m7.md`). Quyết định NO-GO ở trên chỉ nói về model mốc 0 và vẫn đúng. Với mốc 24 giờ, Rule Set v5 cho model mở cờ sau giao dịch (`fraud_flags.source = 'DELAYED_ML_V2'`, mức `MEDIUM`, không có luật trúng) và không tạo cờ thứ hai khi luật đã gắn cờ. Điểm của cờ vẫn bằng `rule_score`, nên không phải sửa bất biến `fraud_flags.score = rule_score`; hai trigger đọc luật trúng và mức theo ngưỡng chỉ còn xét cờ `RULES`. Chi tiết: `docs/components/risk/15-delayed-ml-flags.md`.
+
 ## Cách đã chạy holdout
 
 Một lần, đúng quy trình của kế hoạch: bảng đặc trưng xuất bằng đúng lệnh của M2 (`export-features --ml`, đã khớp `inputSha256` của manifest); model, ngưỡng và bộ luật kiểm hash trước khi chấm điểm (`ml/holdout.py`); model chấm bằng bộ duyệt cây viết lại bằng Python **giống hệt** `tree-model.ts` (đã kiểm khớp LightGBM tới 1,1e-16 trên 1.000 dòng và tái tạo đúng số validation của M3 trước khi chạm holdout); file khóa được ghi để chạy lần hai dừng ngay. Số holdout nằm ngoài repo; chỉ số tổng hợp ở trên được ghi lại ở đây.

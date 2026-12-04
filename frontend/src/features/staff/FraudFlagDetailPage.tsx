@@ -16,7 +16,17 @@ import {
 } from '../../lib/ml-models';
 import { formatVnd } from '../../lib/money';
 import { TRANSFER_TYPE } from '../customer/labels';
-import { REVIEW_STATUS, REVIEW_TONE, RISK_LEVEL, RISK_TONE, RULE_NAME } from './labels';
+import {
+  DELAYED_OUTCOME,
+  DELAYED_OUTCOME_TONE,
+  FLAG_SOURCE,
+  FLAG_SOURCE_TONE,
+  REVIEW_STATUS,
+  REVIEW_TONE,
+  RISK_LEVEL,
+  RISK_TONE,
+  RULE_NAME,
+} from './labels';
 
 type Decision = 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
 
@@ -65,6 +75,28 @@ function Gauge({ score, color }: { score: number; color: string }) {
 
 type Ml = Schemas['FraudMlDto'];
 
+/** The three features that moved the model's output the most, as bars. */
+function TopFeatures({ features }: { features: Ml['topFeatures'] }) {
+  const bars = mlBars(features);
+  return (
+    <ul className="items">
+      {bars.map(bar => (
+        <li key={bar.label} className="item" data-testid="flag-model-feature">
+          <div className="grow">
+            <b>{bar.label}</b>
+            <Progress percent={bar.percent} label={bar.label} />
+          </div>
+          <b
+            aria-label={`${bar.raises ? 'Làm tăng' : 'Làm giảm'} ${formatContribution(bar.contribution)}`}
+          >
+            {formatContribution(bar.contribution)}
+          </b>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * What the shadow model said about the transfer (ML M5). It is **not** part of the score above: the
  * flag, the level and the hits are the rules'. The number is the model's output, not a calibrated
@@ -72,7 +104,6 @@ type Ml = Schemas['FraudMlDto'];
  * says whether the transfer is fraud.
  */
 function ModelPanel({ ml }: { ml: Ml }) {
-  const bars = mlBars(ml.topFeatures);
   const wouldFlag = ml.probability >= ml.threshold;
   return (
     <section className="panel" data-testid="flag-model">
@@ -92,21 +123,7 @@ function ModelPanel({ ml }: { ml: Ml }) {
         <dd className="mono">{ml.modelId}</dd>
       </dl>
       <h3>Ba yếu tố ảnh hưởng nhiều nhất</h3>
-      <ul className="items">
-        {bars.map(bar => (
-          <li key={bar.label} className="item" data-testid="flag-model-feature">
-            <div className="grow">
-              <b>{bar.label}</b>
-              <Progress percent={bar.percent} label={bar.label} />
-            </div>
-            <b
-              aria-label={`${bar.raises ? 'Làm tăng' : 'Làm giảm'} ${formatContribution(bar.contribution)}`}
-            >
-              {formatContribution(bar.contribution)}
-            </b>
-          </li>
-        ))}
-      </ul>
+      <TopFeatures features={ml.topFeatures} />
     </section>
   );
 }
@@ -192,6 +209,12 @@ export function FraudFlagDetailPage() {
                 </dd>
                 <dt>Thời điểm</dt>
                 <dd>{formatDateTime(data.createdAt)}</dd>
+                <dt>Nguồn cờ</dt>
+                <dd>
+                  <Tag tone={FLAG_SOURCE_TONE[data.source]} data-testid="flag-source">
+                    {FLAG_SOURCE[data.source]}
+                  </Tag>
+                </dd>
                 <dt>Phiên bản luật</dt>
                 <dd>{data.ruleSetVersion}</dd>
                 <dt>Review</dt>
@@ -202,39 +225,48 @@ export function FraudFlagDetailPage() {
                 </dd>
               </dl>
             </section>
-            <section className="panel">
-              <h2>Luật trúng</h2>
-              {data.hits.length === 0 ? (
-                <p className="muted">Không có luật nào trúng.</p>
-              ) : (
-                <ul className="items">
-                  {data.hits.map(hit => (
-                    <li key={hit.ruleId} className="item" data-testid="flag-hit">
-                      <span className="tile warn">{hit.ruleId}</span>
-                      <div className="grow">
-                        <b>{RULE_NAME[hit.ruleId]}</b>
-                        <div className="muted">{hit.explanation}</div>
-                      </div>
-                      <b aria-label={`Trọng số ${hit.weight}`}>+{hit.weight}</b>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            {data.source === 'RULES' && (
+              <section className="panel">
+                <h2>Luật trúng</h2>
+                {data.hits.length === 0 ? (
+                  <p className="muted">Không có luật nào trúng.</p>
+                ) : (
+                  <ul className="items">
+                    {data.hits.map(hit => (
+                      <li key={hit.ruleId} className="item" data-testid="flag-hit">
+                        <span className="tile warn">{hit.ruleId}</span>
+                        <div className="grow">
+                          <b>{RULE_NAME[hit.ruleId]}</b>
+                          <div className="muted">{hit.explanation}</div>
+                        </div>
+                        <b aria-label={`Trọng số ${hit.weight}`}>+{hit.weight}</b>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
             {data.ml && <ModelPanel ml={data.ml} />}
             {data.delayedMl && (
               <section className="panel" data-testid="flag-delayed-ml">
-                <h2>Điểm ML trễ 24 giờ (20 đặc trưng có đồ thị)</h2>
+                <h2>
+                  {data.source === 'DELAYED_ML_V2'
+                    ? 'Lý do model mở cờ (20 đặc trưng có đồ thị)'
+                    : 'Điểm ML sau 24 giờ (20 đặc trưng có đồ thị)'}
+                </h2>
                 <dl className="facts">
                   <dt>Đầu ra / ngưỡng</dt>
                   <dd className="mono">
                     {formatModelOutput(data.delayedMl.probability)} /{' '}
                     {formatModelOutput(data.delayedMl.threshold)}
                   </dd>
-                  <dt>Kết quả bóng</dt>
+                  <dt>Kết quả</dt>
                   <dd>
-                    <Tag tone={data.delayedMl.wouldFlag ? 'warn' : 'ok'}>
-                      {data.delayedMl.wouldFlag ? 'Model v2 sẽ gắn cờ' : 'Model v2 không gắn cờ'}
+                    <Tag
+                      tone={DELAYED_OUTCOME_TONE[data.delayedMl.flagOutcome]}
+                      data-testid="flag-delayed-outcome"
+                    >
+                      {DELAYED_OUTCOME[data.delayedMl.flagOutcome]}
                     </Tag>
                   </dd>
                   <dt>Mã model</dt>
@@ -242,6 +274,12 @@ export function FraudFlagDetailPage() {
                   <dt>Thời điểm chấm</dt>
                   <dd>{formatDateTime(data.delayedMl.scoredAt)}</dd>
                 </dl>
+                {data.delayedMl.flagOutcome !== 'NONE' && (
+                  <>
+                    <h3>Ba yếu tố ảnh hưởng nhiều nhất</h3>
+                    <TopFeatures features={data.delayedMl.topFeatures} />
+                  </>
+                )}
               </section>
             )}
             <section className="panel" data-testid="flag-related-graph-alerts">

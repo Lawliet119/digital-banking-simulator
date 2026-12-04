@@ -66,6 +66,16 @@ export function RiskConfigPage() {
           threshold?: unknown;
         })
       : null;
+  const delayedBlock =
+    config && typeof config.delayedMl === 'object' && config.delayedMl !== null
+      ? (config.delayedMl as {
+          enabled?: unknown;
+          shadow?: unknown;
+          modelId?: unknown;
+          threshold?: unknown;
+        })
+      : null;
+  const delayedOn = delayedBlock?.enabled === true && typeof delayedBlock.modelId === 'string';
 
   return (
     <>
@@ -134,7 +144,7 @@ export function RiskConfigPage() {
               <div className="row between">
                 <h2>Mô hình ML</h2>
                 <Tag tone={mlBlock?.enabled === true ? 'warn' : 'info'}>
-                  {mlBlock?.enabled === true ? 'Chạy bóng' : 'Đang tắt'}
+                  {mlBlock?.enabled === true ? 'Chạy bóng (t=0)' : 'Đang tắt'}
                 </Tag>
               </div>
               {mlBlock?.enabled === true && typeof mlBlock.modelId === 'string' ? (
@@ -150,6 +160,31 @@ export function RiskConfigPage() {
                 </dl>
               ) : (
                 <p className="muted">Phiên bản này chỉ dùng 6 luật R1–R6.</p>
+              )}
+              <div className="row between">
+                <b>Sau giao dịch (t+24h)</b>
+                <Tag
+                  tone={!delayedOn ? 'info' : delayedBlock?.shadow === false ? 'bad' : 'warn'}
+                  data-testid="risk-config-delayed-status"
+                >
+                  {!delayedOn
+                    ? 'Đang tắt'
+                    : delayedBlock?.shadow === false
+                      ? 'Mở cờ thật'
+                      : 'Chạy bóng'}
+                </Tag>
+              </div>
+              {delayedOn && (
+                <dl className="facts">
+                  <dt>Mã model</dt>
+                  <dd className="mono">{String(delayedBlock?.modelId)}</dd>
+                  <dt>Ngưỡng</dt>
+                  <dd className="mono">
+                    {typeof delayedBlock?.threshold === 'number'
+                      ? formatModelOutput(delayedBlock.threshold)
+                      : '—'}
+                  </dd>
+                </dl>
               )}
               <Link to="/admin/ml-models" className="button secondary">
                 <Icon name="cpu" size={18} /> Xem danh sách mô hình
