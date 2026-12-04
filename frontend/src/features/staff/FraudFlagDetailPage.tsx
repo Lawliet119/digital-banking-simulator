@@ -189,36 +189,39 @@ function AssessmentsPanel({ data }: { data: Detail }) {
   return (
     <section className="panel" data-testid="flag-assessments">
       <h2>Các lần đánh giá</h2>
-      <table className="compact">
-        <thead>
-          <tr>
-            <th>Thời điểm</th>
-            <th>Mốc</th>
-            <th>Đánh giá</th>
-            <th>Vai trò</th>
-            <th>Điểm / ngưỡng</th>
-            <th>Kết quả</th>
-          </tr>
-        </thead>
-        <tbody>
-          {assessmentsOf(data).map(item => (
-            <tr key={item.key} data-testid="flag-assessment">
-              <td>{formatDateTime(item.at)}</td>
-              <td className="mono">{item.stage}</td>
-              <td className="mono">{item.name}</td>
-              <td>
-                <Tag tone={item.deciding ? 'bad' : 'info'}>
-                  {item.deciding ? 'Quyết định' : 'Tham khảo'}
-                </Tag>
-              </td>
-              <td className="mono">{item.score}</td>
-              <td>
-                <Tag tone={item.tone}>{item.result}</Tag>
-              </td>
+      <div className="scroll">
+        <table className="compact">
+          <thead>
+            <tr>
+              <th>Thời điểm</th>
+              <th>Đánh giá</th>
+              <th>Vai trò</th>
+              <th>Điểm / ngưỡng</th>
+              <th>Kết quả</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {assessmentsOf(data).map(item => (
+              <tr key={item.key} data-testid="flag-assessment">
+                <td>{formatDateTime(item.at)}</td>
+                <td>
+                  <b className="mono">{item.stage}</b>
+                  <div className="muted">{item.name}</div>
+                </td>
+                <td>
+                  <Tag tone={item.deciding ? 'bad' : 'info'}>
+                    {item.deciding ? 'Quyết định' : 'Tham khảo'}
+                  </Tag>
+                </td>
+                <td className="mono">{item.score}</td>
+                <td>
+                  <Tag tone={item.tone}>{item.result}</Tag>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
