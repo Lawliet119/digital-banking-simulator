@@ -10351,6 +10351,15 @@
             "type": "number",
             "example": 2
           },
+          "source": {
+            "type": "string",
+            "enum": [
+              "RULES",
+              "DELAYED_ML_V2"
+            ],
+            "example": "RULES",
+            "description": "RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (t+24h)."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -10370,6 +10379,7 @@
           "riskLevel",
           "reviewStatus",
           "ruleSetVersion",
+          "source",
           "createdAt"
         ]
       },
@@ -10516,6 +10526,17 @@
             "type": "boolean",
             "example": true
           },
+          "flagOutcome": {
+            "type": "string",
+            "enum": [
+              "SHADOW",
+              "NONE",
+              "OPENED",
+              "CONFIRMED"
+            ],
+            "example": "OPENED",
+            "description": "SHADOW: chỉ ghi nhận. NONE: dưới ngưỡng. OPENED: model mở cờ mới. CONFIRMED: cờ của luật đã có, model xác nhận thêm."
+          },
           "topFeatures": {
             "type": "array",
             "items": {
@@ -10533,6 +10554,7 @@
           "probability",
           "threshold",
           "wouldFlag",
+          "flagOutcome",
           "topFeatures",
           "scoredAt"
         ]
@@ -10659,6 +10681,15 @@
             "type": "number",
             "example": 2
           },
+          "source": {
+            "type": "string",
+            "enum": [
+              "RULES",
+              "DELAYED_ML_V2"
+            ],
+            "example": "RULES",
+            "description": "RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (t+24h)."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -10718,6 +10749,7 @@
           "riskLevel",
           "reviewStatus",
           "ruleSetVersion",
+          "source",
           "createdAt",
           "hits",
           "ml",
@@ -11051,6 +11083,15 @@
             "nullable": true,
             "example": 0.0054
           },
+          "source": {
+            "type": "string",
+            "enum": [
+              "RULES",
+              "DELAYED_ML_V2"
+            ],
+            "example": "RULES",
+            "description": "RULES: cờ tức thì (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -11069,6 +11110,7 @@
           "reviewStatus",
           "mlProbability",
           "mlThreshold",
+          "source",
           "createdAt"
         ]
       },
@@ -11096,6 +11138,16 @@
             "type": "boolean",
             "example": true
           },
+          "flagOutcome": {
+            "type": "string",
+            "enum": [
+              "SHADOW",
+              "NONE",
+              "OPENED",
+              "CONFIRMED"
+            ],
+            "example": "OPENED"
+          },
           "topFeatures": {
             "type": "array",
             "items": {
@@ -11114,6 +11166,7 @@
           "probability",
           "threshold",
           "wouldFlag",
+          "flagOutcome",
           "topFeatures",
           "scoredAt"
         ]

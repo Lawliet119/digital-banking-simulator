@@ -19,7 +19,7 @@ import { cursorFor, type FraudQuery } from './fraud-http.query';
 
 const PROJECTION = `f.transfer_id AS "transferId", t.from_account_id AS "fromAccountId",
  t.to_account_id AS "toAccountId", t.amount::text AS amount, f.score, f.risk_level AS "riskLevel",
- f.review_status AS "reviewStatus", f.rule_set_version AS "ruleSetVersion",
+ f.review_status AS "reviewStatus", f.rule_set_version AS "ruleSetVersion", f.source,
  to_char(f.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"`;
 
 /**
@@ -172,11 +172,12 @@ export class FraudHttpService {
           probability: number;
           threshold: number;
           would_flag: boolean;
+          flag_outcome: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
           top_features: { label: string; contribution: number }[];
           scored_at: Date | string;
         }[]
       >(
-        `SELECT model_id, probability, threshold, would_flag, top_features, scored_at
+        `SELECT model_id, probability, threshold, would_flag, flag_outcome, top_features, scored_at
            FROM public.delayed_risk_scores
           WHERE transfer_id = $1::uuid
           ORDER BY scored_at DESC
@@ -189,6 +190,7 @@ export class FraudHttpService {
             probability: delayedRow.probability,
             threshold: delayedRow.threshold,
             wouldFlag: delayedRow.would_flag,
+            flagOutcome: delayedRow.flag_outcome,
             topFeatures: (delayedRow.top_features ?? []).map(({ label, contribution }) => ({
               label,
               contribution,

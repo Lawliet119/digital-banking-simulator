@@ -49,12 +49,16 @@ describe('RuleSetRepository (real PostgreSQL)', () => {
     await db?.drop();
   });
 
-  it('TC-110-01 reads the seeded current version 4 and scores a transfer with it (R6 only: 30, LOW)', async () => {
+  it('TC-110-01 reads the seeded current version 5 and scores a transfer with it (R6 only: 30, LOW)', async () => {
     const set = await repository().current();
-    expect(set.version).toBe(4);
-    // ML M4/M7: version 4 carries t=0 shadow ml and 24h delayedMl; neither enters the score.
+    expect(set.version).toBe(5);
+    // ML M4/M7: version 5 carries t=0 shadow ml and the live 24h delayedMl; neither enters the score.
     expect(set.ml).toEqual({ modelId: 'lgbm-v1-20261202', threshold: 0.005394810875904343 });
-    expect(set.delayedMl).toEqual({ modelId: 'lgbm-v2-20261203', threshold: 0.006686610204244068 });
+    expect(set.delayedMl).toEqual({
+      modelId: 'lgbm-v2-20261203',
+      threshold: 0.10508542398757115,
+      live: true,
+    });
     const event = {
       ...TRANSFER_SAMPLE,
       fromBalanceBefore: '1000000',
@@ -85,9 +89,9 @@ describe('RuleSetRepository (real PostgreSQL)', () => {
         R6: { enabled: false, weight: 30, minBalancePercent: 90, minBalance: '1000000' },
       },
     };
-    await q('INSERT INTO risk_rule_sets(version,config) VALUES(5,$1::jsonb)', [JSON.stringify(v3)]);
+    await q('INSERT INTO risk_rule_sets(version,config) VALUES(6,$1::jsonb)', [JSON.stringify(v3)]);
     const set = await repository().current();
-    expect(set.version).toBe(5);
+    expect(set.version).toBe(6);
     expect(set.thresholds.medium).toBe(25);
     expect(set.rules.R6.enabled).toBe(false);
     // The emergency switch: R6 off in the new version, so the same transfer scores nothing.
@@ -124,7 +128,7 @@ describe('RuleSetRepository (real PostgreSQL)', () => {
   });
 
   it('TC-110-03 a stored version that cannot be used is an error naming the field', async () => {
-    await q('INSERT INTO risk_rule_sets(version,config) VALUES(6,$1::jsonb)', [
+    await q('INSERT INTO risk_rule_sets(version,config) VALUES(7,$1::jsonb)', [
       JSON.stringify({ mode: 'rule_only', thresholds: { medium: 40, high: 70 }, rules: {} }),
     ]);
     await expect(repository().current()).rejects.toThrow('Invalid risk rule set: rules.R1');

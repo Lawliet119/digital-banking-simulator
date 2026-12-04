@@ -37,6 +37,13 @@ export class FraudFlagDto {
   @ApiProperty({ enum: ['OPEN', 'CONFIRMED_FRAUD', 'FALSE_POSITIVE'], example: 'OPEN' })
   reviewStatus!: string;
   @ApiProperty({ example: 2 }) ruleSetVersion!: number;
+  @ApiProperty({
+    enum: ['RULES', 'DELAYED_ML_V2'],
+    example: 'RULES',
+    description:
+      'RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (t+24h).',
+  })
+  source!: 'RULES' | 'DELAYED_ML_V2';
   @ApiProperty({ format: 'date-time', example: '2026-11-10T10:00:00.123456Z' }) createdAt!: string;
 }
 export class FraudHitDto {
@@ -118,6 +125,14 @@ export class FraudDelayedMlDto {
 
   @ApiProperty({ type: Boolean, example: true })
   wouldFlag!: boolean;
+
+  @ApiProperty({
+    enum: ['SHADOW', 'NONE', 'OPENED', 'CONFIRMED'],
+    example: 'OPENED',
+    description:
+      'SHADOW: chỉ ghi nhận. NONE: dưới ngưỡng. OPENED: model mở cờ mới. CONFIRMED: cờ của luật đã có, model xác nhận thêm.',
+  })
+  flagOutcome!: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
 
   @ApiProperty({ type: [FraudMlFeatureDto] })
   topFeatures!: FraudMlFeatureDto[];

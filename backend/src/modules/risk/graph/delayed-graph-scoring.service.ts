@@ -6,12 +6,15 @@ import {
   type BeforeApplicationShutdown,
   type OnApplicationBootstrap,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { randomUUID } from 'node:crypto';
+import { DataSource, type EntityManager } from 'typeorm';
 import { runsWorkers } from '@common/app-role/app-role';
 import { safeErrorMetadata } from '@common/logging/logging.options';
 import { MetricsService } from '@common/metrics';
 import { PollingLoop } from '@common/utils/polling-loop';
+import { AuditService } from '@modules/audit';
 import type { MlFeatures } from '../ml/ml-features';
+import { countFlag } from '../risk-scoring.metrics';
 import type { GraphFeatures } from './graph-features';
 import { GraphFeatureService } from './graph-feature.service';
 
@@ -37,7 +40,15 @@ export interface DelayedMlScore {
   readonly wouldFlag: boolean;
   readonly topFeatures: readonly DelayedTopFeature[];
   readonly inferenceMs: number;
+  /** The rule set says this model may open flags (`delayedMl.shadow: false`); absent or false = only record. */
+  readonly live?: boolean;
 }
+
+/** What the 24-hour result led to; stored with it, because `delayed_risk_scores` is append-only. */
+export type DelayedFlagOutcome = 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
+
+/** The audit line of a flag opened at t + 24h (`fraud.flagged` is the t = 0 rules flag). */
+const DELAYED_FLAG_AUDIT_ACTION = 'fraud.flagged_delayed';
 
 export interface DelayedMlScoringInput {
   readonly transferId: string;
@@ -86,10 +97,30 @@ INSERT INTO public.delayed_risk_scores (
   probability,
   threshold,
   would_flag,
-  top_features
+  top_features,
+  flag_outcome
 )
-VALUES ($1::uuid, $2::bigint, $3, $4::float8, $5::float8, $6::boolean, $7::jsonb)
+VALUES ($1::uuid, $2::bigint, $3, $4::float8, $5::float8, $6::boolean, $7::jsonb, $8)
 ON CONFLICT (transfer_id, as_of_ms, model_id) DO NOTHING
+RETURNING transfer_id
+`.trim();
+
+/**
+ * The flag of the model: same score as the decision (the invariant `fraud_flags_score_decision`),
+ * MEDIUM, no rule hits. `ON CONFLICT DO NOTHING` is the "the transfer already has a flag" test, so
+ * the model never replaces or duplicates the flag of the rules.
+ */
+export const INSERT_DELAYED_FLAG_SQL = `
+INSERT INTO public.fraud_flags (
+  transfer_id, score, risk_level, rule_set_version,
+  source, ml_model_id, ml_probability, ml_threshold, ml_top_features
+)
+SELECT d.transfer_id, d.rule_score, 'MEDIUM', d.rule_set_version,
+       'DELAYED_ML_V2', $2, $3::float8, $4::float8, $5::jsonb
+  FROM public.risk_decisions d
+ WHERE d.transfer_id = $1::uuid
+ON CONFLICT (transfer_id) DO NOTHING
+RETURNING transfer_id
 `.trim();
 
 /**
@@ -97,9 +128,11 @@ ON CONFLICT (transfer_id, as_of_ms, model_id) DO NOTHING
  *
  * Finds customer-to-customer transfers (via `v_graph_edges`) that are at least 24 hours old and
  * have no `graph_features` row for `as_of_ms = at_ms + 24h`, computes the 5 graph features online
- * from Neo4j, persists them into `graph_features`, and (when a 20-feature shadow scorer is bound in
- * M7) records the 24h shadow decision into append-only `delayed_risk_scores` without touching
- * `risk_decisions` or `fraud_flags`.
+ * from Neo4j, persists them into `graph_features`, and (when a 20-feature scorer is bound in M7)
+ * records the 24h result into append-only `delayed_risk_scores`. Under a shadow rule set
+ * (`delayedMl.shadow: true`, version 4) that is all it does. Under a live one (version 5) a result at
+ * or above the threshold also opens a flag with source `DELAYED_ML_V2` when the transfer has none, or
+ * is recorded as a confirmation when the rules already flagged it; `risk_decisions` is never touched.
  *
  * Isolation (AC #7): inactive unless both `runsWorkers()` and `NEO4J_URI` are enabled.
  */
@@ -122,6 +155,7 @@ export class DelayedGraphScoringService
     private readonly graphFeatures: GraphFeatureService,
     @Optional() @Inject(DELAYED_ML_SCORER) private readonly delayedScorer?: DelayedMlScorer,
     @Optional() private readonly metrics?: MetricsService,
+    @Optional() private readonly audit?: AuditService,
   ) {}
 
   get isPolling(): boolean {
@@ -181,16 +215,9 @@ export class DelayedGraphScoringService
             graph: item.features,
           });
           if (!result) continue;
-          await this.db.query(INSERT_DELAYED_SCORE_SQL, [
-            item.transferId,
-            String(item.asOfMs),
-            result.modelId,
-            result.probability,
-            result.threshold,
-            result.wouldFlag,
-            JSON.stringify(result.topFeatures),
-          ]);
+          const outcome = await this.record(item.transferId, item.asOfMs, result);
           this.metrics?.recordDistribution('risk_ml_delayed_inference_ms', result.inferenceMs);
+          if (outcome === 'OPENED') countFlag('MEDIUM');
           scored += 1;
         } catch (error) {
           this.logger.warn(
@@ -202,5 +229,66 @@ export class DelayedGraphScoringService
     }
 
     return { processed: batch.items.length, scored, latencyMs: batch.latencyMs };
+  }
+
+  /**
+   * Stores one 24-hour result. Shadow (version 4) and a result below the threshold are one INSERT.
+   * A live result at or above the threshold runs in one transaction: the flag (if the transfer has
+   * none), the result with its outcome, and the audit line commit together or not at all, so a
+   * flag never exists without the evidence of why, and a result never claims a flag that is not there.
+   */
+  private async record(
+    transferId: string,
+    asOfMs: number,
+    result: DelayedMlScore,
+  ): Promise<DelayedFlagOutcome> {
+    const store = (runner: Pick<EntityManager, 'query'>, outcome: DelayedFlagOutcome) =>
+      runner.query<unknown[]>(INSERT_DELAYED_SCORE_SQL, [
+        transferId,
+        String(asOfMs),
+        result.modelId,
+        result.probability,
+        result.threshold,
+        result.wouldFlag,
+        JSON.stringify(result.topFeatures),
+        outcome,
+      ]);
+
+    if (!result.live) {
+      await store(this.db, 'SHADOW');
+      return 'SHADOW';
+    }
+    if (!result.wouldFlag) {
+      await store(this.db, 'NONE');
+      return 'NONE';
+    }
+    const audit = this.audit;
+    if (!audit) throw new Error('A live delayed model needs the audit service');
+    return this.db.transaction(async manager => {
+      const opened = await manager.query<unknown[]>(INSERT_DELAYED_FLAG_SQL, [
+        transferId,
+        result.modelId,
+        result.probability,
+        result.threshold,
+        JSON.stringify(result.topFeatures),
+      ]);
+      const outcome: DelayedFlagOutcome = opened.length > 0 ? 'OPENED' : 'CONFIRMED';
+      if ((await store(manager, outcome)).length === 0) {
+        // Already scored: roll the flag back with it, so a retry cannot leave a half result.
+        throw new Error('Delayed score already recorded');
+      }
+      if (outcome === 'OPENED') {
+        await audit.record(manager, {
+          actor: null,
+          role: 'worker',
+          action: DELAYED_FLAG_AUDIT_ACTION,
+          outcome: 'SUCCESS',
+          target: { type: 'transfer', id: transferId },
+          correlationId: randomUUID(),
+          metadata: { count: result.topFeatures.length },
+        });
+      }
+      return outcome;
+    });
   }
 }

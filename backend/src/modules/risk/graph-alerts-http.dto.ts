@@ -191,6 +191,13 @@ export class LinkedFraudFlagDto {
   @ApiProperty({ type: Number, nullable: true, example: 0.0054 })
   mlThreshold!: number | null;
 
+  @ApiProperty({
+    enum: ['RULES', 'DELAYED_ML_V2'],
+    example: 'RULES',
+    description: 'RULES: cờ tức thì (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ.',
+  })
+  source!: 'RULES' | 'DELAYED_ML_V2';
+
   @ApiProperty({ type: String, format: 'date-time', example: '2026-12-03T07:00:00.000Z' })
   createdAt!: string;
 }
@@ -210,6 +217,9 @@ export class DelayedMlScoreDto {
 
   @ApiProperty({ type: Boolean, example: true })
   wouldFlag!: boolean;
+
+  @ApiProperty({ enum: ['SHADOW', 'NONE', 'OPENED', 'CONFIRMED'], example: 'OPENED' })
+  flagOutcome!: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
 
   @ApiProperty({ type: [FraudMlFeatureDto] })
   topFeatures!: FraudMlFeatureDto[];

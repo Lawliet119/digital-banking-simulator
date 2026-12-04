@@ -200,3 +200,27 @@ describe('ML M4 validateRiskConfig accepts the shadow block and nothing looser',
     }
   });
 });
+
+describe('ML M7 validateRiskConfig accepts a live delayedMl block and keeps ml shadow only', () => {
+  const delayed = { enabled: true, shadow: true, modelId: 'lgbm-v2-20261203', threshold: 0.105 };
+  const withDelayed = (block: unknown): Config => ({ ...clone(), delayedMl: block });
+
+  it('TC-M7-72 accepts delayedMl in shadow and live mode, and a live block is one the worker reads', () => {
+    for (const block of [delayed, { ...delayed, shadow: false }]) {
+      const config = validateRiskConfig(withDelayed(block));
+      expect(config.delayedMl).toEqual(block);
+      expect(() => parseRuleSet(5, config)).not.toThrow();
+    }
+  });
+
+  it('TC-M7-73 refuses a delayedMl block of a model this build does not ship, or a malformed one', () => {
+    for (const block of [
+      { ...delayed, modelId: 'lgbm-v9-19990101' },
+      { ...delayed, shadow: 'no' },
+      { ...delayed, threshold: 0 },
+      { enabled: true },
+    ]) {
+      expect(() => validateRiskConfig(withDelayed(block))).toThrow(BadRequestException);
+    }
+  });
+});

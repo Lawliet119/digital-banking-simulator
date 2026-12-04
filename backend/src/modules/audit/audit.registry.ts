@@ -54,6 +54,8 @@ export const AUDIT_ACTIONS = [
   // Workers (no logged-in user)
   'notification.sent',
   'fraud.flagged',
+  // ML M7: the 24-hour model opened a flag after the transfer (the rules flag is `fraud.flagged`).
+  'fraud.flagged_delayed',
   // Any role: refused by RolesGuard (BL-132)
   'access.denied',
 ] as const;

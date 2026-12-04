@@ -107,6 +107,7 @@ interface LinkedFlagRow {
   review_status: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
   ml_probability: number | null;
   ml_threshold: number | null;
+  source: 'RULES' | 'DELAYED_ML_V2';
   created_at: Date | string;
 }
 
@@ -116,6 +117,7 @@ interface DelayedScoreRow {
   probability: number;
   threshold: number;
   would_flag: boolean;
+  flag_outcome: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
   top_features: { label: string; contribution: number }[];
   scored_at: Date | string;
 }
@@ -385,6 +387,7 @@ export class GraphAlertsHttpService {
                 f.review_status,
                 d.ml_probability,
                 (s.config #>> '{ml,threshold}')::float8 AS ml_threshold,
+                f.source,
                 f.created_at
            FROM public.fraud_flags f
            JOIN public.v_transfer_facts t ON t.id = f.transfer_id
@@ -404,6 +407,7 @@ export class GraphAlertsHttpService {
                 probability,
                 threshold,
                 would_flag,
+                flag_outcome,
                 top_features,
                 scored_at
            FROM public.delayed_risk_scores
@@ -452,6 +456,7 @@ export class GraphAlertsHttpService {
         reviewStatus: f.review_status,
         mlProbability: f.ml_probability,
         mlThreshold: f.ml_threshold,
+        source: f.source,
         createdAt: toIso(f.created_at),
       }));
 
@@ -461,6 +466,7 @@ export class GraphAlertsHttpService {
         probability: r.probability,
         threshold: r.threshold,
         wouldFlag: r.would_flag,
+        flagOutcome: r.flag_outcome,
         topFeatures: (r.top_features ?? []).map(({ label, contribution }) => ({
           label,
           contribution,

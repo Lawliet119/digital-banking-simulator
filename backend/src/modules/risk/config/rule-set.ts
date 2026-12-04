@@ -24,13 +24,22 @@ export interface MlShadowConfig {
   readonly threshold: number;
 }
 
+/**
+ * The `delayedMl` block (ML M7, 24h mark). `live: false` is the shadow of version 4: the result is only
+ * recorded. `live: true` (version 5, after the holdout of 2026-12-04) lets the worker open a flag at
+ * t + 24h, or confirm the one the rules opened. Either way it never blocks or reverses a transfer.
+ */
+export interface DelayedMlConfig extends MlShadowConfig {
+  readonly live: boolean;
+}
+
 /** One immutable version of the rule configuration, ready for `ScoringService`. */
 export interface RuleSet extends ScoringConfig {
   readonly version: number;
   /** Present only when the version has `ml.enabled: true`; absent otherwise. */
   readonly ml?: MlShadowConfig;
   /** Present only when the version has `delayedMl.enabled: true` (ML M7, 24h mark). */
-  readonly delayedMl?: MlShadowConfig;
+  readonly delayedMl?: DelayedMlConfig;
 }
 
 /** The id of a model file is also a file name, so it is a short lowercase token, never a path. */
@@ -43,11 +52,14 @@ const isCount = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
 
 /**
- * `ml: { enabled: false }` (or no `ml` at all) means no model. `enabled: true` needs exactly `shadow: true`,
- * a `modelId` and a `threshold` in (0, 1): a version cannot ask for a mode the worker does not have, so
- * `shadow: false` is refused until a later stage defines what it means.
+ * `ml: { enabled: false }` (or no `ml` at all) means no model. `enabled: true` needs a boolean `shadow`, a
+ * `modelId` and a `threshold` in (0, 1). The t = 0 `ml` block has no mode but shadow, so for it
+ * `shadow: false` is refused; only `delayedMl` may have `shadow: false` (it then flags at t + 24h).
  */
-function parseMl(raw: unknown, field = 'ml'): MlShadowConfig | undefined {
+function parseMl(
+  raw: unknown,
+  field: 'ml' | 'delayedMl' = 'ml',
+): (MlShadowConfig & { readonly shadow: boolean }) | undefined {
   if (raw === undefined) return undefined;
   if (!isObject(raw)) throw new InvalidRuleSetError(field);
   const { enabled } = raw;
@@ -58,7 +70,10 @@ function parseMl(raw: unknown, field = 'ml'): MlShadowConfig | undefined {
     return undefined;
   }
   if (keys !== 'enabled,modelId,shadow,threshold') throw new InvalidRuleSetError(field);
-  if (raw.shadow !== true) throw new InvalidRuleSetError(`${field}.shadow`);
+  const { shadow } = raw;
+  if (typeof shadow !== 'boolean' || (field === 'ml' && shadow !== true)) {
+    throw new InvalidRuleSetError(`${field}.shadow`);
+  }
   const { modelId, threshold } = raw;
   if (typeof modelId !== 'string' || !ML_MODEL_ID_PATTERN.test(modelId)) {
     throw new InvalidRuleSetError(`${field}.modelId`);
@@ -71,7 +86,7 @@ function parseMl(raw: unknown, field = 'ml'): MlShadowConfig | undefined {
   ) {
     throw new InvalidRuleSetError(`${field}.threshold`);
   }
-  return { modelId, threshold };
+  return { modelId, threshold, shadow };
 }
 
 function parseRule(id: RuleId, raw: unknown): RuleParams {
@@ -125,12 +140,20 @@ export function parseRuleSet(version: number, raw: unknown): RuleSet {
   if (rejecting !== undefined) throw new InvalidRuleSetError(`rules.${rejecting}`);
 
   const ml = parseMl(raw.ml, 'ml');
-  const delayedMl = parseMl(raw.delayedMl, 'delayedMl');
+  const delayed = parseMl(raw.delayedMl, 'delayedMl');
   return {
     version,
     thresholds: { medium, high },
     rules,
-    ...(ml ? { ml } : {}),
-    ...(delayedMl ? { delayedMl } : {}),
+    ...(ml ? { ml: { modelId: ml.modelId, threshold: ml.threshold } } : {}),
+    ...(delayed
+      ? {
+          delayedMl: {
+            modelId: delayed.modelId,
+            threshold: delayed.threshold,
+            live: !delayed.shadow,
+          },
+        }
+      : {}),
   };
 }

@@ -103,7 +103,7 @@ export class RiskConfigHttpService {
           activeDelayed = {
             ruleSetVersion: latest.version,
             enabled: true,
-            shadow: true,
+            shadow: !parsed.delayedMl.live,
             modelId: parsed.delayedMl.modelId,
             threshold: parsed.delayedMl.threshold,
           };

@@ -62,17 +62,17 @@ async function main(): Promise<void> {
     if (!redis.isReady) throw new Error('Valkey unavailable');
     const db = fixture.app.get(DataSource);
     const repo = new RuleSetRepository({ redis, db, metrics: new RiskMetrics() });
-    assert.equal((await repo.current()).version, 4);
+    assert.equal((await repo.current()).version, 5);
     const ttl = await adminRedis.pTTL(LATEST_KEY);
     assert.ok(ttl > 0 && ttl <= 60_000);
     const latest = await create().expect(201);
-    assert.equal(latest.body.version, 5);
-    assert.equal((await repo.current()).version, 4);
-    await adminRedis.del(LATEST_KEY);
+    assert.equal(latest.body.version, 6);
     assert.equal((await repo.current()).version, 5);
+    await adminRedis.del(LATEST_KEY);
+    assert.equal((await repo.current()).version, 6);
     redis.onModuleDestroy();
     const fallback = new RuleSetRepository({ redis, db, metrics: new RiskMetrics() });
-    assert.equal((await fallback.current()).version, 5);
+    assert.equal((await fallback.current()).version, 6);
     const [audit] = (await fixture.db.runner.query(
       "SELECT count(*)::int AS n FROM audit_log WHERE action='risk_config.create'",
     )) as { n: number }[];
