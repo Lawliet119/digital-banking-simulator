@@ -1,0 +1,437 @@
+{
+  "modelId": "lgbm-v3-20261204",
+  "preRegistration": "ml/one-model-experiment.md",
+  "modelSha256": "1907555a9f4c7b2dd114169c61f0454b3005b778a03d2219b6df50b3bd252eec",
+  "modelBytes": 1940924,
+  "trees": 105,
+  "thresholds": {
+    "0": 0.011314873552710464,
+    "24": 0.07049309352418875
+  },
+  "data": {
+    "main": {
+      "fileSha256": "eab8e2976294f6469403b2eee235c9c649eb10088e61a210bc5f75a5c6b8fb3d",
+      "inputSha256": "8998888ba15c2c2b2f72752f914bf5ed7ca2cd2f590604c274c66eae07158312",
+      "rows": 1643091
+    },
+    "otherSeed": {
+      "fileSha256": "e9f1e095e0c99962e8dcb7cc9af0ef2039b68743fa1c7a2c7059b4826c4a5743",
+      "inputSha256": "c6c8ad363b1cc7a0dae16fbbb253a9e6dcf2d35bf9f8e4e84bd360e542ecd501",
+      "rows": 1647393
+    },
+    "trainRows": 1149460,
+    "validationRows": 493631
+  },
+  "hyperparameters": {
+    "objective": "binary",
+    "metric": "average_precision",
+    "learning_rate": 0.05,
+    "num_leaves": 47,
+    "min_child_samples": 50,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "scale_pos_weight": 99.33599912357582,
+    "seed": 20261204,
+    "deterministic": true,
+    "force_col_wise": true,
+    "verbose": -1
+  },
+  "results": {
+    "validation": {
+      "t0": {
+        "oneModel": {
+          "rows": 493631,
+          "threshold": 0.011314873552710464,
+          "prAuc": 0.9810078280478544,
+          "rulesV4": {
+            "flags": 3136,
+            "flagsPer1000": 6.352923540053197,
+            "recall": 0.4449185415050427,
+            "recallInScope": 0.8240125146656238,
+            "precision": 0.7315051020408163
+          },
+          "combined": {
+            "flags": 10036,
+            "flagsPer1000": 20.33097597193045,
+            "recall": 0.9996121024049651,
+            "recallInScope": 0.9992178333985139,
+            "precision": 0.5135512156237545
+          },
+          "perScenarioRecallCombined": {
+            "ATO_DRAIN": 1.0,
+            "BUST_OUT": 1.0,
+            "FAN_IN": 1.0,
+            "LAYERING_CYCLE": 1.0,
+            "MULE_FANOUT": 1.0,
+            "PASS_THROUGH": 1.0,
+            "ROUND_TRIP": 0.9986595174262735,
+            "SLOW_DRIP": 1.0,
+            "SMURF_GATHER": 1.0,
+            "STRUCTURING": 1.0,
+            "VELOCITY_BURST": 0.9976525821596244
+          },
+          "hardNegativesFlaggedCombined": {
+            "HN_BORROW_REPAY": 1,
+            "HN_FAMILY_LOOP": 52,
+            "HN_NEW_SALARY": 1
+          },
+          "hnFamilyLoopRows": 114,
+          "recallGain": {
+            "point": 0.5546935608999224,
+            "ci95": [
+              0.41774984809380283,
+              0.6645949810407022
+            ]
+          }
+        },
+        "v1": {
+          "rows": 493631,
+          "threshold": 0.005394810875904343,
+          "prAuc": 0.9939785450660992,
+          "rulesV4": {
+            "flags": 3136,
+            "flagsPer1000": 6.352923540053197,
+            "recall": 0.4449185415050427,
+            "recallInScope": 0.8240125146656238,
+            "precision": 0.7315051020408163
+          },
+          "combined": {
+            "flags": 10152,
+            "flagsPer1000": 20.56596931716201,
+            "recall": 0.9998060512024826,
+            "recallInScope": 0.9996089166992569,
+            "precision": 0.5077817178881009
+          },
+          "perScenarioRecallCombined": {
+            "ATO_DRAIN": 1.0,
+            "BUST_OUT": 1.0,
+            "FAN_IN": 1.0,
+            "LAYERING_CYCLE": 1.0,
+            "MULE_FANOUT": 1.0,
+            "PASS_THROUGH": 1.0,
+            "ROUND_TRIP": 0.9986595174262735,
+            "SLOW_DRIP": 1.0,
+            "SMURF_GATHER": 1.0,
+            "STRUCTURING": 1.0,
+            "VELOCITY_BURST": 1.0
+          },
+          "hardNegativesFlaggedCombined": {
+            "HN_BORROW_REPAY": 1,
+            "HN_FAMILY_LOOP": 114,
+            "HN_NEW_SALARY": 1
+          },
+          "hnFamilyLoopRows": 114,
+          "recallGain": {
+            "point": 0.5548875096974398,
+            "ci95": [
+              0.4177536532688409,
+              0.6650122192056841
+            ]
+          }
+        }
+      },
+      "t24": {
+        "oneModel": {
+          "rows": 493631,
+          "threshold": 0.07049309352418875,
+          "prAuc": 0.9893833754427337,
+          "rulesV4": {
+            "flags": 3136,
+            "flagsPer1000": 6.352923540053197,
+            "recall": 0.4449185415050427,
+            "recallInScope": 0.8240125146656238,
+            "precision": 0.7315051020408163
+          },
+          "combined": {
+            "flags": 7389,
+            "flagsPer1000": 14.968670930310292,
+            "recall": 0.9996121024049651,
+            "recallInScope": 0.9992178333985139,
+            "precision": 0.6975233455136013
+          },
+          "perScenarioRecallCombined": {
+            "ATO_DRAIN": 1.0,
+            "BUST_OUT": 1.0,
+            "FAN_IN": 1.0,
+            "LAYERING_CYCLE": 1.0,
+            "MULE_FANOUT": 1.0,
+            "PASS_THROUGH": 1.0,
+            "ROUND_TRIP": 0.9986595174262735,
+            "SLOW_DRIP": 1.0,
+            "SMURF_GATHER": 1.0,
+            "STRUCTURING": 1.0,
+            "VELOCITY_BURST": 0.9976525821596244
+          },
+          "hardNegativesFlaggedCombined": {
+            "HN_BORROW_REPAY": 1,
+            "HN_FAMILY_LOOP": 37,
+            "HN_NEW_SALARY": 1
+          },
+          "hnFamilyLoopRows": 114
+        },
+        "v2": {
+          "rows": 493631,
+          "threshold": 0.10508542398757115,
+          "prAuc": 0.9954590664029106,
+          "rulesV4": {
+            "flags": 3136,
+            "flagsPer1000": 6.352923540053197,
+            "recall": 0.4449185415050427,
+            "recallInScope": 0.8240125146656238,
+            "precision": 0.7315051020408163
+          },
+          "combined": {
+            "flags": 7403,
+            "flagsPer1000": 14.997032196114102,
+            "recall": 0.9992242048099301,
+            "recallInScope": 0.9992178333985139,
+            "precision": 0.695934080778063
+          },
+          "perScenarioRecallCombined": {
+            "ATO_DRAIN": 1.0,
+            "BUST_OUT": 1.0,
+            "FAN_IN": 1.0,
+            "LAYERING_CYCLE": 1.0,
+            "MULE_FANOUT": 1.0,
+            "PASS_THROUGH": 1.0,
+            "ROUND_TRIP": 1.0,
+            "SLOW_DRIP": 1.0,
+            "SMURF_GATHER": 0.9956709956709957,
+            "STRUCTURING": 1.0,
+            "VELOCITY_BURST": 0.9953051643192489
+          },
+          "hardNegativesFlaggedCombined": {
+            "HN_BORROW_REPAY": 1,
+            "HN_FAMILY_LOOP": 35,
+            "HN_NEW_SALARY": 1
+          },
+          "hnFamilyLoopRows": 114
+        }
+      },
+      "gates": {
+        "G1_t0": false,
+        "G2_t24": true,
+        "G3_familyLoop": false,
+        "all": false
+      }
+    },
+    "otherSeed": {
+      "t0": {
+        "oneModel": {
+          "rows": 1647393,
+          "threshold": 0.011314873552710464,
+          "prAuc": 0.9914194704231323,
+          "rulesV4": {
+            "flags": 9086,
+            "flagsPer1000": 5.51538096859705,
+            "recall": 0.38828911253430926,
+            "recallInScope": 0.7810492505353319,
+            "precision": 0.7006383447061413
+          },
+          "combined": {
+            "flags": 32576,
+            "flagsPer1000": 19.774273655405846,
+            "recall": 0.9995120463555962,
+            "recallInScope": 0.999330835117773,
+            "precision": 0.503039047151277
+          },
+          "perScenarioRecallCombined": {
+            "ATO_DRAIN": 0.999330655957162,
+            "BUST_OUT": 1.0,
+            "FAN_IN": 1.0,
+            "LAYERING_CYCLE": 1.0,
+            "MULE_FANOUT": 1.0,
+            "PASS_THROUGH": 0.9986631016042781,
+            "ROUND_TRIP": 0.9993315508021391,
+            "SLOW_DRIP": 0.9993293091884641,
+            "SMURF_GATHER": 1.0,
+            "STRUCTURING": 1.0,
+            "VELOCITY_BURST": 0.9979919678714859
+          },
+          "hardNegativesFlaggedCombined": {
+            "HN_BORROW_REPAY": 2,
+            "HN_FAMILY_LOOP": 131,
+            "HN_GROUP_MEAL": 4,
+            "HN_NEW_SALARY": 1,
+            "HN_RENT": 0,
+            "HN_SELF_TRANSFER": 1
+          },
+          "hnFamilyLoopRows": 374,
+          "recallGain": {
+            "point": 0.611222933821287,
+            "ci95": [
+              0.5333632986475634,
+              0.6791726424516049
+            ]
+          }
+        },
+        "v1": {
+          "rows": 1647393,
+          "threshold": 0.005394810875904343,
+          "prAuc": 0.9960163611222148,
+          "rulesV4": {
+            "flags": 9086,
+            "flagsPer1000": 5.51538096859705,
+            "recall": 0.38828911253430926,
+            "recallInScope": 0.7810492505353319,
+            "precision": 0.7006383447061413
+          },
+          "combined": {
+            "flags": 33060,
+            "flagsPer1000": 20.06807118884201,
+            "recall": 0.9996340347666972,
+            "recallInScope": 0.999330835117773,
+            "precision": 0.4957350272232305
+          },
+          "perScenarioRecallCombined": {
+            "ATO_DRAIN": 0.999330655957162,
+            "BUST_OUT": 1.0,
+            "FAN_IN": 1.0,
+            "LAYERING_CYCLE": 1.0,
+            "MULE_FANOUT": 1.0,
+            "PASS_THROUGH": 1.0,
+            "ROUND_TRIP": 0.9993315508021391,
+            "SLOW_DRIP": 0.9993293091884641,
+            "SMURF_GATHER": 1.0,
+            "STRUCTURING": 1.0,
+            "VELOCITY_BURST": 0.9979919678714859
+          },
+          "hardNegativesFlaggedCombined": {
+            "HN_BORROW_REPAY": 2,
+            "HN_FAMILY_LOOP": 374,
+            "HN_GROUP_MEAL": 5,
+            "HN_NEW_SALARY": 1,
+            "HN_RENT": 0,
+            "HN_SELF_TRANSFER": 1
+          },
+          "hnFamilyLoopRows": 374,
+          "recallGain": {
+            "point": 0.6113449222323879,
+            "ci95": [
+              0.5334574312743193,
+              0.6793087735054744
+            ]
+          }
+        }
+      },
+      "t24": {
+        "oneModel": {
+          "rows": 1647393,
+          "threshold": 0.07049309352418875,
+          "prAuc": 0.995674268622503,
+          "rulesV4": {
+            "flags": 9086,
+            "flagsPer1000": 5.51538096859705,
+            "recall": 0.38828911253430926,
+            "recallInScope": 0.7810492505353319,
+            "precision": 0.7006383447061413
+          },
+          "combined": {
+            "flags": 23626,
+            "flagsPer1000": 14.341447365625568,
+            "recall": 0.9994510521500457,
+            "recallInScope": 0.9989293361884368,
+            "precision": 0.6935579446372641
+          },
+          "perScenarioRecallCombined": {
+            "ATO_DRAIN": 0.9979919678714859,
+            "BUST_OUT": 1.0,
+            "FAN_IN": 1.0,
+            "LAYERING_CYCLE": 1.0,
+            "MULE_FANOUT": 1.0,
+            "PASS_THROUGH": 1.0,
+            "ROUND_TRIP": 0.9993315508021391,
+            "SLOW_DRIP": 0.9993293091884641,
+            "SMURF_GATHER": 1.0,
+            "STRUCTURING": 1.0,
+            "VELOCITY_BURST": 0.9973226238286479
+          },
+          "hardNegativesFlaggedCombined": {
+            "HN_BORROW_REPAY": 2,
+            "HN_FAMILY_LOOP": 92,
+            "HN_GROUP_MEAL": 4,
+            "HN_NEW_SALARY": 1,
+            "HN_RENT": 0,
+            "HN_SELF_TRANSFER": 1
+          },
+          "hnFamilyLoopRows": 374
+        },
+        "v2": {
+          "rows": 1647393,
+          "threshold": 0.10508542398757115,
+          "prAuc": 0.9974101921848696,
+          "rulesV4": {
+            "flags": 9086,
+            "flagsPer1000": 5.51538096859705,
+            "recall": 0.38828911253430926,
+            "recallInScope": 0.7810492505353319,
+            "precision": 0.7006383447061413
+          },
+          "combined": {
+            "flags": 23647,
+            "flagsPer1000": 14.354194779266392,
+            "recall": 0.9993290637389448,
+            "recallInScope": 0.9985278372591007,
+            "precision": 0.6928574449190172
+          },
+          "perScenarioRecallCombined": {
+            "ATO_DRAIN": 0.9979919678714859,
+            "BUST_OUT": 1.0,
+            "FAN_IN": 1.0,
+            "LAYERING_CYCLE": 1.0,
+            "MULE_FANOUT": 1.0,
+            "PASS_THROUGH": 1.0,
+            "ROUND_TRIP": 0.9993315508021391,
+            "SLOW_DRIP": 1.0,
+            "SMURF_GATHER": 1.0,
+            "STRUCTURING": 1.0,
+            "VELOCITY_BURST": 0.9953145917001339
+          },
+          "hardNegativesFlaggedCombined": {
+            "HN_BORROW_REPAY": 2,
+            "HN_FAMILY_LOOP": 86,
+            "HN_GROUP_MEAL": 4,
+            "HN_NEW_SALARY": 1,
+            "HN_RENT": 0,
+            "HN_SELF_TRANSFER": 1
+          },
+          "hnFamilyLoopRows": 374
+        }
+      },
+      "gates": {
+        "G1_t0": true,
+        "G2_t24": true,
+        "G3_familyLoop": false,
+        "all": false
+      }
+    }
+  },
+  "featureImportanceGain": {
+    "amount_received": 271152.27356243134,
+    "amount_log": 5779205.78121376,
+    "time_of_day_risk": 11129.439882278442,
+    "time_delta_seconds": 44414879.549539566,
+    "velocity_count_1m": 187.5651969909668,
+    "velocity_count_1h": 1671187.3107776642,
+    "velocity_sum_amount_1h": 252548.84261608124,
+    "velocity_spike_ratio": 130189.75402832031,
+    "amount_diff": 287827.7750720978,
+    "amount_diff_ratio": 2232442.065846443,
+    "unique_recipients_1h": 3958.2734031677246,
+    "unique_recipients_24h": 89016.48545646667,
+    "unique_senders_to_account_24h": 35284743.56374359,
+    "is_first_time_interaction": 700163.0695133209,
+    "in_out_ratio": 1047648.5669469833,
+    "cycle_length": 4896.091081619263,
+    "parallel_mule_count": 324307.79331970215,
+    "dwell_time_min": 745435.0647668839,
+    "forwarded_amount_match": 9890.239175796509,
+    "receiver_onward_reach_7d": 36622.42640686035,
+    "as_of_hours": 21.226999282836914
+  },
+  "environment": {
+    "python": "3.12.10",
+    "lightgbm": "4.7.0",
+    "machine": "local"
+  }
+}
