@@ -139,6 +139,7 @@ describe('DBS-65 full HTTP/JWT money flow on real PostgreSQL and Valkey', () => 
           'status',
           'balance',
           'donationAccount',
+          'fundsAvailableAt',
           'createdAt',
           'updatedAt',
         ].sort(),
