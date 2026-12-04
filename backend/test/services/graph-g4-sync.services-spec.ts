@@ -11,7 +11,7 @@ import { OutboxRelayService } from '@modules/outbox';
 import { GraphAlertsHttpService } from '@modules/risk/graph-alerts-http.service';
 import { GraphSyncConsumer } from '@modules/risk/graph/graph-sync.consumer';
 import { Neo4jGraphClient } from '@modules/risk/graph/neo4j/neo4j-client';
-import { countGraph } from '@modules/risk/graph/neo4j/neo4j-loader';
+import { clearGraph, countGraph } from '@modules/risk/graph/neo4j/neo4j-loader';
 import { startElasticMqContainer, type StartedElasticMq } from '../support/elasticmq.container';
 import { startNeo4jContainer, type StartedNeo4j } from '../support/neo4j.container';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
@@ -247,6 +247,51 @@ describe('graph layer G4: graph-sync consumer and graph_alerts review (PostgreSQ
     await expect(
       alertsService.review(alertId, { status: 'DISMISSED' }, operator.id, randomUUID()),
     ).rejects.toThrow(ConflictException);
+  });
+
+  it('a Neo4j that lost its data while the worker kept running is reloaded by the next event', async () => {
+    const client = await Neo4jGraphClient.connect({
+      uri: neo.uri,
+      user: neo.user,
+      password: neo.password,
+    });
+    try {
+      await clearGraph(client);
+      const fx = new TransferFixture(db.runner);
+      const [x, y] = await fx.accounts(2);
+      const t = await fx.transfer({
+        from: x,
+        to: y,
+        amount: '100000',
+        at: '2026-11-10T12:00:00.000000Z',
+      });
+      await enqueueTransferEvent({
+        eventId: randomUUID(),
+        eventType: 'TransferCompleted',
+        occurredAt: t.at,
+        correlationId: randomUUID(),
+        transferId: t.id,
+        type: 'TRANSFER',
+        fromAccountId: x,
+        toAccountId: y,
+        fromUserId: randomUUID(),
+        toUserId: randomUUID(),
+        sameOwner: false,
+        amount: '100000',
+        fromBalanceBefore: '5000000',
+        fromAccountCreatedAt: '2026-01-01T00:00:00.000Z',
+        toAccountCreatedAt: '2026-01-01T00:00:00.000Z',
+      });
+      await relay.relayOnce();
+      await consumer.consumeOnce(1);
+      const [{ n }] = await source.query<{ n: number }[]>(
+        'SELECT count(*)::int AS n FROM v_graph_edges',
+      );
+      expect(n).toBeGreaterThan(1);
+      expect((await countGraph(client)).edges).toBe(n);
+    } finally {
+      await client.close();
+    }
   });
 
   it('TC-G4-02 isolation (AC #7): stopping Neo4j does not affect PostgreSQL or OutboxRelayService', async () => {

@@ -120,14 +120,15 @@ export class GraphSyncConsumer extends ConsumerBase {
       }
       this.schemaEnsured = false;
     }
-    if (!this.schemaEnsured) {
+    // Checked for every event, not once per connection: the driver reconnects by itself to a Neo4j that
+    // restarted without a volume, and the alert rules need the schema and the earlier transfers back.
+    // Reading the total is a metadata lookup in Neo4j, not a scan.
+    const empty = (await countGraph(this.client)).edges === 0;
+    if (!this.schemaEnsured || empty) {
       await ensureGraphSchema(this.client);
-      // A restarted Neo4j without a volume is empty: the alert rules need the earlier transfers too.
-      if ((await countGraph(this.client)).edges === 0) {
-        await refillGraph(this.client, (sql, params) => this.db.query(sql, params));
-      }
       this.schemaEnsured = true;
     }
+    if (empty) await refillGraph(this.client, (sql, params) => this.db.query(sql, params));
     return this.client;
   }
 

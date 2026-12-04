@@ -40,3 +40,10 @@ NEO4J_URI=bolt://localhost:7687 NEO4J_USER=neo4j NEO4J_PASSWORD=neo4j_local_only
 
 - **Unit (`unit`):** `neo4j-loader.spec.ts`, `neo4j-features.spec.ts`, `graph-alerts.spec.ts`, `graph-bench.spec.ts`, `graph-sync.consumer.spec.ts`, `graph-alerts-http.service.spec.ts`, `graph-feature.service.spec.ts`, `delayed-graph-scoring.service.spec.ts`, `neo4j.config.spec.ts`.
 - **Tích hợp thật (`e2e` trên CI):** `graph-g1-loader.services-spec.ts` (G1), `graph-g2-features.services-spec.ts` (G2, khớp 100% `expected.csv`), `graph-g3-alerts.services-spec.ts` (G3, 0 cảnh báo trên `HN_FAMILY_LOOP`), `graph-g4-sync.services-spec.ts` (G4, đồng bộ & cách ly lỗi AC #7), `graph-g5-online.services-spec.ts` (G5, online p95 < 1 giây AC #6 và chấm điểm trễ 24 giờ).
+
+## Chạy trên AWS dev và tự phục hồi (2026-12-04)
+
+- Neo4j là container phụ trong task worker (`graph_enabled = true` ở stack `session`), chỉ nghe `127.0.0.1`, không volume. Vì mỗi task có đồ thị riêng nên chỉ chạy một worker.
+- Neo4j trống hoặc thiếu giao dịch thì worker tự nạp lại từ `v_graph_edges`. Cảnh báo của những giao dịch xảy ra lúc Neo4j chết không được dò lại.
+- Relay gửi `graph-events` sau hai queue chính. Gửi lỗi thì chỉ ghi cảnh báo, không giữ sự kiện lại.
+- `GRAPH_DELAYED_MARK_MS` đổi mốc chấm ML (mặc định 24 giờ, production không cho đổi). Model được huấn luyện ở mốc 24 giờ, nên mốc ngắn chỉ để demo.
