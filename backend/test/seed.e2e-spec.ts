@@ -264,12 +264,15 @@ describe('DBS-70 Demo Data Seed CLI (offline e2e)', () => {
       expect(source('seed.ts')).toMatch(/from\s+'\.\/dev-auth'/);
     });
 
-    it('TC-252-05b the production build leaves out seed.ts (dev-auth) but keeps seed-core and seed-cloud', () => {
+    it('TC-252-05b the production build leaves out seed.ts and seed-demo.ts (dev-auth) but keeps seed-core and seed-cloud', () => {
       const build = JSON.parse(
         readFileSync(join(__dirname, '..', 'tsconfig.build.json'), 'utf8'),
       ) as { exclude: string[] };
       expect(build.exclude).toContain('src/scripts/dev-auth*.ts');
-      expect(build.exclude.filter(e => e.includes('seed'))).toEqual(['src/scripts/seed.ts']);
+      expect(build.exclude.filter(e => e.includes('seed'))).toEqual([
+        'src/scripts/seed.ts',
+        'src/scripts/seed-demo.ts',
+      ]);
     });
 
     it('TC-252-05c without mintLocalToken (the cloud build), --auth local fails with a clear message and signs nothing', async () => {
