@@ -175,8 +175,7 @@ describe('graph layer G4: GraphAlertsHttpService (unit)', () => {
           score: 75,
           risk_level: 'HIGH',
           review_status: 'OPEN',
-          ml_probability: 0.92,
-          ml_threshold: 0.0054,
+          source: 'DELAYED_ML_V2',
           created_at: '2026-12-03T06:50:05.000Z',
         },
       ])
@@ -194,6 +193,16 @@ describe('graph layer G4: GraphAlertsHttpService (unit)', () => {
     expect(detail.edges.map(e => e.stepIndex)).toEqual([1, 2, 3]);
     expect(detail.edges[0].hasFraudFlag).toBe(true);
     expect(detail.linkedFlags).toHaveLength(1);
+    // A linked flag carries what opened it (source, rule score, level), never the t = 0 model's score:
+    // that model only advises, and its output is not on the same scale as the 24-hour model (ADR-19).
+    expect(detail.linkedFlags[0]).toMatchObject({ source: 'DELAYED_ML_V2', score: 75 });
+    expect(detail.linkedFlags[0]).not.toHaveProperty('mlProbability');
+    expect(detail.linkedFlags[0]).not.toHaveProperty('mlThreshold');
+    expect(query).toHaveBeenNthCalledWith(
+      3,
+      expect.not.stringContaining('risk_decisions'),
+      expect.anything(),
+    );
     expect(audit.record).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({

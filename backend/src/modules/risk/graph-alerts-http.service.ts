@@ -105,8 +105,6 @@ interface LinkedFlagRow {
   score: number;
   risk_level: 'MEDIUM' | 'HIGH';
   review_status: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
-  ml_probability: number | null;
-  ml_threshold: number | null;
   source: 'RULES' | 'DELAYED_ML_V2';
   created_at: Date | string;
 }
@@ -385,14 +383,10 @@ export class GraphAlertsHttpService {
                 f.score,
                 f.risk_level,
                 f.review_status,
-                d.ml_probability,
-                (s.config #>> '{ml,threshold}')::float8 AS ml_threshold,
                 f.source,
                 f.created_at
            FROM public.fraud_flags f
            JOIN public.v_transfer_facts t ON t.id = f.transfer_id
-           LEFT JOIN public.risk_decisions d ON d.transfer_id = f.transfer_id
-           LEFT JOIN public.risk_rule_sets s ON s.version = d.rule_set_version
           WHERE f.transfer_id = ANY($1::uuid[])
              OR t.from_account_id = ANY($2::uuid[])
              OR t.to_account_id = ANY($2::uuid[])
@@ -454,8 +448,6 @@ export class GraphAlertsHttpService {
         score: f.score,
         riskLevel: f.risk_level,
         reviewStatus: f.review_status,
-        mlProbability: f.ml_probability,
-        mlThreshold: f.ml_threshold,
         source: f.source,
         createdAt: toIso(f.created_at),
       }));

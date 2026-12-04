@@ -24,6 +24,7 @@ const FLAG = {
   ruleSetVersion: 3,
   source: 'RULES',
   createdAt: '2026-11-20T02:30:00.000000Z',
+  decidedAt: '2026-11-20T02:30:00.000000Z',
   hits: [{ ruleId: 'R3', weight: 35, explanation: 'Tài khoản mới chuyển số tiền lớn' }],
   delayedMl: null,
   relatedGraphAlerts: [],
@@ -55,9 +56,9 @@ test('ML M5: the detail shows the model block with three effects and a plain ver
   await page.goto(`/operator/fraud-flags/${TRANSFER_ID}`);
 
   const panel = page.getByTestId('flag-model');
-  await expect(panel).toContainText('Điểm model (thử nghiệm)');
-  await expect(panel.getByTestId('flag-model-output')).toHaveText('2,1%');
-  await expect(panel.getByTestId('flag-model-verdict')).toHaveText('Model cũng sẽ gắn cờ');
+  await expect(panel).toContainText('Model t=0 (tham khảo)');
+  await expect(panel.getByTestId('flag-model-output')).toHaveText('0,021 / 0,0054');
+  await expect(panel.getByTestId('flag-model-verdict')).toHaveText('Vượt ngưỡng');
   const features = panel.getByTestId('flag-model-feature');
   await expect(features).toHaveCount(3);
   await expect(features.nth(0)).toContainText('+1,8');
@@ -100,8 +101,8 @@ test('ML M5: an output below the threshold says the model would not flag', async
   await signIn(page, 'operator', freshSub('operator'));
   await page.goto(`/operator/fraud-flags/${TRANSFER_ID}`);
   const panel = page.getByTestId('flag-model');
-  await expect(panel.getByTestId('flag-model-output')).toHaveText('0,01%');
-  await expect(panel.getByTestId('flag-model-verdict')).toHaveText('Model sẽ không gắn cờ');
+  await expect(panel.getByTestId('flag-model-output')).toHaveText('0,00010 / 0,0054');
+  await expect(panel.getByTestId('flag-model-verdict')).toHaveText('Dưới ngưỡng');
   await expect(panel.getByTestId('flag-model-feature')).toHaveCount(1);
 });
 
@@ -138,6 +139,15 @@ test('ML M7: a flag opened by the 24-hour model says where it came from, shows i
   const panel = page.getByTestId('flag-delayed-ml');
   await expect(panel.getByTestId('flag-delayed-outcome')).toHaveText('Mở cờ mới');
   await expect(panel.getByTestId('flag-model-feature')).toHaveCount(3);
+  // Two assessments, each with its own threshold: the rules at t=0 did not flag, the model at t+24h did.
+  const rows = page.getByTestId('flag-assessments').getByTestId('flag-assessment');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('t=0');
+  await expect(rows.nth(0)).toContainText('Không mở cờ');
+  await expect(rows.nth(1)).toContainText('t+24h');
+  await expect(rows.nth(1)).toContainText('0,910 / 0,105');
+  await expect(rows.nth(1)).toContainText('Mở cờ mới');
+  await expect(page.getByTestId('flag-assessments')).not.toContainText('%');
 });
 
 test('ML M7: a flag of the rules stays an instant flag, and the 24-hour result confirms it', async ({

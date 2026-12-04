@@ -153,8 +153,9 @@ export class FraudHttpService {
 
   detail(id: string, actor: string, correlationId: string): Promise<FraudDetailDto> {
     return this.tx.run(async manager => {
-      const rows = await manager.query<FlagRow[]>(
-        `SELECT ${PROJECTION}
+      const rows = await manager.query<(FlagRow & { decidedAt: string })[]>(
+        `SELECT ${PROJECTION},
+        to_char(d.decided_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "decidedAt"
         FROM fraud_flags f JOIN risk_decisions d ON d.transfer_id = f.transfer_id
         JOIN v_transfer_facts t ON t.id = f.transfer_id WHERE f.transfer_id = $1`,
         [id],

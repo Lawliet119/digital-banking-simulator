@@ -1926,6 +1926,12 @@ export interface components {
        * @example 2026-11-10T10:00:00.123456Z
        */
       createdAt: string;
+      /**
+       * Format: date-time
+       * @description When the t = 0 assessment (rules, and the t = 0 model if any) was made. For a DELAYED_ML_V2 flag createdAt is later: the 24-hour assessment
+       * @example 2026-12-03T07:00:00.000000Z
+       */
+      decidedAt: string;
       hits: components['schemas']['FraudHitDto'][];
       /** @description Shadow model result (ML M4); null when no model ran for this transfer. It is not part of score */
       ml: components['schemas']['FraudMlDto'] | null;
@@ -2094,10 +2100,6 @@ export interface components {
        * @enum {string}
        */
       reviewStatus: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
-      /** @example 0.91 */
-      mlProbability: number | null;
-      /** @example 0.0054 */
-      mlThreshold: number | null;
       /**
        * @description RULES: cờ tức thì (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ.
        * @example RULES

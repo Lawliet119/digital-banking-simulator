@@ -142,6 +142,14 @@ export class FraudDelayedMlDto {
 }
 
 export class FraudDetailDto extends FraudFlagDto {
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    example: '2026-12-03T07:00:00.000000Z',
+    description:
+      'When the t = 0 assessment (rules, and the t = 0 model if any) was made. For a DELAYED_ML_V2 flag createdAt is later: the 24-hour assessment',
+  })
+  decidedAt!: string;
   @ApiProperty({ type: [FraudHitDto] }) hits!: FraudHitDto[];
   @ApiProperty({
     type: () => FraudMlDto,

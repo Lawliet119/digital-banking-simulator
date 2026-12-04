@@ -8,7 +8,7 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { PageHead, Progress, Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
-import { formatModelOutput } from '../../lib/ml-contribution';
+import { formatModelScore } from '../../lib/ml-contribution';
 import { readRules, readThresholds } from '../../lib/risk-config';
 import { RULE_NAME } from './labels';
 
@@ -154,7 +154,7 @@ export function RiskConfigPage() {
                   <dt>Ngưỡng tham khảo</dt>
                   <dd className="mono">
                     {typeof mlBlock.threshold === 'number'
-                      ? formatModelOutput(mlBlock.threshold)
+                      ? formatModelScore(mlBlock.threshold)
                       : '—'}
                   </dd>
                 </dl>
@@ -181,7 +181,7 @@ export function RiskConfigPage() {
                   <dt>Ngưỡng</dt>
                   <dd className="mono">
                     {typeof delayedBlock?.threshold === 'number'
-                      ? formatModelOutput(delayedBlock.threshold)
+                      ? formatModelScore(delayedBlock.threshold)
                       : '—'}
                   </dd>
                 </dl>
