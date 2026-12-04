@@ -233,12 +233,8 @@ def measure(frame: pd.DataFrame, predict, thr: dict, v1: dict, v2: dict) -> dict
 
 def gates(block: dict) -> dict:
     one, ref = block["t24"]["oneModel"], block["t24"]["v2"]
-    g24 = (
-        one["recall"] >= ref["recall"] - 0.005
-        and one["precision"] >= ref["precision"] - 0.05
-        and one["hardNegativesFlagged"].get("HN_FAMILY_LOOP", 0)
-        <= int(np.ceil(1.10 * ref["hardNegativesFlagged"].get("HN_FAMILY_LOOP", 0)))
-    )
+    # M9b: the HN_FAMILY_LOOP ceiling is no longer a gate (techlead waiver); it is still reported.
+    g24 = one["recall"] >= ref["recall"] - 0.005 and one["precision"] >= ref["precision"] - 0.05
     a24, a168 = block["t168"]["afterMark24"], block["t168"]["afterMark168"]
     g168 = a168["flagsPer1000"] <= BUDGET[168] and a168["recall"] >= a24["recall"]
     t0 = block["t0"]["oneModel"]

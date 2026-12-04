@@ -96,9 +96,8 @@ thr = {0: threshold_for_budget(predict(valid, 0), rule_valid, BUDGET[0])}
 e24 = eligible(valid, 24)
 p24_valid = predict(valid[e24], 24)
 thr[24] = threshold_for_budget(p24_valid, rule_valid[e24], BUDGET[24])
-e168 = eligible(valid, 168)
-after24 = rule_valid[e168] | (predict(valid[e168], 24) >= thr[24])
-thr[168] = threshold_for_budget(predict(valid[e168], 168), after24, BUDGET[168])
+# M9b: one model, one threshold for the marks that open flags (24 and 168).
+thr[168] = thr[24]
 print("thresholds", thr)
 
 v1 = json.loads((MODELS_DIR / "lgbm-v1-20261202.json").read_text(encoding="utf-8"))
