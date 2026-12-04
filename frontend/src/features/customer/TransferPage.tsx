@@ -9,6 +9,7 @@ import { Field } from '../../components/Field';
 import { Icon } from '../../components/Icon';
 import { PinModal } from '../../components/PinModal';
 import { initials, PageHead, Steps, Tag } from '../../components/ui';
+import { hasPassed } from '../../lib/dates';
 import {
   accountNumberError,
   cleanAccountNumber,
@@ -352,7 +353,11 @@ export function TransferPage() {
                   <b>{recipient.ownerName}</b>
                   <div className="muted mono">{groupAccountNumber(recipient.accountNumber)}</div>
                 </div>
-                {recipient.donationAccount ? (
+                {recipient.donationAccount && hasPassed(recipient.fundsAvailableAt) ? (
+                  <Tag tone="bad" data-testid="fund-closed">
+                    Quỹ đã hết đợt ủng hộ
+                  </Tag>
+                ) : recipient.donationAccount ? (
                   <Tag tone="info" data-testid="donation-account">
                     Tài khoản nhận ủng hộ
                   </Tag>

@@ -54,6 +54,8 @@ export class TransfersController {
       ErrorCode.LIMIT_PER_TX_EXCEEDED,
       ErrorCode.LIMIT_PER_DAY_EXCEEDED,
       ErrorCode.INSUFFICIENT_FUNDS,
+      ErrorCode.FUND_CLOSED,
+      ErrorCode.FUND_NOT_AVAILABLE,
       ErrorCode.IDEMPOTENCY_KEY_REUSED,
       ErrorCode.TRANSACTION_PIN_REQUIRED,
       ErrorCode.TRANSACTION_PIN_INVALID,
@@ -65,7 +67,7 @@ export class TransfersController {
   @ApiOperation({
     summary: 'Customer: transfer between distinct customer accounts with atomic double entry',
     description:
-      'Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.',
+      'Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, the drive of a donation account (FUND_CLOSED into it once the drive has ended, FUND_NOT_AVAILABLE out of it before), per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.',
   })
   @ApiHeader({
     name: 'Idempotency-Key',
@@ -83,7 +85,7 @@ export class TransfersController {
   })
   @ApiUnprocessableEntityResponse({
     description:
-      'ACCOUNT_NOT_ACTIVE / INSUFFICIENT_FUNDS / LIMIT_PER_TX_EXCEEDED / LIMIT_PER_DAY_EXCEEDED with persisted transferId, or IDEMPOTENCY_KEY_REUSED',
+      'ACCOUNT_NOT_ACTIVE / FUND_CLOSED / FUND_NOT_AVAILABLE / INSUFFICIENT_FUNDS / LIMIT_PER_TX_EXCEEDED / LIMIT_PER_DAY_EXCEEDED with persisted transferId, or IDEMPOTENCY_KEY_REUSED',
   })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error; all business writes rolled back',

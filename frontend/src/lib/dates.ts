@@ -30,3 +30,26 @@ export function vietnamDayEnd(day: string): string | null {
   const start = vietnamDayStart(day);
   return start === null ? null : new Date(Date.parse(start) + 86_400_000).toISOString();
 }
+
+const LOCAL_INPUT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+
+/** An API timestamp as the value of a `datetime-local` input, in Vietnam time (`YYYY-MM-DDTHH:mm`). */
+export function vietnamInputValue(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const time = Date.parse(iso);
+  if (Number.isNaN(time)) return '';
+  return new Date(time + 7 * 3_600_000).toISOString().slice(0, 16);
+}
+
+/** A `datetime-local` value read as Vietnam time, as an ISO string with its zone; null if invalid. */
+export function fromVietnamInput(value: string): string | null {
+  if (!LOCAL_INPUT.test(value)) return null;
+  const date = new Date(`${value}:00+07:00`);
+  if (Number.isNaN(date.getTime())) return null;
+  return vietnamInputValue(date.toISOString()) === value ? date.toISOString() : null;
+}
+
+/** True once `iso` is in the past: the end of a donation drive has come. */
+export function hasPassed(iso: string | null | undefined, now = Date.now()): boolean {
+  return !!iso && Date.parse(iso) <= now;
+}

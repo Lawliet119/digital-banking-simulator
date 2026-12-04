@@ -153,6 +153,7 @@ CREATE INDEX pending_credits_unsettled_idx ON pending_credits (account_id, creat
 
 - Trigger `pending_credits_guard`: không `DELETE`; `UPDATE` chỉ cho `settled_at` đi từ NULL sang có giá trị. Dòng đã ghi chưa có job dọn (BL-450).
 - `accounts.deferred_credit boolean NOT NULL DEFAULT false`, CHECK không bật cho SYSTEM; API nhân viên chỉ bật cho CHECKING.
+- `accounts.funds_available_at timestamptz NULL` (migration `1795000033000`): hết đợt ủng hộ; chỉ có hiệu lực khi `deferred_credit` bật. Trước mốc chuyển ra là `FUND_NOT_AVAILABLE`, từ mốc chuyển vào là `FUND_CLOSED`. `dbs_api` có `UPDATE (funds_available_at)`.
 - Quyền: `dbs_api` `INSERT` trên `pending_credits` và `UPDATE (deferred_credit)` trên `accounts`; `dbs_worker` `SELECT` trên `pending_credits` và `EXECUTE` hàm ghi có (không có quyền ghi `ledger_entries`, `accounts`).
 
 #### `donation_notes` (migration `AddDonationNotes1795000020000`)
@@ -243,7 +244,8 @@ CREATE TABLE transfers (
   amount          bigint NOT NULL CHECK (amount > 0),
   status          text NOT NULL CHECK (status IN ('COMPLETED','REJECTED')),
   reject_reason   text CHECK (reject_reason IN
-                    ('ACCOUNT_NOT_ACTIVE','LIMIT_PER_TX_EXCEEDED','LIMIT_PER_DAY_EXCEEDED','INSUFFICIENT_FUNDS')),
+                    ('ACCOUNT_NOT_ACTIVE','LIMIT_PER_TX_EXCEEDED','LIMIT_PER_DAY_EXCEEDED','INSUFFICIENT_FUNDS',
+                     'FUND_CLOSED','FUND_NOT_AVAILABLE')),  -- hai lý do cuối: migration 1795000033000
   initiated_by    uuid NOT NULL REFERENCES users(id),
   correlation_id  uuid NOT NULL,
   created_at      timestamptz NOT NULL DEFAULT clock_timestamp(),

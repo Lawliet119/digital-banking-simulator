@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { startDepositApp, type DepositApp } from '../support/deposit-app';
 import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
+import { REJECT_REASONS } from '../../src/common/errors/reject-reason';
 
 /**
  * ADR-17 UI: the "Quỹ" menu reads donation accounts. Any customer may read them; donor names are
@@ -82,6 +83,7 @@ describe('funds API (ADR-17 UI)', () => {
           totalReceived: '250000',
           donations: 2,
           lastMinute: 2,
+          availableAt: null,
         },
       ],
     });
@@ -208,6 +210,76 @@ describe('funds API (ADR-17 UI)', () => {
     expect(own.body[0]).toMatchObject({ id: fund.accountId, donationAccount: true });
     const search = await get(`/v1/operator/accounts?q=${fund.accountId}`, operator).expect(200);
     expect(search.body.items[0]).toMatchObject({ id: fund.accountId, donationAccount: true });
+  });
+
+  it('TC-FUND-20 before the end of the drive a fund only receives, from it on it only pays out', async () => {
+    const donor = await customer('Nguoi Ung Ho', '1000000'),
+      fund = await customer('Quy Dot Mau'),
+      relief = await customer('Diem Nhan Mau');
+    const enable = (availableAt: string | null) =>
+      post(
+        `/v1/operator/accounts/${fund.accountId}/deferred-credit/enable`,
+        operator,
+        { reason: 'Dot ung ho', availableAt },
+        null,
+      ).expect(200);
+    const future = new Date(Date.now() + 3_600_000).toISOString();
+    expect((await enable(future)).body).toMatchObject({
+      deferredCredit: true,
+      availableAt: future,
+    });
+
+    await transfer(donor, fund, '300000').expect(201);
+    await db.runner.query('SELECT * FROM settle_pending_credits($1::uuid, 100)', [fund.accountId]);
+    const early = await transfer(fund, relief, '100000').expect(422);
+    expect(early.body.errorCode).toBe('FUND_NOT_AVAILABLE');
+    const listed = await get('/v1/funds', donor.token).expect(200);
+    expect(listed.body.items[0].availableAt).toBe(future);
+    const search = await get(`/v1/operator/accounts?q=${fund.accountId}`, operator).expect(200);
+    expect(search.body.items[0].fundsAvailableAt).toBe(future);
+
+    // The operator ends the drive now: donations are refused, the fund may pay out.
+    await enable(new Date(Date.now() - 1000).toISOString());
+    const late = await transfer(donor, fund, '50000').expect(422);
+    expect(late.body.errorCode).toBe('FUND_CLOSED');
+    await transfer(fund, relief, '100000').expect(201);
+
+    const rejected = await db.runner.query(
+      `SELECT reject_reason AS reason FROM transfers
+        WHERE status = 'REJECTED' AND (from_account_id = $1 OR to_account_id = $1)
+        ORDER BY created_at`,
+      [fund.accountId],
+    );
+    expect(rejected).toEqual([{ reason: 'FUND_NOT_AVAILABLE' }, { reason: 'FUND_CLOSED' }]);
+
+    // An ordinary account again: the end is cleared and both directions work.
+    await post(
+      `/v1/operator/accounts/${fund.accountId}/deferred-credit/disable`,
+      operator,
+      { reason: 'Het dot' },
+      null,
+    ).expect(200);
+    expect(
+      await db.runner.query('SELECT funds_available_at AS at FROM accounts WHERE id = $1', [
+        fund.accountId,
+      ]),
+    ).toEqual([{ at: null }]);
+    await transfer(donor, fund, '50000').expect(201);
+    await post(
+      `/v1/operator/accounts/${fund.accountId}/deferred-credit/disable`,
+      operator,
+      { reason: 'Het dot', availableAt: future },
+      null,
+    ).expect(400);
+  }, 60000);
+
+  it('TC-FUND-21 the full schema keeps transfers.reject_reason in step with REJECT_REASONS', async () => {
+    const rows = (await db.runner.query(
+      `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
+        WHERE conrelid = 'transfers'::regclass AND conname = 'transfers_reject_reason_check'`,
+    )) as { def: string }[];
+    const inDatabase = [...rows[0].def.matchAll(/'([A-Z_]+)'::text/g)].map(m => m[1]).sort();
+    expect(inDatabase).toEqual([...REJECT_REASONS].sort());
   });
 
   it('a locked fund leaves the list; the list is served from a 5-second cache', async () => {

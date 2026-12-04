@@ -206,6 +206,12 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
     // This database holds a model flag (TC-M7-91) and decisions of version 5. The down paths of both
     // migrations on an empty database are unit tests (TC-M7-62, TC-M7-64): a second full migration here
     // cost minutes of the db job.
+    // Later migrations (none of them holds data here) are undone first, so the next undo is rule set 5.
+    const [{ later }] = await q<{ later: number }>(
+      `SELECT count(*)::int AS later FROM migrations
+        WHERE timestamp > (SELECT timestamp FROM migrations WHERE name = 'AddRuleSetDelayedMlLive1795000032000')`,
+    );
+    for (let i = 0; i < later; i++) await migrate(db.url, 'undoLast');
     await expect(migrate(db.url, 'undoLast')).rejects.toThrow(/version 5|recorded/);
     expect(
       await q(`SELECT count(*)::int AS n FROM fraud_flags WHERE source = 'DELAYED_ML_V2'`),

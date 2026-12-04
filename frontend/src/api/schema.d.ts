@@ -313,7 +313,7 @@ export interface paths {
     put?: never;
     /**
      * Operator: make a CHECKING account a donation account (deferred credit, ADR-17)
-     * @description Transfers into the account then lock only their source; the worker credits the account in batches about a second later, so thousands of people can pay into it at once. The account still shows one balance. Mandatory reason, fingerprinted in a fail-closed audit row; idempotent.
+     * @description Transfers into the account then lock only their source; the worker credits the account in batches about a second later, so thousands of people can pay into it at once. The account still shows one balance. Optional availableAt ends the donation drive: before it the account only receives, from it on only pays out; calling again with another availableAt moves it. Mandatory reason, fingerprinted in a fail-closed audit row; idempotent.
      *
      *     Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
@@ -379,9 +379,9 @@ export interface paths {
     put?: never;
     /**
      * Customer: transfer between distinct customer accounts with atomic double entry
-     * @description Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.
+     * @description Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, the drive of a donation account (FUND_CLOSED into it once the drive has ended, FUND_NOT_AVAILABLE out of it before), per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.
      *
-     *     Vai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_CLOSED | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['TransfersController_transfer_v1'];
     delete?: never;
@@ -1033,6 +1033,12 @@ export interface components {
       donationAccount: boolean;
       /**
        * Format: date-time
+       * @description Donation account only: end of the drive. Before it the account only receives, from it on only pays out; null when not set
+       * @example null
+       */
+      fundsAvailableAt: string | null;
+      /**
+       * Format: date-time
        * @example 2026-11-04T00:00:00.000Z
        */
       createdAt: string;
@@ -1057,6 +1063,12 @@ export interface components {
        * @example false
        */
       donationAccount: boolean;
+      /**
+       * Format: date-time
+       * @description Donation account only: end of the drive. Before it the account only receives, from it on only pays out; null when not set
+       * @example null
+       */
+      fundsAvailableAt: string | null;
     };
     CreateAccountDto: {
       /**
@@ -1098,6 +1110,12 @@ export interface components {
       donationAccount: boolean;
       /**
        * Format: date-time
+       * @description End of the donation drive (ADR-17); always null when opened
+       * @example null
+       */
+      fundsAvailableAt: string | null;
+      /**
+       * Format: date-time
        * @example 2026-11-04T00:00:00.000Z
        */
       createdAt: string;
@@ -1135,6 +1153,12 @@ export interface components {
        * @example false
        */
       donationAccount: boolean;
+      /**
+       * Format: date-time
+       * @description Donation account only: end of the drive. Before it the account only receives, from it on only pays out; null when not set
+       * @example null
+       */
+      fundsAvailableAt: string | null;
     };
     OperatorAccountSearchDto: {
       /** @description At most 20, ordered by owner name */
@@ -1169,6 +1193,19 @@ export interface components {
        */
       updatedAt: string;
     };
+    OperatorDeferredCreditBodyDto: {
+      /**
+       * @description Reason code (CONFIRMED_FRAUD, SUSPICIOUS_ACTIVITY, CUSTOMER_REQUEST, COMPLIANCE_HOLD, OPERATOR_LOCK, OPERATOR_UNLOCK) or operator note (1..200 chars after NFC+trim, no control characters). Never exposed in outbox events or customer responses (BR-13).
+       * @example CONFIRMED_FRAUD
+       */
+      reason: string;
+      /**
+       * Format: date-time
+       * @description End of the donation drive. Before it the account only receives (a transfer from it is FUND_NOT_AVAILABLE); from it on it only pays out (a transfer into it is FUND_CLOSED). Absent keeps the current value, null clears it. ISO 8601 with a time zone.
+       * @example 2026-12-31T17:00:00Z
+       */
+      availableAt?: string | null;
+    };
     OperatorDeferredCreditResponseDto: {
       /**
        * Format: uuid
@@ -1185,6 +1222,12 @@ export interface components {
        * @example true
        */
       deferredCredit: boolean;
+      /**
+       * Format: date-time
+       * @description End of the donation drive, or null when none is set
+       * @example 2026-12-31T17:00:00.000Z
+       */
+      availableAt: string | null;
       /**
        * Format: date-time
        * @example 2026-11-29T05:10:00.123Z
@@ -1348,6 +1391,12 @@ export interface components {
        * @example 15105
        */
       lastMinute: number;
+      /**
+       * Format: date-time
+       * @description End of the donation drive: no donation is accepted from then on; null when not set
+       * @example 2026-12-31T17:00:00.000Z
+       */
+      availableAt: string | null;
     };
     FundListDto: {
       /** @description At most 50, ordered by name */
@@ -1424,6 +1473,12 @@ export interface components {
        * @example 15105
        */
       lastMinute: number;
+      /**
+       * Format: date-time
+       * @description End of the donation drive: no donation is accepted from then on; null when not set
+       * @example 2026-12-31T17:00:00.000Z
+       */
+      availableAt: string | null;
       /**
        * @description What the fund holds now (its balance); credits arrive about a second after the donor is debited
        * @example 30724324602
@@ -2228,6 +2283,8 @@ export interface components {
         | 'LIMIT_PER_TX_EXCEEDED'
         | 'LIMIT_PER_DAY_EXCEEDED'
         | 'INSUFFICIENT_FUNDS'
+        | 'FUND_CLOSED'
+        | 'FUND_NOT_AVAILABLE'
         | 'IDEMPOTENCY_KEY_REQUIRED'
         | 'IDEMPOTENCY_KEY_REUSED'
         | 'ACCOUNT_LIMIT_REACHED'
@@ -3672,7 +3729,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['OperatorAccountStatusBodyDto'];
+        'application/json': components['schemas']['OperatorDeferredCreditBodyDto'];
       };
     };
     responses: {
@@ -3684,7 +3741,7 @@ export interface operations {
           'application/json': components['schemas']['OperatorDeferredCreditResponseDto'];
         };
       };
-      /** @description Invalid account UUID, invalid/missing reason, or not a CHECKING account */
+      /** @description Invalid account UUID, invalid/missing reason, invalid availableAt, or not a CHECKING account */
       400: {
         headers: {
           [name: string]: unknown;
@@ -3978,7 +4035,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetailsDto'];
         };
       };
-      /** @description ACCOUNT_NOT_ACTIVE / INSUFFICIENT_FUNDS / LIMIT_PER_TX_EXCEEDED / LIMIT_PER_DAY_EXCEEDED with persisted transferId, or IDEMPOTENCY_KEY_REUSED */
+      /** @description ACCOUNT_NOT_ACTIVE / FUND_CLOSED / FUND_NOT_AVAILABLE / INSUFFICIENT_FUNDS / LIMIT_PER_TX_EXCEEDED / LIMIT_PER_DAY_EXCEEDED with persisted transferId, or IDEMPOTENCY_KEY_REUSED */
       422: {
         headers: {
           [name: string]: unknown;

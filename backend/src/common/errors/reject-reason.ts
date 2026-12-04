@@ -9,6 +9,8 @@ export const REJECT_REASONS = [
   ErrorCode.LIMIT_PER_TX_EXCEEDED,
   ErrorCode.LIMIT_PER_DAY_EXCEEDED,
   ErrorCode.INSUFFICIENT_FUNDS,
+  ErrorCode.FUND_CLOSED,
+  ErrorCode.FUND_NOT_AVAILABLE,
 ] as const;
 
 export type RejectReason = (typeof REJECT_REASONS)[number];

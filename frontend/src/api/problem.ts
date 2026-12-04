@@ -54,6 +54,8 @@ const MESSAGES: Record<string, string> = {
   LIMIT_PER_TX_EXCEEDED: 'Số tiền vượt hạn mức cho một giao dịch.',
   LIMIT_PER_DAY_EXCEEDED: 'Số tiền vượt hạn mức chuyển trong ngày.',
   INSUFFICIENT_FUNDS: 'Số dư không đủ.',
+  FUND_CLOSED: 'Quỹ đã hết đợt nhận ủng hộ.',
+  FUND_NOT_AVAILABLE: 'Quỹ chưa đến thời điểm được chi.',
   IDEMPOTENCY_KEY_REQUIRED: 'Yêu cầu thiếu mã chống gửi trùng. Hãy tải lại trang và thử lại.',
   IDEMPOTENCY_KEY_REUSED: 'Yêu cầu này đã được gửi với nội dung khác. Hãy bắt đầu lại.',
   ACCOUNT_LIMIT_REACHED: 'Bạn đã có đủ số tài khoản tối đa.',

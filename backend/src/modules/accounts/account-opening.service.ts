@@ -4,7 +4,7 @@ import { AuditService } from '@modules/audit';
 import { ErrorCode } from '@common/errors/error-code.enum';
 import { type CustomerAccountType, OpenedAccountDto } from './open-account.dto';
 
-type OpenedRow = Omit<OpenedAccountDto, 'createdAt' | 'updatedAt'> & {
+type OpenedRow = Omit<OpenedAccountDto, 'createdAt' | 'updatedAt' | 'fundsAvailableAt'> & {
   createdAt: Date;
   updatedAt: Date;
 };
@@ -83,6 +83,8 @@ export class AccountOpeningService {
         kind: 'created',
         account: {
           ...row,
+          // A new account is never a donation account; same shape as GET /v1/accounts.
+          fundsAvailableAt: null,
           createdAt: row.createdAt.toISOString(),
           updatedAt: row.updatedAt.toISOString(),
         },

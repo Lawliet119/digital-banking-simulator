@@ -7,7 +7,8 @@ import { AccountViewDto, type AccountReadRow, toAccountView } from './account-vi
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OWNED_SELECT = `SELECT a.id,a.account_number AS "accountNumber",a.type,a.status,a.balance::text,
-  a.deferred_credit AS "donationAccount",a.created_at AS "createdAt",a.updated_at AS "updatedAt"
+  a.deferred_credit AS "donationAccount",a.funds_available_at AS "fundsAvailableAt",
+  a.created_at AS "createdAt",a.updated_at AS "updatedAt"
   FROM accounts a JOIN customers c ON c.id=a.customer_id WHERE c.user_id=$1`;
 
 @Injectable()
@@ -50,9 +51,12 @@ export class AccountQueryService {
     correlationId: string,
   ): Promise<AccountLookupDto> {
     const found = await this.tx.run(async manager => {
-      const rows: AccountLookupDto[] = await manager.query(
+      const rows: (Omit<AccountLookupDto, 'fundsAvailableAt'> & {
+        fundsAvailableAt: Date | null;
+      })[] = await manager.query(
         `SELECT a.id AS "accountId", a.account_number AS "accountNumber", c.full_name AS "ownerName",
-                a.deferred_credit AS "donationAccount"
+                a.deferred_credit AS "donationAccount",
+                CASE WHEN a.deferred_credit THEN a.funds_available_at END AS "fundsAvailableAt"
          FROM accounts a JOIN customers c ON c.id=a.customer_id WHERE a.account_number=$1`,
         [accountNumber],
       );
@@ -73,6 +77,7 @@ export class AccountQueryService {
             accountNumber: row.accountNumber,
             ownerName: row.ownerName,
             donationAccount: row.donationAccount,
+            fundsAvailableAt: row.fundsAvailableAt?.toISOString() ?? null,
           }
         : undefined;
     });

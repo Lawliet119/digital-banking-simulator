@@ -8,6 +8,10 @@ export interface Account {
   balance: string;
   createdAt: Date;
   updatedAt: Date;
+  /** ADR-17: a donation account (deferred credit). Absent in fixtures means false. */
+  deferredCredit?: boolean;
+  /** ADR-17: end of the donation drive; before it the fund only receives, from it on only pays. */
+  fundsAvailableAt?: Date | null;
 }
 
 /**

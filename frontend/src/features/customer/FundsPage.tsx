@@ -5,6 +5,7 @@ import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { Money, PageHead, Tag, initials } from '../../components/ui';
+import { formatDateTime, hasPassed } from '../../lib/dates';
 import { groupAccountNumber } from '../../lib/account-number';
 import { FUNDS_POLL_MS } from '../../lib/polling';
 
@@ -43,6 +44,7 @@ export function FundsPage() {
                 <div>
                   <b>{fund.name}</b>
                   <div className="muted mono">{groupAccountNumber(fund.accountNumber)}</div>
+                  <FundWindow availableAt={fund.availableAt} />
                 </div>
               </div>
               <Icon name="arrow" size={18} />
@@ -75,5 +77,19 @@ export function FundsPage() {
         </p>
       )}
     </>
+  );
+}
+
+/** The drive of a fund: open until `availableAt`, then closed to donations. Nothing when unset. */
+export function FundWindow({ availableAt }: { availableAt: string | null }) {
+  if (!availableAt) return null;
+  return hasPassed(availableAt) ? (
+    <Tag tone="bad" data-testid="fund-window">
+      Đã kết thúc {formatDateTime(availableAt)}
+    </Tag>
+  ) : (
+    <Tag tone="info" data-testid="fund-window">
+      Nhận đến {formatDateTime(availableAt)}
+    </Tag>
   );
 }

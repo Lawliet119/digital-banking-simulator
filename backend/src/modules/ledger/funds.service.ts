@@ -19,7 +19,8 @@ const SUMMARY_SQL = `
 SELECT a.id, a.account_number AS "accountNumber", c.full_name AS name, a.balance::text AS balance,
   COALESCE(s.total, 0)::text AS "totalReceived",
   COALESCE(s.n, 0)::int AS donations,
-  COALESCE(s.last_minute, 0)::int AS "lastMinute"
+  COALESCE(s.last_minute, 0)::int AS "lastMinute",
+  a.funds_available_at AS "availableAt"
 FROM accounts a
 JOIN customers c ON c.id = a.customer_id
 LEFT JOIN LATERAL (
@@ -59,8 +60,9 @@ WHERE t.from_account_id = $1 AND t.status = 'COMPLETED' AND t.type = 'TRANSFER'
 ORDER BY t.created_at DESC, t.id DESC
 LIMIT 10`;
 
-interface SummaryRow extends FundSummaryDto {
+interface SummaryRow extends Omit<FundSummaryDto, 'availableAt'> {
   balance: string;
+  availableAt: Date | null;
 }
 
 /**
@@ -97,6 +99,7 @@ const summary = (row: SummaryRow): FundSummaryDto => ({
   totalReceived: row.totalReceived,
   donations: row.donations,
   lastMinute: row.lastMinute,
+  availableAt: row.availableAt?.toISOString() ?? null,
 });
 
 /**
