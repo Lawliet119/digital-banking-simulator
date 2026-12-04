@@ -126,7 +126,7 @@ test('G4 G6 G7: a flagged transfer reaches the operator, is reviewed once, and t
   }).toPass(ASYNC);
 });
 
-test('ML M5: the operator sees what the shadow model said about a real flagged transfer, and it is not part of the score', async ({
+test('ML M9: the operator sees the rules and the t=0 model side by side, and the model is not part of the score', async ({
   page,
   browser,
   request,
@@ -139,16 +139,20 @@ test('ML M5: the operator sees what the shadow model said about a real flagged t
   await expect(operator.getByTestId('flag-score')).toHaveText(/^\d+$/, ASYNC);
   const score = await operator.getByTestId('flag-score').textContent();
 
-  // The worker runs the model in shadow mode (rule set 3): the block is there with its three effects.
-  const panel = operator.getByTestId('flag-model');
-  await expect(panel).toBeVisible(ASYNC);
-  await expect(panel).toContainText('Model t=0 (tham khảo)');
-  await expect(panel.getByTestId('flag-model-output')).toHaveText(/^[^%]+ \/ [^%]+$/);
-  await expect(panel.getByTestId('flag-model-verdict')).toHaveText(/Vượt ngưỡng|Dưới ngưỡng/);
-  await expect(panel.getByTestId('flag-model-feature')).toHaveCount(3);
+  // Rule set 6: the t=0 model is advisory, one row of the table next to the rules; 1 day and 7 days are still to come.
+  const rows = operator.getByTestId('flag-assessments').getByTestId('flag-assessment');
+  await expect(rows).toHaveCount(4, ASYNC);
+  await expect(rows.nth(0)).toContainText('Quyết định');
+  await expect(rows.nth(1)).toContainText('Tham khảo');
+  await expect(rows.nth(1)).toContainText(' / ');
+  await expect(rows.nth(1)).toContainText(/Vượt ngưỡng|Dưới ngưỡng/);
+  await expect(rows.nth(2)).toContainText('Chưa đến mốc');
+  await expect(rows.nth(3)).toContainText('Chưa đến mốc');
+  await expect(operator.getByTestId('flag-case-state')).toHaveText('Hồ sơ đang theo dõi');
   // It does not change what the rules decided.
   await expect(operator.getByTestId('flag-score')).toHaveText(score ?? '');
   await expect(operator.getByTestId('flag-hit').first()).toBeVisible();
+  await expect(operator.getByTestId('flag-assessments')).not.toContainText('%');
 });
 
 test('G5: no customer screen says anything about fraud, flags, scores or AI', async ({

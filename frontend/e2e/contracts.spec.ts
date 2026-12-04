@@ -34,6 +34,8 @@ test('BL-042: with rules hit, the score is still the server value, not the sum o
           { ruleId: 'R6', weight: 30, explanation: 'Chuyển gần hết số dư' },
         ],
         delayedMl: null,
+        marks: [],
+        caseState: null,
         relatedGraphAlerts: [],
         recentTransactions: [],
       }),
