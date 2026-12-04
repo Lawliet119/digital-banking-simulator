@@ -61,6 +61,64 @@ variable "relay_batch_size" {
   }
 }
 
+# Lớp đồ thị chống gian lận: Neo4j chạy thành container phụ trong chính task worker và chỉ nghe 127.0.0.1, nên không cần
+# security group, service discovery hay mật khẩu. Không có volume: worker tự nạp lại đồ thị từ PostgreSQL khi Neo4j trống
+# (graph-sync.consumer.ts). Mỗi task worker có một đồ thị riêng, nên chỉ đúng khi có tối đa một worker.
+variable "graph_enabled" {
+  description = "Chạy Neo4j cạnh worker và bật đồng bộ đồ thị, cảnh báo đồ thị, cờ ML sau giao dịch. Cần worker_desired_count ≤ 1 và tắt tự co giãn."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.graph_enabled || (var.worker_desired_count <= 1 && !var.autoscaling_enabled)
+    error_message = "graph_enabled needs worker_desired_count <= 1 and autoscaling_enabled = false (each worker task has its own graph)."
+  }
+}
+
+variable "graph_delayed_mark_ms" {
+  description = "Tuổi giao dịch khi ML chấm lại bằng đồ thị (GRAPH_DELAYED_MARK_MS). Mặc định 24 giờ; rút ngắn chỉ để demo, ứng dụng từ chối ở production."
+  type        = number
+  default     = 86400000
+
+  validation {
+    condition     = var.graph_delayed_mark_ms >= 60000 && var.graph_delayed_mark_ms <= 86400000
+    error_message = "graph_delayed_mark_ms must be between 60000 and 86400000."
+  }
+}
+
+locals {
+  worker_graph_environment = var.graph_enabled ? [
+    { name = "SQS_GRAPH_QUEUE_URL", value = local.base.sqs_graph_queue_url },
+    { name = "NEO4J_URI", value = "bolt://127.0.0.1:7687" },
+    # Neo4j tắt xác thực (chỉ nghe loopback); ứng dụng bắt buộc có một giá trị.
+    { name = "NEO4J_PASSWORD", value = "loopback-no-auth" },
+    { name = "GRAPH_DELAYED_MARK_MS", value = tostring(var.graph_delayed_mark_ms) },
+  ] : []
+
+  worker_graph_containers = var.graph_enabled ? [{
+    name  = "neo4j"
+    image = "public.ecr.aws/docker/library/neo4j:5.26.0-community"
+    # Không essential: Neo4j chết thì worker vẫn chấm điểm, ghi có và thông báo; ECS khởi động lại riêng container này.
+    essential     = false
+    restartPolicy = { enabled = true }
+    environment = [
+      { name = "NEO4J_AUTH", value = "none" },
+      { name = "NEO4J_server_default__listen__address", value = "127.0.0.1" },
+      { name = "NEO4J_server_memory_heap_initial__size", value = "512m" },
+      { name = "NEO4J_server_memory_heap_max__size", value = "512m" },
+      { name = "NEO4J_server_memory_pagecache_size", value = "256m" },
+    ]
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        "awslogs-group"         = local.base.worker_log_group_name
+        "awslogs-region"        = var.region
+        "awslogs-stream-prefix" = "neo4j"
+      }
+    }
+  }] : []
+}
+
 # Biến môi trường không bí mật. TRUST_PROXY_HOPS và COGNITO_* chỉ để qua kiểm tra cấu hình (validation.schema.ts bắt
 # buộc ở staging/production với mọi role), worker không có HTTP. Không đặt SQS_ENDPOINT (AWS thật) và không có PORT.
 # DB_USER, DB_PASSWORD (role dbs_worker, BL-103), REDIS_AUTH_TOKEN đi qua `secrets`; ECS đọc bằng execution role
@@ -69,8 +127,8 @@ resource "aws_ecs_task_definition" "worker" {
   family                   = "dbs-worker"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
-  cpu                      = "256"
-  memory                   = "512"
+  cpu                      = var.graph_enabled ? "1024" : "256"
+  memory                   = var.graph_enabled ? "3072" : "512"
   execution_role_arn       = aws_iam_role.worker_execution.arn
   task_role_arn            = aws_iam_role.worker_task.arn
 
@@ -79,7 +137,7 @@ resource "aws_ecs_task_definition" "worker" {
     cpu_architecture        = "X86_64"
   }
 
-  container_definitions = jsonencode([{
+  container_definitions = jsonencode(concat([{
     name      = "worker"
     image     = "${local.base.ecr_repository_url}:${var.image_tag}"
     essential = true
@@ -111,7 +169,7 @@ resource "aws_ecs_task_definition" "worker" {
       # DBS-175: poll và lô của relay.
       { name = "OUTBOX_RELAY_IDLE_DELAY_MS", value = tostring(var.relay_idle_delay_ms) },
       { name = "OUTBOX_RELAY_BATCH_SIZE", value = tostring(var.relay_batch_size) },
-    ])
+    ], local.worker_graph_environment)
 
     secrets = [
       { name = "DB_USER", valueFrom = "${aws_secretsmanager_secret.db_role["worker"].arn}:username::" },
@@ -127,7 +185,7 @@ resource "aws_ecs_task_definition" "worker" {
         "awslogs-stream-prefix" = "worker"
       }
     }
-  }])
+  }], local.worker_graph_containers))
 
   depends_on = [aws_secretsmanager_secret_version.db_role]
 }

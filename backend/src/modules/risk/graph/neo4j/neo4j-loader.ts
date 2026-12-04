@@ -288,3 +288,19 @@ export async function reloadFromPostgres(
   }
   return { loaded, batches, ...counts };
 }
+
+/**
+ * Adds every edge of `v_graph_edges` the graph lacks (a restarted Neo4j without a volume, copies the
+ * relay could not send). A count that differs afterwards is normal here: transfers keep arriving, and
+ * edges of an account that became a fund stay in the graph but left the view.
+ */
+export async function refillGraph(
+  client: GraphQueryRunner,
+  pgQuery: PostgresQueryFn,
+): Promise<void> {
+  try {
+    await reloadFromPostgres(client, pgQuery, { clear: false });
+  } catch (error) {
+    if (!(error instanceof GraphCountMismatchError)) throw error;
+  }
+}

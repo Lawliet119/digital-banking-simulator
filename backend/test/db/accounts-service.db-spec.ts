@@ -457,7 +457,7 @@ describe('DBS-55 AccountsService on PostgreSQL', () => {
 
   it('TC-55-20a a lock taken inside a nested transaction is refused before SQL', async () => {
     await withMoneyProbe(fixture.source, async manager => {
-      const locks = () => fixture.trace.filter(t => t.query.includes('FOR UPDATE')).length;
+      const locks = () => fixture.trace.filter(t => t.query.includes('FOR NO KEY UPDATE')).length;
       const before = locks();
       await expect(
         manager.transaction(nested => service.lockForUpdate([f.accountA], nested)),

@@ -24,9 +24,9 @@ export const RELAY_BATCH_SIZE = RELAY_DEFAULT_BATCH_SIZE;
 /** docs/03 §10: poll every 500 ms when idle, so an event waits well under the 1 s budget. */
 export const RELAY_IDLE_DELAY_MS = RELAY_DEFAULT_IDLE_DELAY_MS;
 /**
- * One batch never starts a new event after 15 s. With two queues per event and a 5 s limit per
- * send, a batch is over within 15 + 2 x 5 = 25 s: inside Postgres' idle-in-transaction limit
- * below and inside the 30 s a stopping ECS task gets by default.
+ * One batch never starts a new event after 15 s. With two queues per event, the graph copy and a
+ * 5 s limit per send, a batch is over within 15 + 3 x 5 = 30 s: inside Postgres' idle-in-transaction limit
+ * below and inside the 60 s the worker task gets to stop (`stopTimeout`).
  */
 export const RELAY_BATCH_BUDGET_MS = 15_000;
 export const RELAY_SEND_TIMEOUT_MS = 5_000;
@@ -245,6 +245,7 @@ export class OutboxRelayService implements OnApplicationBootstrap, BeforeApplica
         const failedForGood: { id: string; code: string; event: PendingEvent }[] = [];
         let failure: unknown;
         let transientInARow = 0;
+        let graphFailed = false;
         let truncated = false;
         for (const event of pending) {
           if (this.stopping) break;
@@ -254,22 +255,33 @@ export class OutboxRelayService implements OnApplicationBootstrap, BeforeApplica
           }
           try {
             const body = JSON.stringify(event.payload);
-            const targetUrls = OUTBOX_ROUTES[event.event_type].map(queue => this.queueUrl(queue));
-            if (event.event_type === 'TransferCompleted' && this.config.graphQueueUrl) {
-              targetUrls.push(this.config.graphQueueUrl);
+            const attributes = {
+              eventType: event.event_type,
+              ...(typeof event.payload.correlationId === 'string'
+                ? { correlationId: event.payload.correlationId }
+                : {}),
+            };
+            for (const url of OUTBOX_ROUTES[event.event_type].map(queue => this.queueUrl(queue))) {
+              await this.sqs.send(url, body, attributes, { timeoutMs: sendTimeoutMs });
             }
-            for (const url of targetUrls) {
-              await this.sqs.send(
-                url,
-                body,
-                {
-                  eventType: event.event_type,
-                  ...(typeof event.payload.correlationId === 'string'
-                    ? { correlationId: event.payload.correlationId }
-                    : {}),
-                },
-                { timeoutMs: sendTimeoutMs },
-              );
+            if (
+              event.event_type === 'TransferCompleted' &&
+              this.config.graphQueueUrl &&
+              !graphFailed
+            ) {
+              // Best effort, after the core queues: the graph layer is optional and reloads what it
+              // misses from `v_graph_edges` (GraphFeatureService), so its fault never delays an event.
+              try {
+                await this.sqs.send(this.config.graphQueueUrl, body, attributes, {
+                  timeoutMs: sendTimeoutMs,
+                });
+              } catch (error) {
+                graphFailed = true;
+                this.logger.warn(
+                  { ...safeErrorMetadata(error), outboxId: event.id },
+                  'Graph copies skipped for the rest of this batch',
+                );
+              }
             }
             sent.push(event.id);
             transientInARow = 0;

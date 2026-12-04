@@ -162,7 +162,7 @@ run "queue_policy_denies_api" {
   command = apply
 
   assert {
-    condition     = length(aws_sqs_queue_policy.deny_api) == 4
+    condition     = length(aws_sqs_queue_policy.deny_api) == 6
     error_message = "every queue, main and DLQ, must carry the deny policy"
   }
 
@@ -264,6 +264,7 @@ run "exports_for_worker" {
     condition = (
       output.sqs_risk_queue_url == aws_sqs_queue.main["risk"].url &&
       output.sqs_notification_queue_url == aws_sqs_queue.main["notification"].url &&
+      output.sqs_graph_queue_url == aws_sqs_queue.main["graph"].url &&
       output.sqs_risk_dlq_url == aws_sqs_queue.dlq["risk"].url &&
       output.sqs_notification_dlq_url == aws_sqs_queue.dlq["notification"].url
     )
@@ -272,11 +273,11 @@ run "exports_for_worker" {
 
   assert {
     condition = (
-      output.sqs_queue_arns == { risk = aws_sqs_queue.main["risk"].arn, notification = aws_sqs_queue.main["notification"].arn } &&
-      output.sqs_dlq_arns == { risk = aws_sqs_queue.dlq["risk"].arn, notification = aws_sqs_queue.dlq["notification"].arn } &&
-      output.sqs_dlq_names == { risk = "dbs-dev-risk-events-dlq", notification = "dbs-dev-notification-events-dlq" }
+      output.sqs_queue_arns == { risk = aws_sqs_queue.main["risk"].arn, notification = aws_sqs_queue.main["notification"].arn, graph = aws_sqs_queue.main["graph"].arn } &&
+      output.sqs_dlq_arns == { risk = aws_sqs_queue.dlq["risk"].arn, notification = aws_sqs_queue.dlq["notification"].arn, graph = aws_sqs_queue.dlq["graph"].arn } &&
+      output.sqs_dlq_names == { risk = "dbs-dev-risk-events-dlq", notification = "dbs-dev-notification-events-dlq", graph = "dbs-dev-graph-events-dlq" }
     )
-    error_message = "queue and DLQ arn/name maps must have exactly the keys risk and notification"
+    error_message = "queue and DLQ arn/name maps must have exactly the keys risk, notification and graph"
   }
 
   assert {

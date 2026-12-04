@@ -11,7 +11,7 @@ import type { DetectedGraphAlert } from './graph-alerts';
 import type { GraphEdge } from './graph-features';
 import { detectNeo4jAlertsForTransfer } from './neo4j/neo4j-alerts';
 import { Neo4jGraphClient, type GraphQueryRunner } from './neo4j/neo4j-client';
-import { loadEdgesBatch } from './neo4j/neo4j-loader';
+import { countGraph, loadEdgesBatch, refillGraph } from './neo4j/neo4j-loader';
 import { ensureGraphSchema } from './neo4j/neo4j-schema';
 
 /** `processed_events.consumer` of the graph-sync worker (plan §4.2, G4). */
@@ -120,10 +120,15 @@ export class GraphSyncConsumer extends ConsumerBase {
       }
       this.schemaEnsured = false;
     }
-    if (!this.schemaEnsured) {
+    // Checked for every event, not once per connection: the driver reconnects by itself to a Neo4j that
+    // restarted without a volume, and the alert rules need the schema and the earlier transfers back.
+    // Reading the total is a metadata lookup in Neo4j, not a scan.
+    const empty = (await countGraph(this.client)).edges === 0;
+    if (!this.schemaEnsured || empty) {
       await ensureGraphSchema(this.client);
       this.schemaEnsured = true;
     }
+    if (empty) await refillGraph(this.client, (sql, params) => this.db.query(sql, params));
     return this.client;
   }
 
@@ -187,6 +192,9 @@ export class GraphSyncConsumer extends ConsumerBase {
     const data = prepared as PreparedGraphSync | undefined;
     if (!data || data.skip || !data.alerts || data.alerts.length === 0) return;
 
+    // Transfers of one pattern arrive together and find the same alert: one writer at a time, so the
+    // second sees the row of the first.
+    await manager.query("SELECT pg_advisory_xact_lock(hashtextextended('graph_alerts', 0))");
     for (const alert of data.alerts) {
       await manager.query(INSERT_GRAPH_ALERT_SQL, [
         alert.pattern,

@@ -39,7 +39,7 @@ SELECT
 FROM accounts a
 JOIN customers c ON c.id = a.customer_id
 WHERE a.id = $1::uuid
-FOR UPDATE OF a
+FOR NO KEY UPDATE OF a
 `;
 
 const UPDATE_ACCOUNT_STATUS_SQL = `
@@ -60,7 +60,7 @@ export class OperatorAccountStatusService {
 
   /**
    * UC-11 / FR-ACC-03 / FR-ID-05 / BR-12 / BR-13.
-   * Locks a customer account in one transaction: row lock (`FOR UPDATE OF a`), status transition,
+   * Locks a customer account in one transaction: row lock (`FOR NO KEY UPDATE OF a`), status transition,
    * `users.sessions_revoked_at = clock_timestamp()`, fail-closed audit row, and `AccountStatusChanged`
    * outbox event (which never includes the lock reason).
    */
@@ -86,7 +86,7 @@ export class OperatorAccountStatusService {
 
   /**
    * UC-11 / FR-ACC-03 / BR-13.
-   * Unlocks a customer account in one transaction: row lock (`FOR UPDATE OF a`), status transition,
+   * Unlocks a customer account in one transaction: row lock (`FOR NO KEY UPDATE OF a`), status transition,
    * fail-closed audit row, and `AccountStatusChanged` outbox event. Does not clear `sessions_revoked_at`.
    */
   unlock(

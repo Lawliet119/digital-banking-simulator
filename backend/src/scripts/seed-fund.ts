@@ -6,9 +6,8 @@ import {
 import { OPERATOR_SUB, requestJson, SeedError } from './seed-core';
 
 /**
- * ADR-17 demo: a sample fund under "Quỹ" with a few donations, for the local machine only
- * (`--auth local`). On AWS the demo customers are Cognito users and the pool keeps exactly its
- * demo users, so there the operator turns a fund on by hand (Nhân viên → Tài khoản → Nhận ủng hộ).
+ * ADR-17 demo: a sample fund under "Quỹ" with a few donations. `npm run seed` adds it on the local
+ * machine only (`--auth local`); on AWS `seed-demo.ts` does, with temporary Cognito users.
  *
  * Re-run safe like the core seed (BL-213): each donor has one deposit and one donation, and the
  * donor's balance says which of the two already happened (0, after the deposit, after both). It does
@@ -91,7 +90,7 @@ interface Account {
   balance: string;
 }
 
-async function checkingOf(baseUrl: string, token: string, plan: SeedFundCustomer) {
+export async function checkingOf(baseUrl: string, token: string, plan: SeedFundCustomer) {
   await requestJson(`${baseUrl}/v1/customers/me`, 'POST', token, {
     idCardQr: sampleIdCardQr({ ...plan.idCard, fullName: plan.fullName }),
     phoneNumber: plan.phoneNumber,

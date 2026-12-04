@@ -7,10 +7,12 @@ import {
   type OnApplicationBootstrap,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { type ConfigType } from '@nestjs/config';
 import { DataSource, type EntityManager } from 'typeorm';
 import { runsWorkers } from '@common/app-role/app-role';
 import { safeErrorMetadata } from '@common/logging/logging.options';
 import { MetricsService } from '@common/metrics';
+import { neo4jConfig } from '@config/neo4j.config';
 import { PollingLoop } from '@common/utils/polling-loop';
 import { AuditService } from '@modules/audit';
 import type { MlFeatures } from '../ml/ml-features';
@@ -205,7 +207,12 @@ export class DelayedGraphScoringService
     @Optional() @Inject(DELAYED_ML_SCORER) private readonly delayedScorer?: DelayedMlScorer,
     @Optional() private readonly metrics?: MetricsService,
     @Optional() private readonly audit?: AuditService,
+    @Optional() @Inject(neo4jConfig.KEY) private readonly config?: ConfigType<typeof neo4jConfig>,
   ) {}
+
+  private get markMs(): number {
+    return this.config?.delayedMarkMs ?? DELAYED_MARK_MS;
+  }
 
   get isPolling(): boolean {
     return this.loop.isRunning;
@@ -235,7 +242,7 @@ export class DelayedGraphScoringService
     }
 
     const due: DueTransferRow[] = await this.db.query(FIND_DUE_TRANSFERS_SQL, [
-      String(DELAYED_MARK_MS),
+      String(this.markMs),
       String(Math.floor(nowMs)),
       limit,
     ]);
@@ -246,7 +253,7 @@ export class DelayedGraphScoringService
     if (due.length > 0) {
       const queries = due.map(row => ({
         transferId: row.transfer_id,
-        asOfMs: Number(row.at_ms) + DELAYED_MARK_MS,
+        asOfMs: Number(row.at_ms) + this.markMs,
       }));
       const batch = await this.graphFeatures.computeOnlineBatch(queries);
       processed = batch.items.length;

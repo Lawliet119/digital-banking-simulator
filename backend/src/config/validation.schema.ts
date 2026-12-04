@@ -95,6 +95,7 @@ export interface Env {
   NEO4J_USER: string;
   NEO4J_PASSWORD?: string;
   NEO4J_DATABASE: string;
+  GRAPH_DELAYED_MARK_MS: number;
 }
 
 const isDeployed = Joi.valid('staging', 'production');
@@ -304,6 +305,14 @@ export const validationSchema = Joi.object<Env>({
   NEO4J_DATABASE: Joi.string()
     .pattern(/^[a-zA-Z0-9.-]{1,63}$/)
     .default('neo4j'),
+  // When the delayed model scores a transfer: 24 h, the mark it was trained on. A demo on staging may
+  // shorten it; production may not.
+  GRAPH_DELAYED_MARK_MS: Joi.number()
+    .integer()
+    .min(60_000)
+    .max(86_400_000)
+    .default(86_400_000)
+    .when('NODE_ENV', { is: 'production', then: Joi.valid(86_400_000) }),
 }).custom((env: Env, helpers) => {
   try {
     const perTx = parsePositiveMoney(env.TRANSFER_LIMIT_PER_TX);

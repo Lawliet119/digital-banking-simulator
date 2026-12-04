@@ -43,6 +43,20 @@ describe('DelayedGraphScoringService (G5 24h delayed mark)', () => {
     expect(db.query).not.toHaveBeenCalled();
   });
 
+  it('uses the configured mark instead of 24 h', async () => {
+    const query = jest.fn(() => Promise.resolve([]));
+    const service = new DelayedGraphScoringService(
+      { query } as unknown as DataSource,
+      { isEnabled: true } as GraphFeatureService,
+      undefined,
+      undefined,
+      undefined,
+      { enabled: true, user: 'neo4j', database: 'neo4j', delayedMarkMs: 180_000 },
+    );
+    await service.scoreDueOnce({ nowMs: 1_000_000, limit: 10 });
+    expect(query).toHaveBeenCalledWith(expect.any(String), ['180000', '1000000', 10]);
+  });
+
   it('computes 24h graph features for due transfers and persists delayed shadow score', async () => {
     const t1 = '00000000-0000-4000-8000-000000000101';
     const t2 = '00000000-0000-4000-8000-000000000102';

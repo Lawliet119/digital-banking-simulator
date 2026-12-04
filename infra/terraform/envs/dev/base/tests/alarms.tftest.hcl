@@ -71,8 +71,8 @@ run "dlq_alarms" {
   command = apply
 
   assert {
-    condition     = toset(keys(aws_cloudwatch_metric_alarm.dlq_not_empty)) == toset(["risk", "notification"])
-    error_message = "one DLQ alarm per consumer: risk and notification"
+    condition     = toset(keys(aws_cloudwatch_metric_alarm.dlq_not_empty)) == toset(["risk", "notification", "graph"])
+    error_message = "one DLQ alarm per consumer: risk, notification and graph"
   }
 
   assert {
@@ -109,8 +109,8 @@ run "dlq_oldest_age_alarms" {
   command = apply
 
   assert {
-    condition     = toset(keys(aws_cloudwatch_metric_alarm.dlq_oldest_age)) == toset(["risk", "notification"])
-    error_message = "one DLQ oldest-age alarm per consumer: risk and notification"
+    condition     = toset(keys(aws_cloudwatch_metric_alarm.dlq_oldest_age)) == toset(["risk", "notification", "graph"])
+    error_message = "one DLQ oldest-age alarm per consumer: risk, notification and graph"
   }
 
   assert {

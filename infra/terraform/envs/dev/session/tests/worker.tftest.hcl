@@ -126,6 +126,7 @@ override_data {
       worker_log_group_name      = "/dbs/dev/worker"
       worker_log_group_arn       = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/worker"
       sqs_risk_queue_url         = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events"
+      sqs_graph_queue_url        = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-graph-events"
       sqs_notification_queue_url = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-notification-events"
       # DBS-145: dashboard đọc tên DLQ từ base.
       # BL-051: alarm của session gửi vào topic SNS của base.
@@ -221,6 +222,52 @@ run "worker_task_definition" {
     )
     error_message = "worker logs go to /dbs/dev/worker with prefix worker, and the execution role may write exactly there"
   }
+}
+
+# Lớp đồ thị: Neo4j cạnh worker, chỉ nghe loopback, không essential
+run "worker_with_graph" {
+  command = apply
+
+  variables {
+    worker_desired_count  = 1
+    graph_enabled         = true
+    graph_delayed_mark_ms = 180000
+  }
+
+  assert {
+    condition     = aws_ecs_task_definition.worker.cpu == "1024" && aws_ecs_task_definition.worker.memory == "3072"
+    error_message = "the worker task needs 1 vCPU / 3 GB to hold Neo4j"
+  }
+
+  assert {
+    condition = (
+      [for c in jsondecode(aws_ecs_task_definition.worker.container_definitions) : c.name] == ["worker", "neo4j"]
+      && jsondecode(aws_ecs_task_definition.worker.container_definitions)[1].essential == false
+      && !contains(keys(jsondecode(aws_ecs_task_definition.worker.container_definitions)[1]), "portMappings")
+      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[1].environment : e.name => e.value }["NEO4J_server_default__listen__address"] == "127.0.0.1"
+    )
+    error_message = "neo4j is a non-essential sidecar that listens on loopback only"
+  }
+
+  assert {
+    condition = (
+      { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["NEO4J_URI"] == "bolt://127.0.0.1:7687"
+      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_GRAPH_QUEUE_URL"] == "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-graph-events"
+      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["GRAPH_DELAYED_MARK_MS"] == "180000"
+    )
+    error_message = "the worker reads the graph queue, the sidecar and the configured mark"
+  }
+}
+
+run "graph_rejects_two_workers" {
+  command = plan
+
+  variables {
+    worker_desired_count = 2
+    graph_enabled        = true
+  }
+
+  expect_failures = [var.graph_enabled]
 }
 
 # TC-121-06: service worker

@@ -107,6 +107,10 @@ output "sqs_notification_queue_url" {
   value = aws_sqs_queue.main["notification"].url
 }
 
+output "sqs_graph_queue_url" {
+  value = aws_sqs_queue.main["graph"].url
+}
+
 # Không có biến app tương ứng: app suy URL DLQ bằng dlqUrlFor(queueUrl) = "<queueUrl>-dlq"
 # (backend/src/common/messaging/consumer-base.ts, khớp tên ở sqs.tf). Hai output này dành cho người vận hành.
 output "sqs_risk_dlq_url" {

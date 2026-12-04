@@ -40,6 +40,18 @@ describe('neo4j environment validation (G1)', () => {
     ).toThrow(/NEO4J_PASSWORD/);
   });
 
+  it('GRAPH_DELAYED_MARK_MS: 24 h by default, shorter on staging only', () => {
+    expect(validateEnv(BASE_ENV).GRAPH_DELAYED_MARK_MS).toBe(86_400_000);
+    const short = { ...BASE_ENV, GRAPH_DELAYED_MARK_MS: '180000' };
+    expect(validateEnv(short).GRAPH_DELAYED_MARK_MS).toBe(180_000);
+    expect(() => validateEnv({ ...short, NODE_ENV: 'production' })).toThrow(
+      /GRAPH_DELAYED_MARK_MS/,
+    );
+    expect(() => validateEnv({ ...BASE_ENV, GRAPH_DELAYED_MARK_MS: '1000' })).toThrow(
+      /GRAPH_DELAYED_MARK_MS/,
+    );
+  });
+
   it('rejects non-bolt/neo4j URI scheme', () => {
     expect(() =>
       validateEnv({
