@@ -3,7 +3,8 @@
 # Mã hóa SSE-KMS bằng CMK dùng chung `alias/dbs-dev` (data key reuse 300 s để giảm lời gọi KMS).
 
 locals {
-  sqs_consumers = toset(["risk", "notification"])
+  # graph: bản sao TransferCompleted cho lớp đồ thị (graph-sync, chỉ dùng khi session bật graph_enabled).
+  sqs_consumers = toset(["risk", "notification", "graph"])
 }
 
 # DLQ giữ 6 ngày. Chỉ việc SQS tự chuyển (redrive_policy, maxReceiveCount) giữ hạn tính từ lúc gửi

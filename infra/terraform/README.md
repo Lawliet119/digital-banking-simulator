@@ -293,13 +293,14 @@ Kiểm tra nhanh trên AWS bằng script chỉ đọc: `AWS_PROFILE=dbs-admin ba
 | Queue chính | visibility 30 giây, long polling 20 giây, giữ 4 ngày, sang DLQ sau 5 lần nhận (ADR-03), mã hóa SSE-KMS bằng CMK `alias/dbs-dev` (`kms_data_key_reuse_period_seconds = 300`) |
 | DLQ | giữ 6 ngày, ngắn hơn 7 ngày của `processed_events`; mã hóa SSE-KMS bằng CMK `alias/dbs-dev`; redrive allow `byQueue`: chỉ queue chính tương ứng được trỏ vào |
 | IAM | managed policy `dbs-dev-worker-sqs` (gửi, nhận, xóa, đổi visibility trên queue chính; chỉ `SendMessage` trên DLQ cho message sai schema; `kms:GenerateDataKey` và `kms:Decrypt` trên CMK với `kms:ViaService = sqs.<region>.amazonaws.com`), gắn vào role `dbs-dev-worker-task` ở `session` (DBS-120) |
-| Chặn api | queue policy của cả 4 queue `Deny` mọi `sqs:*` cho role `dbs-dev-api-task` (so `aws:PrincipalArn` theo tên; đổi tên role thì sửa `sqs.tf`) |
+| Chặn api | queue policy của cả 6 queue `Deny` mọi `sqs:*` cho role `dbs-dev-api-task` (so `aws:PrincipalArn` theo tên; đổi tên role thì sửa `sqs.tf`) |
 | Danh sách cho phép (BL-241) | cùng queue policy có `Deny` `SendMessage`, `ReceiveMessage`, `DeleteMessage`, `ChangeMessageVisibility`, `PurgeQueue`, `StartMessageMoveTask` cho mọi principal **không** khớp `ArnNotLike aws:PrincipalArn` với {role `dbs-dev-worker-task`, biến `sqs_ops_principal_arns`}. Mặc định biến để trống = mọi IAM user của tài khoản (`arn:aws:iam::<account>:user/*`), nên người vận hành và người redrive DLQ không bị khóa; role khác (api, role tương lai) và principal ngoài tài khoản bị chặn dù identity policy cho `sqs:*`. Chặt hơn: đặt `sqs_ops_principal_arns = ["arn:aws:iam::<account>:user/<tên>", …]` (nhớ gồm người chạy redrive). Không chặn thao tác quản trị queue (`SetQueueAttributes`, `GetQueueAttributes`, `DeleteQueue`), nên Terraform vẫn sửa được policy; lỡ khóa nhầm thì chỉ mất quyền đụng message, gỡ bằng sửa biến rồi `terraform apply base`. Redrive tự động của SQS sang DLQ (`maxReceiveCount`) là nội bộ SQS, không bị policy này đánh giá |
 
 | Output của `base` | Biến môi trường (`sqs.config.ts`) |
 |---|---|
 | `sqs_risk_queue_url` | `SQS_RISK_QUEUE_URL` |
 | `sqs_notification_queue_url` | `SQS_NOTIFICATION_QUEUE_URL` |
+| `sqs_graph_queue_url` | `SQS_GRAPH_QUEUE_URL` (chỉ khi session đặt `graph_enabled = true`) |
 | `sqs_risk_dlq_url`, `sqs_notification_dlq_url` | không có biến: app suy ra URL DLQ từ URL queue chính bằng `dlqUrlFor(queueUrl)` = `<queueUrl>-dlq` (`backend/src/common/messaging/consumer-base.ts`), khớp tên Terraform `dbs-dev-<consumer>-events-dlq`. Hai output này dành cho người vận hành và runbook ([dlq-redrive](../../docs/runbooks/dlq-redrive.md)) |
 
 `SQS_ENDPOINT` không đặt trên AWS. Hai biến URL vào task definition worker ở `session/worker.tf` (DBS-121).
