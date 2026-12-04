@@ -29,7 +29,8 @@ interface HeldLocks {
 type LockedRow = LockedAccount & { txid: string };
 
 const SNAPSHOT_COLUMNS = `a.id, a.customer_id AS "customerId", c.user_id AS "userId",
-  a.type, a.status, a.balance, a.created_at AS "createdAt", a.updated_at AS "updatedAt"`;
+  a.type, a.status, a.balance, a.created_at AS "createdAt", a.updated_at AS "updatedAt",
+  a.deferred_credit AS "deferredCredit", a.funds_available_at AS "fundsAvailableAt"`;
 
 @Injectable()
 export class AccountsService {

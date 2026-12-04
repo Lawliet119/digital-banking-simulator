@@ -18,6 +18,15 @@ export class AccountLookupDto {
       'A donation account (ADR-17): shown as "Tài khoản nhận ủng hộ" and listed under Quỹ',
   })
   donationAccount!: boolean;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+    description:
+      'Donation account only: end of the drive. Before it the account only receives, from it on only pays out; null when not set',
+  })
+  fundsAvailableAt!: string | null;
 }
 
 const ACCOUNT_NUMBER = /^[0-9]{12}$/;

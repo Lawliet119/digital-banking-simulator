@@ -23,6 +23,16 @@ export class FundSummaryDto {
 
   @ApiProperty({ example: 15105, description: 'Completed transfers received in the last minute' })
   lastMinute!: number;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: '2026-12-31T17:00:00.000Z',
+    description:
+      'End of the donation drive: no donation is accepted from then on; null when not set',
+  })
+  availableAt!: string | null;
 }
 
 export class FundListDto {

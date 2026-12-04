@@ -36,6 +36,7 @@ import {
 } from './operator-account-status.dto';
 import { OperatorAccountStatusService } from './operator-account-status.service';
 import {
+  OperatorDeferredCreditBodyDto,
   OperatorDeferredCreditResponseDto,
   OperatorDeferredCreditService,
 } from './operator-deferred-credit.service';
@@ -150,13 +151,14 @@ export class OperatorAccountsController {
   @ApiOperation({
     summary: 'Operator: make a CHECKING account a donation account (deferred credit, ADR-17)',
     description:
-      'Transfers into the account then lock only their source; the worker credits the account in batches about a second later, so thousands of people can pay into it at once. The account still shows one balance. Mandatory reason, fingerprinted in a fail-closed audit row; idempotent.',
+      'Transfers into the account then lock only their source; the worker credits the account in batches about a second later, so thousands of people can pay into it at once. The account still shows one balance. Optional availableAt ends the donation drive: before it the account only receives, from it on only pays out; calling again with another availableAt moves it. Mandatory reason, fingerprinted in a fail-closed audit row; idempotent.',
   })
   @ApiParam({ name: 'id', required: true, schema: { type: 'string', format: 'uuid' } })
-  @ApiBody({ type: OperatorAccountStatusBodyDto })
+  @ApiBody({ type: OperatorDeferredCreditBodyDto })
   @ApiOkResponse({ type: OperatorDeferredCreditResponseDto })
   @ApiBadRequestResponse({
-    description: 'Invalid account UUID, invalid/missing reason, or not a CHECKING account',
+    description:
+      'Invalid account UUID, invalid/missing reason, invalid availableAt, or not a CHECKING account',
   })
   @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED, TOKEN_EXPIRED, or SESSION_REVOKED' })
   @ApiForbiddenResponse({ description: 'FORBIDDEN; the caller is not an operator' })
@@ -166,7 +168,7 @@ export class OperatorAccountsController {
   })
   enableDeferredCredit(
     @Param('id') id: string,
-    @Body() body: OperatorAccountStatusBodyDto,
+    @Body() body: OperatorDeferredCreditBodyDto,
     @CurrentUser() user: CurrentUserInfo,
     @Req() request: RequestWithCorrelationId,
   ): Promise<OperatorDeferredCreditResponseDto> {

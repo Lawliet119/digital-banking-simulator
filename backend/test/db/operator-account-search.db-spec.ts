@@ -106,6 +106,7 @@ describe('DBS-88 operator account search', () => {
             status: 'ACTIVE',
             ownerName: 'Trần Hoài Phương',
             donationAccount: false,
+            fundsAvailableAt: null,
           },
         ],
       });

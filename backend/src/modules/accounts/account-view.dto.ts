@@ -27,15 +27,29 @@ export class AccountViewDto {
       'A donation account (ADR-17): listed under Quỹ; the owner sees one balance as usual',
   })
   donationAccount!: boolean;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+    description:
+      'Donation account only: end of the drive. Before it the account only receives, from it on only pays out; null when not set',
+  })
+  fundsAvailableAt!: string | null;
   @ApiProperty({ format: 'date-time', example: '2026-11-04T00:00:00.000Z' })
   createdAt!: string;
   @ApiProperty({ format: 'date-time', example: '2026-11-04T00:00:00.000Z' })
   updatedAt!: string;
 }
 
-export type AccountReadRow = Omit<AccountViewDto, 'createdAt' | 'updatedAt'> & {
+export type AccountReadRow = Omit<
+  AccountViewDto,
+  'createdAt' | 'updatedAt' | 'fundsAvailableAt'
+> & {
   createdAt: Date;
   updatedAt: Date;
+  /** Absent on rows that do not read it (account opening): a new account is never a fund. */
+  fundsAvailableAt?: Date | null;
 };
 
 /** Explicit whitelist prevents private joined columns from escaping if SQL grows later. */
@@ -47,6 +61,8 @@ export function toAccountView(row: AccountReadRow): AccountViewDto {
     status: row.status,
     balance: formatBalance(parseBalance(row.balance)),
     donationAccount: row.donationAccount === true,
+    fundsAvailableAt:
+      row.donationAccount === true ? (row.fundsAvailableAt?.toISOString() ?? null) : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

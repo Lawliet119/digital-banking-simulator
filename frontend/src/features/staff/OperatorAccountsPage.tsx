@@ -5,6 +5,7 @@ import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { PageHead, Tag } from '../../components/ui';
+import { formatDateTime, fromVietnamInput, vietnamInputValue } from '../../lib/dates';
 import { ACCOUNT_STATUS, ACCOUNT_TYPE } from '../customer/labels';
 
 type Account = Schemas['OperatorAccountDto'];
@@ -18,7 +19,9 @@ export function OperatorAccountsPage() {
   const api = useApi();
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
-  const [chosen, setChosen] = useState<{ id: string; action: 'status' | 'donation' } | undefined>();
+  const [chosen, setChosen] = useState<
+    { id: string; action: 'status' | 'donation' | 'window' } | undefined
+  >();
   const results = useQuery({
     queryKey: ['operator', 'accounts', q],
     enabled: q.length > 0,
@@ -89,6 +92,11 @@ export function OperatorAccountsPage() {
                           <Tag tone="info" data-testid="donation-account">
                             Nhận ủng hộ
                           </Tag>
+                        )}{' '}
+                        {account.donationAccount && account.fundsAvailableAt && (
+                          <Tag tone="warn" data-testid="fund-available-at">
+                            Chi từ {formatDateTime(account.fundsAvailableAt)}
+                          </Tag>
                         )}
                       </td>
                       <td className="num">
@@ -109,6 +117,17 @@ export function OperatorAccountsPage() {
                             onClick={() => setChosen({ id: account.id, action: 'donation' })}
                           >
                             {account.donationAccount ? 'Tắt nhận ủng hộ' : 'Nhận ủng hộ'}
+                          </button>
+                        )}{' '}
+                        {account.donationAccount && (
+                          <button
+                            type="button"
+                            className="chip"
+                            data-testid="fund-window-edit"
+                            aria-pressed={chosen?.id === account.id && chosen.action === 'window'}
+                            onClick={() => setChosen({ id: account.id, action: 'window' })}
+                          >
+                            Đợt ủng hộ
                           </button>
                         )}
                       </td>
@@ -131,6 +150,15 @@ export function OperatorAccountsPage() {
               key={`${chosenAccount.id}-${String(chosenAccount.donationAccount)}`}
               account={chosenAccount}
               q={q}
+              onClose={() => setChosen(undefined)}
+            />
+          )}
+          {chosenAccount && chosen?.action === 'window' && chosenAccount.donationAccount && (
+            <DonationPanel
+              key={`${chosenAccount.id}-window`}
+              account={chosenAccount}
+              q={q}
+              windowOnly
               onClose={() => setChosen(undefined)}
             />
           )}
@@ -230,23 +258,29 @@ function StatusPanel({
 function DonationPanel({
   account,
   q,
+  windowOnly = false,
   onClose,
 }: {
   account: Account;
   q: string;
+  /** Change only the end of the drive of an account that already receives donations. */
+  windowOnly?: boolean;
   onClose: () => void;
 }) {
   const api = useApi();
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
-  const enabling = !account.donationAccount;
+  const [until, setUntil] = useState(vietnamInputValue(account.fundsAvailableAt));
+  const enabling = windowOnly || !account.donationAccount;
+  const availableAt = until ? fromVietnamInput(until) : null;
+  const untilInvalid = until !== '' && availableAt === null;
   const change = useMutation({
     mutationFn: () =>
       call(
         enabling
           ? api.POST('/v1/operator/accounts/{id}/deferred-credit/enable', {
               params: { path: { id: account.id } },
-              body: { reason: reason.trim() },
+              body: { reason: reason.trim(), availableAt },
             })
           : api.POST('/v1/operator/accounts/{id}/deferred-credit/disable', {
               params: { path: { id: account.id } },
@@ -258,7 +292,7 @@ function DonationPanel({
       onClose();
     },
   });
-  const title = enabling ? 'Bật nhận ủng hộ' : 'Tắt nhận ủng hộ';
+  const title = windowOnly ? 'Đợt ủng hộ' : enabling ? 'Bật nhận ủng hộ' : 'Tắt nhận ủng hộ';
 
   return (
     <form
@@ -267,7 +301,7 @@ function DonationPanel({
       aria-label={title}
       onSubmit={event => {
         event.preventDefault();
-        if (reason.trim()) change.mutate();
+        if (reason.trim() && !untilInvalid) change.mutate();
       }}
     >
       <div className="row nowrap">
@@ -281,11 +315,26 @@ function DonationPanel({
           </div>
         </div>
       </div>
-      <p className="notice">
-        {enabling
-          ? 'Tài khoản sẽ hiện trong mục "Quỹ" của khách và nhận được rất nhiều lệnh chuyển cùng lúc: tiền được cộng theo từng đợt, chậm khoảng 1 giây. Chủ tài khoản vẫn thấy một số dư như thường.'
-          : 'Tài khoản rời mục "Quỹ" và nhận tiền như tài khoản thường. Tiền đang chờ vẫn được cộng đủ.'}
-      </p>
+      {!windowOnly && (
+        <p className="notice">
+          {enabling
+            ? 'Tài khoản sẽ hiện trong mục "Quỹ" của khách và nhận được rất nhiều lệnh chuyển cùng lúc: tiền được cộng theo từng đợt, chậm khoảng 1 giây. Chủ tài khoản vẫn thấy một số dư như thường.'
+            : 'Tài khoản rời mục "Quỹ" và nhận tiền như tài khoản thường. Tiền đang chờ vẫn được cộng đủ.'}
+        </p>
+      )}
+      {enabling && (
+        <div className="field">
+          <label htmlFor="donation-until">Hết đợt nhận ủng hộ (giờ Việt Nam)</label>
+          <input
+            id="donation-until"
+            type="datetime-local"
+            data-testid="donation-until"
+            value={until}
+            onChange={event => setUntil(event.target.value)}
+            aria-invalid={untilInvalid}
+          />
+        </div>
+      )}
       <div className="field">
         <label htmlFor="donation-reason">Lý do (bắt buộc)</label>
         <textarea
@@ -301,9 +350,9 @@ function DonationPanel({
         <button
           type="submit"
           className={enabling ? 'dark grow' : 'danger grow'}
-          disabled={!reason.trim() || change.isPending}
+          disabled={!reason.trim() || untilInvalid || change.isPending}
         >
-          {enabling ? 'Xác nhận bật' : 'Xác nhận tắt'}
+          {windowOnly ? 'Lưu' : enabling ? 'Xác nhận bật' : 'Xác nhận tắt'}
         </button>
         <button type="button" className="secondary" onClick={onClose}>
           Hủy

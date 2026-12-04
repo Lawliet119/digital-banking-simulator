@@ -35,8 +35,19 @@ describe('DBS-64 exact money DTO boundary (not a ledger/API nonzero fixture)', (
       status: 'LOCKED',
       balance: '0',
       donationAccount: false,
+      fundsAvailableAt: null,
       createdAt: '2026-11-04T00:00:00.000Z',
       updatedAt: '2026-11-04T00:00:00.000Z',
     });
+  });
+
+  it('shows the end of the drive only for a donation account', () => {
+    const at = new Date('2026-12-31T17:00:00.000Z');
+    expect(
+      toAccountView({ ...row('0'), donationAccount: true, fundsAvailableAt: at }).fundsAvailableAt,
+    ).toBe('2026-12-31T17:00:00.000Z');
+    expect(
+      toAccountView({ ...row('0'), donationAccount: false, fundsAvailableAt: at }).fundsAvailableAt,
+    ).toBeNull();
   });
 });

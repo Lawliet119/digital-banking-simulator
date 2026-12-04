@@ -24,6 +24,15 @@ export class OperatorAccountDto {
 
   @ApiProperty({ example: false, description: 'Donation account (deferred credit, ADR-17)' })
   donationAccount!: boolean;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+    description:
+      'Donation account only: end of the drive. Before it the account only receives, from it on only pays out; null when not set',
+  })
+  fundsAvailableAt!: string | null;
 }
 
 export class OperatorAccountSearchDto {

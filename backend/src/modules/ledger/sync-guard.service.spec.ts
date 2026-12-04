@@ -183,3 +183,84 @@ describe('SyncGuardService (what needs no database)', () => {
     });
   });
 });
+
+describe('SyncGuardService, the drive of a donation account (ADR-17)', () => {
+  const END = new Date('2026-12-31T17:00:00.000Z');
+  const clockAt = (iso: string): Clock => ({ now: () => new Date(iso) });
+  const fund = (over: Partial<LockedAccount> = {}) =>
+    account({
+      id: '00000000-0000-4000-8000-0000000000f1',
+      deferredCredit: true,
+      fundsAvailableAt: END,
+      balance: '1000',
+      ...over,
+    });
+  const other = account({ id: '00000000-0000-4000-8000-0000000000b2' });
+  const one = parsePositiveMoney('1');
+
+  it('TC-FUND-01 before the end, a donation is accepted and a payout is FUND_NOT_AVAILABLE', async () => {
+    const guard = new SyncGuardService(
+      accounts,
+      clockAt('2026-12-31T16:59:59.999Z'),
+      limits as never,
+    );
+    await expect(guard.checkDeferredCreditGuards(manager, other, fund(), one)).resolves.toBeNull();
+    await expect(guard.checkGuards(manager, fund(), other, one)).resolves.toBe(
+      'FUND_NOT_AVAILABLE',
+    );
+  });
+
+  it('TC-FUND-02 from the end on, a donation is FUND_CLOSED and a payout is accepted', async () => {
+    const guard = new SyncGuardService(
+      accounts,
+      clockAt('2026-12-31T17:00:00.000Z'),
+      limits as never,
+    );
+    await expect(guard.checkDeferredCreditGuards(manager, other, fund(), one)).resolves.toBe(
+      'FUND_CLOSED',
+    );
+    await expect(guard.checkGuards(manager, fund(), other, one)).resolves.toBeNull();
+    // A caller that locks the fund instead of using the deferred path gets the same answer.
+    await expect(guard.checkGuards(manager, other, fund(), one)).resolves.toBe('FUND_CLOSED');
+  });
+
+  it('TC-FUND-03 no end set, or not a donation account any more: no drive rule', async () => {
+    const guard = new SyncGuardService(
+      accounts,
+      clockAt('2026-12-01T00:00:00.000Z'),
+      limits as never,
+    );
+    await expect(
+      guard.checkGuards(manager, fund({ fundsAvailableAt: null }), other, one),
+    ).resolves.toBeNull();
+    await expect(
+      guard.checkGuards(manager, fund({ deferredCredit: false }), other, one),
+    ).resolves.toBeNull();
+  });
+
+  it('TC-FUND-04 ACCOUNT_NOT_ACTIVE still comes first, and the drive comes before the limits', async () => {
+    const guard = new SyncGuardService(
+      accounts,
+      clockAt('2026-12-01T00:00:00.000Z'),
+      limits as never,
+    );
+    await expect(guard.checkGuards(manager, fund({ status: 'LOCKED' }), other, one)).resolves.toBe(
+      'ACCOUNT_NOT_ACTIVE',
+    );
+    await expect(
+      guard.checkGuards(manager, fund(), other, parsePositiveMoney('5000')),
+    ).resolves.toBe('FUND_NOT_AVAILABLE');
+  });
+
+  it('TC-FUND-05 a fund in its drive paying into another fund is FUND_NOT_AVAILABLE', async () => {
+    const guard = new SyncGuardService(
+      accounts,
+      clockAt('2026-12-01T00:00:00.000Z'),
+      limits as never,
+    );
+    const target = fund({ id: '00000000-0000-4000-8000-0000000000f2' });
+    await expect(guard.checkDeferredCreditGuards(manager, fund(), target, one)).resolves.toBe(
+      'FUND_NOT_AVAILABLE',
+    );
+  });
+});

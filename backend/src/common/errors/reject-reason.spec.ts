@@ -10,10 +10,12 @@ describe('ErrorCode', () => {
 });
 
 describe('RejectReason', () => {
-  it('is exactly the four business rejections of a transfer', () => {
+  it('is exactly the six business rejections of a transfer', () => {
     expect([...REJECT_REASONS].sort()).toEqual(
       [
         ErrorCode.ACCOUNT_NOT_ACTIVE,
+        ErrorCode.FUND_CLOSED,
+        ErrorCode.FUND_NOT_AVAILABLE,
         ErrorCode.INSUFFICIENT_FUNDS,
         ErrorCode.LIMIT_PER_DAY_EXCEEDED,
         ErrorCode.LIMIT_PER_TX_EXCEEDED,

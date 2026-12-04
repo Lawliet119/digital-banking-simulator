@@ -6,6 +6,7 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { CopyButton, Money, PageHead, Signed, initials } from '../../components/ui';
 import { groupAccountNumber } from '../../lib/account-number';
 import { formatDateTime } from '../../lib/dates';
+import { FundWindow } from './FundsPage';
 import { FUNDS_POLL_MS } from '../../lib/polling';
 
 type Minute = Schemas['FundMinuteDto'];
@@ -70,7 +71,12 @@ export function FundDetailPage() {
                 {data.name}
               </span>
             }
-            sub={<span className="mono">{groupAccountNumber(data.accountNumber)}</span>}
+            sub={
+              <span className="row">
+                <span className="mono">{groupAccountNumber(data.accountNumber)}</span>
+                <FundWindow availableAt={data.availableAt} />
+              </span>
+            }
           >
             <CopyButton text={data.accountNumber} label="Sao chép số tài khoản" />
           </PageHead>

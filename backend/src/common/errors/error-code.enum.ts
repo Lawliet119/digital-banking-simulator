@@ -9,7 +9,7 @@
  * Rule: add a member only when a client must branch on it. An error nobody branches on needs a
  * good `detail`, not a code.
  *
- * The first four members double as the stored `transfers.reject_reason` of a REJECTED transfer
+ * The first six members double as the stored `transfers.reject_reason` of a REJECTED transfer
  * (see reject-reason.ts), so the value in the database equals the value on the wire.
  */
 export enum ErrorCode {
@@ -22,6 +22,10 @@ export enum ErrorCode {
   LIMIT_PER_DAY_EXCEEDED = 'LIMIT_PER_DAY_EXCEEDED',
   /** Source balance is lower than the amount. BR-03. */
   INSUFFICIENT_FUNDS = 'INSUFFICIENT_FUNDS',
+  /** The destination is a donation account whose drive has ended (`funds_available_at` passed). ADR-17. */
+  FUND_CLOSED = 'FUND_CLOSED',
+  /** The source is a donation account still in its drive: it may pay out from `funds_available_at`. ADR-17. */
+  FUND_NOT_AVAILABLE = 'FUND_NOT_AVAILABLE',
 
   // ── Idempotency ──
   /** A transfer or deposit was sent without the `Idempotency-Key` header (HTTP 400). */

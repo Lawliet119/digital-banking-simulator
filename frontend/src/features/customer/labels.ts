@@ -25,6 +25,8 @@ export const REJECT_REASON: Record<string, string> = {
   LIMIT_PER_TX_EXCEEDED: 'Vượt hạn mức cho một giao dịch.',
   LIMIT_PER_DAY_EXCEEDED: 'Vượt hạn mức chuyển trong ngày.',
   INSUFFICIENT_FUNDS: 'Số dư không đủ.',
+  FUND_CLOSED: 'Quỹ đã hết đợt nhận ủng hộ.',
+  FUND_NOT_AVAILABLE: 'Quỹ chưa đến thời điểm được chi.',
 };
 
 export const NOTIFICATION_KIND: Record<'transfer_completed' | 'account_status_changed', string> = {

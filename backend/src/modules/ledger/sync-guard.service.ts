@@ -40,6 +40,24 @@ export function vietnamDay(instant: Date): string {
   return VIETNAM_DAY.format(instant);
 }
 
+/** ADR-17: a donation account whose drive has not ended yet, so it may not pay out. */
+function inDrive(account: Account, now: Date): boolean {
+  return (
+    account.deferredCredit === true &&
+    account.fundsAvailableAt != null &&
+    now.getTime() < account.fundsAvailableAt.getTime()
+  );
+}
+
+/** ADR-17: a donation account whose drive has ended, so it takes no more donations. */
+function driveEnded(account: Account, now: Date): boolean {
+  return (
+    account.deferredCredit === true &&
+    account.fundsAvailableAt != null &&
+    now.getTime() >= account.fundsAvailableAt.getTime()
+  );
+}
+
 /**
  * The synchronous guard of a transfer (docs/03 §6.1, BRD UC-5 step 6). It is cheap on purpose
  * (state, three comparisons, no query) and it only ever refuses; it never changes anything.
@@ -57,10 +75,12 @@ export class SyncGuardService {
    * order of priority and is part of the contract, because the client sees the reason:
    *
    *   1. ACCOUNT_NOT_ACTIVE      source or destination is not ACTIVE, or there is no destination
-   *   2. LIMIT_PER_TX_EXCEEDED   amount above the per-transfer limit
-   *   3. LIMIT_PER_DAY_EXCEEDED  what the source sent today plus this amount above the daily limit
+   *   2. FUND_NOT_AVAILABLE      the source is a donation account before the end of its drive
+   *   3. LIMIT_PER_TX_EXCEEDED   amount above the per-transfer limit
+   *   4. LIMIT_PER_DAY_EXCEEDED  what the source sent today plus this amount above the daily limit
    *                              (read from the locked row, see `sentTodayOf`)
-   *   4. INSUFFICIENT_FUNDS      balance below the amount
+   *   5. INSUFFICIENT_FUNDS      balance below the amount
+   * A transfer into a donation account (`checkDeferredCreditGuards`) adds FUND_CLOSED after rule 1.
    *
    * Call it ONLY after `AccountsService.lockForUpdate` locked both accounts in this transaction,
    * and always `await` it: the day total is trustworthy only while no other transfer from the
@@ -80,7 +100,12 @@ export class SyncGuardService {
     if (lockedFrom.status !== 'ACTIVE' || !lockedTo || lockedTo.status !== 'ACTIVE') {
       return ErrorCode.ACCOUNT_NOT_ACTIVE;
     }
-    return this.limitsAndFunds(manager, lockedFrom, amount);
+    const now = this.clock.now();
+    // The transfer service sends a transfer into a donation account through the deferred path;
+    // this is the same rule for a caller that does not.
+    if (driveEnded(lockedTo, now)) return ErrorCode.FUND_CLOSED;
+    if (inDrive(lockedFrom, now)) return ErrorCode.FUND_NOT_AVAILABLE;
+    return this.limitsAndFunds(manager, lockedFrom, amount, now);
   }
 
   /**
@@ -100,7 +125,12 @@ export class SyncGuardService {
     if (lockedFrom.status !== 'ACTIVE' || target.status !== 'ACTIVE') {
       return ErrorCode.ACCOUNT_NOT_ACTIVE;
     }
-    return this.limitsAndFunds(manager, lockedFrom, amount);
+    const now = this.clock.now();
+    // The end of the drive comes from the same unlocked read as the status: an operator who moves
+    // it concurrently is honoured by the next transfer.
+    if (driveEnded(target, now)) return ErrorCode.FUND_CLOSED;
+    if (inDrive(lockedFrom, now)) return ErrorCode.FUND_NOT_AVAILABLE;
+    return this.limitsAndFunds(manager, lockedFrom, amount, now);
   }
 
   /** Rules 2 to 4 of `checkGuards`, all about the locked source. */
@@ -108,11 +138,12 @@ export class SyncGuardService {
     manager: EntityManager,
     lockedFrom: LockedAccount,
     amount: Money,
+    now: Date,
   ): Promise<RejectReason | null> {
     // Read at call time, not copied in the constructor: the limits are configuration.
     const { perTx, perDay } = this.limits.transfer;
     if (amount > perTx) return ErrorCode.LIMIT_PER_TX_EXCEEDED;
-    const sentToday = await this.sentTodayOf(manager, lockedFrom, this.clock.now());
+    const sentToday = await this.sentTodayOf(manager, lockedFrom, now);
     if (sentToday + amount > perDay) return ErrorCode.LIMIT_PER_DAY_EXCEEDED;
     if (parseBalance(lockedFrom.balance) < amount) return ErrorCode.INSUFFICIENT_FUNDS;
     return null;

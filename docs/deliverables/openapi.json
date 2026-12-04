@@ -3732,7 +3732,7 @@
     },
     "/v1/operator/accounts/{id}/deferred-credit/enable": {
       "post": {
-        "description": "Transfers into the account then lock only their source; the worker credits the account in batches about a second later, so thousands of people can pay into it at once. The account still shows one balance. Mandatory reason, fingerprinted in a fail-closed audit row; idempotent.\n\nVai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "Transfers into the account then lock only their source; the worker credits the account in batches about a second later, so thousands of people can pay into it at once. The account still shows one balance. Optional availableAt ends the donation drive: before it the account only receives, from it on only pays out; calling again with another availableAt moves it. Mandatory reason, fingerprinted in a fail-closed audit row; idempotent.\n\nVai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "OperatorAccountsController_enableDeferredCredit_v1",
         "parameters": [
           {
@@ -3750,7 +3750,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OperatorAccountStatusBodyDto"
+                "$ref": "#/components/schemas/OperatorDeferredCreditBodyDto"
               }
             }
           }
@@ -3767,7 +3767,7 @@
             }
           },
           "400": {
-            "description": "Invalid account UUID, invalid/missing reason, or not a CHECKING account",
+            "description": "Invalid account UUID, invalid/missing reason, invalid availableAt, or not a CHECKING account",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4478,7 +4478,7 @@
     },
     "/v1/transfers": {
       "post": {
-        "description": "Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.\n\nVai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, the drive of a donation account (FUND_CLOSED into it once the drive has ended, FUND_NOT_AVAILABLE out of it before), per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.\n\nVai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_CLOSED | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "TransfersController_transfer_v1",
         "parameters": [
           {
@@ -4621,7 +4621,7 @@
             }
           },
           "422": {
-            "description": "ACCOUNT_NOT_ACTIVE / INSUFFICIENT_FUNDS / LIMIT_PER_TX_EXCEEDED / LIMIT_PER_DAY_EXCEEDED with persisted transferId, or IDEMPOTENCY_KEY_REUSED",
+            "description": "ACCOUNT_NOT_ACTIVE / FUND_CLOSED / FUND_NOT_AVAILABLE / INSUFFICIENT_FUNDS / LIMIT_PER_TX_EXCEEDED / LIMIT_PER_DAY_EXCEEDED with persisted transferId, or IDEMPOTENCY_KEY_REUSED",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4665,6 +4665,26 @@
                       "status": 422,
                       "detail": "The request was understood but refused",
                       "errorCode": "INSUFFICIENT_FUNDS",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "FUND_CLOSED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unprocessable Entity",
+                      "status": 422,
+                      "detail": "The request was understood but refused",
+                      "errorCode": "FUND_CLOSED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "FUND_NOT_AVAILABLE": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unprocessable Entity",
+                      "status": 422,
+                      "detail": "The request was understood but refused",
+                      "errorCode": "FUND_NOT_AVAILABLE",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   },
@@ -4832,6 +4852,8 @@
             "LIMIT_PER_TX_EXCEEDED",
             "LIMIT_PER_DAY_EXCEEDED",
             "INSUFFICIENT_FUNDS",
+            "FUND_CLOSED",
+            "FUND_NOT_AVAILABLE",
             "IDEMPOTENCY_KEY_REUSED",
             "TRANSACTION_PIN_REQUIRED",
             "TRANSACTION_PIN_INVALID",
@@ -9177,6 +9199,13 @@
             "example": false,
             "description": "A donation account (ADR-17): listed under Quỹ; the owner sees one balance as usual"
           },
+          "fundsAvailableAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null,
+            "description": "Donation account only: end of the drive. Before it the account only receives, from it on only pays out; null when not set"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -9195,6 +9224,7 @@
           "status",
           "balance",
           "donationAccount",
+          "fundsAvailableAt",
           "createdAt",
           "updatedAt"
         ]
@@ -9220,13 +9250,21 @@
             "type": "boolean",
             "example": false,
             "description": "A donation account (ADR-17): shown as \"Tài khoản nhận ủng hộ\" and listed under Quỹ"
+          },
+          "fundsAvailableAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null,
+            "description": "Donation account only: end of the drive. Before it the account only receives, from it on only pays out; null when not set"
           }
         },
         "required": [
           "accountId",
           "accountNumber",
           "ownerName",
-          "donationAccount"
+          "donationAccount",
+          "fundsAvailableAt"
         ]
       },
       "CreateAccountDto": {
@@ -9344,6 +9382,13 @@
             "type": "boolean",
             "example": false,
             "description": "Donation account (deferred credit, ADR-17)"
+          },
+          "fundsAvailableAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null,
+            "description": "Donation account only: end of the drive. Before it the account only receives, from it on only pays out; null when not set"
           }
         },
         "required": [
@@ -9352,7 +9397,8 @@
           "type",
           "status",
           "ownerName",
-          "donationAccount"
+          "donationAccount",
+          "fundsAvailableAt"
         ]
       },
       "OperatorAccountSearchDto": {
@@ -9422,6 +9468,28 @@
           "updatedAt"
         ]
       },
+      "OperatorDeferredCreditBodyDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "example": "CONFIRMED_FRAUD",
+            "description": "Reason code (CONFIRMED_FRAUD, SUSPICIOUS_ACTIVITY, CUSTOMER_REQUEST, COMPLIANCE_HOLD, OPERATOR_LOCK, OPERATOR_UNLOCK) or operator note (1..200 chars after NFC+trim, no control characters). Never exposed in outbox events or customer responses (BR-13)."
+          },
+          "availableAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-12-31T17:00:00Z",
+            "description": "End of the donation drive. Before it the account only receives (a transfer from it is FUND_NOT_AVAILABLE); from it on it only pays out (a transfer into it is FUND_CLOSED). Absent keeps the current value, null clears it. ISO 8601 with a time zone."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "OperatorDeferredCreditResponseDto": {
         "type": "object",
         "properties": {
@@ -9443,6 +9511,13 @@
             "description": "Donation account (ADR-17): transfers into it lock only their source and are credited in batches by the worker, about a second later.",
             "example": true
           },
+          "availableAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-12-31T17:00:00.000Z",
+            "description": "End of the donation drive, or null when none is set"
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
@@ -9453,6 +9528,7 @@
           "id",
           "status",
           "deferredCredit",
+          "availableAt",
           "updatedAt"
         ]
       },
@@ -9679,6 +9755,13 @@
             "type": "number",
             "example": 15105,
             "description": "Completed transfers received in the last minute"
+          },
+          "availableAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-12-31T17:00:00.000Z",
+            "description": "End of the donation drive: no donation is accepted from then on; null when not set"
           }
         },
         "required": [
@@ -9687,7 +9770,8 @@
           "name",
           "totalReceived",
           "donations",
-          "lastMinute"
+          "lastMinute",
+          "availableAt"
         ]
       },
       "FundListDto": {
@@ -9812,6 +9896,13 @@
             "example": 15105,
             "description": "Completed transfers received in the last minute"
           },
+          "availableAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-12-31T17:00:00.000Z",
+            "description": "End of the donation drive: no donation is accepted from then on; null when not set"
+          },
           "balance": {
             "type": "string",
             "example": "30724324602",
@@ -9846,6 +9937,7 @@
           "totalReceived",
           "donations",
           "lastMinute",
+          "availableAt",
           "balance",
           "perMinute",
           "recent",
@@ -11478,6 +11570,8 @@
               "LIMIT_PER_TX_EXCEEDED",
               "LIMIT_PER_DAY_EXCEEDED",
               "INSUFFICIENT_FUNDS",
+              "FUND_CLOSED",
+              "FUND_NOT_AVAILABLE",
               "IDEMPOTENCY_KEY_REQUIRED",
               "IDEMPOTENCY_KEY_REUSED",
               "ACCOUNT_LIMIT_REACHED",
