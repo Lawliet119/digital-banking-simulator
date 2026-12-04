@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { call } from '../../api/client';
+import { call, type Schemas } from '../../api/client';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
@@ -44,7 +44,7 @@ export function FundsPage() {
                 <div>
                   <b>{fund.name}</b>
                   <div className="muted mono">{groupAccountNumber(fund.accountNumber)}</div>
-                  <FundWindow availableAt={fund.availableAt} />
+                  <FundWindow fund={fund} />
                 </div>
               </div>
               <Icon name="arrow" size={18} />
@@ -80,8 +80,19 @@ export function FundsPage() {
   );
 }
 
-/** The drive of a fund: open until `availableAt`, then closed to donations. Nothing when unset. */
-export function FundWindow({ availableAt }: { availableAt: string | null }) {
+/** The drive of a fund: not open yet, open, or over. Nothing when no time is set. */
+export function FundWindow({
+  fund: { opensAt, availableAt },
+}: {
+  fund: Pick<Schemas['FundSummaryDto'], 'opensAt' | 'availableAt'>;
+}) {
+  if (opensAt && !hasPassed(opensAt)) {
+    return (
+      <Tag tone="warn" data-testid="fund-window">
+        Mở từ {formatDateTime(opensAt)}
+      </Tag>
+    );
+  }
   if (!availableAt) return null;
   return hasPassed(availableAt) ? (
     <Tag tone="bad" data-testid="fund-window">

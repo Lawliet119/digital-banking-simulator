@@ -113,15 +113,6 @@ describe('DBS-83 refused transfers are stored, committed before the 422, and hid
       async () => ({ from: await account('100000'), to: await account(), amount: '300000' }),
     ],
     [
-      'FUND_CLOSED',
-      async () => {
-        const from = await account('1000000'),
-          to = await account();
-        await fundDrive(to.accountId, -3_600_000);
-        return { from, to, amount: '300000' };
-      },
-    ],
-    [
       'FUND_NOT_AVAILABLE',
       async () => {
         const from = await account('1000000'),
@@ -131,8 +122,11 @@ describe('DBS-83 refused transfers are stored, committed before the 422, and hid
       },
     ],
   ];
+  // FUND_CLOSED is only read back from transfers stored before funds took money after their drive.
   it('TC-83-01 the scenarios cover every RejectReason', () => {
-    expect(scenarios.map(([reason]) => reason).sort()).toEqual([...REJECT_REASONS].sort());
+    expect(scenarios.map(([reason]) => reason).sort()).toEqual(
+      REJECT_REASONS.filter((reason: string) => reason !== 'FUND_CLOSED').sort(),
+    );
   });
   it.each(scenarios)(
     'TC-83-01 %s: stored in one committed transaction, then 422, with no money moved',

@@ -379,9 +379,9 @@ export interface paths {
     put?: never;
     /**
      * Customer: transfer between distinct customer accounts with atomic double entry
-     * @description Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, the drive of a donation account (FUND_CLOSED into it once the drive has ended, FUND_NOT_AVAILABLE out of it before), per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.
+     * @description Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, a donation account not paying out before its drive has ended (FUND_NOT_AVAILABLE), per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.
      *
-     *     Vai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_CLOSED | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['TransfersController_transfer_v1'];
     delete?: never;
@@ -1155,7 +1155,13 @@ export interface components {
       donationAccount: boolean;
       /**
        * Format: date-time
-       * @description Donation account only: end of the drive. Before it the account only receives, from it on only pays out; null when not set
+       * @description Donation account only: start of the drive; null when not set
+       * @example null
+       */
+      fundsOpenAt: string | null;
+      /**
+       * Format: date-time
+       * @description Donation account only: end of the drive. The account may pay out only from then on; null when not set
        * @example null
        */
       fundsAvailableAt: string | null;
@@ -1201,7 +1207,13 @@ export interface components {
       reason: string;
       /**
        * Format: date-time
-       * @description End of the donation drive. Before it the account only receives (a transfer from it is FUND_NOT_AVAILABLE); from it on it only pays out (a transfer into it is FUND_CLOSED). Absent keeps the current value, null clears it. ISO 8601 with a time zone.
+       * @description Start of the donation drive: the fund pages count transfers from then on. Must precede availableAt. Absent keeps the current value, null clears it. ISO 8601 with a time zone.
+       * @example 2026-12-01T00:00:00Z
+       */
+      opensAt?: string | null;
+      /**
+       * Format: date-time
+       * @description End of the donation drive. Before it a transfer out of the account is FUND_NOT_AVAILABLE; transfers into it are always accepted, but the fund pages do not count those from then on. Absent keeps the current value, null clears it. ISO 8601 with a time zone.
        * @example 2026-12-31T17:00:00Z
        */
       availableAt?: string | null;
@@ -1222,6 +1234,12 @@ export interface components {
        * @example true
        */
       deferredCredit: boolean;
+      /**
+       * Format: date-time
+       * @description Start of the donation drive, or null when none is set
+       * @example 2026-12-01T00:00:00.000Z
+       */
+      opensAt: string | null;
       /**
        * Format: date-time
        * @description End of the donation drive, or null when none is set
@@ -1393,7 +1411,13 @@ export interface components {
       lastMinute: number;
       /**
        * Format: date-time
-       * @description End of the donation drive: no donation is accepted from then on; null when not set
+       * @description Start of the donation drive: earlier transfers are not counted; null when not set
+       * @example 2026-12-01T00:00:00.000Z
+       */
+      opensAt: string | null;
+      /**
+       * Format: date-time
+       * @description End of the donation drive: later transfers still arrive but are not counted; null when not set
        * @example 2026-12-31T17:00:00.000Z
        */
       availableAt: string | null;
@@ -1475,7 +1499,13 @@ export interface components {
       lastMinute: number;
       /**
        * Format: date-time
-       * @description End of the donation drive: no donation is accepted from then on; null when not set
+       * @description Start of the donation drive: earlier transfers are not counted; null when not set
+       * @example 2026-12-01T00:00:00.000Z
+       */
+      opensAt: string | null;
+      /**
+       * Format: date-time
+       * @description End of the donation drive: later transfers still arrive but are not counted; null when not set
        * @example 2026-12-31T17:00:00.000Z
        */
       availableAt: string | null;
@@ -4035,7 +4065,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetailsDto'];
         };
       };
-      /** @description ACCOUNT_NOT_ACTIVE / FUND_CLOSED / FUND_NOT_AVAILABLE / INSUFFICIENT_FUNDS / LIMIT_PER_TX_EXCEEDED / LIMIT_PER_DAY_EXCEEDED with persisted transferId, or IDEMPOTENCY_KEY_REUSED */
+      /** @description ACCOUNT_NOT_ACTIVE / FUND_NOT_AVAILABLE / INSUFFICIENT_FUNDS / LIMIT_PER_TX_EXCEEDED / LIMIT_PER_DAY_EXCEEDED with persisted transferId, or IDEMPOTENCY_KEY_REUSED */
       422: {
         headers: {
           [name: string]: unknown;

@@ -210,18 +210,16 @@ describe('SyncGuardService, the drive of a donation account (ADR-17)', () => {
     );
   });
 
-  it('TC-FUND-02 from the end on, a donation is FUND_CLOSED and a payout is accepted', async () => {
+  it('TC-FUND-02 from the end on, a donation and a payout are both accepted', async () => {
     const guard = new SyncGuardService(
       accounts,
       clockAt('2026-12-31T17:00:00.000Z'),
       limits as never,
     );
-    await expect(guard.checkDeferredCreditGuards(manager, other, fund(), one)).resolves.toBe(
-      'FUND_CLOSED',
-    );
+    await expect(guard.checkDeferredCreditGuards(manager, other, fund(), one)).resolves.toBeNull();
     await expect(guard.checkGuards(manager, fund(), other, one)).resolves.toBeNull();
     // A caller that locks the fund instead of using the deferred path gets the same answer.
-    await expect(guard.checkGuards(manager, other, fund(), one)).resolves.toBe('FUND_CLOSED');
+    await expect(guard.checkGuards(manager, other, fund(), one)).resolves.toBeNull();
   });
 
   it('TC-FUND-03 no end set, or not a donation account any more: no drive rule', async () => {
