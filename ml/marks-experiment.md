@@ -9,7 +9,7 @@ M8 (`one-model-experiment.md`) cho thấy một model ở mốc 0 và 24 giờ *
 Thiết kế cho simulator:
 - ba mốc cố định: t=0, t+1 ngày, t+7 ngày;
 - đến mốc thì cập nhật đặc trưng, kể cả đồ thị, rồi chấm lại;
-- dừng khi operator đóng hồ sơ (tạm hiểu: cờ của giao dịch đã được review);
+- hồ sơ theo dõi đóng **tự động sau mốc 7 ngày**, hoặc sớm hơn khi operator review cờ của giao dịch. Khi đóng, giao dịch bị xóa khỏi hàng chờ chấm lại. Lịch sử điểm ở từng mốc và cờ đã mở vẫn giữ, vì đó là bằng chứng kiểm toán;
 - mốc lớn nhất là 7 ngày, trùng cửa sổ 7 ngày của đặc trưng đồ thị hiện có. Không đổi định nghĩa đặc trưng.
 
 Vì đổi tiêu chí sau khi đã xem số validation của M8, quyết định cuối cùng chỉ dựa vào **holdout mới** chưa ai nhìn.
