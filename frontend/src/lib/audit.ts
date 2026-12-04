@@ -1,0 +1,94 @@
+import type { Schemas } from '../api/client';
+import { ROLE_LABELS, type Role } from '../auth/auth-source';
+import { cleanAccountNumber } from './account-number';
+
+export type AuditOutcome = Schemas['AuditEntryDto']['outcome'];
+
+/** Every action of the backend registry (`audit.registry.ts`), most looked-for first. */
+export const AUDIT_ACTION_LABEL: Record<string, string> = {
+  transfer: 'Chuyển tiền',
+  deposit: 'Nạp tiền',
+  'account.lock': 'Khóa tài khoản',
+  'account.unlock': 'Mở khóa tài khoản',
+  'fraud.flagged': 'Gắn cờ gian lận',
+  'fraud.flagged_delayed': 'Gắn cờ gian lận sau giao dịch',
+  'fraud_flag.review': 'Kết luận cờ gian lận',
+  'graph_alert.review': 'Kết luận cảnh báo đồ thị',
+  'notification.sent': 'Gửi thông báo',
+  'access.denied': 'Truy cập không có quyền',
+  'transaction_pin.rejected': 'Nhập sai PIN giao dịch',
+  'transaction_pin.locked': 'Khóa PIN giao dịch',
+  'ledger.transfer': 'Chuyển từ tài khoản không có quyền',
+  'account.open': 'Mở tài khoản',
+  'customer.created': 'Tạo hồ sơ khách hàng',
+  'account.deferred_credit.enable': 'Bật nhận ủng hộ',
+  'account.deferred_credit.disable': 'Tắt nhận ủng hộ',
+  'risk_config.create': 'Tạo cấu hình luật',
+  'operator.account.search': 'Tìm tài khoản',
+  'fraud_flag.search': 'Xem danh sách cờ gian lận',
+  'fraud_flag.view': 'Xem cờ gian lận',
+  'graph_alert.list': 'Xem danh sách cảnh báo đồ thị',
+  'graph_alert.view': 'Xem cảnh báo đồ thị',
+  'audit.search': 'Tra cứu nhật ký',
+  'account.list': 'Xem danh sách tài khoản',
+  'account.read': 'Xem tài khoản',
+  'account.lookup': 'Tra người nhận',
+  'account.transactions': 'Xem lịch sử giao dịch',
+  'account.limits': 'Xem hạn mức',
+  'account.summary': 'Xem tổng hợp thu chi',
+  'account.recipients': 'Xem người nhận gần đây',
+  'customer.read': 'Xem hồ sơ khách hàng',
+  'transfer.read': 'Xem giao dịch',
+};
+
+/** An action written by an older version keeps its code. */
+export function actionLabel(action: string): string {
+  return AUDIT_ACTION_LABEL[action] ?? action;
+}
+
+/** The log holds no names: an actor is the role (or roles) and the start of the user id. */
+export function actorLabel(roles: string, userId: string | null): string {
+  if (!userId) return 'Hệ thống';
+  const names = roles.split(',').map(role => ROLE_LABELS[role as Role] ?? role);
+  return `${names.join(', ')} · ${userId.slice(0, 8)}`;
+}
+
+export interface AuditForm {
+  correlation: string;
+  account: string;
+  actor: string;
+  action: string;
+  outcome: AuditOutcome | '';
+  from: string;
+  to: string;
+}
+
+export interface AuditFilters {
+  correlationId?: string;
+  accountNumber?: string;
+  actorUserId?: string;
+  action?: string;
+  outcome?: AuditOutcome;
+  from?: string;
+  to?: string;
+}
+
+/** `datetime-local` (Vietnam time, no seconds) → UTC `Z`, or undefined when empty or invalid. */
+function vietnamLocalToUtc(value: string): string | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return undefined;
+  const date = new Date(`${value}:00+07:00`);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
+export function toFilters(form: AuditForm): AuditFilters {
+  const all: AuditFilters = {
+    correlationId: form.correlation.trim() || undefined,
+    accountNumber: cleanAccountNumber(form.account) || undefined,
+    actorUserId: form.actor || undefined,
+    action: form.action || undefined,
+    outcome: form.outcome || undefined,
+    from: vietnamLocalToUtc(form.from),
+    to: vietnamLocalToUtc(form.to),
+  };
+  return Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined));
+}

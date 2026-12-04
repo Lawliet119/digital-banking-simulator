@@ -117,9 +117,9 @@ test('G4 G6 G7: a flagged transfer reaches the operator, is reviewed once, and t
   await signIn(auditor, 'auditor', freshSub('auditor'));
   await auditor.getByLabel('Mã truy vết (correlationId)').fill(correlationId);
   await auditor.getByRole('button', { name: 'Tra cứu' }).click();
-  const actions = auditor.getByTestId('audit-row').locator('td:nth-child(2)');
+  const rows = auditor.getByTestId('audit-row');
   await expect(async () => {
-    const seen = await actions.allTextContents();
+    const seen = await rows.evaluateAll(all => all.map(row => row.getAttribute('data-action')));
     for (const action of ['transfer', 'notification.sent', 'fraud.flagged', 'fraud_flag.review']) {
       expect(seen).toContain(action);
     }

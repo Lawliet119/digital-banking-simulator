@@ -84,9 +84,71 @@ test('stage F: the auditor pastes the correlation id of a transfer and sees its 
   await page.getByRole('button', { name: 'Tra cứu' }).click();
   const rows = page.getByTestId('audit-row');
   await expect(rows.first()).toBeVisible();
-  await expect(rows.filter({ hasText: 'transfer' }).first()).toBeVisible();
-  // Read-only: the auditor's screen has no button that changes anything.
-  await expect(page.getByRole('button', { name: /Khóa|Nạp|Chuyển|Lưu|Gửi/ })).toHaveCount(0);
+  await expect(rows.filter({ hasText: 'Chuyển tiền' }).first()).toBeVisible();
+  // Read-only: the auditor's screen has no button that changes anything (filter chips are toggles).
+  await expect(
+    page
+      .getByRole('button', { name: /Khóa|Nạp|Chuyển|Lưu|Gửi/ })
+      .and(page.locator(':not([aria-pressed])')),
+  ).toHaveCount(0);
+});
+
+test('the auditor opens on the last hour, copies a full trace code, and filters by code, actor, account and outcome', async ({
+  page,
+  context,
+  request,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const sender = await customerWithAccount(request, 'Soát Gửi');
+  const receiver = await customerWithAccount(request, 'Soát Nhận');
+  await deposit(request, sender.accountId, '200000');
+  const customer = asUser(request, await tokenFor(request, 'customer', sender.sub));
+  const send = (amount: string) =>
+    customer.post(
+      '/v1/transfers',
+      {
+        fromAccountId: sender.accountId,
+        toAccountId: receiver.accountId,
+        amount,
+        transactionPin: E2E_PIN,
+      },
+      { 'Idempotency-Key': crypto.randomUUID() },
+    );
+  const sent = await send('50000');
+  expect(sent.status()).toBe(201);
+  expect((await send('900000')).status()).toBe(422); // not enough money: a REJECTED record
+  const correlationId = sent.headers()['x-correlation-id'] ?? '';
+
+  await signIn(page, 'auditor', freshSub('auditor'));
+  const rows = page.getByTestId('audit-row');
+  await expect(rows.first()).toBeVisible(); // nothing was pressed
+
+  await page.getByLabel('Số tài khoản').fill(receiver.accountNumber);
+  await page.getByRole('combobox', { name: 'Hành động' }).selectOption({ label: 'Chuyển tiền' });
+  await page.getByRole('button', { name: 'Tra cứu' }).click();
+  await expect(rows).toHaveCount(2);
+  await page.getByRole('combobox', { name: 'Kết quả' }).selectOption({ label: 'Thành công' });
+  await page.getByRole('button', { name: 'Tra cứu' }).click();
+  await expect(rows).toHaveCount(1);
+
+  await rows.first().getByRole('button', { name: 'Sao chép mã truy vết' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(correlationId);
+
+  await rows
+    .first()
+    .getByRole('button', { name: /^Khách hàng · / })
+    .click();
+  await expect(page.getByRole('combobox', { name: 'Người thực hiện' })).toHaveValue(
+    /^[0-9a-f-]{36}$/,
+  );
+  await expect(rows).toHaveCount(1);
+
+  await rows
+    .first()
+    .getByRole('button', { name: `${correlationId.slice(0, 8)}…` })
+    .click();
+  await expect(page.getByLabel('Mã truy vết (correlationId)')).toHaveValue(correlationId);
+  await expect(page.locator('tr[data-action="transfer"]').first()).toBeVisible();
 });
 
 test('stage F: the admin sees the version in force and the freeze warning on the new-version form', async ({

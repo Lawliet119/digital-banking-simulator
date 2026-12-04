@@ -1,6 +1,7 @@
 import type { DynamicModule, Type } from '@nestjs/common';
 import { AppRole, runsHttp, runsWorkers } from '@common/app-role/app-role';
-import { AuditHttpModule, AuditModule } from './audit';
+import { AuditModule } from './audit';
+import { AuditHttpModule } from './audit/audit-http.module';
 import { HealthModule } from './health';
 import { IdentityModule, SessionRevocationModule } from './identity';
 import { OutboxModule, OutboxRelayModule } from './outbox';

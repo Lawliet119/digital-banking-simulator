@@ -73,6 +73,18 @@ export class AuditController {
     description: 'Exact trace UUID filter, separate from the server correlation of this lookup',
   })
   @ApiQuery({
+    name: 'outcome',
+    required: false,
+    schema: { type: 'string', enum: ['SUCCESS', 'REJECTED', 'DENIED'] },
+  })
+  @ApiQuery({
+    name: 'accountNumber',
+    required: false,
+    schema: { type: 'string', pattern: '^\\d{12}$' },
+    description:
+      'Records about this account, and about the transfers, deposits and fraud flags it takes part in',
+  })
+  @ApiQuery({
     name: 'limit',
     required: false,
     schema: { type: 'integer', minimum: 1, maximum: 100, default: 50 },
