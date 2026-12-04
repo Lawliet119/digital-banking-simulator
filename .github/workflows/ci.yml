@@ -198,8 +198,10 @@ jobs:
     runs-on: ubuntu-24.04
     # Trọn bộ DB và thiết lập service cần dư địa; không hủy giữa chừng sau khi thêm migration. Bộ test đã chạm 20 phút
     # (2026-11-28: job bị hủy giữa các suite migration dài), nên trần là 30. ADR-17 thêm hai suite (một container
-    # PostgreSQL riêng cho quyền thật) và nâng TC-116-18 lên 600 s, nên trần là 40.
-    timeout-minutes: 40
+    # PostgreSQL riêng cho quyền thật) và nâng TC-116-18 lên 600 s, nên trần là 40. ML M7 thêm hai migration
+    # (mỗi suite lùi migration bằng CLI chạy thêm hai vòng): 2026-12-04 job bị hủy ở phút 40 khi mọi suite đã
+    # xong trừ reconciliation-migration-revert, nên trần là 50.
+    timeout-minutes: 50
     services:
       postgres:
         image: postgres:17

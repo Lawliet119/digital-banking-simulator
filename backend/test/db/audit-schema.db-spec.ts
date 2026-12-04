@@ -100,8 +100,11 @@ describe('audit storage migration', () => {
     );
     const position = history.findIndex(row => row.name === TARGET);
     expect(position).toBeGreaterThanOrEqual(0);
+    // The later migrations are undone in this process: a CLI start per migration (ts-node compiling
+    // the project each time) made TC-26-13 cross 600 s once 37 migrations followed the audit one.
+    // The CLI itself is still exercised on the audit migration, which is what TC-26-13 is about.
     for (let index = history.length - 1; index > position; index--) {
-      cli('migration:revert');
+      await migrate(db.url, 'undoLast');
       expect(await q('SELECT name,timestamp FROM migrations ORDER BY timestamp,id')).toEqual(
         history.slice(0, index),
       );
@@ -344,9 +347,8 @@ describe('audit storage migration', () => {
     cli('migration:run');
     await revertSuccessors();
     expect(await catalog()).toEqual(before);
-    // Every later migration adds two CLI starts here; 120 s (the default) was exceeded on a loaded CI runner,
-    // and 300 s once AddTransactionPin (ADR-18) added two more.
-  }, 600_000);
+    // Three CLI starts remain; the later migrations are undone in process (see revertSuccessors).
+  }, 300_000);
   it.each([false, true])(
     'TC-26-14 committed audit actor=%s makes revert preserve every row and catalog',
     async withUser => {

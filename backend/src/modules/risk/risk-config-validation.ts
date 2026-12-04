@@ -33,7 +33,8 @@ function keys(value: unknown, required: readonly string[], optional: readonly st
  * parameters: there is no second list of ranges to drift from the rules. Scoring is rules-only: a
  * version has no `ai` block, and `mode`, when given, can only be `rule_only`. `ml` is either
  * `{ enabled: false }` or the shadow block of ML M4 (`enabled`, `shadow: true`, a `modelId` that is a
- * shipped model, a `threshold` in (0, 1)).
+ * shipped model, a `threshold` in (0, 1)). `delayedMl` takes the same block, and also `shadow: false`:
+ * the 24-hour model then opens a flag after the transfer (ML M7), never a block.
  */
 export function validateRiskConfig(raw: unknown): Record<string, unknown> {
   keys(raw, ['thresholds', 'rules'], ['mode', 'ml', 'delayedMl']);

@@ -3,20 +3,20 @@
   "createdOn": "2026-12-03",
   "validation": {
     "prAuc": 0.995459,
-    "recallCombined": 1.0,
+    "recallCombined": 0.999224,
     "recallRules": 0.444919,
-    "recallInScope": 1.0,
-    "precision": 0.503073,
-    "flagsPer1000": 20.7625
+    "recallInScope": 0.999218,
+    "precision": 0.695934,
+    "flagsPer1000": 14.997
   },
   "holdout": {
-    "decision": "PENDING",
-    "prAuc": 0.99741,
-    "recallCombined": 0.999939,
-    "recallRules": 0.388289,
-    "recallInScope": 0.999866,
-    "precision": 0.493008,
-    "flagsPer1000": 20.1852,
-    "note": "Số liệu kiểm chéo trên tập hạt giống khác (ml-v2-tune, 1,64 triệu dòng): PR-AUC 99,74%, giảm báo nhầm vòng gia đình xuống 92/374 (24,6%). Chưa khóa cổng holdout mới một lần (holdout-m7.py); chạy bóng mốc 24 giờ."
+    "decision": "ACCEPTED",
+    "prAuc": 0.993427,
+    "recallCombined": 0.997603,
+    "recallRules": 0.38838,
+    "recallInScope": 0.995056,
+    "precision": 0.655182,
+    "flagsPer1000": 15.1376,
+    "note": "Holdout mới (hạt giống dbs-ml-v3, 713.256 dòng, mốc 24 giờ), chạy đúng một lần ngày 2026-12-04 với ngưỡng đóng băng 0,10508542: recall hơn luật v4 +60,92 điểm (KTC 95% +53,05..+67,81), recall trong phạm vi 99,51% so với 78,06% của luật, 15,14 cờ trên 1.000 GD, báo nhầm HN_FAMILY_LOOP 37/162 (22,8%). Đạt cả ba điều kiện đo ở đây."
   }
 }

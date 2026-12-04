@@ -9,7 +9,14 @@ import { PageHead, Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
 import { formatVnd } from '../../lib/money';
 import { POLL_INTERVAL_MS } from '../../lib/polling';
-import { REVIEW_STATUS, REVIEW_TONE, RISK_LEVEL, RISK_TONE } from './labels';
+import {
+  FLAG_SOURCE,
+  FLAG_SOURCE_TONE,
+  REVIEW_STATUS,
+  REVIEW_TONE,
+  RISK_LEVEL,
+  RISK_TONE,
+} from './labels';
 
 type Level = 'MEDIUM' | 'HIGH' | '';
 type Review = 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE' | '';
@@ -146,6 +153,7 @@ export function FraudFlagsPage() {
                   <th className="num">Số tiền</th>
                   <th>Điểm</th>
                   <th>Mức</th>
+                  <th>Nguồn</th>
                   <th>Review</th>
                 </tr>
               </thead>
@@ -167,6 +175,11 @@ export function FraudFlagsPage() {
                     </td>
                     <td>
                       <Tag tone={RISK_TONE[flag.riskLevel]}>{RISK_LEVEL[flag.riskLevel]}</Tag>
+                    </td>
+                    <td>
+                      <Tag tone={FLAG_SOURCE_TONE[flag.source]} data-testid="flag-source">
+                        {FLAG_SOURCE[flag.source]}
+                      </Tag>
                     </td>
                     <td>
                       <Tag tone={REVIEW_TONE[flag.reviewStatus]}>

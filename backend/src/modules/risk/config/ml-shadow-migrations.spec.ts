@@ -5,6 +5,8 @@ import { AddRuleSetV41795000023000 } from '@database/migrations/1795000023000-Ad
 import { AddMlDecisionColumns1795000024000 } from '@database/migrations/1795000024000-AddMlDecisionColumns';
 import { AddRuleSetMlShadow1795000025000 } from '@database/migrations/1795000025000-AddRuleSetMlShadow';
 import { AddRuleSetDelayedMlV21795000030000 } from '@database/migrations/1795000030000-AddRuleSetDelayedMlV2';
+import { AddFraudFlagDelayedMlSource1795000031000 } from '@database/migrations/1795000031000-AddFraudFlagDelayedMlSource';
+import { AddRuleSetDelayedMlLive1795000032000 } from '@database/migrations/1795000032000-AddRuleSetDelayedMlLive';
 import { validateRiskConfig } from '../risk-config-validation';
 import { MlModelRegistry } from '../ml/ml-model-registry';
 import { parseRuleSet } from './rule-set';
@@ -201,6 +203,7 @@ describe('ML M7 migration AddRuleSetDelayedMlV2 (rule set version 4)', () => {
     expect(parsed.delayedMl).toEqual({
       modelId: 'lgbm-v2-20261203',
       threshold: 0.006686610204244068,
+      live: false,
     });
     expect(() => validateRiskConfig(v4)).not.toThrow();
 
@@ -208,7 +211,7 @@ describe('ML M7 migration AddRuleSetDelayedMlV2 (rule set version 4)', () => {
     const model = registry.get('lgbm-v2-20261203');
     expect(model).toBeDefined();
     expect(model!.meta.featureVersion).toBe(2);
-    expect(model!.meta.threshold).toBe(0.006686610204244068);
+    expect(model!.meta.threshold).toBe(0.10508542398757115);
   });
 
   it('TC-M7-52 down refuses outside a transaction, outside READ COMMITTED, or while rows use version 4', async () => {
@@ -222,5 +225,80 @@ describe('ML M7 migration AddRuleSetDelayedMlV2 (rule set version 4)', () => {
     const used = fakeRunner({ used: '2' });
     await expect(migration.down(used.runner)).rejects.toMatchObject({ code: '55000' });
     expect(used.calls.some(c => c.sql.includes('DELETE'))).toBe(false);
+  });
+});
+
+describe('ML M7 migration AddRuleSetDelayedMlLive (rule set version 5)', () => {
+  it('TC-M7-60 version 5 equals version 4 except that delayedMl is live with the frozen threshold', async () => {
+    const v4 = await configWritten(new AddRuleSetDelayedMlV21795000030000(), 4);
+    const v5 = await configWritten(new AddRuleSetDelayedMlLive1795000032000(), 5);
+    const { delayedMl: d4, ...restOfV4 } = v4;
+    const { delayedMl: d5, ...restOfV5 } = v5;
+    expect(restOfV5).toEqual(restOfV4); // rules, weights, thresholds and the t=0 ml block: identical
+    expect(d4).toMatchObject({ shadow: true });
+    expect(d5).toEqual({
+      enabled: true,
+      shadow: false,
+      modelId: 'lgbm-v2-20261203',
+      threshold: 0.10508542398757115,
+    });
+  });
+
+  it('TC-M7-61 version 5 passes parseRuleSet and validateRiskConfig, and its threshold is the one the model file carries', async () => {
+    const v5 = await configWritten(new AddRuleSetDelayedMlLive1795000032000(), 5);
+    expect(parseRuleSet(5, v5).delayedMl).toEqual({
+      modelId: 'lgbm-v2-20261203',
+      threshold: 0.10508542398757115,
+      live: true,
+    });
+    expect(() => validateRiskConfig(v5)).not.toThrow();
+    const model = MlModelRegistry.load().get('lgbm-v2-20261203');
+    expect(model!.meta.threshold).toBe((v5.delayedMl as { threshold: number }).threshold);
+  });
+
+  it('TC-M7-62 down refuses outside a transaction, outside READ COMMITTED, or while rows use version 5', async () => {
+    const migration = new AddRuleSetDelayedMlLive1795000032000();
+    await expect(migration.down(fakeRunner({ transaction: false }).runner)).rejects.toThrow(
+      /outside a transaction/,
+    );
+    await expect(migration.down(fakeRunner({ isolation: 'serializable' }).runner)).rejects.toThrow(
+      /READ COMMITTED/,
+    );
+    await expect(migration.down(fakeRunner({ used: '1' }).runner)).rejects.toThrow(/version 5/);
+    const { runner, calls } = fakeRunner();
+    await migration.down(runner);
+    expect(
+      calls.some(c => c.sql.includes('DELETE FROM public.risk_rule_sets WHERE version = 5')),
+    ).toBe(true);
+  });
+});
+
+describe('ML M7 migration AddFraudFlagDelayedMlSource', () => {
+  it('TC-M7-63 up adds the source and evidence columns, the outcome, and rewrites both invariants for RULES flags only', async () => {
+    const { runner, calls } = fakeRunner();
+    await new AddFraudFlagDelayedMlSource1795000031000().up(runner);
+    const sql = calls.map(c => c.sql).join('\n');
+    expect(sql).toContain("ADD COLUMN source text NOT NULL DEFAULT 'RULES'");
+    expect(sql).toContain("fraud_flags_source_check CHECK (source IN ('RULES', 'DELAYED_ML_V2'))");
+    expect(sql).toContain("risk_level = 'MEDIUM'"); // a model flag is MEDIUM
+    expect(sql).toContain("WHERE f.transfer_id = tid AND f.source = 'RULES'");
+    expect(sql).toContain("IF NEW.source <> 'RULES' THEN");
+    expect(sql).toContain("flag_outcome IN ('SHADOW', 'NONE', 'OPENED', 'CONFIRMED')");
+  });
+
+  it('TC-M7-64 down refuses outside a transaction, outside READ COMMITTED, or while a model flag or outcome exists, then restores the old invariants', async () => {
+    const migration = new AddFraudFlagDelayedMlSource1795000031000();
+    await expect(migration.down(fakeRunner({ transaction: false }).runner)).rejects.toThrow(
+      /outside a transaction/,
+    );
+    await expect(migration.down(fakeRunner({ isolation: 'serializable' }).runner)).rejects.toThrow(
+      /READ COMMITTED/,
+    );
+    await expect(migration.down(fakeRunner({ used: '2' }).runner)).rejects.toThrow(/recorded/);
+    const { runner, calls } = fakeRunner();
+    await migration.down(runner);
+    const sql = calls.map(c => c.sql).join('\n');
+    expect(sql).toContain('DROP COLUMN source');
+    expect(sql).not.toContain("f.source = 'RULES'"); // the old rule-hits check judges every flag again
   });
 });

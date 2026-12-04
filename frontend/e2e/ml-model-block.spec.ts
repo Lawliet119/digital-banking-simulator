@@ -22,6 +22,7 @@ const FLAG = {
   riskLevel: 'MEDIUM',
   reviewStatus: 'OPEN',
   ruleSetVersion: 3,
+  source: 'RULES',
   createdAt: '2026-11-20T02:30:00.000000Z',
   hits: [{ ruleId: 'R3', weight: 35, explanation: 'Tài khoản mới chuyển số tiền lớn' }],
   delayedMl: null,
@@ -102,4 +103,69 @@ test('ML M5: an output below the threshold says the model would not flag', async
   await expect(panel.getByTestId('flag-model-output')).toHaveText('0,01%');
   await expect(panel.getByTestId('flag-model-verdict')).toHaveText('Model sẽ không gắn cờ');
   await expect(panel.getByTestId('flag-model-feature')).toHaveCount(1);
+});
+
+test('ML M7: a flag opened by the 24-hour model says where it came from, shows its reasons and no rule hits', async ({
+  page,
+}) => {
+  await page.route(URL, route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ...FLAG,
+        score: 30,
+        source: 'DELAYED_ML_V2',
+        hits: [],
+        ml: null,
+        delayedMl: {
+          modelId: 'lgbm-v2-20261203',
+          probability: 0.91,
+          threshold: 0.105,
+          wouldFlag: true,
+          flagOutcome: 'OPENED',
+          topFeatures: ML_HIGH.topFeatures,
+          scoredAt: '2026-11-21T02:30:00.000Z',
+        },
+      }),
+    }),
+  );
+  await signIn(page, 'operator', freshSub('operator'));
+  await page.goto(`/operator/fraud-flags/${TRANSFER_ID}`);
+
+  await expect(page.getByTestId('flag-source').first()).toHaveText('Cờ ML sau giao dịch (t+24h)');
+  await expect(page.getByTestId('flag-hit')).toHaveCount(0);
+  const panel = page.getByTestId('flag-delayed-ml');
+  await expect(panel.getByTestId('flag-delayed-outcome')).toHaveText('Mở cờ mới');
+  await expect(panel.getByTestId('flag-model-feature')).toHaveCount(3);
+});
+
+test('ML M7: a flag of the rules stays an instant flag, and the 24-hour result confirms it', async ({
+  page,
+}) => {
+  await page.route(URL, route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ...FLAG,
+        ml: null,
+        delayedMl: {
+          modelId: 'lgbm-v2-20261203',
+          probability: 0.5,
+          threshold: 0.105,
+          wouldFlag: true,
+          flagOutcome: 'CONFIRMED',
+          topFeatures: ML_HIGH.topFeatures,
+          scoredAt: '2026-11-21T02:30:00.000Z',
+        },
+      }),
+    }),
+  );
+  await signIn(page, 'operator', freshSub('operator'));
+  await page.goto(`/operator/fraud-flags/${TRANSFER_ID}`);
+
+  await expect(page.getByTestId('flag-source').first()).toHaveText('Cờ tức thì (luật, t=0)');
+  await expect(page.getByTestId('flag-hit')).toHaveCount(1);
+  await expect(page.getByTestId('flag-delayed-outcome')).toHaveText('Xác nhận cờ luật');
 });

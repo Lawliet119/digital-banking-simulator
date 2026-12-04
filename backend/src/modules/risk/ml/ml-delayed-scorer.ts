@@ -20,7 +20,8 @@ import { MlModelRegistry } from './ml-model-registry';
  * Reads the current rule set's optional `delayedMl` block, validates that the configured model is a
  * `featureVersion: 2` (20-feature) LightGBM dump in `MlModelRegistry`, combines the 15 historical
  * features recorded at t = 0 with the 5 Neo4j graph features computed at t + 24h, and returns the
- * shadow score + top 3 Vietnamese explanations.
+ * score + top 3 Vietnamese explanations. Whether the result only watches (`live: false`, version 4) or
+ * may open a flag (`live: true`, version 5) comes from the same block; the worker decides what to write.
  */
 @Injectable()
 export class MlDelayedShadowScorer implements DelayedMlScorer {
@@ -59,6 +60,7 @@ export class MlDelayedShadowScorer implements DelayedMlScorer {
       wouldFlag: probability >= config.threshold,
       topFeatures: top,
       inferenceMs,
+      live: config.live,
     };
   }
 }

@@ -40,3 +40,30 @@ export const RULE_NAME: Record<'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6', string> 
   R5: 'Nhiều người nhận mới trong thời gian ngắn',
   R6: 'Chuyển gần hết số dư',
 };
+
+export type FlagSource = 'RULES' | 'DELAYED_ML_V2';
+
+/** Where a flag came from: the six rules at t=0, or the 24-hour model after the transfer (t+24h). */
+export const FLAG_SOURCE: Record<FlagSource, string> = {
+  RULES: 'Cờ tức thì (luật, t=0)',
+  DELAYED_ML_V2: 'Cờ ML sau giao dịch (t+24h)',
+};
+
+export const FLAG_SOURCE_TONE: Record<FlagSource, Tone> = { RULES: 'warn', DELAYED_ML_V2: 'info' };
+
+export type DelayedOutcome = 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
+
+/** What the 24-hour model result led to. */
+export const DELAYED_OUTCOME: Record<DelayedOutcome, string> = {
+  SHADOW: 'Chỉ ghi nhận',
+  NONE: 'Dưới ngưỡng',
+  OPENED: 'Mở cờ mới',
+  CONFIRMED: 'Xác nhận cờ luật',
+};
+
+export const DELAYED_OUTCOME_TONE: Record<DelayedOutcome, Tone> = {
+  SHADOW: 'info',
+  NONE: 'ok',
+  OPENED: 'warn',
+  CONFIRMED: 'bad',
+};

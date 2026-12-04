@@ -223,7 +223,11 @@ describe('ML M4 parseRuleSet reads the ml block', () => {
         { enabled: true, modelId: 'lgbm-v1-20261202', threshold: 0.5 },
         'ml',
       ],
-      ['shadow false (no such mode yet)', { ...shadow, shadow: false }, 'ml.shadow'],
+      [
+        'ml cannot be live: only delayedMl has that mode',
+        { ...shadow, shadow: false },
+        'ml.shadow',
+      ],
       ['shadow is a string', { ...shadow, shadow: 'true' }, 'ml.shadow'],
       ['extra key', { ...shadow, extra: 1 }, 'ml'],
       ['modelId is a path', { ...shadow, modelId: '../models/x' }, 'ml.modelId'],
@@ -245,6 +249,38 @@ describe('ML M4 parseRuleSet reads the ml block', () => {
       }
       expect([name, caught instanceof InvalidRuleSetError]).toEqual([name, true]);
       expect([name, (caught as InvalidRuleSetError).field]).toEqual([name, field]);
+    }
+  });
+});
+
+describe('ML M7 parseRuleSet reads the delayedMl block, shadow or live', () => {
+  const delayed = { enabled: true, shadow: true, modelId: 'lgbm-v2-20261203', threshold: 0.105 };
+  const withDelayed = (block: unknown): unknown => ({ ...clone(), delayedMl: block });
+
+  it('TC-M7-70 shadow true is not live, shadow false is live, and a disabled block is no model', () => {
+    expect(parseRuleSet(4, withDelayed(delayed)).delayedMl).toEqual({
+      modelId: 'lgbm-v2-20261203',
+      threshold: 0.105,
+      live: false,
+    });
+    expect(parseRuleSet(5, withDelayed({ ...delayed, shadow: false })).delayedMl).toEqual({
+      modelId: 'lgbm-v2-20261203',
+      threshold: 0.105,
+      live: true,
+    });
+    expect(parseRuleSet(5, withDelayed({ enabled: false })).delayedMl).toBeUndefined();
+  });
+
+  it('TC-M7-71 refuses a delayedMl block whose shadow is not a boolean or whose other fields are wrong, naming the field', () => {
+    const cases: [unknown, string][] = [
+      [{ ...delayed, shadow: 'false' }, 'delayedMl.shadow'],
+      [{ ...delayed, shadow: undefined }, 'delayedMl'],
+      [{ ...delayed, threshold: 1 }, 'delayedMl.threshold'],
+      [{ ...delayed, modelId: '../x' }, 'delayedMl.modelId'],
+      [{ ...delayed, extra: 1 }, 'delayedMl'],
+    ];
+    for (const [block, field] of cases) {
+      expect(() => parseRuleSet(5, withDelayed(block))).toThrow(field);
     }
   });
 });

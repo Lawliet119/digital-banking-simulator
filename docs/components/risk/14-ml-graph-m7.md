@@ -36,7 +36,7 @@ Tất cả 20 tên cột đều được kiểm tự động trong `ml-features.
 
 ## Kết quả huấn luyện thật `lgbm-v2-20261203` (2026-12-03)
 
-- **Artifact đóng gói:** `backend/src/modules/risk/ml/models/lgbm-v2-20261203.json` (`1.737.616 B`, SHA-256 `51523a9eca1afeff42431c31b15d5bbe6b2ade7e39716ce0925eee9078ee47b9`, ngưỡng đóng băng `0.006686610204244068`), golden đối chiếu `testdata/lgbm-v2-20261203.golden.csv`, bằng chứng đầy đủ tại `docs/components/risk/evidence/ml-metrics-lgbm-v2-20261203.json` và `ml-shap-lgbm-v2-20261203.png`.
+- **Artifact đóng gói:** `backend/src/modules/risk/ml/models/lgbm-v2-20261203.json` (`1.737.615 B`, SHA-256 `bea99ad4ed637a1cb1b87139eca5d30abda20188dbed31383aae7060ec5c823d`, ngưỡng đóng băng `0.10508542398757115` từ 2026-12-04; ngưỡng cũ `0.006686610204244068` còn trong bộ luật v4), golden đối chiếu `testdata/lgbm-v2-20261203.golden.csv`, bằng chứng đầy đủ tại `docs/components/risk/evidence/ml-metrics-lgbm-v2-20261203.json` và `ml-shap-lgbm-v2-20261203.png`.
 - **Bộ luật v4 (`1795000030000-AddRuleSetDelayedMlV2.ts`):** bật `delayedMl` ở chế độ bóng (`shadow: true`) song song với `ml` mốc 0 (`lgbm-v1-20261202`); không thay đổi trọng số luật R1–R6 và không tự tạo cờ gian lận.
 
 | Tập đánh giá | Số dòng | PR-AUC | Recall (luật + model) | Recall luật v4 | Cờ / 1.000 GD | Báo nhầm `HN_FAMILY_LOOP` |
@@ -45,4 +45,16 @@ Tất cả 20 tên cột đều được kiểm tự động trong `ml-features.
 | **Validation (20 cột có đồ thị)** | 493.631 | **99,55%** | **100,00%** | 44,49% | 20,76 | 37 / 114 (32,5%) |
 | **Tập hạt giống khác (`ml-v2-tune`, 20 cột)** | 1.647.393 | **99,74%** | **99,99%** | 38,83% | 20,19 | 92 / 374 (24,6%) |
 
-*(Chưa chạy cổng holdout một lần `holdout-m7.py` trên hạt giống mới — giữ trạng thái `PENDING` và chế độ chạy bóng trên `/admin/ml-models`.)*
+### Siết ngưỡng và holdout một lần (2026-12-04)
+
+Ngưỡng cũ cho 20,19–20,76 cờ trên 1.000 GD, vượt trần 20, và báo nhầm 92/374 `HN_FAMILY_LOOP` ở hạt giống khác. Cây giữ nguyên; chỉ chọn lại ngưỡng bằng `ml/tune-threshold-m7.py` trên **phần validation** của hạt giống `dbs-ml-v1` (chia theo khách bằng `isTrainCustomer`), ngưỡng thấp nhất để cờ gộp còn ≤ 15 trên 1.000 GD: **`0.10508542398757115`** (14,997 cờ/1.000; recall 99,92%; 35 `HN_FAMILY_LOOP` trên validation). Đo chéo trên `ml-v2-tune`: 14,35 cờ/1.000, recall 99,93%, 86/374 `HN_FAMILY_LOOP`.
+
+Holdout mới: `split.mjs --seed dbs-ml-v3 --customers 50000 --days 90 --structured`, xuất 20 đặc trưng `--ml-graph --as-of-hours 24` (713.256 dòng, `inputSha256` `2ac314770f803c83c5f7415e4485b19ffdd69ec6d6a9feb57ad2c00e051f1c52`). `ml/holdout-m7.py` chạy **một lần** với model đã đóng băng; file khóa chặn lần hai. Bằng chứng: `evidence/ml-holdout-lgbm-v2-20261203.json`.
+
+| Điều kiện | Kết quả | |
+|---|---|---|
+| Recall tổng hơn luật v4 ≥ 10 điểm, KTC 95% > 0 | +60,92 điểm, [+53,05; +67,81] | đạt |
+| Recall trong phạm vi không thấp hơn luật v4 | 99,51% so với 78,06% | đạt |
+| Cờ trên 1.000 GD ≤ 20 | 15,14 | đạt |
+
+Recall tổng 99,76%, precision 65,52%, PR-AUC 99,34%. `HN_FAMILY_LOOP`: 37/162 báo nhầm (22,8%). Dữ liệu tổng hợp tách sạch, nên số cao không chứng minh model tốt ngoài đời thật. Quyết định: **GO** cho gắn cờ sau giao dịch ở mốc 24 giờ (xem [15-delayed-ml-flags.md](15-delayed-ml-flags.md)). Bộ luật v5 (`1795000032000-AddRuleSetDelayedMlLive.ts`) bật `delayedMl.shadow: false` với ngưỡng này.

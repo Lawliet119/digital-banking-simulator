@@ -1,0 +1,48 @@
+# 15. Cờ ML sau giao dịch (t+24h)
+
+Từ Rule Set v5 (2026-12-04), model `lgbm-v2-20261203` ở mốc 24 giờ không còn chạy bóng: khi xác suất ≥ ngưỡng đóng băng `0.10508542398757115`, worker mở cờ gian lận cho giao dịch mà sáu luật không gắn cờ ở t=0. Căn cứ: holdout một lần GO ([14-ml-graph-m7.md](14-ml-graph-m7.md)). Model mốc 0 (`lgbm-v1-20261202`) vẫn chạy bóng.
+
+## Hai loại cờ
+
+| | Cờ tức thì | Cờ ML sau giao dịch |
+|---|---|---|
+| `fraud_flags.source` | `RULES` | `DELAYED_ML_V2` |
+| Thời điểm | t=0, trong luồng chấm điểm | t+24h, trong `DelayedGraphScoringService` |
+| Điểm | tổng trọng số luật trúng | bằng `risk_decisions.rule_score` của giao dịch |
+| Mức | `MEDIUM` hoặc `HIGH` theo ngưỡng của bộ luật | luôn `MEDIUM` |
+| Luật trúng (`fraud_rule_hits`) | có | không |
+| Bằng chứng | luật và giải thích | `ml_model_id`, `ml_probability`, `ml_threshold`, `ml_top_features` (3 lý do) |
+| Audit | `fraud.flagged` | `fraud.flagged_delayed` |
+
+## Quy tắc
+
+1. Chỉ bộ luật có `delayedMl.shadow = false` mới mở cờ. Bộ luật v4 trở về trước chỉ ghi nhận.
+2. Dưới ngưỡng: ghi kết quả `NONE`, không mở cờ.
+3. Từ ngưỡng trở lên và giao dịch **chưa có cờ**: `INSERT ... ON CONFLICT (transfer_id) DO NOTHING` mở cờ mới (`OPENED`). Phiên bản bộ luật của cờ lấy từ chính `risk_decisions` của giao dịch, nên khóa ngoại `(transfer_id, rule_set_version)` luôn đúng.
+4. Từ ngưỡng trở lên và giao dịch **đã có cờ**: không tạo cờ thứ hai, không đổi cờ cũ; kết quả được ghi `CONFIRMED` và hiện thêm trong hồ sơ cờ như xác nhận của model.
+5. Cờ, kết quả `delayed_risk_scores` và dòng audit được ghi trong **một transaction**; lỗi ở bước nào thì hoàn tác cả ba, lần quét sau thử lại.
+6. Worker chỉ có `SELECT, INSERT` trên `fraud_flags`; không có đường nào sửa hoặc xóa cờ. Người vận hành review cờ ML như cờ luật (một lần).
+
+## Cơ sở dữ liệu
+
+- `1795000031000-AddFraudFlagDelayedMlSource`: thêm `fraud_flags.source` và bốn cột bằng chứng với CHECK `fraud_flags_source_evidence` (cờ `RULES` không có bằng chứng, cờ `DELAYED_ML_V2` có đủ và là `MEDIUM`); viết lại hai trigger bất biến của BL-223 (`risk_check_rule_score_hits`, `risk_check_flag_level`) để chỉ xét cờ `RULES`; thêm `delayed_risk_scores.flag_outcome` (`SHADOW`, `NONE`, `OPENED`, `CONFIRMED`). `down` từ chối khi đã có cờ ML hoặc kết quả `OPENED`/`CONFIRMED`.
+- `1795000032000-AddRuleSetDelayedMlLive`: Rule Set v5, giống v4 trừ `delayedMl.shadow = false` và ngưỡng đã siết. `down` từ chối khi còn dòng dùng phiên bản 5.
+- Bất biến `fraud_flags_score_decision` (điểm cờ bằng điểm luật của quyết định) giữ nguyên cho cả hai loại cờ.
+
+## Giao diện
+
+- `/operator/fraud-flags`: cột **Nguồn** (cờ tức thì hoặc cờ ML sau giao dịch).
+- `/operator/fraud-flags/:transferId`: nguồn cờ; cờ ML ẩn khối «Luật trúng» và hiện ba lý do của model; kết quả `Mở cờ mới` hoặc `Xác nhận cờ luật`.
+- `/operator/graph-alerts`: bảng cờ liên kết có cột nguồn; danh sách chấm điểm sau 24 giờ hiện kết quả thay cho «sẽ gắn cờ».
+- `/admin/ml-models`: thẻ model mốc 24 giờ có nhãn «Mở cờ thật (t+24h)» khi bộ luật hiệu lực không còn bóng.
+- `/admin/risk-config`: trạng thái mốc t+24h (đang tắt, chạy bóng, mở cờ thật).
+
+## Kiểm thử
+
+`TC-M7-60`..`64` (migration, `ml-shadow-migrations.spec.ts`), `TC-M7-70`..`73` (đọc và kiểm bộ luật), `TC-M7-80`..`85` (dịch vụ chấm điểm: mở cờ, xác nhận, dưới ngưỡng, bóng, hoàn tác, lỗi audit) ở unit; `TC-M7-90`..`97` ở `backend/test/db/delayed-ml-flag.db-spec.ts` trên PostgreSQL thật (bộ luật v5, cờ có bằng chứng, không trùng cờ luật, CHECK, trigger bất biến vẫn xét cờ luật, down); hai kịch bản Playwright `ML M7` ở `frontend/e2e/ml-model-block.spec.ts`.
+
+## Giới hạn
+
+- Dữ liệu holdout là tổng hợp, nên 15 cờ trên 1.000 giao dịch và recall 99,76% không phải số liệu ngoài đời thật.
+- Model vẫn gắn cờ khoảng một phần năm `HN_FAMILY_LOOP` (37/162 ở holdout); người vận hành cần review.
+- Chưa đo tải worker ở mốc 24 giờ trên AWS.

@@ -1701,6 +1701,12 @@ export interface components {
       /** @example 2 */
       ruleSetVersion: number;
       /**
+       * @description RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (t+24h).
+       * @example RULES
+       * @enum {string}
+       */
+      source: 'RULES' | 'DELAYED_ML_V2';
+      /**
        * Format: date-time
        * @example 2026-11-10T10:00:00.123456Z
        */
@@ -1770,6 +1776,12 @@ export interface components {
       threshold: number;
       /** @example true */
       wouldFlag: boolean;
+      /**
+       * @description SHADOW: chỉ ghi nhận. NONE: dưới ngưỡng. OPENED: model mở cờ mới. CONFIRMED: cờ của luật đã có, model xác nhận thêm.
+       * @example OPENED
+       * @enum {string}
+       */
+      flagOutcome: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
       topFeatures: components['schemas']['FraudMlFeatureDto'][];
       /**
        * Format: date-time
@@ -1848,6 +1860,12 @@ export interface components {
       reviewStatus: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
       /** @example 2 */
       ruleSetVersion: number;
+      /**
+       * @description RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (t+24h).
+       * @example RULES
+       * @enum {string}
+       */
+      source: 'RULES' | 'DELAYED_ML_V2';
       /**
        * Format: date-time
        * @example 2026-11-10T10:00:00.123456Z
@@ -2026,6 +2044,12 @@ export interface components {
       /** @example 0.0054 */
       mlThreshold: number | null;
       /**
+       * @description RULES: cờ tức thì (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ.
+       * @example RULES
+       * @enum {string}
+       */
+      source: 'RULES' | 'DELAYED_ML_V2';
+      /**
        * Format: date-time
        * @example 2026-12-03T07:00:00.000Z
        */
@@ -2045,6 +2069,11 @@ export interface components {
       threshold: number;
       /** @example true */
       wouldFlag: boolean;
+      /**
+       * @example OPENED
+       * @enum {string}
+       */
+      flagOutcome: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
       topFeatures: components['schemas']['FraudMlFeatureDto'][];
       /**
        * Format: date-time
