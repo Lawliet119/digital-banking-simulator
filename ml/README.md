@@ -109,3 +109,7 @@ Sau khi lớp đồ thị Neo4j (G0–G5) hoàn tất, pipeline huấn luyện m
 2. **Huấn luyện trên Colab Pro**: tải hai bảng 20 đặc trưng (kèm `.meta.json`) lên `MyDrive/dbs-ml/`, mở `ml/train-m7.ipynb` và **Run all**. Notebook so sánh trực tiếp model 15 đặc trưng và 20 đặc trưng trên cùng tập validation (kể cả số cờ nhầm `HN_FAMILY_LOOP`) rồi xuất `lgbm-v2-<ngày>.json`, `metrics-v2.json`, `lgbm-v2-<ngày>.golden.csv`, `shap_importance_v2.png`.
 3. **Holdout mới một lần (`ml/holdout-m7.py`)**: sinh một bộ holdout **hạt giống mới** (ví dụ `dbs-ml-v3`, không bao giờ dùng lại holdout đã khóa của M6 — script tự từ chối hash M6), xuất bảng 20 đặc trưng mốc 24 giờ rồi chạy `ml/holdout-m7.py` đúng một lần.
 4. **Đưa vào worker**: đặt `lgbm-v2-<ngày>.json` vào `backend/src/modules/risk/ml/models/` và bật khối `delayedMl` trong bộ luật (`shadow: true`). Worker tự kiểm `featureVersion === 2` và ghi kết quả bóng mốc 24 giờ vào bảng `delayed_risk_scores` mà không sửa `risk_decisions` hay `fraud_flags`.
+
+## Holdout M7 (đã chạy một lần, đừng chạy lại)
+
+`ml/tune-threshold-m7.py` chọn lại ngưỡng của `lgbm-v2-20261203` trên phần validation (không huấn luyện lại); `ml/holdout-m7.py` đo model với ngưỡng đã đóng băng trên holdout hạt giống `dbs-ml-v3`, đã chạy một lần ngày 2026-12-04, kết quả GO. Số ở `docs/components/risk/evidence/ml-holdout-lgbm-v2-20261203.json`. Một ngưỡng hay model khác phải qua holdout mới.

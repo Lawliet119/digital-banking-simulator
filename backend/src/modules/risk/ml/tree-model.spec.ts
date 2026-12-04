@@ -324,7 +324,7 @@ describe('topFeatures (ML M4): the three features that moved a score most', () =
     expect(v2Model.meta.modelId).toBe(v2Id);
     expect(v2Model.meta.featureVersion).toBe(2);
     expect(v2Model.meta.featureNames).toEqual(ML_V2_FEATURE_NAMES);
-    expect(v2Model.meta.threshold).toBeCloseTo(0.006686610204244068, 15);
+    expect(v2Model.meta.threshold).toBeCloseTo(0.10508542398757115, 15);
     expect(v2Model.treeCount).toBeGreaterThan(10);
 
     const lines = readFileSync(join(dir, 'testdata', `${v2Id}.golden.csv`), 'utf8')

@@ -208,7 +208,7 @@ describe('ML M7 migration AddRuleSetDelayedMlV2 (rule set version 4)', () => {
     const model = registry.get('lgbm-v2-20261203');
     expect(model).toBeDefined();
     expect(model!.meta.featureVersion).toBe(2);
-    expect(model!.meta.threshold).toBe(0.006686610204244068);
+    expect(model!.meta.threshold).toBe(0.10508542398757115);
   });
 
   it('TC-M7-52 down refuses outside a transaction, outside READ COMMITTED, or while rows use version 4', async () => {

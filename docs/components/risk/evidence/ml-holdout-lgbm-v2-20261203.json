@@ -1,0 +1,161 @@
+{
+  "modelId": "lgbm-v2-20261203",
+  "featureVersion": 2,
+  "modelSha256": "bea99ad4ed637a1cb1b87139eca5d30abda20188dbed31383aae7060ec5c823d",
+  "threshold": 0.10508542398757115,
+  "holdoutSeed": "dbs-ml-v3",
+  "holdoutInputSha256": "2ac314770f803c83c5f7415e4485b19ffdd69ec6d6a9feb57ad2c00e051f1c52",
+  "holdoutFeaturesSha256": "7abbc8d37cc0e6b6dc8e1880942b200174e0af038f83dacd3c99fb88d12ccad4",
+  "asOfHours": 24,
+  "runDate": "2026-12-04",
+  "runCount": 1,
+  "decision": "GO",
+  "gate": {
+    "recallTotalAtLeast10pointsAndCiAboveZero": true,
+    "recallInScopeNotBelowRules": true,
+    "flagsPer1000AtMost20": true,
+    "allMeasuredHerePass": true
+  },
+  "result": {
+    "rows": 713256,
+    "laundering": 7091,
+    "launderingInScope": 3236,
+    "threshold": 0.10508542398757115,
+    "prAuc": 0.993426997895819,
+    "rulesV4": {
+      "flags": 3982,
+      "flagsPer1000": 5.582848234014155,
+      "recall": 0.3883796361585108,
+      "recallInScope": 0.7805933250927071,
+      "precision": 0.6916122551481667
+    },
+    "modelAlone": {
+      "flags": 9613,
+      "flagsPer1000": 13.47762935047164,
+      "recall": 0.9976025948385278,
+      "recallInScope": 0.9950556242274413,
+      "precision": 0.7358784978674712
+    },
+    "combined": {
+      "flags": 10797,
+      "flagsPer1000": 15.137622396446718,
+      "recall": 0.9976025948385278,
+      "recallInScope": 0.9950556242274413,
+      "precision": 0.6551819949986107
+    },
+    "perScenario": {
+      "ATO_DRAIN": {
+        "rows": 648,
+        "recallRules": 0.6666666666666666,
+        "recallModelAlone": 0.9876543209876543,
+        "recallCombined": 0.9876543209876543
+      },
+      "BUST_OUT": {
+        "rows": 648,
+        "recallRules": 1.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "FAN_IN": {
+        "rows": 648,
+        "recallRules": 0.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "LAYERING_CYCLE": {
+        "rows": 651,
+        "recallRules": 0.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "MULE_FANOUT": {
+        "rows": 644,
+        "recallRules": 0.5714285714285714,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "PASS_THROUGH": {
+        "rows": 648,
+        "recallRules": 0.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "ROUND_TRIP": {
+        "rows": 648,
+        "recallRules": 0.9969135802469136,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "SLOW_DRIP": {
+        "rows": 644,
+        "recallRules": 0.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "SMURF_GATHER": {
+        "rows": 616,
+        "recallRules": 0.37012987012987014,
+        "recallModelAlone": 0.9983766233766234,
+        "recallCombined": 0.9983766233766234
+      },
+      "STRUCTURING": {
+        "rows": 648,
+        "recallRules": 0.0,
+        "recallModelAlone": 1.0,
+        "recallCombined": 1.0
+      },
+      "VELOCITY_BURST": {
+        "rows": 648,
+        "recallRules": 0.6666666666666666,
+        "recallModelAlone": 0.9876543209876543,
+        "recallCombined": 0.9876543209876543
+      }
+    },
+    "hardNegatives": {
+      "HN_BORROW_REPAY": {
+        "rows": 2,
+        "flaggedByRules": 1,
+        "flaggedCombined": 2
+      },
+      "HN_FAMILY_LOOP": {
+        "rows": 162,
+        "flaggedByRules": 0,
+        "flaggedCombined": 37
+      },
+      "HN_GROUP_MEAL": {
+        "rows": 5,
+        "flaggedByRules": 3,
+        "flaggedCombined": 4
+      },
+      "HN_NEW_SALARY": {
+        "rows": 1,
+        "flaggedByRules": 0,
+        "flaggedCombined": 1
+      },
+      "HN_RENT": {
+        "rows": 4,
+        "flaggedByRules": 0,
+        "flaggedCombined": 0
+      },
+      "HN_SELF_TRANSFER": {
+        "rows": 1,
+        "flaggedByRules": 0,
+        "flaggedCombined": 1
+      }
+    },
+    "bootstrap": {
+      "customers": 13364,
+      "rounds": 2000,
+      "recallTotal": {
+        "difference": 0.609222958680017,
+        "ci95Low": 0.5304533950130809,
+        "ci95High": 0.6781110817125962
+      },
+      "recallInScope": {
+        "difference": 0.21446229913473425,
+        "ci95Low": 0.15359626549274644,
+        "ci95High": 0.2940558003755973
+      }
+    }
+  }
+}

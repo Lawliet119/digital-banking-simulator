@@ -28,6 +28,6 @@ describe('loadMlModelCatalog (ML M5 admin screen)', () => {
     expect(v2!.sizeBytes).toBeGreaterThan(100_000);
     expect(v2!.sizeBytes).toBeLessThan(2_000_000);
     expect(v2!.validation?.prAuc).toBeCloseTo(0.995459, 4);
-    expect(v2!.holdout?.decision).toBe('PENDING');
+    expect(v2!.holdout?.decision).toBe('ACCEPTED');
   });
 });

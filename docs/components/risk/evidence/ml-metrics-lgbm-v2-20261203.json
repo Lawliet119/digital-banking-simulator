@@ -1,9 +1,9 @@
 {
   "modelId": "lgbm-v2-20261203",
   "featureVersion": 2,
-  "modelSha256": "51523a9eca1afeff42431c31b15d5bbe6b2ade7e39716ce0925eee9078ee47b9",
-  "modelBytes": 1737616,
-  "threshold": 0.006686610204244068,
+  "modelSha256": "bea99ad4ed637a1cb1b87139eca5d30abda20188dbed31383aae7060ec5c823d",
+  "modelBytes": 1737615,
+  "threshold": 0.10508542398757115,
   "validation15Features": {
     "rows": 493631,
     "laundering": 5156,
@@ -354,5 +354,8 @@
         "flaggedCombined": 1
       }
     }
-  }
+  },
+  "thresholdFrozenOn": "2026-12-04",
+  "thresholdPrevious": 0.006686610204244068,
+  "thresholdNote": "Ngưỡng chọn lại trên phần validation của hạt giống dbs-ml-v1 (cây giữ nguyên) để cờ gộp còn 15 trên 1.000 GD; tập hạt giống khác dbs-ml-v2 đo chéo cho 14,35 trên 1.000 GD."
 }
