@@ -23,6 +23,14 @@ export const DELAYED_MARK_MS = 24 * 60 * 60 * 1000;
 export const DEFAULT_DELAYED_BATCH_LIMIT = 50;
 const IDLE_POLL_MS = 30_000;
 const ERROR_DELAY_MS = 15_000;
+/** How often the job looks again at results that failed after their graph features were stored. */
+export const DELAYED_RETRY_INTERVAL_MS = 5 * 60 * 1000;
+/** Results older than this (by their 24-hour mark) are no longer retried. */
+export const DELAYED_RETRY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const RETRY_BACKOFF_BASE_MS = 5 * 60 * 1000;
+const RETRY_BACKOFF_MAX_MS = 6 * 60 * 60 * 1000;
+/** Bound of the in-memory backoff list; past it the oldest entries are dropped (they become eligible again). */
+const RETRY_BACKOFF_MAX_ENTRIES = 500;
 
 /** DI token for the optional 20-feature delayed ML shadow scorer (wired in ML M7). */
 export const DELAYED_ML_SCORER = Symbol('DELAYED_ML_SCORER');
@@ -73,6 +81,18 @@ interface DueTransferRow {
   ml_features: MlFeatures | null;
 }
 
+interface RetryRow {
+  transfer_id: string;
+  as_of_ms: string;
+  in_graph: boolean;
+  cycle_length: number;
+  parallel_mule_count: number;
+  dwell_time_min: number;
+  forwarded_amount_match: number;
+  receiver_onward_reach_7d: number;
+  ml_features: MlFeatures;
+}
+
 const FIND_DUE_TRANSFERS_SQL = `
 SELECT e.transfer_id,
        e.at_ms::text AS at_ms,
@@ -86,6 +106,32 @@ SELECT e.transfer_id,
         AND gf.as_of_ms = e.at_ms + $1::bigint
    )
  ORDER BY e.at_ms ASC, e.transfer_id ASC
+ LIMIT $3
+`.trim();
+
+/**
+ * Transfers whose 24-hour graph features are stored but whose result is not: the scorer or the
+ * write of the result failed after `graph_features` was written, and `FIND_DUE_TRANSFERS_SQL` no
+ * longer selects them. Only transfers that had a t = 0 ML snapshot can be scored at all. The scan of
+ * `graph_features` is bounded by the retry window and runs once per DELAYED_RETRY_INTERVAL_MS.
+ * $2 are transfers in backoff, left out in SQL so they cannot fill the LIMIT and starve the others.
+ */
+export const FIND_RETRY_TRANSFERS_SQL = `
+SELECT gf.transfer_id,
+       gf.as_of_ms::text AS as_of_ms,
+       gf.in_graph, gf.cycle_length, gf.parallel_mule_count, gf.dwell_time_min,
+       gf.forwarded_amount_match, gf.receiver_onward_reach_7d,
+       d.feature_snapshot->'ml' AS ml_features
+  FROM public.graph_features gf
+  JOIN public.risk_decisions d ON d.transfer_id = gf.transfer_id
+ WHERE gf.as_of_ms >= $1::bigint
+   AND jsonb_typeof(d.feature_snapshot->'ml') = 'object'
+   AND NOT EXISTS (
+     SELECT 1 FROM public.delayed_risk_scores s
+      WHERE s.transfer_id = gf.transfer_id AND s.as_of_ms = gf.as_of_ms
+   )
+   AND NOT (gf.transfer_id = ANY($2::uuid[]))
+ ORDER BY gf.as_of_ms ASC, gf.transfer_id ASC
  LIMIT $3
 `.trim();
 
@@ -141,6 +187,9 @@ export class DelayedGraphScoringService
   implements OnApplicationBootstrap, BeforeApplicationShutdown
 {
   private readonly logger = new Logger(DelayedGraphScoringService.name);
+  /** Transfers whose last attempt failed: when they may be tried again, and how many attempts failed. */
+  private readonly backoff = new Map<string, { nextMs: number; attempts: number }>();
+  private lastRetryMs = Number.NEGATIVE_INFINITY;
   private readonly loop = new PollingLoop(
     async () => {
       const outcome = await this.scoreDueOnce();
@@ -190,45 +239,123 @@ export class DelayedGraphScoringService
       String(Math.floor(nowMs)),
       limit,
     ]);
-    if (due.length === 0) {
-      return { processed: 0, scored: 0, latencyMs: 0 };
-    }
 
-    const queries = due.map(row => ({
-      transferId: row.transfer_id,
-      asOfMs: Number(row.at_ms) + DELAYED_MARK_MS,
-    }));
-
-    const batch = await this.graphFeatures.computeOnlineBatch(queries);
+    let processed = 0;
     let scored = 0;
-
-    if (this.delayedScorer) {
-      for (let i = 0; i < due.length; i++) {
-        const historical = due[i].ml_features;
-        if (!historical) continue;
-        const item = batch.items[i];
-        try {
-          const result = await this.delayedScorer.scoreDelayed({
-            transferId: item.transferId,
-            asOfMs: item.asOfMs,
-            historical,
-            graph: item.features,
-          });
-          if (!result) continue;
-          const outcome = await this.record(item.transferId, item.asOfMs, result);
-          this.metrics?.recordDistribution('risk_ml_delayed_inference_ms', result.inferenceMs);
-          if (outcome === 'OPENED') countFlag('MEDIUM');
-          scored += 1;
-        } catch (error) {
-          this.logger.warn(
-            { transferId: item.transferId, errorName: (error as Error).name },
-            'Delayed 24h ML shadow scoring skipped',
+    let latencyMs = 0;
+    if (due.length > 0) {
+      const queries = due.map(row => ({
+        transferId: row.transfer_id,
+        asOfMs: Number(row.at_ms) + DELAYED_MARK_MS,
+      }));
+      const batch = await this.graphFeatures.computeOnlineBatch(queries);
+      processed = batch.items.length;
+      latencyMs = batch.latencyMs;
+      const scorer = this.delayedScorer;
+      if (scorer) {
+        for (let i = 0; i < due.length; i++) {
+          const historical = due[i].ml_features;
+          if (!historical) continue;
+          const item = batch.items[i];
+          const result = await this.scoreOne(
+            scorer,
+            {
+              transferId: item.transferId,
+              asOfMs: item.asOfMs,
+              historical,
+              graph: item.features,
+            },
+            nowMs,
           );
+          if (result === 'scored') scored += 1;
         }
       }
     }
 
-    return { processed: batch.items.length, scored, latencyMs: batch.latencyMs };
+    // The graph features above are stored before the result, so a result that failed is not due any
+    // more: look for those separately, not on every poll.
+    if (this.delayedScorer && nowMs - this.lastRetryMs >= DELAYED_RETRY_INTERVAL_MS) {
+      this.lastRetryMs = nowMs;
+      scored += await this.retryFailed(this.delayedScorer, nowMs, limit);
+    }
+
+    return { processed, scored, latencyMs };
+  }
+
+  /**
+   * Scores again, from the STORED graph features (the evidence must be what the score used), the
+   * transfers whose result is missing. A scorer that answers null means the rule set has no delayed
+   * model: nothing can be scored this pass, so it stops there.
+   */
+  private async retryFailed(
+    scorer: DelayedMlScorer,
+    nowMs: number,
+    limit: number,
+  ): Promise<number> {
+    const waiting = [...this.backoff].filter(([, b]) => b.nextMs > nowMs).map(([id]) => id);
+    const rows: RetryRow[] = await this.db.query(FIND_RETRY_TRANSFERS_SQL, [
+      String(Math.floor(nowMs - DELAYED_RETRY_WINDOW_MS)),
+      waiting,
+      limit,
+    ]);
+    let scored = 0;
+    for (const row of rows) {
+      const graph: GraphFeatures = {
+        inGraph: row.in_graph,
+        cycleLength: row.cycle_length,
+        parallelMuleCount: row.parallel_mule_count,
+        dwellTimeMin: row.dwell_time_min,
+        forwardedAmountMatch: row.forwarded_amount_match === 1 ? 1 : 0,
+        receiverOnwardReach7d: row.receiver_onward_reach_7d,
+      };
+      const result = await this.scoreOne(
+        scorer,
+        {
+          transferId: row.transfer_id,
+          asOfMs: Number(row.as_of_ms),
+          historical: row.ml_features,
+          graph,
+        },
+        nowMs,
+      );
+      if (result === 'off') break;
+      if (result === 'scored') scored += 1;
+    }
+    return scored;
+  }
+
+  /** One transfer: score, store, count. A failure is logged and put in backoff, never thrown. */
+  private async scoreOne(
+    scorer: DelayedMlScorer,
+    input: DelayedMlScoringInput,
+    nowMs: number,
+  ): Promise<'scored' | 'off' | 'failed'> {
+    const { transferId, asOfMs } = input;
+    try {
+      const result = await scorer.scoreDelayed(input);
+      if (!result) return 'off';
+      const outcome = await this.record(transferId, asOfMs, result);
+      this.backoff.delete(transferId);
+      this.metrics?.recordDistribution('risk_ml_delayed_inference_ms', result.inferenceMs);
+      if (outcome === 'OPENED') countFlag('MEDIUM');
+      return 'scored';
+    } catch (error) {
+      const attempts = (this.backoff.get(transferId)?.attempts ?? 0) + 1;
+      this.backoff.delete(transferId);
+      this.backoff.set(transferId, {
+        attempts,
+        nextMs: nowMs + Math.min(RETRY_BACKOFF_BASE_MS * 2 ** (attempts - 1), RETRY_BACKOFF_MAX_MS),
+      });
+      for (const id of this.backoff.keys()) {
+        if (this.backoff.size <= RETRY_BACKOFF_MAX_ENTRIES) break;
+        this.backoff.delete(id);
+      }
+      this.logger.warn(
+        { transferId, attempts, errorName: (error as Error).name },
+        'Delayed 24h ML scoring failed; it is retried later',
+      );
+      return 'failed';
+    }
   }
 
   /**
