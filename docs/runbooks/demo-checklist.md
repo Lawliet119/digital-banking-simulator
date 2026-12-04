@@ -98,7 +98,7 @@ RDS, Valkey để mặc định (`db.t4g.micro` Single-AZ, không replica): đ�
   rm -f "$TMPDIR/demo-users.json"
   ```
 
-  Kết quả: trang Quỹ có «Quỹ Từ thiện Mẫu»; trang Cảnh báo đồ thị có một vòng xoay tiền và một nhóm gom tiền; khoảng 3,5 phút sau có thêm cờ ML. Sau demo: `node infra/scripts/loadgen-fanin-users.mjs delete`.
+  Kết quả: trang Quỹ có «Quỹ Từ thiện Mẫu»; trang Cảnh báo đồ thị có một vòng xoay tiền và một nhóm gom tiền; khoảng 3,5 phút sau có thêm cờ ML. Không thấy cảnh báo sau 1 phút thì xem log `/dbs/dev/worker` (dòng `Graph copies skipped`, stream `neo4j/`). Sau demo, khi đã xóa khách đăng ký thử (mục 6): `node infra/scripts/loadgen-fanin-users.mjs delete`.
 - [ ] Seed chỉ chạy trên DB mới của phiên (BL-213). Đã chạy thử luồng chuyển tiền trên DB này thì seed sẽ dừng và báo số dư lệch kế hoạch: dựng lại phiên, đừng sửa tay.
 
 ## 5. Chạy thử trước khi trình bày (T − 15 phút)
