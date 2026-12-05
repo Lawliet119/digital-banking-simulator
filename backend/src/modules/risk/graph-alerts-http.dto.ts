@@ -119,6 +119,15 @@ export class GraphNodeDto {
 
   @ApiProperty({ type: Boolean, example: true })
   hasOpenFlag!: boolean;
+
+  @ApiProperty({
+    enum: ['ACTIVE', 'LOCKED'],
+    nullable: true,
+    example: 'ACTIVE',
+    description:
+      'Trạng thái hiện tại của tài khoản, để màn đồ thị biết khóa được tài khoản nào. null khi tài khoản không có chủ (tài khoản hệ thống, không khóa được).',
+  })
+  status!: 'ACTIVE' | 'LOCKED' | null;
 }
 
 export class GraphEdgeDto {

@@ -21,7 +21,15 @@ describe('TC-FLAGFILTER-01 fraud queue query pipe (no database)', () => {
       status: 'OPEN',
       level: null,
       limit: 20,
-      filters: { from: null, to: null, source: null, minAmount: null, maxAmount: null, q: null },
+      filters: {
+        from: null,
+        to: null,
+        source: null,
+        minAmount: null,
+        maxAmount: null,
+        q: null,
+        graphAlert: null,
+      },
       after: null,
     });
     expect(parse({ review_status: 'FALSE_POSITIVE', level: 'HIGH', limit: '5' })).toMatchObject({
@@ -40,6 +48,7 @@ describe('TC-FLAGFILTER-01 fraud queue query pipe (no database)', () => {
         min_amount: '1000000',
         max_amount: '50000000',
         q: '  Nguyễn  ',
+        graph_alert: '2',
       }).filters,
     ).toEqual({
       from: '2026-12-01',
@@ -48,7 +57,18 @@ describe('TC-FLAGFILTER-01 fraud queue query pipe (no database)', () => {
       minAmount: '1000000',
       maxAmount: '50000000',
       q: 'Nguyễn',
+      graphAlert: '2',
     });
+  });
+
+  it('TC-M10-GA-01 reads the MODEL source and a graph alert id, refuses a bad id', () => {
+    expect(parse({ source: 'MODEL' }).filters.source).toBe('MODEL');
+    expect(parse({ graph_alert: '123456789012345678' }).filters.graphAlert).toBe(
+      '123456789012345678',
+    );
+    for (const bad of ['0', '02', '-1', '#2', '1.5', '', 'abc', '1234567890123456789'])
+      rejects({ graph_alert: bad });
+    rejects({ graph_alert: ['1', '2'] });
   });
 
   it('accepts the same day for from and to and equal amounts', () => {
@@ -127,6 +147,7 @@ describe('TC-FLAGFILTER-02 cursor carries the filters (no database)', () => {
       { ...filtered, min_amount: '11' },
       { ...filtered, max_amount: '99' },
       { ...filtered, q: 'ab' },
+      { ...filtered, graph_alert: '2' },
       { from: '2026-12-01', source: 'RULES', min_amount: '10' },
       { review_status: 'CONFIRMED_FRAUD', ...filtered },
       { level: 'HIGH', ...filtered },
@@ -200,6 +221,15 @@ describe('TC-FLAGFILTER-04 list SQL is parameterised (no database)', () => {
     expect(name).toContain("ESCAPE '\\'");
     expect(name).toContain('JOIN customers c');
     expect(sql({ q: '1000' }).sql).not.toContain('JOIN customers');
+  });
+
+  it('TC-M10-GA-02 keeps only flags on a transfer of the graph alert, the id a bind parameter', () => {
+    const { sql: text, parameters } = sql({ graph_alert: '42' });
+    expect(text).toContain(
+      'f.transfer_id IN (SELECT unnest(g.transfer_ids) FROM graph_alerts g WHERE g.id = $2::bigint)',
+    );
+    expect(parameters).toEqual(['OPEN', '42', 21]);
+    expect(sql({}).sql).not.toContain('graph_alerts');
   });
 
   it('matches the sender or the recipient', () => {

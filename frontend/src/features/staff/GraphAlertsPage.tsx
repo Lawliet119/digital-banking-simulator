@@ -21,6 +21,7 @@ import {
 import { formatVnd } from '../../lib/money';
 import { POLL_INTERVAL_MS } from '../../lib/polling';
 import { FlowGraphCanvas } from './FlowGraphCanvas';
+import { RingLockPanel } from './RingLockPanel';
 import {
   DELAYED_OUTCOME,
   DELAYED_OUTCOME_TONE,
@@ -629,6 +630,18 @@ export function GraphAlertsPage() {
                     </button>
                   ))}
                 </div>
+              )}
+              {detail.data && (
+                <RingLockPanel
+                  key={selectedAlert.id}
+                  alertId={selectedAlert.id}
+                  nodes={detail.data.nodes}
+                  onChanged={() =>
+                    queryClient.invalidateQueries({
+                      queryKey: ['operator', 'graph-alerts', 'detail', activeAlertId],
+                    })
+                  }
+                />
               )}
 
               {selectedAlert.status !== 'OPEN' || alreadyReviewed ? (

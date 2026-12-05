@@ -2035,6 +2035,12 @@ export interface components {
       outDegree: number;
       /** @example true */
       hasOpenFlag: boolean;
+      /**
+       * @description Trạng thái hiện tại của tài khoản, để màn đồ thị biết khóa được tài khoản nào. null khi tài khoản không có chủ (tài khoản hệ thống, không khóa được).
+       * @example ACTIVE
+       * @enum {string|null}
+       */
+      status: 'ACTIVE' | 'LOCKED' | null;
     };
     GraphEdgeDto: {
       /**
@@ -4735,13 +4741,15 @@ export interface operations {
       query?: {
         cursor?: string;
         limit?: number;
+        /** @description Id of a graph alert: only flags on one of the transfers of that alert */
+        graph_alert?: string;
         /** @description Digits: part of (or the whole 12-digit) account number; otherwise part of the owner name, accent and case insensitive. Matches the sender or the recipient of the flagged transfer. */
         q?: string;
         /** @description Largest amount of the flagged transfer, whole VND; not below min_amount */
         max_amount?: string;
         /** @description Smallest amount of the flagged transfer, whole VND */
         min_amount?: string;
-        source?: 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+        source?: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
         /** @description Last day (YYYY-MM-DD, Vietnam time UTC+7), the whole day included; not before from */
         to?: string;
         /** @description First day (YYYY-MM-DD, Vietnam time UTC+7), the whole day included */

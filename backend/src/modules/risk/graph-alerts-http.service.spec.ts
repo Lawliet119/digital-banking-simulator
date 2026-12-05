@@ -120,6 +120,13 @@ describe('graph layer G4: GraphAlertsHttpService (unit)', () => {
         ]),
       ),
     } as unknown as AccountHolderReader;
+    (holders as unknown as { lockStateOf: jest.Mock }).lockStateOf = jest.fn().mockResolvedValue(
+      new Map([
+        ['acc-a', { status: 'ACTIVE', customerId: 'c-1' }],
+        ['acc-b', { status: 'LOCKED', customerId: 'c-2' }],
+        ['acc-c', { status: 'ACTIVE', customerId: null }],
+      ]),
+    );
     const svc = new GraphAlertsHttpService(tx, audit, holders);
 
     query
@@ -205,6 +212,12 @@ describe('graph layer G4: GraphAlertsHttpService (unit)', () => {
       role: 'CYCLE_MEMBER',
       hasOpenFlag: true,
     });
+    // The status the ring lock needs; an account with no customer (SYSTEM) cannot be locked: null.
+    expect(detail.nodes.map(n => [n.accountId, n.status])).toEqual([
+      ['acc-a', 'ACTIVE'],
+      ['acc-b', 'LOCKED'],
+      ['acc-c', null],
+    ]);
     expect(detail.edges.map(e => e.stepIndex)).toEqual([1, 2, 3]);
     expect(detail.edges[0].hasFraudFlag).toBe(true);
     expect(detail.linkedFlags).toHaveLength(1);

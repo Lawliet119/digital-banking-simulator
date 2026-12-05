@@ -416,6 +416,10 @@ export class GraphAlertsHttpService {
         ...linkedFlagRows.flatMap(f => [f.from_account_id, f.to_account_id]),
       ];
       const holderMap = await this.holders.holdersOf(manager, allAccountIds);
+      const lockStates = await this.holders.lockStateOf(
+        manager,
+        classified.map(n => n.accountId),
+      );
 
       const openFlagAccounts = new Set<string>();
       for (const f of linkedFlagRows) {
@@ -427,6 +431,7 @@ export class GraphAlertsHttpService {
 
       const nodes: GraphNodeDto[] = classified.map(n => {
         const holder = holderMap.get(n.accountId);
+        const state = lockStates.get(n.accountId);
         return {
           accountId: n.accountId,
           accountNumber: holder?.accountNumber ?? null,
@@ -435,6 +440,8 @@ export class GraphAlertsHttpService {
           inDegree: n.inDegree,
           outDegree: n.outDegree,
           hasOpenFlag: openFlagAccounts.has(n.accountId),
+          // A SYSTEM account has no customer: the lock endpoint answers 404 for it, so no status here.
+          status: state?.customerId ? state.status : null,
         };
       });
 

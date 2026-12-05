@@ -6716,6 +6716,17 @@
             }
           },
           {
+            "name": "graph_alert",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,17}$",
+              "example": "2"
+            },
+            "description": "Id of a graph alert: only flags on one of the transfers of that alert"
+          },
+          {
             "name": "q",
             "required": false,
             "in": "query",
@@ -6754,6 +6765,7 @@
             "in": "query",
             "schema": {
               "enum": [
+                "MODEL",
                 "RULES",
                 "DELAYED_ML_V2",
                 "DELAYED_ML_V3"
@@ -11074,6 +11086,16 @@
           "hasOpenFlag": {
             "type": "boolean",
             "example": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "LOCKED"
+            ],
+            "nullable": true,
+            "example": "ACTIVE",
+            "description": "Trạng thái hiện tại của tài khoản, để màn đồ thị biết khóa được tài khoản nào. null khi tài khoản không có chủ (tài khoản hệ thống, không khóa được)."
           }
         },
         "required": [
@@ -11083,7 +11105,8 @@
           "role",
           "inDegree",
           "outDegree",
-          "hasOpenFlag"
+          "hasOpenFlag",
+          "status"
         ]
       },
       "GraphEdgeDto": {
