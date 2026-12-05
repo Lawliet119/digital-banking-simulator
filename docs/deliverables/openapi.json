@@ -8701,63 +8701,53 @@
         "properties": {
           "ruleSetVersion": {
             "type": "number",
-            "example": 3
-          },
-          "enabled": {
-            "type": "boolean",
-            "example": true
-          },
-          "shadow": {
-            "type": "boolean",
-            "example": true
+            "example": 7
           },
           "modelId": {
             "type": "string",
-            "example": "lgbm-v1-20261202"
+            "example": "lgbm-v5-20261205-s20261206"
           },
           "threshold": {
             "type": "number",
-            "example": 0.005395
+            "example": 0.0031,
+            "description": "Xác suất ứng với điểm 50: từ đó mở cờ"
+          },
+          "highThreshold": {
+            "type": "number",
+            "example": 0.99998,
+            "description": "Xác suất ứng với điểm 80: từ đó là mức cao"
           }
         },
         "required": [
           "ruleSetVersion",
-          "enabled",
-          "shadow",
           "modelId",
-          "threshold"
+          "threshold",
+          "highThreshold"
         ]
       },
-      "MlShadowStatsDto": {
+      "MlScoreStatsDto": {
         "type": "object",
         "properties": {
-          "totalDecisions": {
-            "type": "number",
-            "example": 1200
-          },
           "scoredDecisions": {
             "type": "number",
-            "example": 1200
+            "example": 1200,
+            "description": "Giao dịch đã chấm tại mốc 0"
           },
-          "wouldFlagCount": {
+          "modelFlagCount": {
             "type": "number",
-            "example": 18
+            "example": 18,
+            "description": "Cờ do model mở, ở mọi mốc"
           },
-          "delayedScoredCount": {
+          "markScoreCount": {
             "type": "number",
-            "example": 0
-          },
-          "delayedWouldFlagCount": {
-            "type": "number",
-            "example": 0
+            "example": 40,
+            "description": "Lần chấm ở mốc 24 và 168 giờ"
           }
         },
         "required": [
-          "totalDecisions",
           "scoredDecisions",
-          "wouldFlagCount",
-          "delayedScoredCount",
-          "delayedWouldFlagCount"
+          "modelFlagCount",
+          "markScoreCount"
         ]
       },
       "MlModelMetricsSummaryDto": {
@@ -8885,14 +8875,6 @@
             "type": "boolean",
             "example": true
           },
-          "activeDelayed": {
-            "type": "boolean",
-            "example": false
-          },
-          "shadow": {
-            "type": "boolean",
-            "example": true
-          },
           "validation": {
             "nullable": true,
             "type": "object",
@@ -8921,8 +8903,6 @@
           "sizeBytes",
           "createdOn",
           "active",
-          "activeDelayed",
-          "shadow",
           "validation",
           "holdout"
         ]
@@ -8944,17 +8924,8 @@
               }
             ]
           },
-          "activeDelayed": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MlActiveConfigDto"
-              }
-            ]
-          },
-          "shadowStats": {
-            "$ref": "#/components/schemas/MlShadowStatsDto"
+          "stats": {
+            "$ref": "#/components/schemas/MlScoreStatsDto"
           },
           "models": {
             "type": "array",
@@ -8966,8 +8937,7 @@
         "required": [
           "ruleSetVersion",
           "active",
-          "activeDelayed",
-          "shadowStats",
+          "stats",
           "models"
         ]
       },
@@ -11149,12 +11119,13 @@
           "source": {
             "type": "string",
             "enum": [
+              "MODEL",
               "RULES",
               "DELAYED_ML_V2",
               "DELAYED_ML_V3"
             ],
-            "example": "RULES",
-            "description": "RULES: cờ tức thì (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ. DELAYED_ML_V3: cờ của model ba mốc (24 hoặc 168 giờ)."
+            "example": "MODEL",
+            "description": "MODEL: cờ của model một điểm (bộ luật 7). Các giá trị còn lại là cờ cũ giữ làm lịch sử."
           },
           "createdAt": {
             "type": "string",

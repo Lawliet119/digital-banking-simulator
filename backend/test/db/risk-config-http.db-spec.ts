@@ -80,6 +80,32 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
     expect(list.body.nextBefore).toBeNull();
   });
 
+  it('lists the shipped models and marks the one the latest rule set scores with', async () => {
+    const response = await request(fixture.url)
+      .get(`${root}/ml-models`)
+      .auth(admin, { type: 'bearer' })
+      .expect(200);
+    const { active, models, stats, ruleSetVersion } = response.body;
+    expect(ruleSetVersion).toBe(7);
+    expect(active).toMatchObject({
+      ruleSetVersion: 7,
+      modelId: seed.model.modelId,
+      threshold: seed.model.marks[0].threshold,
+      highThreshold: seed.model.highThreshold,
+    });
+    expect(
+      models
+        .filter((m: { active: boolean }) => m.active)
+        .map((m: { modelId: string }) => m.modelId),
+    ).toEqual([seed.model.modelId]);
+    expect(stats).toEqual({ scoredDecisions: 0, modelFlagCount: 0, markScoreCount: 0 });
+    expect(JSON.stringify(response.body)).not.toMatch(/shadow|activeDelayed|wouldFlag/);
+    await request(fixture.url)
+      .get(`${root}/ml-models`)
+      .auth(operator, { type: 'bearer' })
+      .expect(403);
+  });
+
   it('only admin can read or create configurations', async () => {
     const unauthenticated = await request(fixture.url).get(root).expect(401);
     expect(unauthenticated.body.errorCode).toBe('UNAUTHENTICATED');

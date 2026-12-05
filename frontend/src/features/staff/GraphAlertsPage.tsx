@@ -75,6 +75,7 @@ const DETAIL_TABS: [DetailTab, string][] = [
 ];
 
 const SOURCE_SHORT: Record<keyof typeof FLAG_SOURCE, string> = {
+  MODEL: 'Model',
   RULES: 'Luật t=0',
   DELAYED_ML_V2: 'ML t+24h',
   DELAYED_ML_V3: 'ML theo mốc',
@@ -555,8 +556,8 @@ export function GraphAlertsPage() {
                       <td data-testid="linked-flag-basis">
                         <Tag tone={FLAG_SOURCE_TONE[flag.source]}>
                           <span title={FLAG_SOURCE[flag.source]}>
-                            {flag.source === 'RULES'
-                              ? `${SOURCE_SHORT.RULES} · ${flag.score} điểm`
+                            {flag.source === 'RULES' || flag.source === 'MODEL'
+                              ? `${SOURCE_SHORT[flag.source]} · ${flag.score} điểm`
                               : `${SOURCE_SHORT[flag.source]} · vượt ngưỡng`}
                           </span>
                         </Tag>

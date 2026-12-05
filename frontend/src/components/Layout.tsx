@@ -31,7 +31,7 @@ const LINKS: Record<Role, Link[]> = {
   ],
   auditor: [{ to: '/audit', label: 'Nhật ký kiểm toán', icon: 'list' }],
   admin: [
-    { to: '/admin/risk-config', label: 'Cấu hình luật', icon: 'sliders' },
+    { to: '/admin/risk-config', label: 'Cấu hình chấm điểm', icon: 'sliders' },
     { to: '/admin/ml-models', label: 'Mô hình ML', icon: 'cpu' },
   ],
 };

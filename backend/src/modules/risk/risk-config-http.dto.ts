@@ -56,20 +56,32 @@ export class MlModelHoldoutDto extends MlModelMetricsSummaryDto {
   note!: string;
 }
 
+/** The model the latest rule set scores with (ML M10: one model, one open threshold for the three marks). */
 export class MlActiveConfigDto {
-  @ApiProperty({ type: Number, example: 3 }) ruleSetVersion!: number;
-  @ApiProperty({ type: Boolean, example: true }) enabled!: boolean;
-  @ApiProperty({ type: Boolean, example: true }) shadow!: boolean;
-  @ApiProperty({ type: String, example: 'lgbm-v1-20261202' }) modelId!: string;
-  @ApiProperty({ type: Number, example: 0.005395 }) threshold!: number;
+  @ApiProperty({ type: Number, example: 7 }) ruleSetVersion!: number;
+  @ApiProperty({ type: String, example: 'lgbm-v5-20261205-s20261206' }) modelId!: string;
+  @ApiProperty({
+    type: Number,
+    example: 0.0031,
+    description: 'Xác suất ứng với điểm 50: từ đó mở cờ',
+  })
+  threshold!: number;
+  @ApiProperty({
+    type: Number,
+    example: 0.99998,
+    description: 'Xác suất ứng với điểm 80: từ đó là mức cao',
+  })
+  highThreshold!: number;
 }
 
-export class MlShadowStatsDto {
-  @ApiProperty({ type: Number, example: 1200 }) totalDecisions!: number;
-  @ApiProperty({ type: Number, example: 1200 }) scoredDecisions!: number;
-  @ApiProperty({ type: Number, example: 18 }) wouldFlagCount!: number;
-  @ApiProperty({ type: Number, example: 0 }) delayedScoredCount!: number;
-  @ApiProperty({ type: Number, example: 0 }) delayedWouldFlagCount!: number;
+/** What the one score has done so far. */
+export class MlScoreStatsDto {
+  @ApiProperty({ type: Number, example: 1200, description: 'Giao dịch đã chấm tại mốc 0' })
+  scoredDecisions!: number;
+  @ApiProperty({ type: Number, example: 18, description: 'Cờ do model mở, ở mọi mốc' })
+  modelFlagCount!: number;
+  @ApiProperty({ type: Number, example: 40, description: 'Lần chấm ở mốc 24 và 168 giờ' })
+  markScoreCount!: number;
 }
 
 export class MlModelCatalogItemDto {
@@ -81,8 +93,6 @@ export class MlModelCatalogItemDto {
   @ApiProperty({ type: Number, example: 1995141 }) sizeBytes!: number;
   @ApiProperty({ type: String, nullable: true, example: '2026-12-02' }) createdOn!: string | null;
   @ApiProperty({ type: Boolean, example: true }) active!: boolean;
-  @ApiProperty({ type: Boolean, example: false }) activeDelayed!: boolean;
-  @ApiProperty({ type: Boolean, example: true }) shadow!: boolean;
   @ApiProperty({ type: MlModelMetricsSummaryDto, nullable: true })
   validation!: MlModelMetricsSummaryDto | null;
   @ApiProperty({ type: MlModelHoldoutDto, nullable: true })
@@ -93,8 +103,6 @@ export class MlModelsOverviewDto {
   @ApiProperty({ type: Number, nullable: true, example: 3 }) ruleSetVersion!: number | null;
   @ApiProperty({ type: MlActiveConfigDto, nullable: true })
   active!: MlActiveConfigDto | null;
-  @ApiProperty({ type: MlActiveConfigDto, nullable: true })
-  activeDelayed!: MlActiveConfigDto | null;
-  @ApiProperty({ type: MlShadowStatsDto }) shadowStats!: MlShadowStatsDto;
+  @ApiProperty({ type: MlScoreStatsDto }) stats!: MlScoreStatsDto;
   @ApiProperty({ type: [MlModelCatalogItemDto] }) models!: MlModelCatalogItemDto[];
 }

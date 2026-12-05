@@ -105,7 +105,7 @@ interface LinkedFlagRow {
   score: number;
   risk_level: 'MEDIUM' | 'HIGH';
   review_status: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
-  source: 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+  source: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
   created_at: Date | string;
 }
 

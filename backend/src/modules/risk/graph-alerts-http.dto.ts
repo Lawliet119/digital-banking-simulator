@@ -186,12 +186,12 @@ export class LinkedFraudFlagDto {
   reviewStatus!: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
 
   @ApiProperty({
-    enum: ['RULES', 'DELAYED_ML_V2', 'DELAYED_ML_V3'],
-    example: 'RULES',
+    enum: ['MODEL', 'RULES', 'DELAYED_ML_V2', 'DELAYED_ML_V3'],
+    example: 'MODEL',
     description:
-      'RULES: cờ tức thì (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ. DELAYED_ML_V3: cờ của model ba mốc (24 hoặc 168 giờ).',
+      'MODEL: cờ của model một điểm (bộ luật 7). Các giá trị còn lại là cờ cũ giữ làm lịch sử.',
   })
-  source!: 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+  source!: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
 
   @ApiProperty({ type: String, format: 'date-time', example: '2026-12-03T07:00:00.000Z' })
   createdAt!: string;

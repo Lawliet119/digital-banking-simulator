@@ -775,28 +775,37 @@ export interface components {
       createdAt: string;
     };
     MlActiveConfigDto: {
-      /** @example 3 */
+      /** @example 7 */
       ruleSetVersion: number;
-      /** @example true */
-      enabled: boolean;
-      /** @example true */
-      shadow: boolean;
-      /** @example lgbm-v1-20261202 */
+      /** @example lgbm-v5-20261205-s20261206 */
       modelId: string;
-      /** @example 0.005395 */
+      /**
+       * @description Xác suất ứng với điểm 50: từ đó mở cờ
+       * @example 0.0031
+       */
       threshold: number;
+      /**
+       * @description Xác suất ứng với điểm 80: từ đó là mức cao
+       * @example 0.99998
+       */
+      highThreshold: number;
     };
-    MlShadowStatsDto: {
-      /** @example 1200 */
-      totalDecisions: number;
-      /** @example 1200 */
+    MlScoreStatsDto: {
+      /**
+       * @description Giao dịch đã chấm tại mốc 0
+       * @example 1200
+       */
       scoredDecisions: number;
-      /** @example 18 */
-      wouldFlagCount: number;
-      /** @example 0 */
-      delayedScoredCount: number;
-      /** @example 0 */
-      delayedWouldFlagCount: number;
+      /**
+       * @description Cờ do model mở, ở mọi mốc
+       * @example 18
+       */
+      modelFlagCount: number;
+      /**
+       * @description Lần chấm ở mốc 24 và 168 giờ
+       * @example 40
+       */
+      markScoreCount: number;
     };
     MlModelMetricsSummaryDto: {
       /** @example 0.993979 */
@@ -850,10 +859,6 @@ export interface components {
       createdOn: string | null;
       /** @example true */
       active: boolean;
-      /** @example false */
-      activeDelayed: boolean;
-      /** @example true */
-      shadow: boolean;
       validation: components['schemas']['MlModelMetricsSummaryDto'] | null;
       holdout: components['schemas']['MlModelHoldoutDto'] | null;
     };
@@ -861,8 +866,7 @@ export interface components {
       /** @example 3 */
       ruleSetVersion: number | null;
       active: components['schemas']['MlActiveConfigDto'] | null;
-      activeDelayed: components['schemas']['MlActiveConfigDto'] | null;
-      shadowStats: components['schemas']['MlShadowStatsDto'];
+      stats: components['schemas']['MlScoreStatsDto'];
       models: components['schemas']['MlModelCatalogItemDto'][];
     };
     RiskConfigListDto: {
@@ -2086,11 +2090,11 @@ export interface components {
        */
       reviewStatus: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
       /**
-       * @description RULES: cờ tức thì (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ. DELAYED_ML_V3: cờ của model ba mốc (24 hoặc 168 giờ).
-       * @example RULES
+       * @description MODEL: cờ của model một điểm (bộ luật 7). Các giá trị còn lại là cờ cũ giữ làm lịch sử.
+       * @example MODEL
        * @enum {string}
        */
-      source: 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+      source: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
       /**
        * Format: date-time
        * @example 2026-12-03T07:00:00.000Z
