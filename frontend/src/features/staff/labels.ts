@@ -92,7 +92,7 @@ export const DELAYED_OUTCOME: Record<DelayedOutcome, string> = {
   SHADOW: 'Chỉ ghi nhận',
   NONE: 'Dưới ngưỡng',
   OPENED: 'Mở cờ mới',
-  CONFIRMED: 'Xác nhận cờ luật',
+  CONFIRMED: 'Xác nhận cờ',
 };
 
 export const DELAYED_OUTCOME_TONE: Record<DelayedOutcome, Tone> = {

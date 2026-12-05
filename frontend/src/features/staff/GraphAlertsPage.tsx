@@ -493,7 +493,7 @@ export function GraphAlertsPage() {
                       <th>Thời điểm</th>
                       <th>Từ → Đến</th>
                       <th className="num">Số tiền</th>
-                      <th>Cờ luật</th>
+                      <th>Cờ</th>
                     </tr>
                   }
                   row={edge => {
@@ -519,7 +519,7 @@ export function GraphAlertsPage() {
                               </Tag>
                             </Link>
                           ) : (
-                            <span className="muted">Không bật luật</span>
+                            <span className="muted">Không có cờ</span>
                           )}
                         </td>
                       </tr>
