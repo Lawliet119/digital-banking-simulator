@@ -362,3 +362,100 @@ describe('ML M9 parseRuleSet reads the model block of three marks (version 6)', 
     ).toThrow('model');
   });
 });
+
+describe('ML M10 parseRuleSet reads the one-score rule set (version 7)', () => {
+  const T = 0.0031014794324192227;
+  const H = 0.9999798270803327;
+  const offRule = (rule: Record<string, unknown>) => ({ ...rule, enabled: false, weight: 0 });
+  const v7 = () => {
+    const base = clone();
+    return {
+      mode: 'model_only',
+      thresholds: { medium: 50, high: 80 },
+      rules: Object.fromEntries(
+        Object.entries(base.rules).map(([id, rule]) => [id, offRule(rule)]),
+      ),
+      model: {
+        enabled: true,
+        modelId: 'lgbm-v5-20261205-s20261206',
+        highThreshold: H,
+        marks: [
+          { hours: 0, threshold: T, role: 'FLAG' },
+          { hours: 24, threshold: T, role: 'FLAG' },
+          { hours: 168, threshold: T, role: 'FLAG' },
+        ],
+      },
+    } as Record<string, unknown> & {
+      model: Record<string, unknown>;
+      rules: Record<string, unknown>;
+    };
+  };
+
+  it('TC-M10-20 reads the model as the only scorer: every mark flags, one threshold, a HIGH threshold', () => {
+    const set = parseRuleSet(7, v7());
+    expect(set.oneScore).toBe(true);
+    expect(set.model?.highThreshold).toBe(H);
+    expect(set.model?.marks.map(mark => mark.role)).toEqual(['FLAG', 'FLAG', 'FLAG']);
+    expect(set.thresholds).toEqual({ medium: 50, high: 80 });
+    expect(Object.values(set.rules).every(rule => !rule.enabled && rule.weight === 0)).toBe(true);
+  });
+
+  it('TC-M10-21 versions 1 to 6 still parse as before, and are not one-score', () => {
+    expect(parseRuleSet(1, clone()).oneScore).toBeUndefined();
+    const v6 = {
+      ...clone(),
+      model: {
+        enabled: true,
+        modelId: 'lgbm-v3-20261204',
+        marks: [
+          { hours: 0, threshold: 0.0016, role: 'ADVISORY' },
+          { hours: 24, threshold: 0.0146, role: 'FLAG' },
+          { hours: 168, threshold: 0.0146, role: 'FLAG' },
+        ],
+      },
+    };
+    const { ml: _ml, ...v6Config } = v6;
+    const set = parseRuleSet(6, v6Config);
+    expect(set.oneScore).toBeUndefined();
+    expect(set.model?.highThreshold).toBeUndefined();
+  });
+
+  it('TC-M10-22 refuses a one-score version that keeps a rule on, or weighs one, or moves the cuts', () => {
+    const on = v7();
+    (on.rules.R1 as Record<string, unknown>).enabled = true;
+    expect(() => parseRuleSet(7, on)).toThrow('rules.R1');
+    const weighed = v7();
+    (weighed.rules.R3 as Record<string, unknown>).weight = 5;
+    expect(() => parseRuleSet(7, weighed)).toThrow('rules.R3');
+    expect(() => parseRuleSet(7, { ...v7(), thresholds: { medium: 40, high: 80 } })).toThrow(
+      'thresholds',
+    );
+    expect(() => parseRuleSet(7, { ...v7(), thresholds: { medium: 50, high: 70 } })).toThrow(
+      'thresholds',
+    );
+  });
+
+  it('TC-M10-23 refuses a mark that cannot flag, marks with different thresholds, and a bad HIGH threshold', () => {
+    const advisory = v7();
+    (advisory.model.marks as Record<string, unknown>[])[0].role = 'ADVISORY';
+    expect(() => parseRuleSet(7, advisory)).toThrow('model.marks[0].role');
+    const split = v7();
+    (split.model.marks as Record<string, unknown>[])[2].threshold = 0.5;
+    expect(() => parseRuleSet(7, split)).toThrow('model.marks');
+    for (const bad of [T, 0.0001, 1, 'x', undefined]) {
+      expect(() =>
+        parseRuleSet(7, { ...v7(), model: { ...v7().model, highThreshold: bad } }),
+      ).toThrow('model.highThreshold');
+    }
+    expect(() => parseRuleSet(7, { ...v7(), ml: { enabled: false } })).toThrow('model');
+    const noModel = v7();
+    noModel.model = { enabled: false };
+    expect(() => parseRuleSet(7, noModel)).toThrow('model');
+  });
+
+  it('TC-M10-24 a version with highThreshold but without mode model_only is refused (version 6 has none)', () => {
+    const v6 = { ...clone(), model: { ...v7().model, marks: v7().model.marks } };
+    const { ml: _ml, ...config } = v6;
+    expect(() => parseRuleSet(6, config)).toThrow();
+  });
+});

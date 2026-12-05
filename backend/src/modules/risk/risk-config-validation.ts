@@ -40,7 +40,8 @@ function keys(value: unknown, required: readonly string[], optional: readonly st
 export function validateRiskConfig(raw: unknown): Record<string, unknown> {
   keys(raw, ['thresholds', 'rules'], ['mode', 'ml', 'delayedMl', 'model']);
   if (!object(raw)) throw new BadRequestException('Invalid risk configuration');
-  if (Object.hasOwn(raw, 'mode') && raw.mode !== 'rule_only') {
+  // `model_only` is the one-score version (ML M10): the model is the only scorer, `parseRuleSet` checks the rest.
+  if (Object.hasOwn(raw, 'mode') && raw.mode !== 'rule_only' && raw.mode !== 'model_only') {
     throw new BadRequestException('Invalid risk configuration');
   }
   keys(raw.thresholds, ['medium', 'high']);
@@ -70,7 +71,11 @@ export function validateRiskConfig(raw: unknown): Record<string, unknown> {
     const block = raw.model;
     if (!object(block)) throw new BadRequestException('Invalid risk configuration');
     if (block.enabled === true) {
-      keys(block, ['enabled', 'modelId', 'marks']);
+      keys(
+        block,
+        ['enabled', 'modelId', 'marks'],
+        raw.mode === 'model_only' ? ['highThreshold'] : NO_OPTIONAL_KEYS,
+      );
       // The model of a version is a shipped one of featureVersion 3, as for `ml` and `delayedMl`.
       if (typeof block.modelId !== 'string' || !listMlModelIds().includes(block.modelId)) {
         throw new BadRequestException('Invalid risk configuration');

@@ -52,6 +52,12 @@ export interface MlMarkConfig {
 export interface MarkModelConfig {
   readonly modelId: string;
   readonly marks: readonly MlMarkConfig[];
+  /**
+   * Present only in a ONE-SCORE rule set (version 7, ML M10, `mode: 'model_only'`): the probability that maps to
+   * score 80 (HIGH). The probability that maps to 50 is the threshold of the marks, the same at every mark.
+   * With it the model is the only scorer: the six rules are switched off and every mark may open a flag.
+   */
+  readonly highThreshold?: number;
 }
 
 /** The marks of version 6, in order: the only combination the worker and the screens know. */
@@ -66,6 +72,8 @@ export interface RuleSet extends ScoringConfig {
   readonly delayedMl?: DelayedMlConfig;
   /** Present only when the version has `model.enabled: true` (ML M9, version 6 on). */
   readonly model?: MarkModelConfig;
+  /** True only for a one-score version (version 7, `mode: 'model_only'`): the model is the only scorer. */
+  readonly oneScore?: true;
 }
 
 /** The id of a model file is also a file name, so it is a short lowercase token, never a path. */
@@ -120,7 +128,7 @@ function parseMl(
  * marks 0, 24 and 168 in that order: 0 is `ADVISORY` (the rules decide at t = 0), the other two `FLAG`.
  * Anything else is refused by field name, so a version cannot make the t = 0 mark open flags by accident.
  */
-function parseModel(raw: unknown): MarkModelConfig | undefined {
+function parseModel(raw: unknown, oneScore = false): MarkModelConfig | undefined {
   if (raw === undefined) return undefined;
   if (!isObject(raw)) throw new InvalidRuleSetError('model');
   const { enabled } = raw;
@@ -130,7 +138,9 @@ function parseModel(raw: unknown): MarkModelConfig | undefined {
     if (keys !== 'enabled') throw new InvalidRuleSetError('model');
     return undefined;
   }
-  if (keys !== 'enabled,marks,modelId') throw new InvalidRuleSetError('model');
+  if (keys !== (oneScore ? 'enabled,highThreshold,marks,modelId' : 'enabled,marks,modelId')) {
+    throw new InvalidRuleSetError('model');
+  }
   const { modelId, marks } = raw;
   if (typeof modelId !== 'string' || !ML_MODEL_ID_PATTERN.test(modelId)) {
     throw new InvalidRuleSetError('model.modelId');
@@ -145,7 +155,8 @@ function parseModel(raw: unknown): MarkModelConfig | undefined {
     }
     const { hours, threshold, role } = mark;
     if (hours !== MARK_HOURS[index]) throw new InvalidRuleSetError(`${field}.hours`);
-    if (role !== (hours === 0 ? 'ADVISORY' : 'FLAG'))
+    // Version 6: t = 0 only advises (the rules decide). Version 7: the model is the only score, every mark flags.
+    if (role !== (hours === 0 && !oneScore ? 'ADVISORY' : 'FLAG'))
       throw new InvalidRuleSetError(`${field}.role`);
     if (
       typeof threshold !== 'number' ||
@@ -157,8 +168,28 @@ function parseModel(raw: unknown): MarkModelConfig | undefined {
     }
     return { hours: hours as number, threshold, role: role as MarkRole };
   });
-  return { modelId, marks: parsed };
+  if (!oneScore) return { modelId, marks: parsed };
+  // One score: one open threshold for all three marks, and a HIGH threshold above it.
+  const { highThreshold } = raw;
+  if (parsed.some(mark => mark.threshold !== parsed[0].threshold)) {
+    throw new InvalidRuleSetError('model.marks');
+  }
+  if (
+    typeof highThreshold !== 'number' ||
+    !Number.isFinite(highThreshold) ||
+    highThreshold <= parsed[0].threshold ||
+    highThreshold >= 1
+  ) {
+    throw new InvalidRuleSetError('model.highThreshold');
+  }
+  return { modelId, marks: parsed, highThreshold };
 }
+
+/** The `mode` of a one-score version: the six rules are off and the model decides alone (ML M10). */
+export const ONE_SCORE_MODE = 'model_only';
+
+/** The levels of a one-score version are the cuts of the 0-100 score, fixed by the score map. */
+export const ONE_SCORE_LEVELS = { medium: 50, high: 80 } as const;
 
 function parseRule(id: RuleId, raw: unknown): RuleParams {
   if (!isObject(raw)) throw new InvalidRuleSetError(`rules.${id}`);
@@ -210,9 +241,22 @@ export function parseRuleSet(version: number, raw: unknown): RuleSet {
   const rejecting = firstRuleRejectingParams(rules);
   if (rejecting !== undefined) throw new InvalidRuleSetError(`rules.${rejecting}`);
 
+  const oneScore = raw.mode === ONE_SCORE_MODE;
+  if (oneScore) {
+    // Every rule is off and weighs nothing; the cuts are those of the score (50 and 80). Nothing is left to tune
+    // here: the model, its thresholds and the score map decide.
+    for (const id of RULE_IDS) {
+      if (rules[id].enabled || rules[id].weight !== 0) throw new InvalidRuleSetError(`rules.${id}`);
+    }
+    if (medium !== ONE_SCORE_LEVELS.medium || high !== ONE_SCORE_LEVELS.high) {
+      throw new InvalidRuleSetError('thresholds');
+    }
+    if (raw.ml !== undefined || raw.delayedMl !== undefined) throw new InvalidRuleSetError('model');
+    if (!isObject(raw.model) || raw.model.enabled !== true) throw new InvalidRuleSetError('model');
+  }
   const ml = parseMl(raw.ml, 'ml');
   const delayed = parseMl(raw.delayedMl, 'delayedMl');
-  const model = parseModel(raw.model);
+  const model = parseModel(raw.model, oneScore);
   // One model for all marks replaces the two older blocks; both at once would score a transfer twice.
   if (model && (ml || delayed)) throw new InvalidRuleSetError('model');
   return {
@@ -221,6 +265,7 @@ export function parseRuleSet(version: number, raw: unknown): RuleSet {
     rules,
     ...(ml ? { ml: { modelId: ml.modelId, threshold: ml.threshold } } : {}),
     ...(model ? { model } : {}),
+    ...(oneScore ? { oneScore: true as const } : {}),
     ...(delayed
       ? {
           delayedMl: {

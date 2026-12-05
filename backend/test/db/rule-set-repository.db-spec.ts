@@ -6,7 +6,7 @@ import type { Features, TransferEvent } from '@modules/risk/features/feature-pro
 import { RiskMetrics } from '@modules/risk/risk.metrics';
 import { TRANSFER_SAMPLE } from '../support/event-samples';
 import { TransferFixture } from '../support/transfer-facts-fixture';
-import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
+import { createTempDatabase, migrateThrough, type TempDatabase } from '../support/temp-database';
 import { insertFlaggedDecision } from '../support/risk-decisions';
 
 /** A cache that never holds anything: every read goes to PostgreSQL. */
@@ -42,7 +42,8 @@ describe('RuleSetRepository (real PostgreSQL)', () => {
 
   beforeAll(async () => {
     db = await createTempDatabase();
-    await migrate(db.url);
+    // The legacy path (versions 1 to 6, rules score); the one score has its own specs (one-score.db-spec).
+    await migrateThrough(db.url, 'GraphAlertKeys1795000036000');
     source = await new DataSource({ type: 'postgres', url: db.url }).initialize();
   });
   afterAll(async () => {

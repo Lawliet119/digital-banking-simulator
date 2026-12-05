@@ -16,7 +16,7 @@ import { installSilentRootLogger } from '../support/silent-root-logger';
 import { checkLedgerInvariants } from '../support/invariants';
 import { startDepositApp } from '../support/deposit-app';
 import { buildRiskConsumer, eventFor, riskFixtures } from '../support/risk-consumer';
-import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
+import { createTempDatabase, migrateThrough, type TempDatabase } from '../support/temp-database';
 
 installSilentRootLogger();
 
@@ -104,7 +104,8 @@ describe('ML M4 shadow scoring on PostgreSQL', () => {
 
   beforeAll(async () => {
     db = await createTempDatabase();
-    await migrate(db.url);
+    // The legacy path (versions 1 to 6, rules score and the model watches); the one score has its own specs.
+    await migrateThrough(db.url, 'GraphAlertKeys1795000036000');
     app = await startDepositApp(db.url);
     fx = riskFixtures(app, await app.issuer.token('operator', { sub: randomUUID() }));
     source = await new DataSource({
