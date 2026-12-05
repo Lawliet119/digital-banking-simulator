@@ -10,6 +10,9 @@ BL-188: `list-tasks --service-name worker` trả `list_tasks_worker[<RUNNING|STO
 của từng trạng thái) và `describe-tasks` của task `task/dbs-dev/worker...` trả `describe_tasks_worker` (dãy kết quả). Mặc định
 mô phỏng ECS khỏe: một task RUNNING ở revision hiện hành của service worker (revision của lần `update-service worker` cuối,
 nếu chưa có thì revision của service lúc đầu).
+BL-460: service/family `worker-graph` có kịch bản riêng cùng dạng (`describe_services_worker_graph`,
+`worker_graph_task_definition_response`, `register_arn_worker_graph`, `list_tasks_worker_graph`, `describe_tasks_worker_graph`).
+Không đặt `describe_services_worker_graph` thì service coi như chưa có (stack không bật graph), nên deploy.sh chỉ cảnh báo và bỏ qua.
 """
 import json
 import os
@@ -17,6 +20,8 @@ import sys
 
 STATE_DIR = os.environ["FAKE_STATE"]
 WORKER_TASK = "arn:aws:ecs:ap-southeast-1:123456789012:task/dbs-dev/worker0000000000000000000000000001"
+GRAPH_TASK = "arn:aws:ecs:ap-southeast-1:123456789012:task/dbs-dev/worker-graph0000000000000000000000000001"
+MISSING_SERVICE = {"services": [], "failures": [{"arn": "x", "reason": "MISSING"}]}
 SCEN = json.load(open(os.path.join(STATE_DIR, "scenario.json")))
 argv = sys.argv[1:]
 service, op = argv[0], argv[1]
@@ -34,9 +39,13 @@ for i, a in enumerate(argv):
 for i, a in enumerate(argv):
     if a == "--network-configuration" and argv[i + 1].startswith("file://"):
         record["network_json"] = json.load(open(argv[i + 1][7:]))
-worker = ("worker" in argv or "dbs-worker" in argv or (record["input_json"] or {}).get("family") == "dbs-worker"
-          or any(a.startswith("arn:") and "task/dbs-dev/worker" in a for a in argv))
-if worker:
+graph = ("worker-graph" in argv or "dbs-worker-graph" in argv or (record["input_json"] or {}).get("family") == "dbs-worker-graph"
+         or any(a.startswith("arn:") and "task/dbs-dev/worker-graph" in a for a in argv))
+worker = not graph and ("worker" in argv or "dbs-worker" in argv or (record["input_json"] or {}).get("family") == "dbs-worker"
+                        or any(a.startswith("arn:") and "task/dbs-dev/worker" in a for a in argv))
+if graph:
+    key += " worker-graph"  # bộ đếm và kịch bản riêng của worker-graph (BL-460)
+elif worker:
     key += " worker"  # bộ đếm và kịch bản riêng của worker (BL-248)
 with open(os.path.join(STATE_DIR, "calls.jsonl"), "a") as f:
     f.write(json.dumps(record) + "\n")
@@ -48,13 +57,42 @@ counters[key] = n + 1
 json.dump(counters, open(counter_file, "w"))
 
 err = SCEN.get("error")
-if err and err["op"] == key.replace(" worker", "") and err.get("worker", False) == worker and err.get("arg", "") in " ".join(argv) and n < err.get("times", 10**9):
+if err and err["op"] == key.replace(" worker-graph", "").replace(" worker", "") and err.get("worker", False) == worker and err.get("graph", False) == graph and err.get("arg", "") in " ".join(argv) and n < err.get("times", 10**9):
     sys.stderr.write(f"\naws: [ERROR]: An error occurred ({err['code']}) when calling the {op} operation: {err.get('message', 'fake')}\n")
     sys.exit(254)
 
 if key == "ecs describe-services":
     seq = SCEN["describe_services"]
     print(json.dumps(seq[min(n, len(seq) - 1)]))
+elif key == "ecs describe-services worker-graph":
+    seq = SCEN.get("describe_services_worker_graph", [MISSING_SERVICE])
+    print(json.dumps(seq[min(n, len(seq) - 1)]))
+elif key == "ecs describe-task-definition worker-graph":
+    print(json.dumps(SCEN["worker_graph_task_definition_response"]))
+elif key == "ecs register-task-definition worker-graph":
+    print(json.dumps({"taskDefinition": {"taskDefinitionArn": SCEN["register_arn_worker_graph"]}}))
+elif key == "ecs update-service worker-graph":
+    print(json.dumps({"service": {"serviceName": "worker-graph"}}))
+elif key == "ecs list-tasks worker-graph":
+    status = argv[argv.index("--desired-status") + 1]
+    status_key = f"list-tasks worker-graph {status}"
+    m = counters.get(status_key, 0)
+    counters[status_key] = m + 1
+    json.dump(counters, open(counter_file, "w"))
+    defaults = {"RUNNING": [[GRAPH_TASK]], "STOPPED": [[]]}
+    seq = SCEN.get("list_tasks_worker_graph", {}).get(status, defaults[status])
+    print(json.dumps({"taskArns": seq[min(m, len(seq) - 1)]}))
+elif key == "ecs describe-tasks worker-graph":
+    if "describe_tasks_worker_graph" in SCEN:
+        seq = SCEN["describe_tasks_worker_graph"]
+        print(json.dumps(seq[min(n, len(seq) - 1)]))
+    else:
+        td = SCEN["describe_services_worker_graph"][0]["services"][0]["taskDefinition"]
+        for line in open(os.path.join(STATE_DIR, "calls.jsonl")):
+            c = json.loads(line)
+            if c["argv"][:2] == ["ecs", "update-service"] and "worker-graph" in c["argv"]:
+                td = c["argv"][c["argv"].index("--task-definition") + 1]
+        print(json.dumps({"tasks": [{"taskArn": GRAPH_TASK, "lastStatus": "RUNNING", "taskDefinitionArn": td}], "failures": []}))
 elif key == "ecs describe-services worker":
     seq = SCEN["describe_services_worker"]
     print(json.dumps(seq[min(n, len(seq) - 1)]))

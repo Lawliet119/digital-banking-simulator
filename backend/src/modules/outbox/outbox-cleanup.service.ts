@@ -8,7 +8,7 @@ import {
 import { type ConfigType } from '@nestjs/config';
 import { TransactionService } from '@database/transaction.service';
 import { limitsConfig } from '@config/limits.config';
-import { runsWorkers } from '@common/app-role/app-role';
+import { runsJob } from '@common/app-role/app-role';
 import { safeErrorMetadata } from '@common/logging/logging.options';
 import { PollingLoop } from '@common/utils/polling-loop';
 import { Clock, SystemClock } from '@common/clock';
@@ -145,7 +145,7 @@ export class OutboxCleanupService implements OnApplicationBootstrap, OnApplicati
   }
 
   onApplicationBootstrap(): void {
-    if (!runsWorkers()) return;
+    if (!runsJob('core')) return;
     this.stopping = false;
     this.loop.start();
   }

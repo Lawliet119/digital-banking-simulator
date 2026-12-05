@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { type ConfigType } from '@nestjs/config';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { DomainEvent } from '@common/events';
+import type { WorkerJob } from '@common/app-role/app-role';
 import { ConsumerBase, type UnknownEventPolicy } from '@common/messaging';
 import { neo4jConfig } from '@config/neo4j.config';
 import { sqsConfig } from '@config/sqs.config';
@@ -90,6 +91,10 @@ export class GraphSyncConsumer extends ConsumerBase {
 
   protected override get unknownEventPolicy(): UnknownEventPolicy {
     return 'acknowledge';
+  }
+
+  protected override get workerJob(): WorkerJob {
+    return 'graph';
   }
 
   override onApplicationBootstrap(): void {

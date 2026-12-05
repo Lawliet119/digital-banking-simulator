@@ -8,7 +8,7 @@ import {
 import { type ConfigType } from '@nestjs/config';
 import { donationSummaryConfig } from '@config/donation-summary.config';
 import { TransactionService } from '@database/transaction.service';
-import { runsWorkers } from '@common/app-role/app-role';
+import { runsJob } from '@common/app-role/app-role';
 import { safeErrorMetadata } from '@common/logging/logging.options';
 import { PollingLoop } from '@common/utils/polling-loop';
 import { AuditService } from '@modules/audit';
@@ -96,7 +96,7 @@ export class DonationSummaryService implements OnApplicationBootstrap, OnApplica
   ) {}
 
   onApplicationBootstrap(): void {
-    if (!runsWorkers()) return;
+    if (!runsJob('core')) return;
     this.loop.start();
   }
 
