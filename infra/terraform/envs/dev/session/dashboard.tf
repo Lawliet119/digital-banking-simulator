@@ -24,7 +24,6 @@ locals {
       "dbs-dev-graph-delayed-due-age",
       "dbs-dev-outbox-age",
       "dbs-dev-outbox-quarantined",
-      "dbs-dev-risk-rule-error",
       "dbs-dev-risk-flag-rate",
       "dbs-dev-reconciliation-failed",
       "dbs-dev-redis-node-missing",
@@ -50,11 +49,11 @@ locals {
 
   dash_text = join("\n", [
     "### Cách đọc",
-    "- **Trạng thái:** widget alarm liệt kê 20 alarm theo tên (không gồm `dlq-oldest-age`, chưa apply ở base, BL-409). Probe `/health/ready` đếm request và 5xx của ALB vào task api: 5xx là PostgreSQL không sẵn sàng (503). **Redis chết KHÔNG làm probe lỗi**: `/health/ready` vẫn trả 200 với `redis: degraded`, nên Redis chết hiện ở `redis_fallback_total` (widget `Redis fallback`), không ở probe. Số fallback của api còn gồm cả lượt `ping` của chính probe. Không có điểm dữ liệu ở probe nghĩa là chưa có request tới api, không phải «khỏe». Số task khỏe sau ALB ở dashboard `dbs-dev-infra`.",
+    "- **Trạng thái:** widget alarm liệt kê 19 alarm theo tên (không gồm `dlq-oldest-age`, chưa apply ở base, BL-409). Probe `/health/ready` đếm request và 5xx của ALB vào task api: 5xx là PostgreSQL không sẵn sàng (503). **Redis chết KHÔNG làm probe lỗi**: `/health/ready` vẫn trả 200 với `redis: degraded`, nên Redis chết hiện ở `redis_fallback_total` (widget `Redis fallback`), không ở probe. Số fallback của api còn gồm cả lượt `ping` của chính probe. Không có điểm dữ liệu ở probe nghĩa là chưa có request tới api, không phải «khỏe». Số task khỏe sau ALB ở dashboard `dbs-dev-infra`.",
     "- **Phân vị** do CloudWatch ước lượng quanh biên bucket (150, 300, 1000 ms): sai khác vài phần trăm. Cửa sổ 5 phút cho độ trễ và 5xx như SLO.",
     "- **Lỗi = 5xx**; 422 và 429 không tính. Tỉ lệ 5xx tính trên bộ dimension tổng, không có probe `/health/*`.",
     "- **Tuổi outbox** dùng `Maximum`. Không có điểm dữ liệu nghĩa là worker không chạy (không phải 0).",
-    "- Chỉ vẽ `Role` `api` và `worker`. Widget trống là chưa có nguồn: `risk_decision_total`, `risk_rule_error_total`, `risk_transfer_to_flag_ms` và `reconciliation_runs_total` chỉ có khi worker chạy và đã có dòng sự kiện (metric đếm sự kiện không có điểm khi không có sự kiện).",
+    "- Chỉ vẽ `Role` `api` và `worker`. Widget trống là chưa có nguồn: `risk_decision_total`, `risk_transfer_to_flag_ms` và `reconciliation_runs_total` chỉ có khi worker chạy và đã có dòng sự kiện (metric đếm sự kiện không có điểm khi không có sự kiện).",
     "- **Cờ / 1.000 giao dịch (DBS-187):** hai ô số là tổng trượt thật của 1 giờ và 24 giờ gần nhất (khoảng thời gian riêng của widget); đường xu hướng dùng bucket 3600 s, không trượt từng phút. Có quyết định mà không có cờ thì hiển thị 0 nhờ `FILL`; widget trống là worker chưa chạy. Chưa kiểm trên console AWS.",
     "- ECS, RDS, Valkey và ALB ở dashboard `dbs-dev-infra`. Alarm: xem `alarms.tf`.",
   ])
@@ -530,28 +529,6 @@ locals {
     }
   }
 
-  # BL-051, BL-188: quyết định CONFIG_INVALID và lỗi luật R1..R6 (alarm cùng tên trong alarms.tf).
-  w_risk_health = {
-    type   = "metric"
-    x      = 8
-    y      = 62
-    width  = 8
-    height = 6
-    properties = {
-      title  = "Risk: lỗi luật"
-      region = local.dash_region
-      view   = "timeSeries"
-      period = 300
-      metrics = [
-        [{ expression = "SEARCH('{\"${local.dash_ns}\",Role,Rule} MetricName=\"risk_rule_error_total\"', 'Sum', 300)", id = "s4" }],
-      ]
-      annotations = {
-        horizontal = [{ label = "Báo động > 0", value = 0 }]
-      }
-      yAxis = { left = { min = 0 } }
-    }
-  }
-
   # docs/03 §14: thời gian từ giao dịch tới khi có cờ, p95 < 5 giây trong 15 phút (chưa có alarm).
   w_flag = {
     type   = "metric"
@@ -674,7 +651,7 @@ locals {
       local.w_h_redis, local.w_redis, local.w_rate, local.w_recon,
       local.w_h_fraud, local.w_flag_rate_1h, local.w_flag_rate_24h, local.w_flag_rate_trend,
       local.w_flag_by_level, local.w_risk_decisions,
-      local.w_flag, local.w_risk_health, local.w_risk,
+      local.w_flag, local.w_risk,
       local.w_notes,
     ]
   }
