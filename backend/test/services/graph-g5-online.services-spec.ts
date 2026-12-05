@@ -1,6 +1,8 @@
 import { installSilentRootLogger } from '../support/silent-root-logger';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
+import { TransactionService } from '@database/transaction.service';
+import { AuditService } from '@modules/audit';
 import type { RuleSet } from '@modules/risk/config/rule-set';
 import type { RuleSetRepository } from '@modules/risk/config/rule-set.repository';
 import {
@@ -43,13 +45,14 @@ const SAMPLE_HISTORICAL: MlFeatures = {
 };
 
 /** The seven raw rule columns of t = 0 that a later mark reads back (ML M10). */
+// Finite everywhere: the one-tree test model below only accepts NaN where its splits say so (none here).
 const RULE_SNAPSHOT = ruleColumnsToSnapshot({
   tx_count_10m: 1,
   new_recipients_1h: 1,
-  amount_to_median_30d: Number.NaN,
+  amount_to_median_30d: 1.2,
   account_age_hours: 3,
   amount_to_balance: 0.5,
-  seconds_since_reverse: Number.NaN,
+  seconds_since_reverse: 86_400,
   reciprocal_transfers_30d: 0,
 });
 
@@ -205,11 +208,11 @@ describe('graph layer G5: online graph features and 24h delayed scoring (Postgre
       at: new Date(baseMs + 5 * 3_600_000).toISOString(),
     });
 
-    // Record t=0 decision for c1 with historical ML snapshot (no fraud flag written).
+    // Record t=0 decision for c1 as the one-score worker writes it (rule set 7, ml and rule columns; no flag).
     await source.query(
       `INSERT INTO risk_decisions (transfer_id, event_id, rule_set_version, rule_score, feature_snapshot)
-       VALUES ($1::uuid, $2::uuid, 1, 0, $3::jsonb)`,
-      [c1.id, randomUUID(), JSON.stringify({ ml: SAMPLE_HISTORICAL })],
+       VALUES ($1::uuid, $2::uuid, 7, 0, $3::jsonb)`,
+      [c1.id, randomUUID(), JSON.stringify({ ml: SAMPLE_HISTORICAL, rule: RULE_SNAPSHOT })],
     );
 
     await syncPgToNeo4j();
@@ -241,12 +244,13 @@ describe('graph layer G5: online graph features and 24h delayed scoring (Postgre
     });
     expect(beforeMark.scored).toBe(0);
 
-    // After t + 30h: all 3 new transfers (c1, c2, c3) are due.
+    // After t + 30h: c1 is due. ML M10: only a transfer with a one-score decision (rule set 7, `rule` columns) is
+    // scored later, so c2 and c3 (no decision) are not picked up.
     const atMark = await delayedService.scoreDueOnce({
       nowMs: baseMs + 30 * 3_600_000,
       limit: 50,
     });
-    expect(atMark.processed).toBeGreaterThanOrEqual(3);
+    expect(atMark.processed).toBe(1);
     expect(atMark.scored).toBe(1);
 
     // Verify c1's 24h graph_features row and delayed_risk_scores row.
@@ -408,7 +412,21 @@ describe('graph layer G5: online graph features and 24h delayed scoring (Postgre
       } as unknown as MlModelRegistry,
     );
 
-    const delayedService = new DelayedGraphScoringService(source, graphFeatureService, realScorer);
+    // A live one-score mark opens MODEL flags, each with its audit line: the service needs the audit service.
+    const audit = new AuditService(
+      new TransactionService(source, {
+        lockTimeoutMs: 2000,
+        statementTimeoutMs: 5000,
+        idleInTransactionTimeoutMs: 10000,
+      } as never),
+    );
+    const delayedService = new DelayedGraphScoringService(
+      source,
+      graphFeatureService,
+      realScorer,
+      undefined,
+      audit,
+    );
     const run = await delayedService.scoreDueOnce({
       nowMs: baseMs + 30 * 3_600_000,
       limit: 50,
