@@ -200,7 +200,8 @@ test('ML M10: admin views the bundled models and the one in use (read-only), ope
     has: page.getByTestId('ml-model-id').filter({ hasText: 'lgbm-v5-20261205-s20261206' }),
   });
   await expect(card.getByTestId('ml-model-active')).toBeVisible();
-  await expect(card.getByTestId('ml-model-holdout')).toContainText('Đạt cổng');
+  // The one-time holdout of this model (dbs-ml-v5) has not been run yet (BL-462): no holdout block.
+  await expect(card.getByTestId('ml-model-holdout')).toHaveCount(0);
   // Read-only: no switch/activate button on the ML models screen.
   await expect(page.getByRole('button', { name: /Chuyển|Kích hoạt|Bật|Đổi/ })).toHaveCount(0);
 

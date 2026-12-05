@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { MlModelRegistry } from '@modules/risk/ml/ml-model-registry';
+import { RiskScoringConsumer } from '@modules/risk/risk-scoring.consumer';
 import { ML_RULE_FEATURE_NAMES, ML_V5_EXTRA_FEATURE_NAMES } from '@modules/risk/ml/ml-features';
 import { toScore } from '@modules/risk/ml/model-score';
 import { installSilentRootLogger } from '../support/silent-root-logger';
@@ -182,7 +183,20 @@ describe('ML M10 one score at t = 0 (worker)', () => {
   });
 
   it('TC-M10-45 a worker built without a model registry STOPS the decision too, never records a transfer unscored', async () => {
-    const parts = buildRiskConsumer(source);
+    // The consumer is built by hand WITHOUT its last argument (the registry), as a module that forgot it would.
+    const parts = buildRiskConsumer(source, {
+      make: (...args) =>
+        new RiskScoringConsumer(
+          args[0],
+          args[1],
+          args[2],
+          args[3],
+          args[4],
+          args[5],
+          args[6],
+          args[7],
+        ),
+    });
     const { transferId, event } = await ordinary();
     await expect(parts.consumer.handle(event)).rejects.toThrow();
     expect(await count('risk_decisions WHERE transfer_id = $1', [transferId])).toBe(0);
