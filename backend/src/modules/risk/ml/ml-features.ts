@@ -103,6 +103,8 @@ export const ML_V5_EXTRA_FEATURE_NAMES = ['reciprocal_transfers_30d'] as const;
 /** The 28 features of lap 5: v4 and the reciprocal-transfer count. */
 export const ML_V5_FEATURE_NAMES = [...ML_V4_FEATURE_NAMES, ...ML_V5_EXTRA_FEATURE_NAMES] as const;
 
+export type MlV5FeatureName = (typeof ML_V5_FEATURE_NAMES)[number];
+
 /** Supported model feature versions -> exact ordered column lists. */
 export const ML_FEATURE_SETS: Readonly<Record<1 | 2 | 3 | 4 | 5, readonly string[]>> = {
   1: ML_FEATURE_NAMES,

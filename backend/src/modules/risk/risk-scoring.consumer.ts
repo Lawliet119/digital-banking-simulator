@@ -16,6 +16,17 @@ import type { TransferEvent } from './features/feature-provider';
 import { MlModelRegistry } from './ml/ml-model-registry';
 import type { MlFeatures } from './ml/ml-features';
 import { MlShadowError, scoreMlShadow, type MlShadowResult } from './ml/ml-shadow';
+import { deriveRuleFeatures } from './ml/ml-rule-features';
+import {
+  OneScoreError,
+  type RuleSnapshot,
+  ruleColumnsToSnapshot,
+  scoreAtMark,
+  type OneScoreResult,
+} from './ml/one-score';
+import { toFeatureSnapshotWithMl } from './risk-scoring.snapshot';
+import type { Features } from './features/feature-provider';
+import type { MarkModelConfig } from './config/rule-set';
 import { countDecision, countFlag, countMlError, countMlWouldFlag } from './risk-scoring.metrics';
 import { ScoringService, type ScoringResult } from './scoring.service';
 
@@ -28,9 +39,11 @@ interface Prepared {
   readonly ruleSetVersion: number;
   readonly result: ScoringResult;
   /** The facts the rules saw; with a model result, also the fifteen ML features under `ml`. */
-  readonly snapshot: FeatureInput & { ml?: MlFeatures };
+  readonly snapshot: FeatureInput & { ml?: MlFeatures; rule?: RuleSnapshot };
   /** ML M4 (shadow): what the model said, recorded with the decision and never acted on. */
   readonly ml?: MlShadowResult;
+  /** ML M10 (one score): the model is the only scorer; `result` above is built from this and has no rule hits. */
+  readonly oneScore?: OneScoreResult;
   won: boolean;
   /** `fraud_flags.created_at - transfers.created_at` in ms, set in `apply` when this delivery wrote a flag. */
   flagLagMs?: number;
@@ -111,6 +124,9 @@ export class RiskScoringConsumer extends ConsumerBase {
     const transfer = event;
     const ruleSet = await this.ruleSets.current();
     const features = await this.features.extract(transfer);
+    if (ruleSet.oneScore && ruleSet.model) {
+      return this.prepareOneScore(transfer, features, ruleSet.version, ruleSet.model);
+    }
     const result = this.scoring.score(transfer, features, ruleSet);
     if (!result) return null;
     // The rules have decided; the model only adds what it would have said (shadow mode, and for the
@@ -137,6 +153,44 @@ export class RiskScoringConsumer extends ConsumerBase {
       won: false,
     };
     return decision;
+  }
+
+  /**
+   * ML M10, the one score: the model is the ONLY scorer, so a fault must stop the decision. It is thrown (the message
+   * is retried and dead-lettered at the fifth receive) and nothing is written: a transfer is never recorded as
+   * "scored" without a score. The six rules do not run; their raw columns are inputs of the model, and are stored in
+   * the snapshot so the 24 h and 168 h marks read what t = 0 saw.
+   */
+  private async prepareOneScore(
+    transfer: TransferEvent,
+    features: Features,
+    version: number,
+    config: MarkModelConfig,
+  ): Promise<Prepared> {
+    if (!this.models) throw new OneScoreError('model_missing');
+    let ml: MlFeatures;
+    try {
+      ml = await this.features.extractMl(transfer);
+    } catch (cause) {
+      countMlError('failed');
+      throw new OneScoreError('failed', { cause });
+    }
+    const rule = deriveRuleFeatures(transfer, features);
+    let scored: OneScoreResult;
+    try {
+      scored = scoreAtMark(this.models, config, ml, null, 0, rule);
+    } catch (error) {
+      countMlError(error instanceof OneScoreError ? error.failure : 'failed');
+      throw error;
+    }
+    return {
+      transferId: transfer.transferId,
+      ruleSetVersion: version,
+      result: { hits: [], score: scored.score, level: scored.level },
+      snapshot: toFeatureSnapshotWithMl(transfer, features, ml, ruleColumnsToSnapshot(rule)),
+      oneScore: scored,
+      won: false,
+    };
   }
 
   /** The ML features alone; a fault is counted and logged and the decision goes on without them. */
@@ -197,20 +251,48 @@ export class RiskScoringConsumer extends ConsumerBase {
       decision.ruleSetVersion,
       result.score,
       JSON.stringify(decision.snapshot),
-      decision.ml?.modelId ?? null,
-      decision.ml?.probability ?? null,
-      decision.ml ? JSON.stringify(decision.ml.topFeatures) : null,
+      (decision.oneScore ?? decision.ml)?.modelId ?? null,
+      (decision.oneScore ?? decision.ml)?.probability ?? null,
+      decision.oneScore || decision.ml
+        ? JSON.stringify((decision.oneScore ?? decision.ml)!.topFeatures)
+        : null,
     ]);
     if (claimed.length === 0) return; // another event of this transfer decided first
     decision.won = true;
     if (result.level === 'LOW') return;
     // `occurredAt` is `transfers.created_at` and `created_at` of the flag is the clock of the same
     // database, so the difference is the SLO measure of docs/03 §14 (transfer -> flag, p95 < 5 s).
-    const flagged = await manager.query<{ lag_ms: number }[]>(
-      `INSERT INTO fraud_flags(transfer_id, score, risk_level, rule_set_version) VALUES ($1, $2, $3, $4)
-       RETURNING (EXTRACT(EPOCH FROM created_at - $5::timestamptz) * 1000)::float8 AS lag_ms`,
-      [decision.transferId, result.score, result.level, decision.ruleSetVersion, event.occurredAt],
-    );
+    const scored = decision.oneScore;
+    const flagged = scored
+      ? await manager.query<{ lag_ms: number }[]>(
+          // The one score (ML M10): the flag is the model's, opened at mark 0, with its evidence.
+          `INSERT INTO fraud_flags(transfer_id, score, risk_level, rule_set_version, source,
+                                   ml_model_id, ml_probability, ml_threshold, ml_top_features, ml_mark_hours)
+           VALUES ($1, $2, $3, $4, 'MODEL', $6, $7, $8, $9::jsonb, 0)
+           RETURNING (EXTRACT(EPOCH FROM created_at - $5::timestamptz) * 1000)::float8 AS lag_ms`,
+          [
+            decision.transferId,
+            result.score,
+            result.level,
+            decision.ruleSetVersion,
+            event.occurredAt,
+            scored.modelId,
+            scored.probability,
+            scored.threshold,
+            JSON.stringify(scored.topFeatures),
+          ],
+        )
+      : await manager.query<{ lag_ms: number }[]>(
+          `INSERT INTO fraud_flags(transfer_id, score, risk_level, rule_set_version) VALUES ($1, $2, $3, $4)
+           RETURNING (EXTRACT(EPOCH FROM created_at - $5::timestamptz) * 1000)::float8 AS lag_ms`,
+          [
+            decision.transferId,
+            result.score,
+            result.level,
+            decision.ruleSetVersion,
+            event.occurredAt,
+          ],
+        );
     decision.flagLagMs = Number(flagged[0]?.lag_ms);
     for (const hit of result.hits) {
       await manager.query(
@@ -225,7 +307,7 @@ export class RiskScoringConsumer extends ConsumerBase {
       outcome: 'SUCCESS',
       target: { type: 'transfer', id: decision.transferId },
       correlationId: event.correlationId,
-      metadata: { count: result.hits.length },
+      metadata: { count: scored ? scored.topFeatures.length : result.hits.length },
     });
   }
 
@@ -236,6 +318,9 @@ export class RiskScoringConsumer extends ConsumerBase {
     if (decision.ml) {
       this.metrics?.recordDistribution('risk_ml_inference_ms', decision.ml.inferenceMs);
       if (decision.ml.wouldFlag) countMlWouldFlag();
+    }
+    if (decision.oneScore) {
+      this.metrics?.recordDistribution('risk_ml_inference_ms', decision.oneScore.inferenceMs);
     }
     // DBS-187: a flag was written exactly when the level is not LOW (the claim above was won).
     if (decision.result.level !== 'LOW') countFlag(decision.result.level);

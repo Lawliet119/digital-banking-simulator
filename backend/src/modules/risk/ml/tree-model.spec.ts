@@ -5,7 +5,7 @@ import { InvalidMlModelError, sigmoid, TreeModel } from './tree-model';
 import {
   ML_FEATURE_LABELS,
   ML_V2_FEATURE_LABELS,
-  ML_V3_FEATURE_LABELS,
+  ML_V5_FEATURE_LABELS,
   topFeatures,
 } from './explain';
 
@@ -231,7 +231,7 @@ describe('topFeatures (ML M4): the three features that moved a score most', () =
       expect(top).toHaveLength(3);
       const magnitudes = top.map(t => Math.abs(t.contribution));
       expect([...magnitudes].sort((a, b) => b - a)).toEqual(magnitudes);
-      for (const entry of top) expect(entry.label).toBe(ML_V3_FEATURE_LABELS[entry.feature]);
+      for (const entry of top) expect(entry.label).toBe(ML_V5_FEATURE_LABELS[entry.feature]);
     }
   });
 
