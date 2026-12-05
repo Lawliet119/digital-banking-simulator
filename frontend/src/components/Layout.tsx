@@ -5,6 +5,7 @@ import { ROLE_LABELS, type Role } from '../auth/auth-source';
 import { useApi, useAuth } from '../auth/AuthProvider';
 import { POLL_INTERVAL_MS } from '../lib/polling';
 import { Icon, type IconName } from './Icon';
+import { SuspendedScreen } from './SuspendedScreen';
 import { Brand } from './ui';
 
 interface Link {
@@ -53,44 +54,10 @@ function UnreadBadge() {
   );
 }
 
-/**
- * ML M10: a customer with a locked account sees only this, over an empty app: no menu, no page. The one
- * button signs out and goes back to the sign-in screen. Never says why the account was locked.
- */
-function SuspendedScreen({ onBack }: { onBack: () => void }) {
-  return (
-    <div className="pin-backdrop">
-      <div
-        className="pin-modal"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="suspended-title"
-        data-testid="suspended"
-      >
-        <div className="center">
-          <span className="tile out">
-            <Icon name="lock" />
-          </span>
-          <h2 id="suspended-title">Tài khoản đang bị tạm khóa</h2>
-          <p>
-            Tài khoản của bạn đang bị tạm khóa để phục vụ điều tra. Vui lòng liên hệ tổng đài{' '}
-            <b>1900 0000</b> hoặc quầy giao dịch gần nhất.
-          </p>
-        </div>
-        <button type="button" className="grow" autoFocus onClick={onBack}>
-          Quay lại
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export function Layout() {
   const { me, signOut, suspended } = useAuth();
   const navigate = useNavigate();
-  if (suspended) {
-    return <SuspendedScreen onBack={() => void signOut().then(() => navigate('/login'))} />;
-  }
+  if (suspended) return <SuspendedScreen />;
   return (
     <div className="app">
       <aside className="side">
