@@ -67,7 +67,7 @@ describe('DBS-115 same-second revocation through real JWT, HTTP and PostgreSQL',
     }
   });
 
-  it('TC-115-01 rejects iat equal to the committed lock second and accepts the next second on another ACTIVE account of the same owner', async () => {
+  it('TC-115-01 rejects iat equal to the committed lock second and accepts the next second on another account of the same owner (after the unlock: a LOCKED account suspends its owner, ML M10)', async () => {
     const user = await customer();
     await get(user.b, user.token).expect(200);
     const locked = await request(app.url)
@@ -90,12 +90,22 @@ describe('DBS-115 same-second revocation through real JWT, HTTP and PostgreSQL',
         [user.a],
       ),
     ).toEqual([{ event_type: 'AccountStatusChanged' }]);
+    // ML M10: while `a` is LOCKED a fresh token passes the session check but the owner is suspended.
+    const fresh = await app.issuer.token('customer', { sub: user.sub, iat: Number(seconds) + 1 });
+    const suspended = await get(user.b, fresh).expect(403);
+    expect(suspended.body.errorCode).toBe('ACCOUNT_SUSPENDED');
+    // The unlock keeps sessions_revoked_at (asserted below), so the same-second rule is still what is tested.
+    await request(app.url)
+      .post(`/v1/operator/accounts/${user.a}/unlock`)
+      .auth(operator, { type: 'bearer' })
+      .send({ reason: 'CUSTOMER_REQUEST' })
+      .expect(200);
     await boundary(user.sub, user.b, Number(seconds));
     expect(
       await q('SELECT id,status FROM accounts WHERE id IN ($1,$2) ORDER BY id', [user.a, user.b]),
     ).toEqual(
       [
-        { id: user.a, status: 'LOCKED' },
+        { id: user.a, status: 'ACTIVE' },
         { id: user.b, status: 'ACTIVE' },
       ].sort((a, b) => a.id.localeCompare(b.id)),
     );

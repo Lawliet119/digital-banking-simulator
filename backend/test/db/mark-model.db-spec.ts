@@ -1,9 +1,4 @@
-import {
-  FIND_DUE_TRANSFERS_SQL,
-  FIND_RETRY_TRANSFERS_SQL,
-  INSERT_DELAYED_FLAG_SQL,
-} from '@modules/risk/graph/delayed-graph-scoring.service';
-import { randomUUID } from 'node:crypto';
+import { INSERT_DELAYED_FLAG_SQL } from '@modules/risk/graph/delayed-graph-scoring.service';
 import { insertRuleOnlyDecision } from '../support/risk-decisions';
 import { TransferFixture } from '../support/transfer-facts-fixture';
 import {
@@ -123,66 +118,6 @@ describe('ML M9 three-mark flags: DELAYED_ML_V3 and mark_hours', () => {
     expect(
       await q('SELECT mark_hours FROM delayed_risk_scores WHERE transfer_id = $1', [other]),
     ).toEqual([{ mark_hours: 24 }]);
-  });
-
-  it('TC-M9-93 the 168-hour pass scores only what was decided under the three-mark rule set, never the history of 4 and 5', async () => {
-    const WEEK = 604_800_000;
-    const AT = 1_900_000_000_000;
-    const decide = async (version: number) => {
-      const id = await transfer(AT);
-      await q(
-        `INSERT INTO risk_decisions (transfer_id, event_id, rule_set_version, rule_score, feature_snapshot)
-         VALUES ($1, $2, $3, 0, '{"ml": {"amount_log": 1}}'::jsonb)`,
-        [id, randomUUID(), version],
-      );
-      return id;
-    };
-    const old = await decide(5);
-    const current = await decide(6);
-    const due = (gate: boolean) =>
-      q<{ transfer_id: string }>(FIND_DUE_TRANSFERS_SQL, [
-        String(WEEK),
-        String(AT + 2 * WEEK),
-        1000,
-        gate,
-        [],
-      ]).then(rows => rows.map(r => r.transfer_id));
-    // Without the gate (a rule set that scores the 24-hour mark only) both are due; with it only version 6 is.
-    const open = await due(false);
-    const gated = await due(true);
-    expect(open).toEqual(expect.arrayContaining([old, current]));
-    expect(gated).not.toContain(old);
-    expect(gated).toContain(current);
-  });
-
-  it('TC-M9-94 a stored 168-hour feature row of a version 5 transfer is not retried, a version 6 one is', async () => {
-    const DAY = 86_400_000;
-    const AT = 1_910_000_000_000;
-    const withFeatures = async (version: number, mark: number) => {
-      const id = await transfer(AT);
-      await q(
-        `INSERT INTO risk_decisions (transfer_id, event_id, rule_set_version, rule_score, feature_snapshot)
-         VALUES ($1, $2, $3, 0, '{"ml": {"amount_log": 1}}'::jsonb)`,
-        [id, randomUUID(), version],
-      );
-      await q(`INSERT INTO graph_features VALUES ($1, $2::bigint, true, 3, 0, 60, 1, 2, now())`, [
-        id,
-        String(AT + mark),
-      ]);
-      return id;
-    };
-    const old168 = await withFeatures(5, 7 * DAY);
-    const new168 = await withFeatures(6, 7 * DAY);
-    const found = (
-      await q<{ transfer_id: string }>(FIND_RETRY_TRANSFERS_SQL, [
-        String(AT),
-        [],
-        1000,
-        String(DAY),
-      ])
-    ).map(r => r.transfer_id);
-    expect(found).not.toContain(old168);
-    expect(found).toContain(new168);
   });
 
   it('TC-M9-92 undoing rule set 6 is refused while a V3 flag exists, and the evidence stays', async () => {

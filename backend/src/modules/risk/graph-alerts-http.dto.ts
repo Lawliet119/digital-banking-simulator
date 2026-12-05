@@ -37,9 +37,6 @@ export class GraphAlertItemDto {
   })
   transferIds!: string[];
 
-  @ApiProperty({ type: Number, example: 80 })
-  score!: number;
-
   @ApiProperty({ type: String, format: 'date-time', example: '2026-12-03T07:00:00.000Z' })
   detectedAt!: string;
 
@@ -122,6 +119,15 @@ export class GraphNodeDto {
 
   @ApiProperty({ type: Boolean, example: true })
   hasOpenFlag!: boolean;
+
+  @ApiProperty({
+    enum: ['ACTIVE', 'LOCKED'],
+    nullable: true,
+    example: 'ACTIVE',
+    description:
+      'Trạng thái hiện tại của tài khoản, để màn đồ thị biết khóa được tài khoản nào. null khi tài khoản không có chủ (tài khoản hệ thống, không khóa được).',
+  })
+  status!: 'ACTIVE' | 'LOCKED' | null;
 }
 
 export class GraphEdgeDto {
@@ -186,12 +192,12 @@ export class LinkedFraudFlagDto {
   reviewStatus!: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
 
   @ApiProperty({
-    enum: ['RULES', 'DELAYED_ML_V2', 'DELAYED_ML_V3'],
-    example: 'RULES',
+    enum: ['MODEL', 'RULES', 'DELAYED_ML_V2', 'DELAYED_ML_V3'],
+    example: 'MODEL',
     description:
-      'RULES: cờ tức thì (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ. DELAYED_ML_V3: cờ của model ba mốc (24 hoặc 168 giờ).',
+      'MODEL: cờ của model một điểm (bộ luật 7). Các giá trị còn lại là cờ cũ giữ làm lịch sử.',
   })
-  source!: 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+  source!: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
 
   @ApiProperty({ type: String, format: 'date-time', example: '2026-12-03T07:00:00.000Z' })
   createdAt!: string;
@@ -216,6 +222,14 @@ export class DelayedMlScoreDto {
 
   @ApiProperty({ type: Number, example: 0.4 })
   threshold!: number;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 83,
+    description: 'Điểm 0-100 của mốc (một điểm, ADR-21); null với lần chấm trước bộ luật 7',
+  })
+  score!: number | null;
 
   @ApiProperty({ type: Boolean, example: true })
   wouldFlag!: boolean;

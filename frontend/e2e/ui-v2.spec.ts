@@ -122,7 +122,7 @@ test('UI v2: the flag list names both sides; the auditor opens one record', asyn
   await expect(row).toContainText('20.000.000 ₫');
   await expect(page.getByTestId('count-open')).toHaveText(/^[1-9]\d*$/);
   await row.getByRole('link').click();
-  await expect(page.getByText('Tài khoản mới chuyển số tiền lớn').first()).toBeVisible();
+  await expect(page.getByTestId('flag-model-feature')).toHaveCount(3);
   await expect(page.getByText(receiver.accountNumber).first()).toBeVisible();
 
   const auditor = await (await browser.newContext()).newPage();
@@ -133,16 +133,17 @@ test('UI v2: the flag list names both sides; the auditor opens one record', asyn
   await expect(auditor.getByTestId('audit-record')).toContainText(sent.correlationId);
 });
 
-test('UI v2: the admin slider writes the weight into the configuration to be sent', async ({
+test('UI v2: the admin sees the model of the one score and the new version starts without the legacy rules', async ({
   page,
 }) => {
   await signIn(page, 'admin', freshSub('admin'));
-  await expect(page.getByTestId('rule-card')).toHaveCount(6);
+  await expect(page.getByTestId('risk-config-mark')).toHaveCount(3);
   await page.getByRole('link', { name: 'Tạo phiên bản mới' }).click();
   await expect(page).toHaveURL(/\/risk-config\/new$/);
-  await page.getByRole('slider', { name: 'Trọng số R1' }).fill('45');
   const config = JSON.parse(await page.getByLabel('Cấu hình (JSON)').inputValue()) as {
-    rules: Record<string, { weight: number }>;
+    mode: string;
+    rules?: unknown;
   };
-  expect(config.rules.R1?.weight).toBe(45);
+  expect(config.mode).toBe('model_only');
+  expect(config.rules).toBeUndefined();
 });

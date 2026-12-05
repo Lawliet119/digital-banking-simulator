@@ -7,6 +7,7 @@ import {
 import { TransactionService } from '@database/transaction.service';
 import { AccountHolderReader } from '@modules/accounts';
 import { AuditService } from '@modules/audit';
+import { closeOpenFlags } from './flag-closing';
 import type {
   DelayedMlScoreDto,
   GraphAlertDetailDto,
@@ -73,7 +74,6 @@ interface AlertRow {
   pattern: GraphAlertPatternDto;
   accounts: string[];
   transfer_ids: string[];
-  score: number;
   detected_at: Date | string;
   effective_status: GraphAlertStatus;
   reviewed_by: string | null;
@@ -105,7 +105,7 @@ interface LinkedFlagRow {
   score: number;
   risk_level: 'MEDIUM' | 'HIGH';
   review_status: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
-  source: 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+  source: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
   created_at: Date | string;
 }
 
@@ -115,6 +115,7 @@ interface DelayedScoreRow {
   model_id: string;
   probability: number;
   threshold: number;
+  score: number | null;
   would_flag: boolean;
   flag_outcome: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
   top_features: { label: string; contribution: number }[];
@@ -131,7 +132,6 @@ function mapAlertRow(row: AlertRow): GraphAlertItemDto {
     pattern: row.pattern,
     accounts: row.accounts,
     transferIds: row.transfer_ids,
-    score: row.score,
     detectedAt: toIso(row.detected_at),
     status: row.effective_status,
     reviewedBy: row.reviewed_by,
@@ -258,7 +258,6 @@ export class GraphAlertsHttpService {
                 a.pattern,
                 a.accounts,
                 a.transfer_ids,
-                a.score,
                 a.detected_at,
                 COALESCE(r.status, a.status) AS effective_status,
                 r.reviewed_by,
@@ -310,7 +309,6 @@ export class GraphAlertsHttpService {
                 a.pattern,
                 a.accounts,
                 a.transfer_ids,
-                a.score,
                 a.detected_at,
                 COALESCE(r.status, a.status) AS effective_status,
                 r.reviewed_by,
@@ -402,6 +400,7 @@ export class GraphAlertsHttpService {
                 model_id,
                 probability,
                 threshold,
+                score,
                 would_flag,
                 flag_outcome,
                 top_features,
@@ -418,6 +417,10 @@ export class GraphAlertsHttpService {
         ...linkedFlagRows.flatMap(f => [f.from_account_id, f.to_account_id]),
       ];
       const holderMap = await this.holders.holdersOf(manager, allAccountIds);
+      const lockStates = await this.holders.lockStateOf(
+        manager,
+        classified.map(n => n.accountId),
+      );
 
       const openFlagAccounts = new Set<string>();
       for (const f of linkedFlagRows) {
@@ -429,6 +432,7 @@ export class GraphAlertsHttpService {
 
       const nodes: GraphNodeDto[] = classified.map(n => {
         const holder = holderMap.get(n.accountId);
+        const state = lockStates.get(n.accountId);
         return {
           accountId: n.accountId,
           accountNumber: holder?.accountNumber ?? null,
@@ -437,6 +441,8 @@ export class GraphAlertsHttpService {
           inDegree: n.inDegree,
           outDegree: n.outDegree,
           hasOpenFlag: openFlagAccounts.has(n.accountId),
+          // A SYSTEM account has no customer: the lock endpoint answers 404 for it, so no status here.
+          status: state?.customerId ? state.status : null,
         };
       });
 
@@ -460,6 +466,7 @@ export class GraphAlertsHttpService {
         modelId: r.model_id,
         probability: r.probability,
         threshold: r.threshold,
+        score: r.score,
         wouldFlag: r.would_flag,
         flagOutcome: r.flag_outcome,
         topFeatures: (r.top_features ?? []).map(({ label, contribution }) => ({
@@ -489,8 +496,8 @@ export class GraphAlertsHttpService {
     correlationId: string,
   ): Promise<ReviewGraphAlertResultDto> {
     return this.tx.run(async manager => {
-      const existing: { id: string }[] = await manager.query(
-        'SELECT id::text AS id FROM public.graph_alerts WHERE id = $1::bigint',
+      const existing: { id: string; transfer_ids: string[] }[] = await manager.query(
+        'SELECT id::text AS id, transfer_ids FROM public.graph_alerts WHERE id = $1::bigint',
         [alertId],
       );
       if (existing.length === 0) {
@@ -516,6 +523,22 @@ export class GraphAlertsHttpService {
         target: { type: 'graph_alert', id: alertId },
         correlationId,
       });
+
+      // ML M10: dismissing a ring says its transfers are normal, so their open flags close as false
+      // positives, each with its own review audit line. A flag already concluded stays as it is.
+      if (body.status === 'DISMISSED') {
+        await closeOpenFlags(
+          manager,
+          this.audit,
+          { transferIds: existing[0].transfer_ids },
+          {
+            decision: 'FALSE_POSITIVE',
+            actor,
+            requestCorrelationId: correlationId,
+            note: body.note ?? null,
+          },
+        );
+      }
 
       return {
         alertId,

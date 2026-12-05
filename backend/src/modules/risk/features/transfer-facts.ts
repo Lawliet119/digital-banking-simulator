@@ -104,7 +104,7 @@ export function factQueries(
   toId: string,
   occMs: number,
   options: { windowMs?: number; perTxLimit?: bigint; transferId?: string } = {},
-): Record<'window' | 'account' | 'reverse' | 'newRecipients', Query> {
+): Record<'window' | 'account' | 'reverse' | 'reciprocal' | 'newRecipients', Query> {
   const windowMs = options.windowMs ?? HOUR;
   const until = iso(occMs + 1); // created_at < occ + 1 ms  <=>  created_at, in ms, <= occ
   return {
@@ -172,6 +172,14 @@ export function factQueries(
             WHERE from_account_id = $2 AND to_account_id = $1 AND ${COMPLETED}
               AND created_at >= $3::timestamptz AND created_at < $4::timestamptz`,
       params: [fromId, toId, iso(occMs - HOUR), iso(occMs)],
+    },
+    // ML M10 lap 5: transfers from the recipient back to the sender in [occ - 30 days, occ).
+    reciprocal: {
+      sql: `SELECT count(*)::int AS n
+            FROM v_transfer_facts
+            WHERE from_account_id = $2 AND to_account_id = $1 AND ${COMPLETED}
+              AND created_at >= $3::timestamptz AND created_at < $4::timestamptz`,
+      params: [fromId, toId, iso(occMs - HISTORY_DAYS * DAY), iso(occMs)],
     },
     newRecipients: {
       sql: `SELECT w.to_account_id AS recipient, ${MS('w.first_at')} AS at_ms
@@ -443,6 +451,12 @@ export class TransferFacts {
   async reverseTransfer(fromId: string, toId: string, occMs: number): Promise<string | null> {
     const [row] = await this.rows(factQueries(fromId, toId, occMs).reverse);
     return (row.at as string | null | undefined) ?? null;
+  }
+
+  /** Completed `toId -> fromId` transfers in `[occ - 30 days, occ)` (ML M10 lap 5). */
+  async reciprocalTransfers(fromId: string, toId: string, occMs: number): Promise<number> {
+    const [row] = await this.rows(factQueries(fromId, toId, occMs).reciprocal);
+    return Number(row.n);
   }
 
   /** Recipients, total and small transfers sent in `(occ - 24h, occ]`, the current one included. */

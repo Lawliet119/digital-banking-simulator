@@ -2,6 +2,8 @@
 
 > **Status:** Implemented (chặng G1–G5; chặng G0 xem [`12-graph-layer-g0.md`](12-graph-layer-g0.md))
 
+> **Cập nhật 2026-12-05 ([ADR-21](../../adr/0021-one-score.md)):** lớp đồ thị vẫn cung cấp 5 đặc trưng, nhưng người dùng của chúng nay là model một điểm chấm ở t=0 (đồ thị `NaN`), 24 giờ và 168 giờ; phần «chấm điểm trễ 24 giờ» bên dưới là mô tả của chặng G5 (một mốc, model `lgbm-v2`, chạy bóng). Hiện hành: [15-delayed-ml-flags](15-delayed-ml-flags.md).
+
 Chặng G1 dựng hạ tầng cục bộ Neo4j 5 Community, schema/index, bộ nạp hàng loạt từ `edges.csv` và bộ nạp lại (`reload`) phân trang theo khóa từ view `v_graph_edges` của PostgreSQL. Chặng G2 cài đặt đủ 5 đặc trưng đồ thị bằng Cypher ở chế độ batch (`queries.csv` → `features.csv`), khớp từng byte với `docs/components/risk/graph-sample/expected.csv`. Chặng G3 cài đặt 3 luật cảnh báo bảo thủ (`LAYERING_CYCLE` = 80, `SMURF_GATHER` = 70, `PASS_THROUGH` = 40) cùng bản đối chiếu trong bộ nhớ, bảo đảm 0 cảnh báo trên `HN_FAMILY_LOOP` và 150 cạnh nhiễu nền, kèm lệnh đo tốc độ `graph:bench`. Chặng G4 bổ sung hàng đợi `graph-events`, consumer `graph-sync`, bảng `graph_alert_reviews` chỉ-thêm và API cho nhân viên. Chặng G5 hoàn thiện chế độ online (`GraphFeatureService`, p95 < 1 giây) và công việc chấm điểm trễ mốc 24 giờ (`DelayedGraphScoringService`) ghi vào `graph_features` và bảng chỉ-thêm `delayed_risk_scores` mà không sửa `risk_decisions` hay `fraud_flags`. Lớp đồ thị vẫn nằm ngoài đường chuyển tiền; khi `NEO4J_URI` để trống, toàn bộ hệ thống chạy bình thường mà không chạm Neo4j.
 
 ## Thành phần
@@ -16,7 +18,7 @@ Chặng G1 dựng hạ tầng cục bộ Neo4j 5 Community, schema/index, bộ n
 | Lệnh nạp CLI (G1) | `backend/src/scripts/graph-load.ts` (`npm run graph:load`) | Chạy `--csv <edges.csv>` hoặc `--reload` |
 | Năm đặc trưng Cypher (G2) | `backend/src/modules/risk/graph/neo4j/neo4j-features.ts` | Truy vấn gộp 5 đặc trưng theo lô (`UNWIND` + `CALL {}`), cửa sổ 7 ngày, thứ tự `(at, transferId)`, so 1% bằng số nguyên 64-bit |
 | Lệnh batch CLI (G2) | `backend/src/scripts/graph-features.ts` (`npm run graph:features`) | Chạy luồng `--queries <queries.csv> --output <features.csv>` |
-| Ba luật cảnh báo (G3) | `backend/src/modules/risk/graph/graph-alerts.ts`, `neo4j/neo4j-alerts.ts` | `LAYERING_CYCLE` (80), `SMURF_GATHER` (70), `PASS_THROUGH` (40); cả quét toàn đồ thị và quét tăng dần theo 1 giao dịch cho G4 |
+| Ba luật cảnh báo (G3) | `backend/src/modules/risk/graph/graph-alerts.ts`, `neo4j/neo4j-alerts.ts` | `LAYERING_CYCLE` (80), `SMURF_GATHER` (70), `PASS_THROUGH` (40); điểm cố định theo mẫu chỉ dùng để xếp và gộp cảnh báo trong worker, cột `graph_alerts.score` vẫn ghi, nhưng API và giao diện không còn trả hay hiện (ML M10: điểm duy nhất là điểm model); cả quét toàn đồ thị và quét tăng dần theo 1 giao dịch cho G4 |
 | Lệnh benchmark CLI (G3) | `backend/src/scripts/graph-bench.ts` (`npm run graph:bench`) | Đo tốc độ batch (mục tiêu ≥ 100 tx/s) và đếm cảnh báo theo mẫu |
 | Đồng bộ liên tục (G4) | `backend/src/modules/risk/graph/graph-sync.consumer.ts`, `infra/local/elasticmq.conf` | Hàng đợi `graph-events` + DLQ, consumer `graph-sync` đọc qua `v_graph_edges`, nạp `MERGE` vào Neo4j và ghi cảnh báo vào `graph_alerts` |
 | Xử lý cảnh báo chỉ-thêm (G4) | migration `1795000028000-AddGraphAlertReviews`, `graph-alerts-http.*` | Bảng `graph_alert_reviews` chỉ-thêm giữ nguyên `graph_alerts`; API `GET /v1/operator/graph-alerts` và `POST /v1/operator/graph-alerts/{alertId}/review` |

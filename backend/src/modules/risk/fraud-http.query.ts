@@ -6,7 +6,9 @@ const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const AMOUNT = /^(?:0|[1-9]\d{0,18})$/;
 const MAX_BIGINT = 9223372036854775807n;
 
-export const FRAUD_SOURCES = ['RULES', 'DELAYED_ML_V2', 'DELAYED_ML_V3'] as const;
+export const FRAUD_SOURCES = ['MODEL', 'RULES', 'DELAYED_ML_V2', 'DELAYED_ML_V3'] as const;
+/** A graph alert id: the `bigint` key of `graph_alerts`, in decimal, no leading zero. */
+const GRAPH_ALERT_ID = /^[1-9]\d{0,17}$/;
 export const MAX_Q_LENGTH = 100;
 const MS_PER_DAY = 86_400_000;
 const VN_OFFSET_MS = 7 * 3_600_000;
@@ -23,6 +25,8 @@ export interface FraudFilters {
   maxAmount: string | null;
   /** NFC, trimmed. A digit-only term has its spaces removed, so a grouped number pastes as is. */
   q: string | null;
+  /** A graph alert: only flags on one of its transfers (the transfers of one ring). */
+  graphAlert: string | null;
 }
 
 export interface FraudQuery {
@@ -42,6 +46,7 @@ function filterKey(filters: FraudFilters): (string | null)[] {
     filters.minAmount,
     filters.maxAmount,
     filters.q,
+    filters.graphAlert,
   ];
 }
 
@@ -111,6 +116,7 @@ export class FraudQueryPipe implements PipeTransform<unknown, FraudQuery> {
       'min_amount',
       'max_amount',
       'q',
+      'graph_alert',
     ];
     if (Object.keys(q).some(key => !allowed.includes(key))) return bad();
     const status = q.review_status ?? 'OPEN';
@@ -135,6 +141,7 @@ export class FraudQueryPipe implements PipeTransform<unknown, FraudQuery> {
       minAmount: null,
       maxAmount: null,
       q: null,
+      graphAlert: null,
     };
     if (q.from !== undefined) filters.from = isCalendarDay(q.from) ? q.from : bad();
     if (q.to !== undefined) filters.to = isCalendarDay(q.to) ? q.to : bad();
@@ -159,6 +166,10 @@ export class FraudQueryPipe implements PipeTransform<unknown, FraudQuery> {
       const term = normalizeTerm(q.q);
       if (term.length < 1 || [...term].length > MAX_Q_LENGTH || /\p{Cc}/u.test(term)) return bad();
       filters.q = term;
+    }
+    if (q.graph_alert !== undefined) {
+      if (typeof q.graph_alert !== 'string' || !GRAPH_ALERT_ID.test(q.graph_alert)) return bad();
+      filters.graphAlert = q.graph_alert;
     }
 
     const result: FraudQuery = {
@@ -258,6 +269,11 @@ export function buildListSql(
     cte = `WITH hit AS (SELECT a.id FROM accounts a${join} WHERE ${accountMatch(filters.q, param)})\n`;
     where.push(
       '(t.from_account_id IN (SELECT id FROM hit) OR t.to_account_id IN (SELECT id FROM hit))',
+    );
+  }
+  if (filters.graphAlert !== null) {
+    where.push(
+      `f.transfer_id IN (SELECT unnest(g.transfer_ids) FROM graph_alerts g WHERE g.id = ${bind(filters.graphAlert)}::bigint)`,
     );
   }
   if (query.after) {

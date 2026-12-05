@@ -379,14 +379,14 @@ Mỗi lookup hợp lệ INSERT `audit.search` trước SELECT trong cùng `Trans
 ```sql
 CREATE TABLE risk_rule_sets (
   version    int PRIMARY KEY,
-  config     jsonb NOT NULL,                              -- tham số, trọng số, ngưỡng, enabled của R1–R6
+  config     jsonb NOT NULL,                              -- v1–v6: tham số, trọng số, ngưỡng, enabled của R1–R6; v7: model_only (ADR-21)
   created_by uuid REFERENCES users(id),                   -- NULL cho phiên bản khởi tạo
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE fraud_flags (
   transfer_id      uuid PRIMARY KEY REFERENCES transfers(id),       -- tối đa 1 cờ / giao dịch
-  score            int  NOT NULL CHECK (score >= 0),                -- tổng trọng số, có thể > 100
+  score            int  NOT NULL CHECK (score >= 0),                -- v1–v6: tổng trọng số, có thể > 100; v7: điểm 0–100 của model
   risk_level       text NOT NULL CHECK (risk_level IN ('MEDIUM','HIGH')),
   rule_set_version int  NOT NULL REFERENCES risk_rule_sets(version),
   review_status    text NOT NULL DEFAULT 'OPEN'
@@ -413,6 +413,11 @@ CREATE TABLE fraud_rule_hits (
 - `fraud_flags_review_consistent` dùng hai nhánh tường minh để PostgreSQL không nhận `UNKNOWN` khi thiếu riêng `reviewed_by` hoặc `reviewed_at` ở trạng thái đã review (DBS-58, BL-047).
 - `risk_rule_sets` phải có **phiên bản 1 từ migration**, nếu không worker khởi động mà chưa có luật nào để chấm. Migration `1795000023000-AddRuleSetV4` (ML M0) thêm **phiên bản 2** = luật đã tune `v4.json`; worker đọc phiên bản lớn nhất nên DB mới chấm bằng phiên bản 2. Bảng append-only, nên đổi luật luôn là thêm phiên bản, không sửa phiên bản cũ; `down` của migration này từ chối khi đã có quyết định hoặc cờ ghi theo phiên bản 2.
 - Bỏ `rule_version` ở `fraud_rule_hits` (docs/03 ERD có) vì thừa so với `fraud_flags.rule_set_version`.
+- **Một điểm (ML M10, [ADR-21](../../adr/0021-one-score.md); `1795000037000-AddOneScoreModel`).** Khối SQL ở trên là lược đồ gốc của DBS-58; từ migration này:
+  - `risk_rule_sets` có **phiên bản 7** (`mode: 'model_only'`, ngưỡng 50/80, khối `model`); worker đọc phiên bản lớn nhất và chỉ chấp nhận v7, phiên bản 1–6 là lịch sử.
+  - `fraud_flags.score` là **điểm 0–100 của model** (không còn là tổng trọng số); `fraud_flags.source` nhận thêm `MODEL`; `fraud_flags.ml_mark_hours` (0, 24 hoặc 168, chỉ có ở cờ `MODEL`) cho biết mốc đã mở cờ. Cờ giữ điểm và mức của chính mốc đó; mức luôn khớp điểm theo ngưỡng 50/80 (bất biến BL-223 viết lại).
+  - `delayed_risk_scores.score` (0–100, có thể rỗng ở dòng cũ) là điểm của mốc 24 và 168 giờ; điểm t=0 là `risk_decisions.rule_score` (tên cột giữ nguyên vì dashboard và test đọc).
+  - `fraud_rule_hits` không còn được ghi; bảng và dữ liệu của cờ `RULES` cũ giữ nguyên, API không đọc nó nữa.
 - Mỗi nhóm luật một dòng (khóa chính `(transfer_id, rule_id)`). Nếu sau này bật chế độ `v3` (ADR-08), điểm của mô hình được cộng vào dòng của nhóm được quy kết hoặc tạo dòng mới có `explanation` bắt đầu bằng `[AI-Rn]`. Không đổi cột. Theo ADR-14 (Accepted), bất biến là `risk_decisions.rule_score = sum(fraud_rule_hits.weight)` và `fraud_flags.score = rule_score + ai_applied_weight`: cờ do AI cộng điểm có thể có tổng `weight` nhỏ hơn `score`, và cờ AI-only có 0 hit. DB chưa ép bất biến liên bảng này (constraint trigger: BL-223).
 
 **`risk_decisions`** ([RSK-01](../../features/RSK-01-risk-decisions-migration.md), ADR-14): một dòng bất biến cho mỗi TRANSFER đã chấm, mọi mode, kể cả LOW. Schema đúng [FRAUD-API-01 §3.8](../../features/FRAUD-API-01-external-ai-decision.md#38-phụ-lục-schema-đề-xuất-bảng-quyết-định-risk-proposed-chưa-có-migration), mọi ràng buộc đặt tên `risk_decisions_<quy tắc>`.

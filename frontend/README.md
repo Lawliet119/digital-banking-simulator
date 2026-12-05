@@ -43,7 +43,7 @@ Màn hình đăng nhập local chọn vai trò và mã người dùng (`sub`). C
 | Nhân viên      | `/operator/deposit`                 | nạp tiền tại quầy, cùng quy tắc `Idempotency-Key` như chuyển tiền                                                                                                                                              |
 | Nhân viên      | `/operator/fraud-flags`             | đếm cờ theo trạng thái review; danh sách có tên hai bên và số tiền; lọc mức, review, ngày, nguồn, khoảng tiền, tài khoản hoặc tên; tự làm mới 10 giây                                                          |
 | Nhân viên      | `/operator/fraud-flags/:transferId` | điểm do server trả, luật trúng (có thể rỗng), khối «Điểm model (thử nghiệm)» khi có kết quả model (ML M5), form review một lần; nút «Khóa tài khoản gửi/nhận» mở hộp khóa với lý do `CONFIRMED_FRAUD` điền sẵn |
-| Nhân viên      | `/operator/graph-alerts`            | cảnh báo mẫu dòng tiền từ lớp đồ thị Neo4j (G4), lọc theo mẫu/trạng thái, ghi kết luận một lần vào bảng chỉ-thêm                                                                                               |
+| Nhân viên      | `/operator/graph-alerts`            | cảnh báo mẫu dòng tiền từ lớp đồ thị Neo4j (G4), lọc theo mẫu/trạng thái, ghi kết luận một lần vào bảng chỉ-thêm; khóa cả đường dây, link sang hàng chờ cờ lọc theo mã đồ thị                                  |
 | Kiểm toán viên | `/audit`                            | tra nhật ký theo mã truy vết, người, hành động, khoảng thời gian; xem một bản ghi; không có nút ghi                                                                                                            |
 | Quản trị viên  | `/admin/risk-config`                | trọng số và trạng thái từng luật, ngưỡng, các phiên bản                                                                                                                                                        |
 | Quản trị viên  | `/admin/risk-config/new`            | thanh trượt trọng số ghi vào JSON gửi đi; cảnh báo đóng băng; lỗi lấy nguyên từ response 400                                                                                                                   |
@@ -105,5 +105,6 @@ Mỗi test dùng `sub` ngẫu nhiên nên không phụ thuộc dữ liệu cũ. 
 - **Token** ở bộ nhớ và `sessionStorage`, không bao giờ `localStorage` (ESLint chặn).
 - **Lỗi** đọc theo `errorCode` (`src/api/problem.ts`), không theo `detail`. Mã chưa biết hiện câu chung kèm mã truy vết.
 - **401** đưa về màn hình đăng nhập với "Phiên đã hết hạn hoặc bị thu hồi".
+- **403 `ACCOUNT_SUSPENDED`** (khách có tài khoản bị khóa, ML M10): `Layout` chỉ còn màn tạm khóa (không menu, không trang), nút "Quay lại" đăng xuất về `/login`. Đăng nhập lại vẫn gặp màn này cho tới khi nhân viên mở khóa.
 - **`RequireRole`** chỉ ẩn màn hình; phân quyền thật ở server.
 - Nguồn token nằm sau interface `AuthSource` (`src/auth/auth-source.ts`): đợt cloud thêm nguồn Identity Provider mà không sửa màn hình.

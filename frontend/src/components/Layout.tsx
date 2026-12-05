@@ -5,6 +5,7 @@ import { ROLE_LABELS, type Role } from '../auth/auth-source';
 import { useApi, useAuth } from '../auth/AuthProvider';
 import { POLL_INTERVAL_MS } from '../lib/polling';
 import { Icon, type IconName } from './Icon';
+import { SuspendedScreen } from './SuspendedScreen';
 import { Brand } from './ui';
 
 interface Link {
@@ -31,7 +32,7 @@ const LINKS: Record<Role, Link[]> = {
   ],
   auditor: [{ to: '/audit', label: 'Nhật ký kiểm toán', icon: 'list' }],
   admin: [
-    { to: '/admin/risk-config', label: 'Cấu hình luật', icon: 'sliders' },
+    { to: '/admin/risk-config', label: 'Cấu hình chấm điểm', icon: 'sliders' },
     { to: '/admin/ml-models', label: 'Mô hình ML', icon: 'cpu' },
   ],
 };
@@ -54,8 +55,9 @@ function UnreadBadge() {
 }
 
 export function Layout() {
-  const { me, signOut } = useAuth();
+  const { me, signOut, suspended } = useAuth();
   const navigate = useNavigate();
+  if (suspended) return <SuspendedScreen />;
   return (
     <div className="app">
       <aside className="side">

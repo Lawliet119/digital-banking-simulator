@@ -325,11 +325,12 @@ describe('DBS-113 operator account lock and unlock', () => {
     expect(bToA.body.errorCode).toBe(ErrorCode.ACCOUNT_NOT_ACTIVE);
     expect(bToA.body.transferId).toMatch(/^[0-9a-f-]{36}$/);
 
-    // (3) Customer A re-authenticates (iat = revokedSec + 1) and tries to transfer from LOCKED account A,
-    // and operator tries to deposit into LOCKED account A -> both 422 ACCOUNT_NOT_ACTIVE
+    // (3) Customer A re-authenticates (iat = revokedSec + 1) and tries to transfer from LOCKED account A
+    // -> 403 ACCOUNT_SUSPENDED (ML M10: the owner of a LOCKED account is suspended); operator tries to
+    // deposit into LOCKED account A -> 422 ACCOUNT_NOT_ACTIVE
     const freshTokenA = await app.issuer.token('customer', { sub: a.sub, iat: revokedSec + 1 });
-    const aToB = await transfer(a.accountId, b.accountId, '100000', freshTokenA).expect(422);
-    expect(aToB.body.errorCode).toBe(ErrorCode.ACCOUNT_NOT_ACTIVE);
+    const aToB = await transfer(a.accountId, b.accountId, '100000', freshTokenA).expect(403);
+    expect(aToB.body.errorCode).toBe(ErrorCode.ACCOUNT_SUSPENDED);
 
     const depLocked = await deposit(a.accountId, '50000').expect(422);
     expect(depLocked.body.errorCode).toBe(ErrorCode.ACCOUNT_NOT_ACTIVE);
@@ -356,6 +357,59 @@ describe('DBS-113 operator account lock and unlock', () => {
     expect(afterBalB[0].balance).toBe('400000');
   });
 
+  it('TC-M10-SUSP-01 a customer with one LOCKED account (of two) gets 403 ACCOUNT_SUSPENDED on every customer route, staff and /v1/identity/me are untouched, and an unlock restores access', async () => {
+    const a = await customer('Lương Văn Khải');
+    const b = await customer('Tạ Thu Hà');
+    const second = randomUUID();
+    await q("INSERT INTO accounts(id,customer_id,type,status) VALUES($1,$2,'CHECKING','ACTIVE')", [
+      second,
+      a.customerId,
+    ]);
+    await deposit(second, '300000').expect(201);
+    await deposit(b.accountId, '300000').expect(201);
+
+    await lockReq(a.accountId, { reason: 'CONFIRMED_FRAUD' }).expect(200);
+    const [userRow] = await q('SELECT sessions_revoked_at FROM users WHERE id = $1', [a.userId]);
+    const fresh = Math.floor((userRow.sessions_revoked_at as Date).getTime() / 1000) + 1;
+    const tokenA = await app.issuer.token('customer', { sub: a.sub, iat: fresh });
+    const tokenB = await app.issuer.token('customer', { sub: b.sub, iat: fresh });
+
+    const asA = (method: 'get' | 'post', path: string) =>
+      request(app.url)[method](path).auth(tokenA, { type: 'bearer' });
+    const blocked = {
+      list: await asA('get', '/v1/accounts'),
+      detail: await asA('get', `/v1/accounts/${second}`),
+      history: await asA('get', `/v1/accounts/${second}/transactions`),
+      profile: await asA('get', '/v1/customers/me'),
+      transfer: await transfer(second, b.accountId, '10000', tokenA),
+    };
+    for (const [route, res] of Object.entries(blocked)) {
+      expect([route, res.status, res.body.errorCode]).toEqual([
+        route,
+        403,
+        ErrorCode.ACCOUNT_SUSPENDED,
+      ]);
+      expect(JSON.stringify(res.body)).not.toMatch(/fraud|CONFIRMED/i);
+    }
+    // Nothing was moved and no transfer row was written for the blocked request.
+    const [bal] = await q('SELECT balance FROM accounts WHERE id = $1', [second]);
+    expect(bal.balance).toBe('300000');
+    const [{ n }] = await q('SELECT count(*)::int AS n FROM transfers WHERE from_account_id = $1', [
+      second,
+    ]);
+    expect(n).toBe(0);
+
+    // Not a customer route: the app still knows who signed in, so it can show the suspension screen.
+    await asA('get', '/v1/identity/me').expect(200);
+    // Other customers and staff are untouched; a transfer to the customer's ACTIVE account still works.
+    await request(app.url).get('/v1/accounts').auth(tokenB, { type: 'bearer' }).expect(200);
+    await transfer(b.accountId, second, '10000', tokenB).expect(201);
+    await deposit(second, '10000').expect(201);
+
+    await unlockReq(a.accountId, { reason: 'CUSTOMER_REQUEST' }).expect(200);
+    await asA('get', '/v1/accounts').expect(200);
+  });
+
   it('TC-113-05 never leaks the lock reason or its fingerprint in outbox events or any customer response (BR-13, T14)', async () => {
     const a = await customer('Vũ Thanh Tùng');
     const b = await customer('Ngô Bảo Châu');
@@ -369,25 +423,32 @@ describe('DBS-113 operator account lock and unlock', () => {
     const revokedSec = Math.floor((userRow.sessions_revoked_at as Date).getTime() / 1000);
     const freshTokenA = await app.issuer.token('customer', { sub: a.sub, iat: revokedSec + 1 });
 
-    const rejectedTx = await transfer(a.accountId, b.accountId, '100000', freshTokenA).expect(422);
-    const transferId = rejectedTx.body.transferId as string;
+    // ML M10: while LOCKED every customer route answers 403 ACCOUNT_SUSPENDED; that answer leaks nothing.
+    const rejectedTx = await transfer(a.accountId, b.accountId, '100000', freshTokenA).expect(403);
+    const [{ id: transferId }] = await q(
+      "SELECT id FROM transfers WHERE to_account_id = $1 AND type = 'DEPOSIT'",
+      [a.accountId],
+    );
 
     const listAccounts = await request(app.url)
       .get('/v1/accounts')
       .auth(freshTokenA, { type: 'bearer' })
-      .expect(200);
+      .expect(403);
     const getAccount = await request(app.url)
       .get(`/v1/accounts/${a.accountId}`)
       .auth(freshTokenA, { type: 'bearer' })
-      .expect(200);
+      .expect(403);
     const getTransactions = await request(app.url)
       .get(`/v1/accounts/${a.accountId}/transactions`)
       .auth(freshTokenA, { type: 'bearer' })
-      .expect(200);
+      .expect(403);
     const getTransfer = await request(app.url)
-      .get(`/v1/transfers/${transferId}`)
+      .get(`/v1/transfers/${transferId as string}`)
       .auth(freshTokenA, { type: 'bearer' })
-      .expect(200);
+      .expect(403);
+    for (const res of [rejectedTx, listAccounts, getAccount, getTransactions, getTransfer]) {
+      expect(res.body.errorCode).toBe(ErrorCode.ACCOUNT_SUSPENDED);
+    }
     const outboxRows = await q(
       "SELECT payload FROM outbox_events WHERE aggregate_id = $1 AND event_type = 'AccountStatusChanged'",
       [a.accountId],

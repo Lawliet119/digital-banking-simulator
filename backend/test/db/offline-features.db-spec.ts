@@ -90,6 +90,11 @@ describe('DBS-128 offline / real PostgreSQL TransferFacts parity', () => {
         distinctRecipients24h: outflow.distinctRecipients,
         sumOut24h: outflow.sum,
         smallTxCount24h: outflow.small,
+        reciprocalTransfers30d: await sql.reciprocalTransfers(
+          row.fromAccountId,
+          row.toAccountId,
+          at,
+        ),
       });
     }
   });

@@ -1,7 +1,6 @@
 import type { TransferCompleted } from '@common/events';
-import type { FeatureProvider, Features } from './features/feature-provider';
+import type { FeatureProvider, Features, TransferEvent } from './features/feature-provider';
 import { OnlineFeatureProvider } from './features/online-feature-provider';
-import type { RiskRule, RuleParams, TransferEvent } from './rules/rule';
 
 const event: TransferEvent = {
   eventId: '2f6c1a90-7d3b-4e58-9a14-c5b8e0d7f362',
@@ -36,27 +35,10 @@ const features: Features = {
   distinctRecipients24h: 4,
   sumOut24h: '2500000',
   smallTxCount24h: 1,
+  reciprocalTransfers30d: 0,
 };
-const params: RuleParams = { enabled: true, weight: 30, thresholds: { maxCount: 5 } };
 
 describe('DBS-59 risk contracts', () => {
-  it('TC-59-01/04 allows a pure fake rule to return a hit or null', () => {
-    const fake: RiskRule = {
-      id: 'R1',
-      evaluate(_event, input, config) {
-        return config.enabled && input.txCount10m > Number(config.thresholds.maxCount)
-          ? { id: this.id, weight: config.weight, explanation: '6 lệnh chuyển trong 10 phút' }
-          : null;
-      },
-    };
-    expect(fake.evaluate(event, features, params)).toEqual({
-      id: 'R1',
-      weight: 30,
-      explanation: '6 lệnh chuyển trong 10 phút',
-    });
-    expect(fake.evaluate(event, features, { ...params, enabled: false })).toBeNull();
-  });
-
   it('TC-59-02 accepts a provider implementing the shared contract', async () => {
     const fake: FeatureProvider = { extract: () => Promise.resolve(features) };
     await expect(fake.extract(event)).resolves.toEqual(features);
@@ -64,7 +46,7 @@ describe('DBS-59 risk contracts', () => {
     expect(OnlineFeatureProvider.prototype.extract).toEqual(expect.any(Function));
   });
 
-  it('TC-59-01 narrows rule input to transfers at compile time', () => {
+  it('TC-59-01 narrows the scored event to transfers at compile time', () => {
     // @ts-expect-error A deposit is not a transfer event for scoring.
     const invalid: TransferEvent = deposit;
     expect(invalid.type).toBe('DEPOSIT');

@@ -1,10 +1,7 @@
-export const RULE_IDS = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'] as const;
-export type RuleId = (typeof RULE_IDS)[number];
-
-export interface RuleView {
-  id: RuleId;
-  enabled: boolean;
-  weight: number;
+export interface ModelView {
+  modelId: string;
+  highThreshold: number | undefined;
+  marks: { hours: number; threshold: number | undefined }[];
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -13,24 +10,33 @@ function record(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
-/**
- * The rules of a configuration that can be drawn: those with a boolean `enabled` and a numeric
- * `weight`. Only for display; what is valid is the server's decision.
- */
-export function readRules(config: unknown): RuleView[] {
-  const rules = record(record(config)?.rules);
-  return RULE_IDS.flatMap(id => {
-    const rule = record(rules?.[id]);
-    return rule && typeof rule.enabled === 'boolean' && typeof rule.weight === 'number'
-      ? [{ id, enabled: rule.enabled, weight: rule.weight }]
-      : [];
-  });
-}
-
+/** The cuts of the 0-100 score of a configuration, or `undefined` when they are not both numbers. */
 export function readThresholds(config: unknown): { medium: number; high: number } | undefined {
   const thresholds = record(record(config)?.thresholds);
   const { medium, high } = thresholds ?? {};
   return typeof medium === 'number' && typeof high === 'number' ? { medium, high } : undefined;
+}
+
+/** The `model` block of the one score, only for display; what is valid is the server's decision. */
+export function readModel(config: unknown): ModelView | undefined {
+  const model = record(record(config)?.model);
+  if (!model || model.enabled !== true || typeof model.modelId !== 'string') return undefined;
+  if (!Array.isArray(model.marks)) return undefined;
+  return {
+    modelId: model.modelId,
+    highThreshold: typeof model.highThreshold === 'number' ? model.highThreshold : undefined,
+    marks: model.marks.flatMap(item => {
+      const mark = record(item);
+      return mark && typeof mark.hours === 'number'
+        ? [
+            {
+              hours: mark.hours,
+              threshold: typeof mark.threshold === 'number' ? mark.threshold : undefined,
+            },
+          ]
+        : [];
+    }),
+  };
 }
 
 /** The JSON text of a configuration, or `undefined` when the text is not a JSON object. */
@@ -42,11 +48,12 @@ export function parseConfig(text: string): Record<string, unknown> | undefined {
   }
 }
 
-/** The same configuration text with one weight changed; unchanged when the rule is not there. */
-export function withWeight(text: string, id: RuleId, weight: number): string {
-  const config = parseConfig(text);
-  const rule = record(record(config?.rules)?.[id]);
-  if (!config || !rule) return text;
-  rule.weight = weight;
-  return JSON.stringify(config, null, 2);
+/**
+ * What a new version starts from. The stored row of the one score still carries the six switched-off
+ * legacy rules; the server accepts only `mode`, `thresholds` and `model`, so they are left out.
+ */
+export function editableConfig(config: Record<string, unknown>): Record<string, unknown> {
+  const rest = { ...config };
+  delete rest.rules;
+  return rest;
 }

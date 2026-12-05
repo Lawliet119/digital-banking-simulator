@@ -198,6 +198,25 @@ describe('TC-FLAGFILTER-10 fraud flag queue filters on PostgreSQL', () => {
     expect(await fixedIn('?source=DELAYED_ML_V3')).toEqual(only(['endNov30', 'dec4']));
   });
 
+  it('TC-M10-GA-10 graph_alert keeps the flags on the transfers of that alert only', async () => {
+    const [alert] = (await q(
+      `INSERT INTO graph_alerts(pattern, accounts, transfer_ids, score)
+       VALUES('LAYERING_CYCLE', $1::uuid[], $2::uuid[], 80) RETURNING id::text AS id`,
+      [
+        [acct.get('binh')!.id, acct.get('cuong')!.id, acct.get('an')!.id],
+        [ids.get('dec3'), ids.get('dec4')],
+      ],
+    )) as { id: string }[];
+    expect(await list(`?graph_alert=${alert.id}&limit=100`)).toEqual(
+      expect.arrayContaining(['dec3', 'dec4']),
+    );
+    expect(sorted(await list(`?graph_alert=${alert.id}&limit=100`))).toEqual(['dec3', 'dec4']);
+    expect(await list(`?graph_alert=${alert.id}&source=RULES&limit=100`)).toEqual(['dec3']);
+    expect(await list('?graph_alert=999999&limit=100')).toEqual([]);
+    await get('?graph_alert=0').expect(400);
+    await get('?graph_alert=%232').expect(400);
+  });
+
   it('min_amount and max_amount are inclusive bounds on the transfer amount', async () => {
     expect(await fixedIn('?min_amount=5000000')).toEqual(
       only(['startDec2', 'startDec1', 'dec3', 'dec4']),

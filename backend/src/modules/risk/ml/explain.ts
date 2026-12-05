@@ -3,6 +3,7 @@ import type {
   MlGraphFeatureName,
   MlV2FeatureName,
   MlV3FeatureName,
+  MlV5FeatureName,
 } from './ml-features';
 import type { TreeModel } from './tree-model';
 
@@ -46,9 +47,26 @@ export const ML_V3_FEATURE_LABELS: Readonly<Record<MlV3FeatureName, string>> = {
   as_of_hours: 'Số giờ kể từ giao dịch tại lúc chấm',
 };
 
+/** Vietnamese labels of the 7 raw columns the six rules left to the one-score model (ML M10), no threshold in any. */
+export const ML_RULE_FEATURE_LABELS = {
+  tx_count_10m: 'Số lệnh của người gửi trong 10 phút',
+  new_recipients_1h: 'Số người nhận mới của người gửi trong 1 giờ',
+  amount_to_median_30d: 'Số tiền so với mức trung vị 30 ngày của người gửi',
+  account_age_hours: 'Tuổi tài khoản người gửi (giờ)',
+  amount_to_balance: 'Tỉ lệ số tiền so với số dư trước khi chuyển',
+  seconds_since_reverse: 'Số giây kể từ lần người nhận chuyển ngược cho người gửi',
+  reciprocal_transfers_30d: 'Số lần người nhận đã chuyển ngược cho người gửi trong 30 ngày',
+} as const;
+
+/** All 28 labels of the one-score model (ML M10). */
+export const ML_V5_FEATURE_LABELS: Readonly<Record<MlV5FeatureName, string>> = {
+  ...ML_V3_FEATURE_LABELS,
+  ...ML_RULE_FEATURE_LABELS,
+};
+
 /** One feature's share of a model score; `contribution` is in log-odds, positive pushes toward a flag. */
 export interface TopFeature {
-  readonly feature: MlV3FeatureName;
+  readonly feature: MlV5FeatureName;
   readonly label: string;
   readonly contribution: number;
 }
@@ -64,10 +82,10 @@ export function topFeatures(
   count = 3,
 ): readonly TopFeature[] {
   const { values } = model.contributions(vector);
-  return (model.meta.featureNames as readonly MlV3FeatureName[])
+  return (model.meta.featureNames as readonly MlV5FeatureName[])
     .map((feature, index) => ({
       feature,
-      label: ML_V3_FEATURE_LABELS[feature],
+      label: ML_V5_FEATURE_LABELS[feature],
       contribution: values[index],
     }))
     .sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution))
