@@ -207,8 +207,12 @@ describe('graph layer G4: GraphSyncConsumer (unit)', () => {
       }
     ).apply(event, manager, prepared);
 
-    expect(manager.query).toHaveBeenCalledTimes(2); // the lock, then the alert
-    expect((manager.query as jest.Mock).mock.calls[1][1]).toEqual([
+    // One statement per alert, and no table-wide lock before it (BL-457).
+    expect(manager.query).toHaveBeenCalledTimes(1);
+    const [sql, params] = (manager.query as jest.Mock).mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain('ON CONFLICT DO NOTHING');
+    expect(sql).not.toContain('advisory');
+    expect(params).toEqual([
       'PASS_THROUGH',
       [A, B, C],
       [TX_1, '20000000-0000-4000-8000-000000000002'],

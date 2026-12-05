@@ -37,6 +37,22 @@ View chạy với quyền của chủ view (không `security_invoker`), như `v_
 
 `graph_alerts(id, pattern, accounts uuid[], transfer_ids uuid[], score, detected_at, status)`: `pattern` thuộc ba mẫu của kế hoạch, `score` từ 0 đến 100, `status` là `OPEN`, `REVIEWED` hoặc `DISMISSED`, mảng không rỗng và không có `NULL`.
 
+**Khóa chống trùng (từ migration `1795000036000-GraphAlertKeys`, BL-457):**
+- Trigger `graph_alerts_keys` tự tính ba cột khi thêm dòng; người ghi không tự đặt được giá trị:
+  - `transfer_ids_key`: SHA-256 của các transfer id đã sắp xếp, bỏ trùng;
+  - `accounts_key`: SHA-256 của các tài khoản đã sắp xếp, bỏ trùng;
+  - `window_day`: ngày UTC của `detected_at`.
+- Hai khóa UNIQUE:
+  - `(pattern, transfer_ids_key)`: cùng một cảnh báo chỉ ghi một lần;
+  - `(pattern, accounts_key, window_day)`: một nhóm tài khoản lặp cùng mẫu chỉ có **một cảnh báo mỗi ngày**, không phải một cảnh báo mỗi giao dịch.
+- graph-sync ghi bằng `ON CONFLICT DO NOTHING`, không khóa toàn bảng. Màn chi tiết cờ vẫn tìm thấy cảnh báo theo tài khoản.
+- Dòng ghi trước migration có khóa `NULL` và không chặn dòng mới.
+
+Lý do: đợt đo tải ngày 04/12 ([báo cáo 10](../load-tests/10-ket-qua-m9-2026-12-05.md) §4.2) ghi nhận ba vấn đề:
+- khóa advisory toàn cục cộng `NOT EXISTS` không có index làm consumer chờ quá `lock_timeout`;
+- hàng `graph-events` tồn hơn 100.000 tin;
+- bảng phình lên 185.389 dòng.
+
 **Cả hai chỉ thêm**: `UPDATE`, `DELETE` và `TRUNCATE` bị chặn bằng `forbid_mutation()`, như các bảng bằng chứng khác. Kế hoạch ghi «đổi `status` qua một đường riêng sẽ chốt ở G4»; vì vậy `status` hiện **không đổi được**, và G4 sẽ phải chọn cách (một bảng sự kiện đổi trạng thái, hoặc mở một cột có quyền riêng). Tôi không chọn thay G4.
 
 Quyền: `dbs_worker` đọc view, đọc và ghi hai bảng, dùng chuỗi `id` của cảnh báo; `dbs_api` chỉ đọc `graph_alerts` (cho màn hình nhân viên sau này). `down` của migration từ chối khi hai bảng còn dòng.

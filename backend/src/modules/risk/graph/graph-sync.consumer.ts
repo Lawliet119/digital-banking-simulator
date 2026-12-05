@@ -38,16 +38,15 @@ SELECT transfer_id, from_account, to_account, amount::text AS amount, at_ms::tex
 `.trim();
 
 /**
- * Inserts an alert only if no identical `(pattern, transfer_ids)` row already exists.
+ * Inserts an alert unless the same one is already stored: same pattern and transfers, or same pattern
+ * and accounts on the same UTC day (unique keys of GraphAlertKeys1795000036000, filled by a trigger).
+ * No table lock: a conflicting insert waits only for the transaction that wrote the same key.
  * `graph_alerts` is append-only; `dbs_worker` holds SELECT and INSERT on it.
  */
-const INSERT_GRAPH_ALERT_SQL = `
+export const INSERT_GRAPH_ALERT_SQL = `
 INSERT INTO public.graph_alerts(pattern, accounts, transfer_ids, score)
-SELECT $1, $2::uuid[], $3::uuid[], $4
- WHERE NOT EXISTS (
-   SELECT 1 FROM public.graph_alerts g
-    WHERE g.pattern = $1 AND g.transfer_ids = $3::uuid[]
- )
+VALUES ($1, $2::uuid[], $3::uuid[], $4)
+ON CONFLICT DO NOTHING
 `.trim();
 
 export type GraphClientConnector = () => Promise<
@@ -192,9 +191,6 @@ export class GraphSyncConsumer extends ConsumerBase {
     const data = prepared as PreparedGraphSync | undefined;
     if (!data || data.skip || !data.alerts || data.alerts.length === 0) return;
 
-    // Transfers of one pattern arrive together and find the same alert: one writer at a time, so the
-    // second sees the row of the first.
-    await manager.query("SELECT pg_advisory_xact_lock(hashtextextended('graph_alerts', 0))");
     for (const alert of data.alerts) {
       await manager.query(INSERT_GRAPH_ALERT_SQL, [
         alert.pattern,
