@@ -195,6 +195,7 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
         excluded,
         50,
         String(DELAYED_MARK_MS),
+        false,
       ]);
     const ids = (await found([])).map(r => r.transfer_id);
     expect(ids).not.toContain(done);
@@ -206,8 +207,15 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
     expect((await found([`${waiting}|${asOf + 1}`])).map(r => r.transfer_id)).toContain(waiting);
     // Outside the window: older than $1 is not retried.
     expect(
-      (await q(FIND_RETRY_TRANSFERS_SQL, [String(asOf + 1), [], 50, String(DELAYED_MARK_MS)]))
-        .length,
+      (
+        await q(FIND_RETRY_TRANSFERS_SQL, [
+          String(asOf + 1),
+          [],
+          50,
+          String(DELAYED_MARK_MS),
+          false,
+        ])
+      ).length,
     ).toBe(0);
   });
 

@@ -55,7 +55,14 @@ describe('DelayedGraphScoringService (G5 24h delayed mark)', () => {
       { enabled: true, user: 'neo4j', database: 'neo4j', delayedMarkMs: 180_000 },
     );
     await service.scoreDueOnce({ nowMs: 1_000_000, limit: 10 });
-    expect(query).toHaveBeenCalledWith(expect.any(String), ['180000', '1000000', 10, false, []]);
+    expect(query).toHaveBeenCalledWith(expect.any(String), [
+      '180000',
+      '1000000',
+      10,
+      false,
+      [],
+      false,
+    ]);
   });
 
   describe('BL-458 a transfer Neo4j stops on the read timeout', () => {
@@ -750,5 +757,42 @@ describe('ML M9 DelayedGraphScoringService scores the 24-hour and the 168-hour m
     const result = await t.service.scoreDueOnce({ nowMs: AT + WEEK + 1, limit: 10 });
     expect(result).toMatchObject({ processed: 2, scored: 1 });
     expect(t.inserted.map(p => p[8])).toEqual([168]);
+  });
+
+  it('TC-M10-55 a MODEL result keeps the score of its own mark: the flag gets that score and mark, the row stores it', async () => {
+    const t = setup([24, 168]);
+    (t.scorer.scoreDelayed as jest.Mock).mockImplementation((input: { markHours?: 24 | 168 }) =>
+      Promise.resolve({
+        modelId: 'lgbm-v5-20261205-s20261206',
+        probability: 0.5,
+        threshold: 0.0031,
+        wouldFlag: true,
+        topFeatures: [],
+        inferenceMs: 0.2,
+        live: true,
+        markHours: input.markHours,
+        flagSource: 'MODEL' as const,
+        score: input.markHours === 168 ? 83 : 61,
+      }),
+    );
+    await t.service.scoreDueOnce({ nowMs: AT + WEEK + 1, limit: 10 });
+    expect(t.inserted.map(p => [p[8], p[9]])).toEqual([
+      [24, 61],
+      [168, 83],
+    ]);
+    // INSERT_MODEL_FLAG_SQL: $6 the score of the mark, $7 the mark.
+    expect(t.flagParams.map(p => [p[5], p[6]])).toEqual([
+      [61, 24],
+      [83, 168],
+    ]);
+  });
+
+  it('TC-M10-56 the scorer says one score: both queries are asked to leave out a decision without the raw columns', async () => {
+    const t = setup([24, 168]);
+    (t.scorer as { isOneScore?: () => Promise<boolean> }).isOneScore = () => Promise.resolve(true);
+    await t.service.scoreDueOnce({ nowMs: AT + WEEK + 1, limit: 10 });
+    expect(t.dueCalls.every(c => c[5] === true)).toBe(true);
+    expect(FIND_DUE_TRANSFERS_SQL).toContain("d.feature_snapshot ? 'rule'");
+    expect(FIND_RETRY_TRANSFERS_SQL).toContain("d.feature_snapshot ? 'rule'");
   });
 });

@@ -146,6 +146,7 @@ describe('ML M9 three-mark flags: DELAYED_ML_V3 and mark_hours', () => {
         1000,
         gate,
         [],
+        false,
       ]).then(rows => rows.map(r => r.transfer_id));
     // Without the gate (a rule set that scores the 24-hour mark only) both are due; with it only version 6 is.
     const open = await due(false);
@@ -179,6 +180,7 @@ describe('ML M9 three-mark flags: DELAYED_ML_V3 and mark_hours', () => {
         [],
         1000,
         String(DAY),
+        false,
       ])
     ).map(r => r.transfer_id);
     expect(found).not.toContain(old168);

@@ -16,6 +16,7 @@ import {
   mlV3FeatureVector,
 } from './ml-features';
 import { MlModelRegistry } from './ml-model-registry';
+import { ruleColumnsFromSnapshot, scoreAtMark } from './one-score';
 
 /**
  * The scorer of the marks after t = 0 (ML M7 and ML M9, plan §4.3).
@@ -40,6 +41,10 @@ export class MlDelayedShadowScorer implements DelayedMlScorer {
     return ruleSet.delayedMl ? [24] : [];
   }
 
+  async isOneScore(): Promise<boolean> {
+    return (await this.ruleSets.current()).oneScore === true;
+  }
+
   async scoreDelayed(input: DelayedMlScoringInput): Promise<DelayedMlScore | null> {
     const ruleSet = await this.ruleSets.current();
     const markHours = input.markHours ?? 24;
@@ -47,6 +52,30 @@ export class MlDelayedShadowScorer implements DelayedMlScorer {
     if (ruleSet.model) {
       const mark = ruleSet.model.marks.find(m => m.hours === markHours);
       if (!mark) return null;
+      if (ruleSet.oneScore) {
+        // ML M10: the one score. It needs the seven raw rule columns of t = 0; a decision without them (written
+        // before the one score) is an error, never scored with invented numbers.
+        const scored = scoreAtMark(
+          this.models,
+          ruleSet.model,
+          input.historical,
+          input.graph,
+          markHours,
+          ruleColumnsFromSnapshot(input.rule),
+        );
+        return {
+          modelId: scored.modelId,
+          probability: scored.probability,
+          threshold: scored.threshold,
+          wouldFlag: scored.score >= 50,
+          topFeatures: scored.topFeatures,
+          inferenceMs: scored.inferenceMs,
+          live: mark.role === 'FLAG',
+          markHours,
+          flagSource: 'MODEL',
+          score: scored.score,
+        };
+      }
       const model = this.models.get(ruleSet.model.modelId);
       if (!model) throw new Error(`ML model not loaded: ${ruleSet.model.modelId}`);
       if (model.meta.featureVersion !== ML_V3_FEATURE_VERSION) {
