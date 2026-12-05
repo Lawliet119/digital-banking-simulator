@@ -21,6 +21,7 @@ locals {
   dash_alarm_names = concat(
     [
       "dbs-dev-deferred-credit-age",
+      "dbs-dev-graph-delayed-due-age",
       "dbs-dev-outbox-age",
       "dbs-dev-outbox-quarantined",
       "dbs-dev-risk-rule-error",

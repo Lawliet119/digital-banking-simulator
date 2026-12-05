@@ -552,8 +552,8 @@ run "dashboard_alarm_status_widget" {
   }
 
   assert {
-    condition     = length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "alarm"][0].properties.alarms) == 19
-    error_message = "19 alarms: 17 of the session + the two dlq-not-empty of base"
+    condition     = length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "alarm"][0].properties.alarms) == 20
+    error_message = "20 alarms: 18 of the session + the two dlq-not-empty of base"
   }
 
   assert {
@@ -562,6 +562,7 @@ run "dashboard_alarm_status_widget" {
       toset(concat(
         [
           aws_cloudwatch_metric_alarm.deferred_credit_age.alarm_name,
+          aws_cloudwatch_metric_alarm.graph_delayed_due_age.alarm_name,
           aws_cloudwatch_metric_alarm.outbox_age.alarm_name,
           aws_cloudwatch_metric_alarm.outbox_quarantined.alarm_name,
           aws_cloudwatch_metric_alarm.risk_rule_error.alarm_name,
