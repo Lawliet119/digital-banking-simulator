@@ -170,7 +170,7 @@ Mỗi lần chèn ghi vào **manifest đáp án** (`injected.jsonl`): mẫu, th�
 
 | Thành phần | Đại lượng | Nguồn |
 |---|---|---|
-| api, worker-risk, worker-graph, Neo4j (sau khi tách, mục 7.6 của bàn giao) | CPU, bộ nhớ trung bình và đỉnh theo phút; số task theo thời gian | CloudWatch `AWS/ECS`; bật **Container Insights** trong phiên đo để tách theo container |
+| api, worker-risk, worker-graph và container Neo4j của nó (sau khi tách, mục 7.6 của bàn giao) | CPU, bộ nhớ trung bình và đỉnh theo phút; số task theo thời gian | CloudWatch `AWS/ECS`; bật **Container Insights** trong phiên đo để tách theo container |
 | RDS | CPU, `DatabaseConnections`, `ReadIOPS`, `WriteIOPS`, `CommitLatency` | `AWS/RDS` |
 | PostgreSQL | 25 truy vấn tốn nhất theo delta, riêng câu khóa tài khoản, câu PIN, truy vấn đặc trưng ML, `INSERT graph_alerts`, `settle_pending_credits` | `pg_stat_statements` (`pgss.sh`), chụp sát đầu và cuối mỗi plateau |
 | Neo4j | thời gian truy vấn đặc trưng và cảnh báo (p95), số truy vấn timeout | log worker (sau BL-458 có mã lỗi), metric `risk_graph_feature_ms` |
@@ -292,7 +292,7 @@ Nền mix phiên 60 RPS, mỗi sự cố cách nhau 10 phút:
 | Sự cố | Cách tạo | Đạt khi |
 |---|---|---|
 | (a) Mất một task worker-risk | `aws ecs stop-task` | Không mất sự kiện; quyết định t = 0 về dưới 5 s trong 3 phút |
-| (b) Mất Neo4j | dừng task Neo4j | Đường tiền không ảnh hưởng; graph-sync và chấm lại tự nạp lại đồ thị; không giao dịch nào bị chấm sai `inGraph = false` |
+| (b) Mất Neo4j | ECS Exec vào container `neo4j` của worker-graph, dừng tiến trình; ECS khởi động lại riêng container này (`restartPolicy`, không essential) | Đường tiền không ảnh hưởng; graph-sync và chấm lại tự nạp lại đồ thị; không giao dịch nào bị chấm sai `inGraph = false` |
 | (c) Redis chết | `redis-fault` sẵn có (DBS-167) | Như báo cáo 05 |
 | (d) RDS failover | `reboot-db-instance --force-failover` | Lỗi chỉ trong cửa sổ failover; ghi thời gian gián đoạn; bất biến PASS |
 
@@ -318,8 +318,8 @@ Nền mix phiên 60 RPS, mỗi sự cố cách nhau 10 phút:
 | RDS | `db.m7g.xlarge` Multi-AZ, PostgreSQL 17 |
 | api | 4 task × 0,5 vCPU / 1 GB, **cố định** ở KB-02..KB-07 (để so được); tự co giãn 2–6 ở KB-08, KB-09 |
 | worker-risk | 2 task (chấm điểm, thông báo, relay, ghi có trễ), tự co giãn tới 4 |
-| worker-graph | 1 task (graph-sync, chấm lại theo mốc) |
-| Neo4j | service riêng 2 vCPU / 8 GB, có volume |
+| worker-graph | 1 task 4 vCPU / 12 GB: container worker (graph-sync, chấm lại theo mốc) và container Neo4j (heap 4 GB, page cache 2 GB) chạy cạnh nhau, Neo4j chỉ nghe loopback |
+| Neo4j | Sidecar của worker-graph, **không** thành service riêng. Lý do: service riêng phải mở Neo4j ra mạng (mật khẩu trong Secrets Manager, security group cổng 7687, Cloud Map); sidecar tách được Neo4j khỏi đường tiền với ít thay đổi hơn. Không volume: Neo4j trống thì worker nạp lại từ PostgreSQL |
 | Valkey | `cache.t4g.small` 1 primary + 1 replica (`redis-fallback` kêu từ 60 RPS với `t4g.micro`, báo cáo 10 §5.6) |
 | WAF, web | Tắt (như 08–10); k6 gọi thẳng ALB |
 | Máy tải | `t3.large` cùng VPC, k6 v2.3.0 |
@@ -367,7 +367,7 @@ Seed của mọi phân phối ghi vào manifest, để chạy lại cho cùng d�
 
 | Phần thêm | USD/giờ |
 |---|---:|
-| Neo4j riêng 2 vCPU / 8 GB Fargate | ≈ 0,145 |
+| worker-graph 4 vCPU / 12 GB, phần tăng so với task worker 2 vCPU / 6 GB có Neo4j của báo cáo 10 | ≈ 0,13 |
 | 1 task worker-risk thêm | ≈ 0,03–0,07 |
 | Valkey `t4g.small` × 2 | ≈ 0,03 |
 | Container Insights | ≈ 0,02 |
