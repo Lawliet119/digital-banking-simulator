@@ -7,6 +7,7 @@ import { Icon } from '../../components/Icon';
 import { PageHead, Tag } from '../../components/ui';
 import { formatDateTime, fromVietnamInput, vietnamInputValue } from '../../lib/dates';
 import { ACCOUNT_STATUS, ACCOUNT_TYPE } from '../customer/labels';
+import { AccountStatusPanel } from './AccountStatusPanel';
 
 type Account = Schemas['OperatorAccountDto'];
 
@@ -17,6 +18,7 @@ type Account = Schemas['OperatorAccountDto'];
  */
 export function OperatorAccountsPage() {
   const api = useApi();
+  const queryClient = useQueryClient();
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   const [chosen, setChosen] = useState<
@@ -138,10 +140,12 @@ export function OperatorAccountsPage() {
             )}
           </section>
           {chosenAccount && chosen?.action === 'status' && (
-            <StatusPanel
+            <AccountStatusPanel
               key={`${chosenAccount.id}-${chosenAccount.status}`}
               account={chosenAccount}
-              q={q}
+              onChanged={() =>
+                queryClient.invalidateQueries({ queryKey: ['operator', 'accounts', q] })
+              }
               onClose={() => setChosen(undefined)}
             />
           )}
@@ -165,88 +169,6 @@ export function OperatorAccountsPage() {
         </div>
       )}
     </>
-  );
-}
-
-function StatusPanel({
-  account,
-  q,
-  onClose,
-}: {
-  account: Account;
-  q: string;
-  onClose: () => void;
-}) {
-  const api = useApi();
-  const queryClient = useQueryClient();
-  const [reason, setReason] = useState('');
-  const locking = account.status === 'ACTIVE';
-  const change = useMutation({
-    mutationFn: () =>
-      call(
-        locking
-          ? api.POST('/v1/operator/accounts/{id}/lock', {
-              params: { path: { id: account.id } },
-              body: { reason: reason.trim() },
-            })
-          : api.POST('/v1/operator/accounts/{id}/unlock', {
-              params: { path: { id: account.id } },
-              body: { reason: reason.trim() },
-            }),
-      ),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['operator', 'accounts', q] });
-      onClose();
-    },
-  });
-  const title = locking ? 'Khóa tài khoản' : 'Mở khóa tài khoản';
-
-  return (
-    <form
-      className="panel"
-      data-testid="lock-panel"
-      aria-label={title}
-      onSubmit={event => {
-        event.preventDefault();
-        if (reason.trim()) change.mutate();
-      }}
-    >
-      <div className="row nowrap">
-        <span className={`tile ${locking ? 'out' : 'in'}`}>
-          <Icon name="lock" />
-        </span>
-        <div>
-          <h2>{title}</h2>
-          <div className="muted">
-            {account.ownerName} · <span className="mono">{account.accountNumber}</span>
-          </div>
-        </div>
-      </div>
-      <div className="field">
-        <label htmlFor="reason">Lý do (bắt buộc)</label>
-        <textarea
-          id="reason"
-          rows={3}
-          maxLength={200}
-          value={reason}
-          onChange={event => setReason(event.target.value)}
-        />
-      </div>
-      {locking && <p className="warning">Khách sẽ bị đăng xuất ngay.</p>}
-      <ErrorBanner error={change.error} />
-      <div className="row">
-        <button
-          type="submit"
-          className={locking ? 'danger grow' : 'grow'}
-          disabled={!reason.trim() || change.isPending}
-        >
-          {locking ? 'Xác nhận khóa' : 'Xác nhận mở khóa'}
-        </button>
-        <button type="button" className="secondary" onClick={onClose}>
-          Hủy
-        </button>
-      </div>
-    </form>
   );
 }
 

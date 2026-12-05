@@ -15,7 +15,9 @@ import {
   GRAPH_PATTERN_TONE,
 } from '../../lib/ml-models';
 import { formatVnd } from '../../lib/money';
-import { TRANSFER_TYPE } from '../customer/labels';
+import { ACCOUNT_STATUS, TRANSFER_TYPE } from '../customer/labels';
+import { AccountStatusPanel } from './AccountStatusPanel';
+import { FLAG_LOCK_REASON, lockableSides, type FlagSide } from './flag-lock';
 import {
   CASE_STATE,
   CASE_STATE_TONE,
@@ -260,6 +262,55 @@ function AssessmentsPanel({ data }: { data: Detail }) {
   );
 }
 
+const LOCK_LABEL: Record<FlagSide, string> = {
+  from: 'Khóa tài khoản gửi',
+  to: 'Khóa tài khoản nhận',
+};
+
+/**
+ * The lock button of one side of a flag, or its state when the account is already locked. It only opens
+ * the lock box (reason `CONFIRMED_FRAUD` filled in): the staff still confirm there. Reviewing a flag never
+ * locks anything, because the receiver may be a victim who was used.
+ */
+function LockControl({
+  data,
+  side,
+  locking,
+  onOpen,
+}: {
+  data: Detail;
+  side: FlagSide;
+  locking: FlagSide | undefined;
+  onOpen: (side: FlagSide) => void;
+}) {
+  const status = side === 'from' ? data.fromAccountStatus : data.toAccountStatus;
+  if (status === 'LOCKED') {
+    return (
+      <>
+        {' '}
+        <Tag tone="bad" data-testid={`flag-${side}-locked`}>
+          {ACCOUNT_STATUS.LOCKED}
+        </Tag>
+      </>
+    );
+  }
+  if (!lockableSides(data).includes(side)) return null;
+  return (
+    <>
+      {' '}
+      <button
+        type="button"
+        className="chip"
+        data-testid={`flag-lock-${side}`}
+        aria-pressed={locking === side}
+        onClick={() => onOpen(side)}
+      >
+        {LOCK_LABEL[side]}
+      </button>
+    </>
+  );
+}
+
 /**
  * `/operator/fraud-flags/:transferId`. The score is the server's `score` (the sum of the rules
  * that hit; BL-042: the UI never adds them up itself). A flag is reviewed once; afterwards the form
@@ -277,6 +328,7 @@ export function FraudFlagDetailPage() {
   });
   const [decision, setDecision] = useState<Decision | ''>('');
   const [note, setNote] = useState('');
+  const [locking, setLocking] = useState<FlagSide | undefined>();
   const review = useMutation({
     mutationFn: (chosen: Decision) =>
       call(
@@ -333,11 +385,13 @@ export function FraudFlagDetailPage() {
                 <dd>
                   {data.fromOwnerName}{' '}
                   <span className="mono">{data.fromAccountNumber ?? data.fromAccountId}</span>
+                  <LockControl data={data} side="from" locking={locking} onOpen={setLocking} />
                 </dd>
                 <dt>Người nhận</dt>
                 <dd>
                   {data.toOwnerName}{' '}
                   <span className="mono">{data.toAccountNumber ?? data.toAccountId}</span>
+                  <LockControl data={data} side="to" locking={locking} onOpen={setLocking} />
                 </dd>
                 <dt>Thời điểm</dt>
                 <dd>{formatDateTime(data.createdAt)}</dd>
@@ -500,49 +554,65 @@ export function FraudFlagDetailPage() {
               )}
             </section>
           </div>
-          <section className="panel">
-            <h2>Kết luận</h2>
-            {data.reviewStatus !== 'OPEN' || review.isSuccess || alreadyReviewed ? (
-              <p role="status" className="notice" data-testid="review-closed">
-                {alreadyReviewed ? 'Cờ này đã được review.' : 'Đã review: '}
-                {!alreadyReviewed && REVIEW_STATUS[data.reviewStatus]}
-              </p>
-            ) : (
-              <form className="col" onSubmit={submit}>
-                <fieldset aria-label="Kết luận">
-                  {DECISIONS.map(([option, hint]) => (
-                    <label key={option} className="choice">
-                      <input
-                        type="radio"
-                        name="decision"
-                        checked={decision === option}
-                        onChange={() => setDecision(option)}
-                      />
-                      <span>
-                        <b>{REVIEW_STATUS[option]}</b>
-                        <span className="muted"> · {hint}</span>
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
-                <div className="field">
-                  <label htmlFor="note">Ghi chú (không bắt buộc)</label>
-                  <textarea
-                    id="note"
-                    rows={3}
-                    maxLength={500}
-                    value={note}
-                    onChange={event => setNote(event.target.value)}
-                  />
-                </div>
-                <ErrorBanner error={review.error} />
-                <button type="submit" disabled={!decision || review.isPending}>
-                  Gửi review
-                </button>
-                <p className="muted">Mỗi cờ chỉ review được một lần.</p>
-              </form>
+          <div className="col">
+            {locking && (
+              <AccountStatusPanel
+                key={locking}
+                account={{
+                  id: locking === 'from' ? data.fromAccountId : data.toAccountId,
+                  status: 'ACTIVE',
+                  ownerName: locking === 'from' ? data.fromOwnerName : data.toOwnerName,
+                  accountNumber: locking === 'from' ? data.fromAccountNumber : data.toAccountNumber,
+                }}
+                initialReason={FLAG_LOCK_REASON}
+                onChanged={() => queryClient.invalidateQueries({ queryKey: ['operator'] })}
+                onClose={() => setLocking(undefined)}
+              />
             )}
-          </section>
+            <section className="panel">
+              <h2>Kết luận</h2>
+              {data.reviewStatus !== 'OPEN' || review.isSuccess || alreadyReviewed ? (
+                <p role="status" className="notice" data-testid="review-closed">
+                  {alreadyReviewed ? 'Cờ này đã được review.' : 'Đã review: '}
+                  {!alreadyReviewed && REVIEW_STATUS[data.reviewStatus]}
+                </p>
+              ) : (
+                <form className="col" onSubmit={submit}>
+                  <fieldset aria-label="Kết luận">
+                    {DECISIONS.map(([option, hint]) => (
+                      <label key={option} className="choice">
+                        <input
+                          type="radio"
+                          name="decision"
+                          checked={decision === option}
+                          onChange={() => setDecision(option)}
+                        />
+                        <span>
+                          <b>{REVIEW_STATUS[option]}</b>
+                          <span className="muted"> · {hint}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
+                  <div className="field">
+                    <label htmlFor="note">Ghi chú (không bắt buộc)</label>
+                    <textarea
+                      id="note"
+                      rows={3}
+                      maxLength={500}
+                      value={note}
+                      onChange={event => setNote(event.target.value)}
+                    />
+                  </div>
+                  <ErrorBanner error={review.error} />
+                  <button type="submit" disabled={!decision || review.isPending}>
+                    Gửi review
+                  </button>
+                  <p className="muted">Mỗi cờ chỉ review được một lần.</p>
+                </form>
+              )}
+            </section>
+          </div>
         </div>
       )}
     </>

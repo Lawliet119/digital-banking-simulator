@@ -21,6 +21,9 @@ const delayedFlag: Detail = {
   source: 'DELAYED_ML_V2',
   createdAt: '2026-12-04T10:03:00.000000Z',
   decidedAt: '2026-12-04T10:00:00.000000Z',
+  fromAccountStatus: 'ACTIVE',
+  toAccountStatus: 'ACTIVE',
+  sameOwner: false,
   hits: [],
   ml: {
     modelId: 'lgbm-v1-20261202',

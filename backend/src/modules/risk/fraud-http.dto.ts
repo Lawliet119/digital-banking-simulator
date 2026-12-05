@@ -208,6 +208,27 @@ export class FraudDetailDto extends FraudFlagDto {
       'When the t = 0 assessment (rules, and the t = 0 model if any) was made. For a DELAYED_ML_V2 flag createdAt is later: the 24-hour assessment',
   })
   decidedAt!: string;
+  @ApiProperty({
+    enum: ['ACTIVE', 'LOCKED'],
+    nullable: true,
+    example: 'ACTIVE',
+    description:
+      'Trạng thái hiện tại của tài khoản gửi, để màn chi tiết cờ biết có đưa nút khóa hay không. null khi tài khoản không có chủ (tài khoản hệ thống, không khóa được).',
+  })
+  fromAccountStatus!: 'ACTIVE' | 'LOCKED' | null;
+  @ApiProperty({
+    enum: ['ACTIVE', 'LOCKED'],
+    nullable: true,
+    example: 'ACTIVE',
+    description: 'Trạng thái hiện tại của tài khoản nhận; null như fromAccountStatus.',
+  })
+  toAccountStatus!: 'ACTIVE' | 'LOCKED' | null;
+  @ApiProperty({
+    example: false,
+    description:
+      'true khi tài khoản gửi và nhận cùng một khách (so khóa khách hàng, không so tên): chuyển nội bộ, nhận không phải nạn nhân nào khác.',
+  })
+  sameOwner!: boolean;
   @ApiProperty({ type: [FraudHitDto] }) hits!: FraudHitDto[];
   @ApiProperty({
     type: () => FraudMlDto,

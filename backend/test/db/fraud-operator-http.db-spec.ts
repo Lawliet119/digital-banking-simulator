@@ -84,6 +84,37 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
     }
     return t.id;
   }
+  /** A flag (decision, flag and two hits, as BL-223 wants them together) on a transfer between two chosen accounts. */
+  async function flagBetween(
+    fromId: string,
+    toId: string,
+    at: string,
+    type: 'TRANSFER' | 'DEPOSIT' = 'TRANSFER',
+  ): Promise<string> {
+    const t = await fixture.transfer({ from: fromId, to: toId, at, type });
+    await q('BEGIN');
+    try {
+      await q(
+        `INSERT INTO risk_decisions(transfer_id,event_id,rule_set_version,rule_score,feature_snapshot)
+         VALUES($1,$2,1,55,'{}'::jsonb)`,
+        [t.id, randomUUID()],
+      );
+      await q(
+        `INSERT INTO fraud_flags(transfer_id,score,risk_level,rule_set_version,created_at)
+         VALUES($1,55,'MEDIUM',1,$2)`,
+        [t.id, at],
+      );
+      await q(
+        `INSERT INTO fraud_rule_hits(transfer_id,rule_id,weight,explanation) VALUES($1,'R1',30,'x'),($1,'R2',25,'y')`,
+        [t.id],
+      );
+      await q('COMMIT');
+    } catch (e) {
+      await q('ROLLBACK');
+      throw e;
+    }
+    return t.id;
+  }
   beforeAll(async () => {
     db = await createTempDatabase();
     await migrate(db.url);
@@ -330,6 +361,41 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
     expect(list.items.find(item => item.transferId === id)).toMatchObject(expected);
     expect((await get(`/${id}`).expect(200)).body).toMatchObject(expected);
   });
+  it('TC-FLAG-LOCK-01: the detail carries the status of both accounts and says no owner is shared', async () => {
+    const id = await seed('2026-10-23T00:00:00.000010Z');
+    const body = (await get(`/${id}`).expect(200)).body as Record<string, unknown>;
+    expect(body).toMatchObject({
+      fromAccountStatus: 'ACTIVE',
+      toAccountStatus: 'ACTIVE',
+      sameOwner: false,
+    });
+    await q(`UPDATE accounts SET status='LOCKED' WHERE id=$1`, [to]);
+    try {
+      const locked = (await get(`/${id}`).expect(200)).body as Record<string, unknown>;
+      expect(locked).toMatchObject({ fromAccountStatus: 'ACTIVE', toAccountStatus: 'LOCKED' });
+    } finally {
+      await q(`UPDATE accounts SET status='ACTIVE' WHERE id=$1`, [to]);
+    }
+  });
+  it('TC-FLAG-LOCK-02: sameOwner is by customer, not by name; the SYSTEM account has no status', async () => {
+    // `from` and `to` are two customers with the same name: not the same owner (TC-FLAG-LOCK-01).
+    const [owner] = await q('SELECT customer_id AS "customerId" FROM accounts WHERE id=$1', [from]);
+    const [sibling] = await fixture.accounts(1, { customerId: owner.customerId });
+    const same = await flagBetween(from, sibling, '2026-10-23T00:00:00.000012Z');
+    expect((await get(`/${same}`).expect(200)).body).toMatchObject({
+      sameOwner: true,
+      fromAccountStatus: 'ACTIVE',
+      toAccountStatus: 'ACTIVE',
+    });
+    // The SYSTEM funding account has no customer: null, never "ACTIVE" (the lock endpoint answers 404 for it).
+    const funding = '00000000-0000-4000-8000-000000000001';
+    const deposit = await flagBetween(funding, to, '2026-10-23T00:00:00.000013Z');
+    expect((await get(`/${deposit}`).expect(200)).body).toMatchObject({
+      fromAccountStatus: null,
+      toAccountStatus: 'ACTIVE',
+      sameOwner: false,
+    });
+  });
   it('UI v2: summary counts flags per review state, audits, and is for the operator only', async () => {
     const id = await seed('2026-10-23T00:00:00.000002Z');
     const before = (await get('/summary').expect(200)).body as {
@@ -530,6 +596,12 @@ describe('DBS-129/130 restricted dbs_api HTTP', () => {
       await http().get(ROOT).auth(token, { type: 'bearer' }).expect(200);
       const detail = await http().get(`${ROOT}/${id}`).auth(token, { type: 'bearer' }).expect(200);
       expect(detail.body.recentTransactions.length).toBeGreaterThan(0);
+      // TC-FLAG-LOCK-03: the status and owner of both accounts are readable with dbs_api's own grants.
+      expect(detail.body).toMatchObject({
+        fromAccountStatus: expect.stringMatching(/^(ACTIVE|LOCKED)$/),
+        toAccountStatus: expect.stringMatching(/^(ACTIVE|LOCKED)$/),
+        sameOwner: expect.any(Boolean),
+      });
       expect(detail.body).not.toHaveProperty('aiAssessment');
       await http()
         .post(`${ROOT}/${id}/review`)

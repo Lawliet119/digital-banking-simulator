@@ -4,7 +4,7 @@
 
 ## Phạm vi và thiết kế
 
-Chỉ operator được gọi `GET /v1/operator/fraud-flags`, `GET /v1/operator/fraud-flags/:transferId` và `POST /v1/operator/fraud-flags/:transferId/review`. Module chỉ đăng ký cho api/both; JWT và phân quyền toàn cục không đổi. Customer, admin và auditor không được đọc hoặc suy ra sự tồn tại của flag. Review không khóa tài khoản hay phát outbox.
+Chỉ operator được gọi `GET /v1/operator/fraud-flags`, `GET /v1/operator/fraud-flags/:transferId` và `POST /v1/operator/fraud-flags/:transferId/review`. Module chỉ đăng ký cho api/both; JWT và phân quyền toàn cục không đổi. Customer, admin và auditor không được đọc hoặc suy ra sự tồn tại của flag. Review không khóa tài khoản hay phát outbox. Chi tiết trả thêm `fromAccountStatus`, `toAccountStatus` (`ACTIVE`/`LOCKED`, `null` với tài khoản không có chủ) và `sameOwner` (so khóa khách hàng, không so tên) để màn hình đưa nút khóa (TC-FLAG-LOCK-01..03); việc khóa vẫn là `POST /v1/operator/accounts/{id}/lock` do nhân viên bấm xác nhận.
 
 List nhận `review_status` (mặc định OPEN), `level` (HIGH/MEDIUM), `limit` 1–100 và cursor gắn bộ lọc. Thứ tự HIGH trước MEDIUM, thời gian giảm dần rồi UUID giảm dần. Cursor giữ sáu chữ số microsecond PostgreSQL và từ chối năm 0000 hoặc ngày không hợp lệ bằng 400. Cursor không ký, không cấp quyền và không bảo đảm snapshot khi có insert/review đồng thời.
 
