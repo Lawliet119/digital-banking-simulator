@@ -159,3 +159,14 @@ Techlead chọn hướng 2 sau khi xem kết quả lượt 1. **Số validation 
 - Cổng trượt đổi chỗ: bây giờ là **recall** ở mốc 24, do `ROUND_TRIP` chỉ bắt được 93,6% (validation) và 96,3% (kiểm khái quát), v2 bắt 99,9% ở kiểm khái quát. `VELOCITY_BURST` 99,8% và `ATO_DRAIN` 99,6% (kiểm khái quát) cũng thấp hơn 100% nhưng không đáng kể.
 - **Phương án 2b đã đăng ký (cột `reciprocal_transfers_30d`) nhắm vào `HN_FAMILY_LOOP`, mà 2a đã giải quyết.** Nó không nhắm vào `ROUND_TRIP`. Vì vậy 2b **không chạy** theo chữ của đăng ký; chạy nó sẽ là làm việc khác với lý do đã nêu. Quyết định tiếp thuộc techlead.
 - Bản đồ điểm logit: p = 1e-6 → 21,17; ngưỡng mở cờ → 50; HIGH → 80; p = 1 − 1e-6 → 85,76; p = 1 → 100. Đoạn 80→100 gần như chỉ dùng cho p rất sát 1; đoạn 0→50 đã không còn phẳng.
+
+### Chẩn đoán cho lượt 3 (2026-12-05): ROUND_TRIP chỉ có một khách mỗi bộ
+
+Chạy trước khi đăng ký lượt 3, chỉ đọc cấu trúc dữ liệu và điểm của model trên khách thuộc phần train; không chọn gì trên validation.
+
+- Số khách có kịch bản `ROUND_TRIP`: **1** ở train (746 dòng), **1** ở validation (746 dòng), **2** ở bộ kiểm khái quát (1.496 dòng), **0** ở tập dừng sớm.
+- Trên train, model bắt **100%** dòng `ROUND_TRIP` (746 / 746), ở cả mốc 0 lẫn mốc 24. Model đã học đúng khách đó.
+- Vì vậy recall `ROUND_TRIP` 93,6% ở validation là kết quả của **một khách**: khoảng 49 dòng bị bỏ sót trên 5.156 dòng gian lận, và đó là toàn bộ chỗ trượt G-24 (99,05% so với ngưỡng 99,42%).
+- Tập dừng sớm không có dòng `ROUND_TRIP` nào, nên không chọn được gì cho kịch bản này từ phần train.
+
+**Hệ quả cho thiết kế:** mọi chỉnh sửa nhắm vào recall `ROUND_TRIP` (hạ ngưỡng, đổi ngân sách, thêm cột) chỉ có thể được kiểm trên đúng một khách của validation, rồi được chấm lại trên một đến hai khách của holdout. Số đạt hay trượt khi đó phụ thuộc phần lớn vào việc khách mới trong holdout có giống khách đó hay không, không phải vào chất lượng model. Chưa đăng ký lượt 3; chờ techlead quyết hướng.
