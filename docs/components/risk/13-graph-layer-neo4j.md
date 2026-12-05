@@ -47,3 +47,25 @@ NEO4J_URI=bolt://localhost:7687 NEO4J_USER=neo4j NEO4J_PASSWORD=neo4j_local_only
 - Neo4j trống hoặc thiếu giao dịch thì worker tự nạp lại từ `v_graph_edges`. Cảnh báo của những giao dịch xảy ra lúc Neo4j chết không được dò lại.
 - Relay gửi `graph-events` sau hai queue chính. Gửi lỗi thì chỉ ghi cảnh báo, không giữ sự kiện lại.
 - `GRAPH_DELAYED_MARK_MS` đổi mốc chấm ML (mặc định 24 giờ, production không cho đổi). Model được huấn luyện ở mốc 24 giờ, nên mốc ngắn chỉ để demo.
+
+## Đồ thị dày làm truy vấn không dừng (BL-458, đo cục bộ 2026-12-05)
+
+Đợt đo tải 04/12 dùng ba khách chuyển vòng A → B → C → A, 24 lệnh/giây. Sau vài phút đồ thị có hàng chục nghìn cạnh song song giữa ba đỉnh, và worker đứng ở đúng 50 % CPU (một trong hai vCPU) trong khoảng 15 phút mà không ghi gì.
+
+`backend/scripts/measure-dense-graph.ts` dựng lại hai đồ thị trên một Neo4j 5.26 dùng một lần (Docker, heap 1 GB, page cache 512 MB) rồi đo truy vấn đặc trưng ở mốc 24 giờ và ba truy vấn luật cảnh báo trên 5 đến 20 giao dịch mới nhất:
+
+| Đồ thị | Số cạnh | Đặc trưng ở mốc 24 giờ (p50 / p95) | Luật cảnh báo (p50 / p95) | Quá giờ |
+|---|---:|---|---|---:|
+| `ring3` (3 khách, như 04/12), giới hạn 2 s | 200 | 3.453 ms (đã bị dừng) | 2.547 ms (đã bị dừng) | 5/5 |
+| `ring3`, giới hạn 2 s | 1.000 | 2.545 ms | 3.453 ms | 5/5 |
+| `ring3`, giới hạn 2 s | 3.000 | 3.448 ms | 2.549 ms | 5/5 |
+| `population` (8.000 khách, mỗi khách 4 người nhận) | 10.000 | 52 / 56 ms | 52 / 55 ms | 0/20 |
+| `population` | 50.000 | 58 / 67 ms | 52 / 105 ms | 0/20 |
+| `population` | 100.000 | 248 / 273 ms | 60 / 69 ms | 0/20 |
+
+- **Ba khách.** Chỉ 200 cạnh đã đủ để một truy vấn chạy quá 2 giây. Luật chu trình dùng đường đi độ dài 3–5 cạnh, nên số đường đi có thể tăng theo lũy thừa của số cạnh song song giữa ba đỉnh (đây là suy ra từ truy vấn, chưa đo riêng). Ở 2.000 và 10.000 cạnh với giới hạn 10 s, mỗi truy vấn đều chạm giới hạn nên lượt đo 20 giao dịch không xong trong 300 s và bị dừng; chưa có số p50 cho hai cỡ này.
+- **Dân số thật.** Cùng số cạnh nhưng trải trên 8.000 khách thì mỗi truy vấn chỉ mất khoảng 50–270 ms. Truy vấn đặc trưng chậm dần theo số cạnh (52 → 248 ms từ 10.000 đến 100.000 cạnh), cần theo dõi ở quy mô lớn hơn.
+- **Hệ quả với kế hoạch.**
+  - Lượt đo 04/12 là ca xấu nhất do chính mô hình tải cũ tạo ra, không đại diện cho dữ liệu thật.
+  - Giới hạn thời gian của BL-458 chặn được ca đó. Gom cạnh song song (mục 7.5 của bàn giao) vẫn đáng làm cho trường hợp một cặp tài khoản chuyển cho nhau rất nhiều lần.
+- **Giới hạn của phép đo.** Máy cục bộ, không cạnh tranh CPU với worker; 5 mẫu mỗi dòng của `ring3` vì mỗi mẫu chạm giới hạn thời gian; số đo AWS nằm ở báo cáo 11.

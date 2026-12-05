@@ -95,6 +95,7 @@ export interface Env {
   NEO4J_USER: string;
   NEO4J_PASSWORD?: string;
   NEO4J_DATABASE: string;
+  NEO4J_READ_TIMEOUT_MS: number;
   GRAPH_DELAYED_MARK_MS: number;
   GRAPH_DELAYED_MARK_168_MS: number;
 }
@@ -306,6 +307,9 @@ export const validationSchema = Joi.object<Env>({
   NEO4J_DATABASE: Joi.string()
     .pattern(/^[a-zA-Z0-9.-]{1,63}$/)
     .default('neo4j'),
+  // BL-458: longest a graph READ (features, alert rules) may run before Neo4j terminates it. Under the
+  // load test of 2026-12-04 one query on a dense graph held the re-scoring loop with no end.
+  NEO4J_READ_TIMEOUT_MS: Joi.number().integer().min(100).max(600_000).default(10_000),
   // When the delayed model scores a transfer: 24 h, the mark it was trained on. A demo on staging may
   // shorten it; production may not.
   GRAPH_DELAYED_MARK_MS: Joi.number()

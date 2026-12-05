@@ -87,6 +87,7 @@ override_data {
       worker_log_group_name      = "/dbs/dev/worker"
       worker_log_group_arn       = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/worker"
       sqs_risk_queue_url         = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events"
+      sqs_graph_queue_url        = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-graph-events"
       sqs_notification_queue_url = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-notification-events"
       # DBS-145: dashboard đọc tên DLQ từ base.
       # BL-051: alarm của session gửi vào topic SNS của base.
@@ -179,6 +180,27 @@ run "deferred_credit_age_alarm" {
       aws_cloudwatch_metric_alarm.deferred_credit_age.treat_missing_data == "breaching"
     )
     error_message = "deferred credit age: DBS/Backend gauge, no dimension, Maximum > 30 s for 3 of 5 minutes, missing is breaching"
+  }
+}
+
+# TC-458-10 (BL-458): giao dịch tới mốc chấm lại chưa chấm. Luôn có (graph tắt thì không có gauge, ở OK); Maximum > 300 giây 3 trên 5 phút,
+# thiếu dữ liệu không vi phạm.
+run "graph_delayed_due_age_alarm" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.alarm_name == "dbs-dev-graph-delayed-due-age" &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.namespace == "DBS/Backend" &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.metric_name == "graph_delayed_oldest_due_age_seconds" &&
+      length(coalesce(aws_cloudwatch_metric_alarm.graph_delayed_due_age.dimensions, {})) == 0 &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.statistic == "Maximum" &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.threshold == 300 &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.datapoints_to_alarm == 3 &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.evaluation_periods == 5 &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.treat_missing_data == "notBreaching"
+    )
+    error_message = "graph delayed due age: DBS/Backend gauge, no dimension, Maximum > 300 s for 3 of 5 minutes, missing is not breaching"
   }
 }
 

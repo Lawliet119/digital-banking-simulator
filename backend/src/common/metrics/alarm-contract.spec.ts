@@ -26,6 +26,7 @@ const NOT_COUNTERS: ReadonlySet<string> = new Set([
   'outbox_oldest_unpublished_age_seconds',
   'outbox_quarantined_events',
   'deferred_credit_oldest_pending_age_seconds',
+  'graph_delayed_oldest_due_age_seconds',
   ...DISTRIBUTION_METRICS,
 ]);
 

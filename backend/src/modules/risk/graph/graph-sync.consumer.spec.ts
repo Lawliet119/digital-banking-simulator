@@ -40,6 +40,8 @@ class FakeNeo4j implements GraphQueryRunner {
   failWrite = false;
   passThroughRows: Record<string, unknown>[] = [];
   edgeCount = 1;
+  /** Error code of the alert-rule reads (not the edge count), to act out a Neo4j timeout (BL-458). */
+  alertReadError?: string;
 
   runSchema(): Promise<void> {
     return Promise.resolve();
@@ -51,6 +53,8 @@ class FakeNeo4j implements GraphQueryRunner {
       return Promise.resolve({
         records: [{ get: () => this.edgeCount }],
       } as unknown as QueryResult<T>);
+    if (this.alertReadError && !cypher.includes('count('))
+      return Promise.reject(Object.assign(new Error('read failed'), { code: this.alertReadError }));
     const rows =
       cypher.includes('PASS_THROUGH') || cypher.includes('$maxMs') ? this.passThroughRows : [];
     return Promise.resolve({
@@ -170,6 +174,61 @@ describe('graph layer G4: GraphSyncConsumer (unit)', () => {
     ).prepare(baseTransferEvent());
     expect(db.query).toHaveBeenCalledWith(expect.stringContaining('LIMIT $3'), [null, null, 2000]);
     expect(fakeNeo.writes).toHaveLength(2); // the reload, then the edge of this event
+  });
+
+  it('TC-458-08 an alert rule stopped by the Neo4j read timeout skips the alerts, keeps the edge, does not redeliver', async () => {
+    const fakeNeo = new FakeNeo4j();
+    fakeNeo.alertReadError = 'Neo.ClientError.Transaction.TransactionTimedOutClientConfiguration';
+    const { consumer, neo } = makeConsumer({
+      graphQueueUrl: 'http://q/graph',
+      fakeNeo,
+      viewRows: [
+        {
+          transfer_id: TX_1,
+          from_account: A,
+          to_account: B,
+          amount: '1000000',
+          at_ms: '1767225600000',
+        },
+      ],
+    });
+    const event = baseTransferEvent();
+    const prepared = await (
+      consumer as unknown as { prepare(ev: TransferCompletedEvent): Promise<unknown> }
+    ).prepare(event);
+    expect(neo.writes).toHaveLength(1); // the edge is in the graph
+    expect(neo.closed).toBe(false);
+
+    const manager = { query: jest.fn().mockResolvedValue([]) } as unknown as EntityManager;
+    await (
+      consumer as unknown as {
+        apply(ev: TransferCompletedEvent, mgr: EntityManager, prep: unknown): Promise<void>;
+      }
+    ).apply(event, manager, prepared);
+    expect(manager.query).not.toHaveBeenCalled();
+  });
+
+  it('TC-458-09 any other alert read error still fails the event so it is redelivered', async () => {
+    const fakeNeo = new FakeNeo4j();
+    fakeNeo.alertReadError = 'ServiceUnavailable';
+    const { consumer } = makeConsumer({
+      graphQueueUrl: 'http://q/graph',
+      fakeNeo,
+      viewRows: [
+        {
+          transfer_id: TX_1,
+          from_account: A,
+          to_account: B,
+          amount: '1000000',
+          at_ms: '1767225600000',
+        },
+      ],
+    });
+    await expect(
+      (consumer as unknown as { prepare(ev: TransferCompletedEvent): Promise<unknown> }).prepare(
+        baseTransferEvent(),
+      ),
+    ).rejects.toThrow('read failed');
   });
 
   it('TC-G4-U04 upserts valid edge to Neo4j and persists detected alerts in apply()', async () => {

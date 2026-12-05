@@ -352,6 +352,25 @@ describe('DBS-42 JSON logging options', () => {
         expect(safeErrorMetadata({ code })).toEqual({ errorType: 'NonError' });
     });
 
+    it('BL-458 keeps a Neo4j status code, and nothing that only looks like one', () => {
+      const timeout = Object.assign(new Error('The transaction has been terminated'), {
+        code: 'Neo.ClientError.Transaction.TransactionTimedOutClientConfiguration',
+      });
+      expect(safeErrorMetadata(timeout)).toEqual({
+        errorType: 'Error',
+        code: 'Neo.ClientError.Transaction.TransactionTimedOutClientConfiguration',
+      });
+      expect(
+        safeErrorMetadata({ code: 'Neo.TransientError.General.MemoryPoolOutOfMemoryError' }).code,
+      ).toBe('Neo.TransientError.General.MemoryPoolOutOfMemoryError');
+      for (const code of [
+        'Neo.ClientError.Statement',
+        'Neo.Secret.a.b',
+        'Neo.ClientError.X.user@mail.com',
+      ])
+        expect(safeErrorMetadata({ code })).toEqual({ errorType: 'NonError' });
+    });
+
     it('prefers the error own code like pg-error.util, and trusts a copied driver code', () => {
       expect(safeErrorMetadata({ code: 'ERR_WRAPPED', driverError: { code: '40P01' } })).toEqual({
         errorType: 'NonError',
