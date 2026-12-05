@@ -1,0 +1,502 @@
+{
+  "window": {
+    "start": "2026-12-04T21:39:29.181Z",
+    "end": "2026-12-04T22:24:48.927Z"
+  },
+  "skippedLines": 0,
+  "unexpected429": 0,
+  "plateaus": {
+    "12": {
+      "requests": 10802,
+      "systemErrors": 0,
+      "errorRate": 0,
+      "meetsErrorBudget": true,
+      "droppedIterations": 0,
+      "meetsDoD3": true,
+      "windowSeconds": 899.757,
+      "startedAt": "2026-12-04T21:39:29.181Z",
+      "endedAt": "2026-12-04T21:54:28.938Z",
+      "achievedRps": 12.005,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 724,
+          "systemErrors": 0
+        },
+        {
+          "minute": 1,
+          "requests": 720,
+          "systemErrors": 0
+        },
+        {
+          "minute": 2,
+          "requests": 720,
+          "systemErrors": 0
+        },
+        {
+          "minute": 3,
+          "requests": 720,
+          "systemErrors": 0
+        },
+        {
+          "minute": 4,
+          "requests": 720,
+          "systemErrors": 0
+        },
+        {
+          "minute": 5,
+          "requests": 720,
+          "systemErrors": 0
+        },
+        {
+          "minute": 6,
+          "requests": 720,
+          "systemErrors": 0
+        },
+        {
+          "minute": 7,
+          "requests": 720,
+          "systemErrors": 0
+        },
+        {
+          "minute": 8,
+          "requests": 720,
+          "systemErrors": 0
+        },
+        {
+          "minute": 9,
+          "requests": 720,
+          "systemErrors": 0
+        },
+        {
+          "minute": 10,
+          "requests": 720,
+          "systemErrors": 0
+        },
+        {
+          "minute": 11,
+          "requests": 720,
+          "systemErrors": 0
+        },
+        {
+          "minute": 12,
+          "requests": 720,
+          "systemErrors": 0
+        },
+        {
+          "minute": 13,
+          "requests": 720,
+          "systemErrors": 0
+        },
+        {
+          "minute": 14,
+          "requests": 718,
+          "systemErrors": 0
+        }
+      ]
+    },
+    "60": {
+      "requests": 54002,
+      "systemErrors": 0,
+      "errorRate": 0,
+      "meetsErrorBudget": true,
+      "droppedIterations": 0,
+      "meetsDoD3": true,
+      "windowSeconds": 900.016,
+      "startedAt": "2026-12-04T21:54:38.923Z",
+      "endedAt": "2026-12-04T22:09:38.939Z",
+      "achievedRps": 60.001,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 3601,
+          "systemErrors": 0
+        },
+        {
+          "minute": 1,
+          "requests": 3600,
+          "systemErrors": 0
+        },
+        {
+          "minute": 2,
+          "requests": 3600,
+          "systemErrors": 0
+        },
+        {
+          "minute": 3,
+          "requests": 3600,
+          "systemErrors": 0
+        },
+        {
+          "minute": 4,
+          "requests": 3599,
+          "systemErrors": 0
+        },
+        {
+          "minute": 5,
+          "requests": 3601,
+          "systemErrors": 0
+        },
+        {
+          "minute": 6,
+          "requests": 3600,
+          "systemErrors": 0
+        },
+        {
+          "minute": 7,
+          "requests": 3600,
+          "systemErrors": 0
+        },
+        {
+          "minute": 8,
+          "requests": 3600,
+          "systemErrors": 0
+        },
+        {
+          "minute": 9,
+          "requests": 3600,
+          "systemErrors": 0
+        },
+        {
+          "minute": 10,
+          "requests": 3600,
+          "systemErrors": 0
+        },
+        {
+          "minute": 11,
+          "requests": 3600,
+          "systemErrors": 0
+        },
+        {
+          "minute": 12,
+          "requests": 3600,
+          "systemErrors": 0
+        },
+        {
+          "minute": 13,
+          "requests": 3600,
+          "systemErrors": 0
+        },
+        {
+          "minute": 14,
+          "requests": 3600,
+          "systemErrors": 0
+        },
+        {
+          "minute": 15,
+          "requests": 1,
+          "systemErrors": 0
+        }
+      ]
+    },
+    "120": {
+      "requests": 108002,
+      "systemErrors": 3,
+      "errorRate": 0.000027777263384011407,
+      "meetsErrorBudget": true,
+      "droppedIterations": 0,
+      "meetsDoD3": true,
+      "windowSeconds": 900.009,
+      "startedAt": "2026-12-04T22:09:48.918Z",
+      "endedAt": "2026-12-04T22:24:48.927Z",
+      "achievedRps": 120.001,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 7200,
+          "systemErrors": 0
+        },
+        {
+          "minute": 1,
+          "requests": 7201,
+          "systemErrors": 0
+        },
+        {
+          "minute": 2,
+          "requests": 7200,
+          "systemErrors": 0
+        },
+        {
+          "minute": 3,
+          "requests": 7199,
+          "systemErrors": 0
+        },
+        {
+          "minute": 4,
+          "requests": 7200,
+          "systemErrors": 3
+        },
+        {
+          "minute": 5,
+          "requests": 7201,
+          "systemErrors": 0
+        },
+        {
+          "minute": 6,
+          "requests": 7200,
+          "systemErrors": 0
+        },
+        {
+          "minute": 7,
+          "requests": 7199,
+          "systemErrors": 0
+        },
+        {
+          "minute": 8,
+          "requests": 7200,
+          "systemErrors": 0
+        },
+        {
+          "minute": 9,
+          "requests": 7201,
+          "systemErrors": 0
+        },
+        {
+          "minute": 10,
+          "requests": 7200,
+          "systemErrors": 0
+        },
+        {
+          "minute": 11,
+          "requests": 7199,
+          "systemErrors": 0
+        },
+        {
+          "minute": 12,
+          "requests": 7201,
+          "systemErrors": 0
+        },
+        {
+          "minute": 13,
+          "requests": 7199,
+          "systemErrors": 0
+        },
+        {
+          "minute": 14,
+          "requests": 7199,
+          "systemErrors": 0
+        },
+        {
+          "minute": 15,
+          "requests": 3,
+          "systemErrors": 0
+        }
+      ]
+    }
+  },
+  "systemErrors": {
+    "total": 172806,
+    "errors": 3,
+    "rate": 0.000017360508315683483
+  },
+  "metrics": {
+    "read_latency": {
+      "operation=balance,plateau=12,profile=full": {
+        "count": 4321,
+        "p50": 12.657,
+        "p90": 15.928,
+        "p95": 17.79,
+        "p99": 34.184,
+        "max": 264.952
+      },
+      "operation=history,plateau=12,profile=full": {
+        "count": 4320,
+        "p50": 15.206,
+        "p90": 18.832,
+        "p95": 21.319,
+        "p99": 51.325,
+        "max": 269.128
+      },
+      "operation=balance,plateau=60,profile=full": {
+        "count": 21601,
+        "p50": 11.635,
+        "p90": 13.837,
+        "p95": 15.518,
+        "p99": 51.623,
+        "max": 586.094
+      },
+      "operation=history,plateau=60,profile=full": {
+        "count": 21600,
+        "p50": 14.401,
+        "p90": 16.8,
+        "p95": 18.474,
+        "p99": 55.974,
+        "max": 632.07
+      },
+      "operation=balance,plateau=120,profile=full": {
+        "count": 43201,
+        "p50": 11.774,
+        "p90": 16.685,
+        "p95": 20.57,
+        "p99": 48.02,
+        "max": 804.647
+      },
+      "operation=history,plateau=120,profile=full": {
+        "count": 43200,
+        "p50": 14.419,
+        "p90": 19.739,
+        "p95": 24.259,
+        "p99": 55.883,
+        "max": 889.855
+      }
+    },
+    "transfer_latency": {
+      "plateau=12,profile=full": {
+        "count": 2161,
+        "p50": 22.363,
+        "p90": 34.261,
+        "p95": 37.741,
+        "p99": 99.435,
+        "max": 311.577
+      },
+      "plateau=60,profile=full": {
+        "count": 10801,
+        "p50": 28.606,
+        "p90": 32.763,
+        "p95": 35.992,
+        "p99": 105.644,
+        "max": 672.235
+      },
+      "plateau=120,profile=full": {
+        "count": 21601,
+        "p50": 28.705,
+        "p90": 37.331,
+        "p95": 45.136,
+        "p99": 138.483,
+        "max": 1207.751
+      }
+    }
+  },
+  "byScenario": {
+    "read_12": {
+      "GET /v1/accounts/:id": {
+        "count": 4321,
+        "systemErrors": 0,
+        "status": {
+          "200": 4321
+        },
+        "p50": 12.657,
+        "p90": 15.928,
+        "p95": 17.79,
+        "p99": 34.184,
+        "max": 264.952,
+        "avgRequestsPerSecondOverWholeRun": 1.589
+      },
+      "GET /v1/accounts/:id/transactions": {
+        "count": 4320,
+        "systemErrors": 0,
+        "status": {
+          "200": 4320
+        },
+        "p50": 15.206,
+        "p90": 18.832,
+        "p95": 21.319,
+        "p99": 51.325,
+        "max": 269.128,
+        "avgRequestsPerSecondOverWholeRun": 1.588
+      }
+    },
+    "write_12": {
+      "POST /v1/transfers": {
+        "count": 2161,
+        "systemErrors": 0,
+        "status": {
+          "201": 2161
+        },
+        "p50": 22.363,
+        "p90": 34.261,
+        "p95": 37.741,
+        "p99": 99.435,
+        "max": 311.577,
+        "avgRequestsPerSecondOverWholeRun": 0.795
+      }
+    },
+    "read_60": {
+      "GET /v1/accounts/:id": {
+        "count": 21601,
+        "systemErrors": 0,
+        "status": {
+          "200": 21601
+        },
+        "p50": 11.635,
+        "p90": 13.837,
+        "p95": 15.518,
+        "p99": 51.623,
+        "max": 586.094,
+        "avgRequestsPerSecondOverWholeRun": 7.942
+      },
+      "GET /v1/accounts/:id/transactions": {
+        "count": 21600,
+        "systemErrors": 0,
+        "status": {
+          "200": 21600
+        },
+        "p50": 14.401,
+        "p90": 16.8,
+        "p95": 18.474,
+        "p99": 55.974,
+        "max": 632.07,
+        "avgRequestsPerSecondOverWholeRun": 7.942
+      }
+    },
+    "write_60": {
+      "POST /v1/transfers": {
+        "count": 10801,
+        "systemErrors": 0,
+        "status": {
+          "201": 10801
+        },
+        "p50": 28.606,
+        "p90": 32.763,
+        "p95": 35.992,
+        "p99": 105.644,
+        "max": 672.235,
+        "avgRequestsPerSecondOverWholeRun": 3.971
+      }
+    },
+    "read_120": {
+      "GET /v1/accounts/:id": {
+        "count": 43201,
+        "systemErrors": 0,
+        "status": {
+          "200": 43201
+        },
+        "p50": 11.774,
+        "p90": 16.685,
+        "p95": 20.57,
+        "p99": 48.02,
+        "max": 804.647,
+        "avgRequestsPerSecondOverWholeRun": 15.884
+      },
+      "GET /v1/accounts/:id/transactions": {
+        "count": 43200,
+        "systemErrors": 0,
+        "status": {
+          "200": 43200
+        },
+        "p50": 14.419,
+        "p90": 19.739,
+        "p95": 24.259,
+        "p99": 55.883,
+        "max": 889.855,
+        "avgRequestsPerSecondOverWholeRun": 15.884
+      }
+    },
+    "write_120": {
+      "POST /v1/transfers": {
+        "count": 21601,
+        "systemErrors": 3,
+        "status": {
+          "201": 21598,
+          "503": 3
+        },
+        "p50": 28.705,
+        "p90": 37.331,
+        "p95": 45.136,
+        "p99": 138.483,
+        "max": 1207.751,
+        "avgRequestsPerSecondOverWholeRun": 7.942
+      }
+    }
+  }
+}

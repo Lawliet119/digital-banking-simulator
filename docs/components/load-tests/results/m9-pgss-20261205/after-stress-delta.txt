@@ -1,0 +1,14 @@
+role          calls  delta_s  mean_ms  buf/call  query
+dbs_worker     1401     78.4    55.94   53083.7  WITH w AS ( SELECT to_account_id, amount, created_at FROM v_transfer_f
+dbs_worker     1401     45.1    32.21     909.3  WITH w AS ( SELECT created_at, amount, to_account_id FROM v_transfer_f
+dbs_worker     1401     11.4     8.13    1539.6  SELECT count(DISTINCT from_account_id)::int AS senders, COALESCE(bool_
+dbs_worker      319      8.5    26.71    4750.8  INSERT INTO public.graph_alerts(pattern, accounts, transfer_ids, score
+dbs_worker     1401      7.2     5.12     420.4  SELECT COALESCE(sum(amount), $4)::text AS inflow FROM v_transfer_facts
+dbs_worker     1401      6.4     4.58     357.1  SELECT count(*)::int AS n FROM (SELECT w.to_account_id AS recipient, (
+dbs_worker        8      3.7   460.65  536763.0  WITH unsettled AS ( SELECT transfer_id, amount FROM public.pending_cre
+dbs_worker     1403      0.2     0.17      25.0  INSERT INTO risk_decisions (transfer_id, event_id, rule_set_version, r
+dbs_worker     1404      0.2     0.16      24.8  INSERT INTO fraud_flags(transfer_id, score, risk_level, rule_set_versi
+dbs_worker     1405      0.1     0.06      10.2  INSERT INTO fraud_rule_hits(transfer_id, rule_id, weight, explanation)
+dbs_worker     1405      0.1     0.05      13.2  INSERT INTO audit_log (actor_user_id, actor_role, action, outcome, tar
+dbs_worker     1406      0.1     0.04       9.1  INSERT INTO processed_events(consumer,event_id) VALUES($1,$2) ON CONFL
+dbs_worker        1      0.0     0.00       0.0  SELECT pg_advisory_xact_lock(hashtextextended($1, $2))

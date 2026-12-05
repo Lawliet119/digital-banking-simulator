@@ -1,0 +1,25 @@
+role          calls  delta_s  mean_ms  buf/call  query
+dbs_worker    30794   1454.0    47.22   45367.2  WITH w AS ( SELECT to_account_id, amount, created_at FROM v_transfer_f
+dbs_worker    30794    787.7    25.58     962.8  WITH w AS ( SELECT created_at, amount, to_account_id FROM v_transfer_f
+dbs_api       32195    628.0    19.51      48.3  SELECT a.id, a.customer_id AS "customerId", c.user_id AS "userId", a.t
+dbs_worker    10675    341.6    32.00    4605.9  INSERT INTO public.graph_alerts(pattern, accounts, transfer_ids, score
+dbs_worker    30794    216.5     7.03    1318.3  SELECT count(DISTINCT from_account_id)::int AS senders, COALESCE(bool_
+dbs_worker    30794    190.1     6.17     792.6  SELECT COALESCE(sum(amount), $4)::text AS inflow FROM v_transfer_facts
+dbs_worker    30794    123.3     4.00     587.4  SELECT count(*)::int AS n FROM (SELECT w.to_account_id AS recipient, (
+dbs_api       32403     28.9     0.89       3.0  SELECT id, pin_hash AS "pinHash", pin_failed_attempts AS failed, CASE 
+dbs_api       32195     13.9     0.43     100.8  INSERT INTO ledger_entries(transfer_id,account_id,direction,amount,bal
+dbs_api       64390     11.7     0.18      36.3  UPDATE accounts SET balance=balance+$2::bigint, updated_at=clock_times
+dbs_api       64800     11.7     0.18     148.5  SELECT e.id::text AS "entryId", e.transfer_id AS "transferId", t.type,
+dbs_api       32195      8.8     0.27      85.0  INSERT INTO transfers(type,from_account_id,to_account_id,amount,status
+dbs_worker       19      8.7   455.85  372139.6  WITH unsettled AS ( SELECT transfer_id, amount FROM public.pending_cre
+dbs_api      133920      7.3     0.05      23.8  SELECT id, account_number AS "accountNumber" FROM accounts WHERE id = 
+dbs_worker    64390      7.0     0.11      16.2  INSERT INTO notification_log(event_id,kind,user_id,message,correlation
+dbs_api       97203      6.0     0.06      30.8  SELECT a.id, a.customer_id AS "customerId", c.user_id AS "userId", a.t
+dbs_worker    30787      5.1     0.17      24.6  INSERT INTO fraud_flags(transfer_id, score, risk_level, rule_set_versi
+dbs_worker    30792      5.1     0.17      25.1  INSERT INTO risk_decisions (transfer_id, event_id, rule_set_version, r
+dbs_worker    62981      3.8     0.06      13.5  INSERT INTO audit_log (actor_user_id, actor_role, action, outcome, tar
+dbs_api       32403      3.3     0.10      15.6  INSERT INTO idempotency_keys(user_id,idem_key,request_hash) VALUES($1,
+dbs_api       32195      2.9     0.09      19.7  UPDATE idempotency_keys SET transfer_id=$3,response_code=$4,response_b
+dbs_worker    63008      2.4     0.04       9.3  INSERT INTO processed_events(consumer,event_id) VALUES($1,$2) ON CONFL
+dbs_worker    30786      1.9     0.06      10.1  INSERT INTO fraud_rule_hits(transfer_id, rule_id, weight, explanation)
+dbs_worker        2      0.0     0.00       0.0  SELECT pg_advisory_xact_lock(hashtextextended($1, $2))

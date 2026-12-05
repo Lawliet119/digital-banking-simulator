@@ -1,0 +1,57 @@
+{
+  "sloMs": 5000,
+  "settledAfterSeconds": 0,
+  "undecidedAfterSettle": 0,
+  "backlog": false,
+  "windows": [
+    {
+      "label": "run",
+      "from": "2026-12-04T21:29:53.682Z",
+      "to": "2026-12-04T21:31:03.424Z",
+      "transfers": 10,
+      "deposits": 0,
+      "decided": 10,
+      "undecided": 0,
+      "flagged": 10,
+      "decisionLagMs": {
+        "p50": 832.11,
+        "p95": 1116.41,
+        "p99": 1176.52,
+        "max": 1191.55,
+        "mean": 822.11
+      },
+      "flagLagMs": {
+        "p50": 836.14,
+        "p95": 1120.77,
+        "p99": 1181.74,
+        "max": 1196.98,
+        "mean": 825.67
+      },
+      "decisionP95UnderSlo": true,
+      "flagP95UnderSlo": true,
+      "modes": [
+        {
+          "mode": "rule_only",
+          "decisions": 10
+        }
+      ],
+      "perMinute": [
+        {
+          "minute": 0,
+          "transfers": 10,
+          "decided": 10,
+          "flagged": 10,
+          "decisionP95Ms": 1116.41,
+          "decisionMaxMs": 1191.55,
+          "flagP95Ms": 1120.77
+        }
+      ],
+      "sourceAccountRows30d": [
+        {
+          "source": "nguon-1",
+          "rows30d": 21
+        }
+      ]
+    }
+  ]
+}
