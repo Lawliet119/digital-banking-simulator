@@ -112,10 +112,11 @@ resource "aws_cloudwatch_metric_alarm" "deferred_credit_age" {
 }
 
 # BL-458 (ADR-20): giao dịch đã tới mốc chấm lại (1 ngày, 7 ngày) mà chưa chấm. Đợt đo 04/12 vòng chấm lại dừng hẳn mà không
-# alarm nào kêu. Gauge của worker khi graph_enabled; 0 khi không có gì chờ. Ngưỡng 300 giây: mỗi lượt quét lấy tối đa một lô,
+# alarm nào kêu. Gauge chỉ của worker-graph (BL-460); 0 khi không có gì chờ. Ngưỡng 300 giây: mỗi lượt quét lấy tối đa một lô,
 # một giao dịch bị timeout Neo4j vào backoff 5 phút, nên chờ quá 5 phút trong 3 trên 5 phút là vòng không theo kịp.
-# Thiếu dữ liệu không phải vi phạm: worker chết đã có alarm khác (outbox_age), session tắt graph thì không có gauge. Alarm luôn có
-# (dashboard.tf liệt kê tên cố định); khi graph tắt nó đứng ở OK.
+# Thiếu dữ liệu: sau khi tách worker, outbox_age chỉ đến từ service worker (core) nên KHÔNG báo được worker-graph chết. Chỉ
+# worker-graph ghi gauge này, nên khi graph bật, thiếu dữ liệu nghĩa là nó chết hoặc kẹt: vi phạm (`breaching`, như
+# deferred_credit_age). Khi graph tắt không có gauge và alarm phải đứng ở OK (dashboard.tf liệt kê tên cố định): `notBreaching`.
 resource "aws_cloudwatch_metric_alarm" "graph_delayed_due_age" {
   alarm_name        = "dbs-dev-graph-delayed-due-age"
   alarm_description = "Giao dịch tới mốc chấm lại (1 ngày / 7 ngày, ADR-20) chờ > 300 giây trong 3 trên 5 phút. Xem log DelayedGraphScoringService (code Neo.*, 'stopped by the Neo4j read timeout'), CPU worker và Neo4j (BL-458)."
@@ -129,7 +130,7 @@ resource "aws_cloudwatch_metric_alarm" "graph_delayed_due_age" {
   datapoints_to_alarm = 3
   threshold           = 300
   comparison_operator = "GreaterThanThreshold"
-  treat_missing_data  = "notBreaching"
+  treat_missing_data  = var.graph_enabled ? "breaching" : "notBreaching"
 
   alarm_actions = local.alarm_actions
   ok_actions    = local.alarm_actions

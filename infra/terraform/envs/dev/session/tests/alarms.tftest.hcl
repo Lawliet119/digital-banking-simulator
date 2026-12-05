@@ -183,8 +183,8 @@ run "deferred_credit_age_alarm" {
   }
 }
 
-# TC-458-10 (BL-458): giao dịch tới mốc chấm lại chưa chấm. Luôn có (graph tắt thì không có gauge, ở OK); Maximum > 300 giây 3 trên 5 phút,
-# thiếu dữ liệu không vi phạm.
+# TC-458-10 (BL-458, BL-460): giao dịch tới mốc chấm lại chưa chấm. Luôn có (graph tắt thì không có gauge, ở OK); Maximum > 300 giây
+# 3 trên 5 phút. Graph bật: chỉ worker-graph ghi gauge nên thiếu dữ liệu là vi phạm; graph tắt: không vi phạm.
 run "graph_delayed_due_age_alarm" {
   command = plan
 
@@ -200,7 +200,20 @@ run "graph_delayed_due_age_alarm" {
       aws_cloudwatch_metric_alarm.graph_delayed_due_age.evaluation_periods == 5 &&
       aws_cloudwatch_metric_alarm.graph_delayed_due_age.treat_missing_data == "notBreaching"
     )
-    error_message = "graph delayed due age: DBS/Backend gauge, no dimension, Maximum > 300 s for 3 of 5 minutes, missing is not breaching"
+    error_message = "graph delayed due age: DBS/Backend gauge, no dimension, Maximum > 300 s for 3 of 5 minutes, missing is not breaching while the graph layer is off"
+  }
+}
+
+run "graph_delayed_due_age_alarm_breaching_when_graph_on" {
+  command = plan
+
+  variables {
+    graph_enabled = true
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.graph_delayed_due_age.treat_missing_data == "breaching"
+    error_message = "with the graph layer on, only worker-graph writes the gauge, so missing data means it is down"
   }
 }
 
