@@ -8,7 +8,7 @@ import { exportMlGraphFeaturesFile } from '../modules/risk/ml/export-ml-graph-fe
 const USAGE =
   'Usage: export-features --input <file> --output <file> [--per-tx-limit <amount>] ' +
   '[--ml [--rule-config <rule-set.json>] [--rule-config-version <n>] | ' +
-  '--ml-graph [--as-of-hours <0..168>] [--graph-features <features.csv>] [--rule-config <rule-set.json>] [--rule-config-version <n>] | ' +
+  '--ml-graph [--as-of-hours <0..168>] [--graph-features <features.csv>] [--rule-columns] [--rule-config <rule-set.json>] [--rule-config-version <n>] | ' +
   '--graph-edges]';
 /** The tuned rule set the ML table is compared against; loaded as version 2, as in the database. */
 const DEFAULT_RULE_CONFIG = join(__dirname, '../modules/risk/evaluation/configs/v4.json');
@@ -22,6 +22,7 @@ export async function runExportFeatures(args: string[]): Promise<void> {
   let graphEdges = false;
   let asOfHours: number | undefined;
   let graphFeatures: string | undefined;
+  let ruleColumns = false;
   let ruleConfig: string | undefined;
   let ruleConfigVersion = 2;
 
@@ -52,6 +53,8 @@ export async function runExportFeatures(args: string[]): Promise<void> {
     } else if (arg === '--graph-features') {
       graphFeatures = args[++i];
       if (!graphFeatures) throw new Error('Missing value for --graph-features');
+    } else if (arg === '--rule-columns') {
+      ruleColumns = true;
     } else if (arg === '--rule-config') {
       ruleConfig = args[++i];
       if (!ruleConfig) throw new Error('Missing value for --rule-config');
@@ -94,8 +97,10 @@ export async function runExportFeatures(args: string[]): Promise<void> {
       `--rule-config and --rule-config-version only apply with --ml or --ml-graph. ${USAGE}`,
     );
   }
-  if (!mlGraph && (asOfHours !== undefined || graphFeatures !== undefined)) {
-    throw new Error(`--as-of-hours and --graph-features only apply with --ml-graph. ${USAGE}`);
+  if (!mlGraph && (asOfHours !== undefined || graphFeatures !== undefined || ruleColumns)) {
+    throw new Error(
+      `--as-of-hours, --graph-features and --rule-columns only apply with --ml-graph. ${USAGE}`,
+    );
   }
 
   const inputPath = resolve(process.cwd(), input);
@@ -122,6 +127,7 @@ export async function runExportFeatures(args: string[]): Promise<void> {
       asOfHours,
       graphFeaturesPath: graphFeatures ? resolve(process.cwd(), graphFeatures) : undefined,
       perTxLimit,
+      ruleColumns,
     });
     rowCount = meta.rows;
   } else if (ml) {

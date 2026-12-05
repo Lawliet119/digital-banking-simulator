@@ -66,11 +66,37 @@ export const ML_V3_FEATURE_NAMES = [...ML_V2_FEATURE_NAMES, 'as_of_hours'] as co
 
 export type MlV3FeatureName = (typeof ML_V3_FEATURE_NAMES)[number];
 
+/** Feature version 4 (ML M10): one score, so the six hard rules become six raw columns of the model. */
+export const ML_V4_FEATURE_VERSION = 4;
+
+/**
+ * The six raw numbers the rules R1–R6 used to read (no threshold, no 0/1). Defined once, in
+ * `deriveRuleFeatures` (`ml-rule-features.ts`); the training table and the worker both call it.
+ * R1 `tx_count_10m`, R2 `amount_to_median_30d`, R3 `account_age_hours`, R4 `seconds_since_reverse`,
+ * R5 `new_recipients_1h`, R6 `amount_to_balance`.
+ */
+export const ML_RULE_FEATURE_NAMES = [
+  'tx_count_10m',
+  'new_recipients_1h',
+  'amount_to_median_30d',
+  'account_age_hours',
+  'amount_to_balance',
+  'seconds_since_reverse',
+] as const;
+
+export type MlRuleFeatureName = (typeof ML_RULE_FEATURE_NAMES)[number];
+
+/** The 27 features of the one-score model: v3 and the six raw rule columns. */
+export const ML_V4_FEATURE_NAMES = [...ML_V3_FEATURE_NAMES, ...ML_RULE_FEATURE_NAMES] as const;
+
+export type MlV4FeatureName = (typeof ML_V4_FEATURE_NAMES)[number];
+
 /** Supported model feature versions -> exact ordered column lists. */
-export const ML_FEATURE_SETS: Readonly<Record<1 | 2 | 3, readonly string[]>> = {
+export const ML_FEATURE_SETS: Readonly<Record<1 | 2 | 3 | 4, readonly string[]>> = {
   1: ML_FEATURE_NAMES,
   2: ML_V2_FEATURE_NAMES,
   3: ML_V3_FEATURE_NAMES,
+  4: ML_V4_FEATURE_NAMES,
 };
 
 /** One number per column. Money is a `number`: the model needs its magnitude, and sums stay far below 2^53. */
@@ -230,3 +256,22 @@ export function mlV3FeatureVector(
     : ML_GRAPH_FEATURE_NAMES.map(() => Number.NaN);
   return [...ML_FEATURE_NAMES.map(name => historical[name]), ...graphColumns, asOfHours];
 }
+
+/**
+ * The 27-element vector of the one-score model (`featureVersion: 4`) in `ML_V4_FEATURE_NAMES` order:
+ * the 21 of `mlV3FeatureVector`, then the six rule columns (taken at t = 0 and reused at every mark).
+ */
+export function mlV4FeatureVector(
+  historical: MlFeatures,
+  graph: GraphFeatures | null,
+  asOfHours: number,
+  rule: MlRuleFeatures,
+): number[] {
+  return [
+    ...mlV3FeatureVector(historical, graph, asOfHours),
+    ...ML_RULE_FEATURE_NAMES.map(name => rule[name]),
+  ];
+}
+
+/** One number per rule column; `NaN` means "not available" (the model learned a branch for it). */
+export type MlRuleFeatures = Readonly<Record<MlRuleFeatureName, number>>;

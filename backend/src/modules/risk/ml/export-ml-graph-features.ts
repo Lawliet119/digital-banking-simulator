@@ -18,10 +18,13 @@ import {
 } from '../graph/graph-features';
 import { ScoringService } from '../scoring.service';
 import {
+  ML_RULE_FEATURE_NAMES,
   ML_V2_FEATURE_NAMES,
   ML_V2_FEATURE_VERSION,
+  ML_V4_FEATURE_VERSION,
   combineMlWithGraphFeatures,
 } from './ml-features';
+import { deriveRuleFeatures } from './ml-rule-features';
 import { OfflineMlFeatures } from './offline-ml-features';
 
 export const ML_V2_OUTPUT_HEADERS = [
@@ -34,11 +37,23 @@ export const ML_V2_OUTPUT_HEADERS = [
   'is_laundering',
 ] as const;
 
+/** With `ruleColumns` (ML M10): the six raw rule columns follow the twenty features. */
+export const ML_V4_OUTPUT_HEADERS = [
+  'tx_id',
+  'from_customer',
+  'scenario',
+  ...ML_V2_FEATURE_NAMES,
+  ...ML_RULE_FEATURE_NAMES,
+  'rule_v4_score',
+  'rule_v4_flag',
+  'is_laundering',
+] as const;
+
 const OFFLINE_PER_TX_LIMIT = 500_000_000n;
 const HOUR_MS = 3_600_000;
 
 export interface MlGraphExportMeta {
-  readonly featureVersion: 2;
+  readonly featureVersion: 2 | 4;
   readonly featureNames: readonly string[];
   readonly asOfHours: number;
   readonly inputSha256: string;
@@ -58,6 +73,11 @@ export interface MlGraphExportOptions {
   /** Optional precomputed Neo4j batch `features.csv` (G2). If omitted, computed in memory via G0 `GraphIndex`. */
   readonly graphFeaturesPath?: string;
   readonly perTxLimit?: bigint;
+  /**
+   * Add the six raw rule columns (ML M10, `featureVersion: 4`). They come from t = 0 facts and are
+   * the same at every `asOfHours`. `rule_v4_flag` stays only to compare with; it is not a feature.
+   */
+  readonly ruleColumns?: boolean;
 }
 
 interface LoadedTune {
@@ -197,7 +217,11 @@ export async function exportMlGraphFeaturesFile(
 
   const scoring = new ScoringService();
   const out = createWriteStream(options.outputPath, { encoding: 'utf8' });
-  let buffer = ML_V2_OUTPUT_HEADERS.join(',') + '\n';
+  const ruleColumns = options.ruleColumns === true;
+  const featureNames = ruleColumns
+    ? [...ML_V2_FEATURE_NAMES, ...ML_RULE_FEATURE_NAMES]
+    : [...ML_V2_FEATURE_NAMES];
+  let buffer = (ruleColumns ? ML_V4_OUTPUT_HEADERS : ML_V2_OUTPUT_HEADERS).join(',') + '\n';
   let rows = 0;
   const flush = async (): Promise<void> => {
     if (!out.write(buffer)) await once(out, 'drain');
@@ -221,11 +245,16 @@ export async function exportMlGraphFeaturesFile(
       }
 
       const v2 = combineMlWithGraphFeatures(historical, graph);
-      const result = scoring.score(event, await rules.extract(event), ruleSet);
+      const ruleFacts = await rules.extract(event);
+      const result = scoring.score(event, ruleFacts, ruleSet);
       if (result === null) throw new Error(`Not a TRANSFER: ${event.transferId}`);
 
       const line: string[] = [event.transferId, event.fromUserId, scenarios[i]];
       for (const name of ML_V2_FEATURE_NAMES) line.push(String(v2[name]));
+      if (ruleColumns) {
+        const rule = deriveRuleFeatures(event, ruleFacts);
+        for (const name of ML_RULE_FEATURE_NAMES) line.push(String(rule[name]));
+      }
       line.push(String(result.score), result.level === 'LOW' ? '0' : '1', labels[i]);
       buffer += line.join(',') + '\n';
       rows++;
@@ -241,8 +270,8 @@ export async function exportMlGraphFeaturesFile(
   }
 
   const meta: MlGraphExportMeta = {
-    featureVersion: ML_V2_FEATURE_VERSION,
-    featureNames: ML_V2_FEATURE_NAMES,
+    featureVersion: ruleColumns ? ML_V4_FEATURE_VERSION : ML_V2_FEATURE_VERSION,
+    featureNames,
     asOfHours,
     inputSha256: sha256,
     ...(precomputed ? { graphFeaturesSha256: precomputed.sha256 } : {}),

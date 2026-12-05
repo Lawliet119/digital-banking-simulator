@@ -2,8 +2,17 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FEATURES_HEADER } from '../graph/graph-batch';
-import { ML_V2_OUTPUT_HEADERS, exportMlGraphFeaturesFile } from './export-ml-graph-features';
-import { ML_V2_FEATURE_NAMES, ML_V2_FEATURE_VERSION } from './ml-features';
+import {
+  ML_V2_OUTPUT_HEADERS,
+  ML_V4_OUTPUT_HEADERS,
+  exportMlGraphFeaturesFile,
+} from './export-ml-graph-features';
+import {
+  ML_RULE_FEATURE_NAMES,
+  ML_V2_FEATURE_NAMES,
+  ML_V2_FEATURE_VERSION,
+  ML_V4_FEATURE_VERSION,
+} from './ml-features';
 
 const V4_CONFIG = JSON.parse(
   readFileSync(join(__dirname, '../evaluation/configs/v4.json'), 'utf8'),
@@ -191,5 +200,40 @@ describe('exportMlGraphFeaturesFile (ML M7, 20 features)', () => {
         graphFeaturesPath: incompletePath,
       }),
     ).rejects.toThrow(/Missing graph features/);
+  });
+
+  it('TC-M10-01 ruleColumns adds the six raw rule columns (featureVersion 4), the same at every mark', async () => {
+    const inputPath = join(dir, 'tune.csv');
+    writeFileSync(inputPath, [HEADER, ...CYCLE_ROWS].join('\n') + '\n', 'utf8');
+    const options = { inputPath, ruleConfig: V4_CONFIG, ruleConfigVersion: 2, ruleColumns: true };
+    const meta0 = await exportMlGraphFeaturesFile({
+      ...options,
+      outputPath: join(dir, 'r0.csv'),
+      asOfHours: 0,
+    });
+    const meta24 = await exportMlGraphFeaturesFile({
+      ...options,
+      outputPath: join(dir, 'r24.csv'),
+      asOfHours: 24,
+    });
+    expect(meta24.featureVersion).toBe(ML_V4_FEATURE_VERSION);
+    expect(meta24.featureNames).toEqual([...ML_V2_FEATURE_NAMES, ...ML_RULE_FEATURE_NAMES]);
+    expect(meta0.rows).toBe(3);
+    const text24 = readFileSync(join(dir, 'r24.csv'), 'utf8');
+    expect(text24.split('\n')[0]).toBe(ML_V4_OUTPUT_HEADERS.join(','));
+    const rows0 = parseExported(readFileSync(join(dir, 'r0.csv'), 'utf8'));
+    const rows24 = parseExported(text24);
+    for (const name of ML_RULE_FEATURE_NAMES) {
+      expect(rows24.map(row => row[name])).toEqual(rows0.map(row => row[name]));
+    }
+    // First transfer: no 30-day history (NaN), no reverse transfer (NaN), account 1 year old, 20% of balance.
+    expect(rows24[0]).toMatchObject({
+      tx_count_10m: '1',
+      new_recipients_1h: '1',
+      amount_to_median_30d: 'NaN',
+      amount_to_balance: '0.2',
+      seconds_since_reverse: 'NaN',
+    });
+    expect(Number(rows24[0].account_age_hours)).toBeCloseTo(8760, 5);
   });
 });
