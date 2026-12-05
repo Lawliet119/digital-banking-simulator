@@ -185,3 +185,29 @@ Techlead chốt "nốt cái ROUND_TRIP". **Số validation của lượt 1 và 2
 `T` tìm trên lưới 400 điểm cách đều theo `log` từ `0.01204745` (ngưỡng lượt 2a) xuống `1e-4`. Ngưỡng HIGH và ngân sách 5 / 1.000 giữ như cũ (đặt ở mốc 24 theo `T` mới không đổi ý nghĩa: vẫn là xác suất sát 1,0).
 
 **Điều kiện dừng:** nếu không có `T` nào thỏa cả ba điều kiện thì ghi rõ và dừng, không nới điều kiện. Nếu có `T` mà G-24 vẫn trượt trên validation hoặc kiểm khái quát thì dừng và báo techlead; không chạy holdout.
+
+### Kết quả lượt 3 (2026-12-05, validation và kiểm khái quát; holdout chưa sinh)
+
+**Hai lần chạy.** Lần 1 đo xong cả hai bộ rồi dừng ở dòng in cuối vì lỗi đánh máy trong script (`NameError`, biến `t` thay vì `T`); số đã in hết, chưa ghi file. Lần 2 chạy lại cùng model, cùng ngưỡng (`T` tìm lại ra đúng số), sạch. Log lần 1: `F:\dbs-ml-d\v4\rescore3-crashed-print-1.log`. Bằng chứng: `docs/components/risk/evidence/ml-metrics-lgbm-v4-marks-20261205-lap3.json`.
+
+**Ngưỡng chọn được:** `T = 0.00203720`. Điều kiện chặn đầu tiên là `HN_FAMILY_LOOP` (39 là trần trên validation, `T` kế tiếp cho 40), không phải ngân sách cờ (14,23 / 1.000, còn dư so với 15).
+
+| Bộ | Mốc | Một đầu điểm | v2 | Ghi chú |
+|---|---|---|---|---|
+| Validation | 0 | 13,81 cờ, recall 99,28% | luật: 6,35 cờ, recall 44,49% | |
+| Validation | 24 | 14,23 cờ, recall 99,71%, precision 73,99%, HN_FAMILY_LOOP 39 | 15,14 cờ, recall 99,92%, precision 69,65%, HN 35 | recall đạt (cần ≥ 99,42%) |
+| Validation | 168 gộp | 15,48 cờ, recall 99,98% | | thêm 150 cờ, 14 gian lận chỉ bắt ở mốc này |
+| Kiểm khái quát | 0 | 13,35 cờ, recall 99,71% | luật: 5,52 cờ, recall 38,83% | |
+| Kiểm khái quát | 24 | 13,73 cờ, recall 99,87%, precision 73,14%, HN_FAMILY_LOOP **126** | 14,48 cờ, recall 99,93%, precision 69,41%, HN **86** | recall đạt; HN vượt trần 95 |
+| Kiểm khái quát | 168 gộp | 14,92 cờ, recall 100,00% | | thêm 456 cờ, 21 gian lận chỉ bắt ở mốc 168 |
+
+| Cổng | Validation | Kiểm khái quát |
+|---|---|---|
+| G-0 | Đạt | Đạt |
+| G-24 | **Đạt** | **Trượt** (chỉ HN_FAMILY_LOOP 126 > 95; recall và precision đạt) |
+| G-168 | Đạt | Đạt |
+
+- Trên validation, `ROUND_TRIP` lên 98,0% (từ 93,6%) và G-24 đạt. Nhưng `T` được **chọn trên validation** với đúng trần `HN_FAMILY_LOOP` của validation, nên đạt ở đó là kết quả của phép chọn, không phải bằng chứng. Kiểm khái quát dùng cùng `T` mà không được chọn theo nó, và đó là bộ có giá trị: trượt vì `HN_FAMILY_LOOP` 126 so với trần 95 (+46% so với v2).
+- `ROUND_TRIP` ở kiểm khái quát 98,9%.
+- **Kết luận: không GO.** Cổng trượt trên kiểm khái quát, nên không sinh holdout `dbs-ml-v5`. Đây là lượt thứ ba cùng một bộ validation; mọi lượt sau chỉ có ý nghĩa nếu dừng tối ưu theo validation.
+- **Điều đã học được ở ba lượt:** một ngưỡng đơn chỉ đổi qua lại giữa hai lỗi. Hạ ngưỡng để lấy lại `ROUND_TRIP` thì `HN_FAMILY_LOOP` tăng, và ngược lại (lượt 2a: HN 10 / recall 99,05%; lượt 3: HN 39 / recall 99,71%). Cả hai là hệ quả của việc dữ liệu tổng hợp chỉ có một khách `ROUND_TRIP` mỗi bộ. Phương án 2b (`reciprocal_transfers_30d`, nhắm vào `HN_FAMILY_LOOP`) là cách duy nhất còn đăng ký để tách hai lỗi này.
