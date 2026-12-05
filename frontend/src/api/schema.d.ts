@@ -1739,8 +1739,8 @@ export interface components {
       /** @example Phạm Thanh Bình */
       toOwnerName: string | null;
       /**
-       * @description Tổng trọng số các luật trúng (R1-R6)
-       * @example 45
+       * @description Điểm rủi ro từ 0 đến 100 do model chấm; cờ mở từ 50, mức cao từ 80
+       * @example 78
        */
       score: number;
       /**
@@ -1756,11 +1756,11 @@ export interface components {
       /** @example 2 */
       ruleSetVersion: number;
       /**
-       * @description RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (bộ luật 4 và 5). DELAYED_ML_V3: cờ của model ba mốc, mở ở mốc 24 giờ hoặc 168 giờ (bộ luật 6).
-       * @example RULES
+       * @description MODEL: cờ của model một điểm (bộ luật 7), mở ở mốc 0, 24 hoặc 168 giờ. Các giá trị còn lại là cờ cũ giữ làm lịch sử.
+       * @example MODEL
        * @enum {string}
        */
-      source: 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+      source: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
       /**
        * Format: date-time
        * @example 2026-11-10T10:00:00.123456Z
@@ -1783,17 +1783,6 @@ export interface components {
       /** @example 2 */
       falsePositive: number;
     };
-    FraudHitDto: {
-      /**
-       * @example R1
-       * @enum {string}
-       */
-      ruleId: 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6';
-      /** @example 30 */
-      weight: number;
-      /** @example 6 giao dịch trong 10 phút */
-      explanation: string;
-    };
     FraudMlFeatureDto: {
       /**
        * @description Vietnamese label of the feature
@@ -1806,44 +1795,6 @@ export interface components {
        */
       contribution: number;
     };
-    FraudMlDto: {
-      /** @example lgbm-v1-20261202 */
-      modelId: string;
-      /**
-       * @description Model output in [0, 1]. Not a calibrated probability of fraud: only compare it with threshold
-       * @example 0.0213
-       */
-      probability: number;
-      /**
-       * @description The value at or above which the model would have flagged (from the rule set)
-       * @example 0.0054
-       */
-      threshold: number;
-      /** @description Up to three, largest effect first */
-      topFeatures: components['schemas']['FraudMlFeatureDto'][];
-    };
-    FraudDelayedMlDto: {
-      /** @example lgbm-v2-20261203 */
-      modelId: string;
-      /** @example 0.87 */
-      probability: number;
-      /** @example 0.4 */
-      threshold: number;
-      /** @example true */
-      wouldFlag: boolean;
-      /**
-       * @description SHADOW: chỉ ghi nhận. NONE: dưới ngưỡng. OPENED: model mở cờ mới. CONFIRMED: cờ của luật đã có, model xác nhận thêm.
-       * @example OPENED
-       * @enum {string}
-       */
-      flagOutcome: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
-      topFeatures: components['schemas']['FraudMlFeatureDto'][];
-      /**
-       * Format: date-time
-       * @example 2026-12-04T07:00:00.000Z
-       */
-      scoredAt: string;
-    };
     FraudMarkDto: {
       /**
        * @description Giờ kể từ giao dịch
@@ -1852,35 +1803,21 @@ export interface components {
        */
       hours: 0 | 24 | 168;
       /**
-       * @description ADVISORY: chỉ tham khảo, luật quyết định (t=0). FLAG: được mở cờ.
-       * @example FLAG
-       * @enum {string}
-       */
-      role: 'ADVISORY' | 'FLAG';
-      /**
-       * @description DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (operator đã review). MISSING: mốc đáng lẽ có điểm nhưng không có (ví dụ model t=0 lỗi lúc đó).
+       * @description DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (operator đã review). MISSING: mốc đáng lẽ có điểm nhưng không có.
        * @example DONE
        * @enum {string}
        */
       state: 'DONE' | 'PENDING' | 'CLOSED' | 'MISSING';
-      /** @example lgbm-v3-20261204 */
-      modelId: string | null;
-      /** @example 0.2057 */
-      probability: number | null;
       /**
-       * @description Ngưỡng của chính mốc này, đúng như lúc chấm
-       * @example 0.0146
+       * @description Điểm 0-100 của mốc
+       * @example 78
        */
-      threshold: number | null;
-      /** @example true */
-      wouldFlag: boolean | null;
+      score: number | null;
       /**
-       * @description SHADOW: chỉ ghi nhận (mốc tham khảo). NONE: dưới ngưỡng. OPENED: model mở cờ mới. CONFIRMED: cờ đã có, model xác nhận thêm.
-       * @example OPENED
+       * @example MEDIUM
        * @enum {string|null}
        */
-      flagOutcome: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED' | null;
-      topFeatures: components['schemas']['FraudMlFeatureDto'][];
+      level: 'LOW' | 'MEDIUM' | 'HIGH' | null;
       /**
        * Format: date-time
        * @example 2026-12-05T07:00:00.000Z
@@ -1942,8 +1879,8 @@ export interface components {
       /** @example Phạm Thanh Bình */
       toOwnerName: string | null;
       /**
-       * @description Tổng trọng số các luật trúng (R1-R6)
-       * @example 45
+       * @description Điểm rủi ro từ 0 đến 100 do model chấm; cờ mở từ 50, mức cao từ 80
+       * @example 78
        */
       score: number;
       /**
@@ -1959,11 +1896,11 @@ export interface components {
       /** @example 2 */
       ruleSetVersion: number;
       /**
-       * @description RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (bộ luật 4 và 5). DELAYED_ML_V3: cờ của model ba mốc, mở ở mốc 24 giờ hoặc 168 giờ (bộ luật 6).
-       * @example RULES
+       * @description MODEL: cờ của model một điểm (bộ luật 7), mở ở mốc 0, 24 hoặc 168 giờ. Các giá trị còn lại là cờ cũ giữ làm lịch sử.
+       * @example MODEL
        * @enum {string}
        */
-      source: 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+      source: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
       /**
        * Format: date-time
        * @example 2026-11-10T10:00:00.123456Z
@@ -1971,23 +1908,20 @@ export interface components {
       createdAt: string;
       /**
        * Format: date-time
-       * @description When the t = 0 assessment (rules, and the t = 0 model if any) was made. For a DELAYED_ML_V2 flag createdAt is later: the 24-hour assessment
+       * @description When the t = 0 assessment was made. For a flag opened at 24 or 168 hours createdAt is later
        * @example 2026-12-03T07:00:00.000000Z
        */
       decidedAt: string;
-      hits: components['schemas']['FraudHitDto'][];
-      /** @description Shadow model result (ML M4); null when no model ran for this transfer. It is not part of score */
-      ml: components['schemas']['FraudMlDto'] | null;
-      /** @description 24-hour delayed shadow ML result with graph features (M7), or null if not scored */
-      delayedMl: components['schemas']['FraudDelayedMlDto'] | null;
-      /** @description Mọi mốc của model ba mốc (0, 24, 168 giờ), theo thứ tự thời gian; rỗng với cờ chấm bằng bộ luật cũ hơn 6. Mốc chưa đến là PENDING, hồ sơ đã đóng là CLOSED. */
+      /** @description Tối đa ba lý do làm điểm tăng nhiều nhất, của mốc đã mở cờ; lớn nhất trước */
+      topFeatures: components['schemas']['FraudMlFeatureDto'][];
+      /** @description Điểm của cả ba mốc (0, 24, 168 giờ), theo thứ tự thời gian. Mốc chưa đến là PENDING, hồ sơ đã đóng là CLOSED. */
       marks: components['schemas']['FraudMarkDto'][];
       /**
-       * @description Trạng thái hồ sơ theo dõi của model ba mốc, suy ra từ dữ liệu sẵn có: OPEN (còn mốc chưa chấm), CLOSED_REVIEWED (operator đã review cờ), CLOSED_AFTER_7_DAYS (đã chấm xong mốc 168 giờ). Điểm và cờ giữ nguyên sau khi đóng. null với cờ chấm bằng bộ luật cũ hơn 6.
+       * @description Trạng thái hồ sơ theo dõi, suy ra từ dữ liệu sẵn có: OPEN (còn mốc chưa chấm), CLOSED_REVIEWED (operator đã review cờ), CLOSED_AFTER_7_DAYS (đã chấm xong mốc 168 giờ). Điểm và cờ giữ nguyên sau khi đóng.
        * @example OPEN
-       * @enum {string|null}
+       * @enum {string}
        */
-      caseState: 'OPEN' | 'CLOSED_REVIEWED' | 'CLOSED_AFTER_7_DAYS' | null;
+      caseState: 'OPEN' | 'CLOSED_REVIEWED' | 'CLOSED_AFTER_7_DAYS';
       /** @description Neo4j graph alerts involving this transfer or either participating account (unified dossier) */
       relatedGraphAlerts: components['schemas']['RelatedGraphAlertDto'][];
       /** @description Latest 10 movements of the sender account */

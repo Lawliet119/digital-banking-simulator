@@ -10450,8 +10450,8 @@
           },
           "score": {
             "type": "number",
-            "example": 45,
-            "description": "Tổng trọng số các luật trúng (R1-R6)"
+            "example": 78,
+            "description": "Điểm rủi ro từ 0 đến 100 do model chấm; cờ mở từ 50, mức cao từ 80"
           },
           "riskLevel": {
             "type": "string",
@@ -10477,12 +10477,13 @@
           "source": {
             "type": "string",
             "enum": [
+              "MODEL",
               "RULES",
               "DELAYED_ML_V2",
               "DELAYED_ML_V3"
             ],
-            "example": "RULES",
-            "description": "RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (bộ luật 4 và 5). DELAYED_ML_V3: cờ của model ba mốc, mở ở mốc 24 giờ hoặc 168 giờ (bộ luật 6)."
+            "example": "MODEL",
+            "description": "MODEL: cờ của model một điểm (bộ luật 7), mở ở mốc 0, 24 hoặc 168 giờ. Các giá trị còn lại là cờ cũ giữ làm lịch sử."
           },
           "createdAt": {
             "type": "string",
@@ -10550,36 +10551,6 @@
           "falsePositive"
         ]
       },
-      "FraudHitDto": {
-        "type": "object",
-        "properties": {
-          "ruleId": {
-            "type": "string",
-            "enum": [
-              "R1",
-              "R2",
-              "R3",
-              "R4",
-              "R5",
-              "R6"
-            ],
-            "example": "R1"
-          },
-          "weight": {
-            "type": "number",
-            "example": 30
-          },
-          "explanation": {
-            "type": "string",
-            "example": "6 giao dịch trong 10 phút"
-          }
-        },
-        "required": [
-          "ruleId",
-          "weight",
-          "explanation"
-        ]
-      },
       "FraudMlFeatureDto": {
         "type": "object",
         "properties": {
@@ -10599,90 +10570,6 @@
           "contribution"
         ]
       },
-      "FraudMlDto": {
-        "type": "object",
-        "properties": {
-          "modelId": {
-            "type": "string",
-            "example": "lgbm-v1-20261202"
-          },
-          "probability": {
-            "type": "number",
-            "example": 0.0213,
-            "description": "Model output in [0, 1]. Not a calibrated probability of fraud: only compare it with threshold"
-          },
-          "threshold": {
-            "type": "number",
-            "example": 0.0054,
-            "description": "The value at or above which the model would have flagged (from the rule set)"
-          },
-          "topFeatures": {
-            "description": "Up to three, largest effect first",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FraudMlFeatureDto"
-            }
-          }
-        },
-        "required": [
-          "modelId",
-          "probability",
-          "threshold",
-          "topFeatures"
-        ]
-      },
-      "FraudDelayedMlDto": {
-        "type": "object",
-        "properties": {
-          "modelId": {
-            "type": "string",
-            "example": "lgbm-v2-20261203"
-          },
-          "probability": {
-            "type": "number",
-            "example": 0.87
-          },
-          "threshold": {
-            "type": "number",
-            "example": 0.4
-          },
-          "wouldFlag": {
-            "type": "boolean",
-            "example": true
-          },
-          "flagOutcome": {
-            "type": "string",
-            "enum": [
-              "SHADOW",
-              "NONE",
-              "OPENED",
-              "CONFIRMED"
-            ],
-            "example": "OPENED",
-            "description": "SHADOW: chỉ ghi nhận. NONE: dưới ngưỡng. OPENED: model mở cờ mới. CONFIRMED: cờ của luật đã có, model xác nhận thêm."
-          },
-          "topFeatures": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FraudMlFeatureDto"
-            }
-          },
-          "scoredAt": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-12-04T07:00:00.000Z"
-          }
-        },
-        "required": [
-          "modelId",
-          "probability",
-          "threshold",
-          "wouldFlag",
-          "flagOutcome",
-          "topFeatures",
-          "scoredAt"
-        ]
-      },
       "FraudMarkDto": {
         "type": "object",
         "properties": {
@@ -10696,15 +10583,6 @@
             "example": 24,
             "description": "Giờ kể từ giao dịch"
           },
-          "role": {
-            "type": "string",
-            "enum": [
-              "ADVISORY",
-              "FLAG"
-            ],
-            "example": "FLAG",
-            "description": "ADVISORY: chỉ tham khảo, luật quyết định (t=0). FLAG: được mở cờ."
-          },
           "state": {
             "type": "string",
             "enum": [
@@ -10714,46 +10592,23 @@
               "MISSING"
             ],
             "example": "DONE",
-            "description": "DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (operator đã review). MISSING: mốc đáng lẽ có điểm nhưng không có (ví dụ model t=0 lỗi lúc đó)."
+            "description": "DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (operator đã review). MISSING: mốc đáng lẽ có điểm nhưng không có."
           },
-          "modelId": {
-            "type": "string",
-            "example": "lgbm-v3-20261204",
-            "nullable": true
-          },
-          "probability": {
+          "score": {
             "type": "number",
-            "example": 0.2057,
-            "nullable": true
-          },
-          "threshold": {
-            "type": "number",
-            "example": 0.0146,
             "nullable": true,
-            "description": "Ngưỡng của chính mốc này, đúng như lúc chấm"
+            "example": 78,
+            "description": "Điểm 0-100 của mốc"
           },
-          "wouldFlag": {
-            "type": "boolean",
-            "example": true,
-            "nullable": true
-          },
-          "flagOutcome": {
+          "level": {
             "type": "string",
             "enum": [
-              "SHADOW",
-              "NONE",
-              "OPENED",
-              "CONFIRMED"
+              "LOW",
+              "MEDIUM",
+              "HIGH"
             ],
             "nullable": true,
-            "example": "OPENED",
-            "description": "SHADOW: chỉ ghi nhận (mốc tham khảo). NONE: dưới ngưỡng. OPENED: model mở cờ mới. CONFIRMED: cờ đã có, model xác nhận thêm."
-          },
-          "topFeatures": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FraudMlFeatureDto"
-            }
+            "example": "MEDIUM"
           },
           "scoredAt": {
             "type": "string",
@@ -10764,14 +10619,9 @@
         },
         "required": [
           "hours",
-          "role",
           "state",
-          "modelId",
-          "probability",
-          "threshold",
-          "wouldFlag",
-          "flagOutcome",
-          "topFeatures",
+          "score",
+          "level",
           "scoredAt"
         ]
       },
@@ -10873,8 +10723,8 @@
           },
           "score": {
             "type": "number",
-            "example": 45,
-            "description": "Tổng trọng số các luật trúng (R1-R6)"
+            "example": 78,
+            "description": "Điểm rủi ro từ 0 đến 100 do model chấm; cờ mở từ 50, mức cao từ 80"
           },
           "riskLevel": {
             "type": "string",
@@ -10900,12 +10750,13 @@
           "source": {
             "type": "string",
             "enum": [
+              "MODEL",
               "RULES",
               "DELAYED_ML_V2",
               "DELAYED_ML_V3"
             ],
-            "example": "RULES",
-            "description": "RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (bộ luật 4 và 5). DELAYED_ML_V3: cờ của model ba mốc, mở ở mốc 24 giờ hoặc 168 giờ (bộ luật 6)."
+            "example": "MODEL",
+            "description": "MODEL: cờ của model một điểm (bộ luật 7), mở ở mốc 0, 24 hoặc 168 giờ. Các giá trị còn lại là cờ cũ giữ làm lịch sử."
           },
           "createdAt": {
             "type": "string",
@@ -10916,36 +10767,17 @@
             "type": "string",
             "format": "date-time",
             "example": "2026-12-03T07:00:00.000000Z",
-            "description": "When the t = 0 assessment (rules, and the t = 0 model if any) was made. For a DELAYED_ML_V2 flag createdAt is later: the 24-hour assessment"
+            "description": "When the t = 0 assessment was made. For a flag opened at 24 or 168 hours createdAt is later"
           },
-          "hits": {
+          "topFeatures": {
+            "description": "Tối đa ba lý do làm điểm tăng nhiều nhất, của mốc đã mở cờ; lớn nhất trước",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/FraudHitDto"
+              "$ref": "#/components/schemas/FraudMlFeatureDto"
             }
           },
-          "ml": {
-            "nullable": true,
-            "description": "Shadow model result (ML M4); null when no model ran for this transfer. It is not part of score",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FraudMlDto"
-              }
-            ]
-          },
-          "delayedMl": {
-            "nullable": true,
-            "description": "24-hour delayed shadow ML result with graph features (M7), or null if not scored",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FraudDelayedMlDto"
-              }
-            ]
-          },
           "marks": {
-            "description": "Mọi mốc của model ba mốc (0, 24, 168 giờ), theo thứ tự thời gian; rỗng với cờ chấm bằng bộ luật cũ hơn 6. Mốc chưa đến là PENDING, hồ sơ đã đóng là CLOSED.",
+            "description": "Điểm của cả ba mốc (0, 24, 168 giờ), theo thứ tự thời gian. Mốc chưa đến là PENDING, hồ sơ đã đóng là CLOSED.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FraudMarkDto"
@@ -10958,9 +10790,8 @@
               "CLOSED_REVIEWED",
               "CLOSED_AFTER_7_DAYS"
             ],
-            "nullable": true,
             "example": "OPEN",
-            "description": "Trạng thái hồ sơ theo dõi của model ba mốc, suy ra từ dữ liệu sẵn có: OPEN (còn mốc chưa chấm), CLOSED_REVIEWED (operator đã review cờ), CLOSED_AFTER_7_DAYS (đã chấm xong mốc 168 giờ). Điểm và cờ giữ nguyên sau khi đóng. null với cờ chấm bằng bộ luật cũ hơn 6."
+            "description": "Trạng thái hồ sơ theo dõi, suy ra từ dữ liệu sẵn có: OPEN (còn mốc chưa chấm), CLOSED_REVIEWED (operator đã review cờ), CLOSED_AFTER_7_DAYS (đã chấm xong mốc 168 giờ). Điểm và cờ giữ nguyên sau khi đóng."
           },
           "relatedGraphAlerts": {
             "description": "Neo4j graph alerts involving this transfer or either participating account (unified dossier)",
@@ -10993,9 +10824,7 @@
           "source",
           "createdAt",
           "decidedAt",
-          "hits",
-          "ml",
-          "delayedMl",
+          "topFeatures",
           "marks",
           "caseState",
           "relatedGraphAlerts",

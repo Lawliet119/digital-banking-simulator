@@ -31,27 +31,25 @@ export class FraudFlagDto {
   toAccountNumber!: string | null;
   @ApiProperty({ type: String, nullable: true, example: 'Phạm Thanh Bình' })
   toOwnerName!: string | null;
-  @ApiProperty({ example: 45, description: 'Tổng trọng số các luật trúng (R1-R6)' })
+  @ApiProperty({
+    example: 78,
+    description: 'Điểm rủi ro từ 0 đến 100 do model chấm; cờ mở từ 50, mức cao từ 80',
+  })
   score!: number;
   @ApiProperty({ enum: ['MEDIUM', 'HIGH'], example: 'MEDIUM' }) riskLevel!: string;
   @ApiProperty({ enum: ['OPEN', 'CONFIRMED_FRAUD', 'FALSE_POSITIVE'], example: 'OPEN' })
   reviewStatus!: string;
   @ApiProperty({ example: 2 }) ruleSetVersion!: number;
   @ApiProperty({
-    enum: ['RULES', 'DELAYED_ML_V2', 'DELAYED_ML_V3'],
-    example: 'RULES',
+    enum: ['MODEL', 'RULES', 'DELAYED_ML_V2', 'DELAYED_ML_V3'],
+    example: 'MODEL',
     description:
-      'RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (bộ luật 4 và 5). DELAYED_ML_V3: cờ của model ba mốc, mở ở mốc 24 giờ hoặc 168 giờ (bộ luật 6).',
+      'MODEL: cờ của model một điểm (bộ luật 7), mở ở mốc 0, 24 hoặc 168 giờ. Các giá trị còn lại là cờ cũ giữ làm lịch sử.',
   })
-  source!: 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+  source!: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
   @ApiProperty({ format: 'date-time', example: '2026-11-10T10:00:00.123456Z' }) createdAt!: string;
 }
-export class FraudHitDto {
-  @ApiProperty({ enum: ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'], example: 'R1' }) ruleId!: string;
-  @ApiProperty({ example: 30 }) weight!: number;
-  @ApiProperty({ example: '6 giao dịch trong 10 phút' }) explanation!: string;
-}
-/** One of the (at most three) features that moved the model's score most, in the staff's words. */
+/** One of the (at most three) reasons that moved the score most, in the staff's words. */
 export class FraudMlFeatureDto {
   @ApiProperty({
     type: String,
@@ -65,26 +63,6 @@ export class FraudMlFeatureDto {
     description: 'Change of the log-odds it caused; positive pushes toward a flag',
   })
   contribution!: number;
-}
-
-/** What the shadow model said about the transfer (ML M4). It never changes the score, level or flag. */
-export class FraudMlDto {
-  @ApiProperty({ type: String, example: 'lgbm-v1-20261202' }) modelId!: string;
-  @ApiProperty({
-    type: Number,
-    example: 0.0213,
-    description:
-      'Model output in [0, 1]. Not a calibrated probability of fraud: only compare it with threshold',
-  })
-  probability!: number;
-  @ApiProperty({
-    type: Number,
-    example: 0.0054,
-    description: 'The value at or above which the model would have flagged (from the rule set)',
-  })
-  threshold!: number;
-  @ApiProperty({ type: [FraudMlFeatureDto], description: 'Up to three, largest effect first' })
-  topFeatures!: FraudMlFeatureDto[];
 }
 
 export class RelatedGraphAlertDto {
@@ -113,82 +91,24 @@ export class RelatedGraphAlertDto {
   transferCount!: number;
 }
 
-export class FraudDelayedMlDto {
-  @ApiProperty({ type: String, example: 'lgbm-v2-20261203' })
-  modelId!: string;
-
-  @ApiProperty({ type: Number, example: 0.87 })
-  probability!: number;
-
-  @ApiProperty({ type: Number, example: 0.4 })
-  threshold!: number;
-
-  @ApiProperty({ type: Boolean, example: true })
-  wouldFlag!: boolean;
-
-  @ApiProperty({
-    enum: ['SHADOW', 'NONE', 'OPENED', 'CONFIRMED'],
-    example: 'OPENED',
-    description:
-      'SHADOW: chỉ ghi nhận. NONE: dưới ngưỡng. OPENED: model mở cờ mới. CONFIRMED: cờ của luật đã có, model xác nhận thêm.',
-  })
-  flagOutcome!: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
-
-  @ApiProperty({ type: [FraudMlFeatureDto] })
-  topFeatures!: FraudMlFeatureDto[];
-
-  @ApiProperty({ type: String, format: 'date-time', example: '2026-12-04T07:00:00.000Z' })
-  scoredAt!: string;
-}
-
-/** One mark of the three-mark model (ML M9): what it scored, against which threshold, and what that led to. */
+/** One mark of the one score: the score the model gave at that moment. */
 export class FraudMarkDto {
   @ApiProperty({ enum: [0, 24, 168], example: 24, description: 'Giờ kể từ giao dịch' })
   hours!: 0 | 24 | 168;
 
   @ApiProperty({
-    enum: ['ADVISORY', 'FLAG'],
-    example: 'FLAG',
-    description: 'ADVISORY: chỉ tham khảo, luật quyết định (t=0). FLAG: được mở cờ.',
-  })
-  role!: 'ADVISORY' | 'FLAG';
-
-  @ApiProperty({
     enum: ['DONE', 'PENDING', 'CLOSED', 'MISSING'],
     example: 'DONE',
     description:
-      'DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (operator đã review). MISSING: mốc đáng lẽ có điểm nhưng không có (ví dụ model t=0 lỗi lúc đó).',
+      'DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (operator đã review). MISSING: mốc đáng lẽ có điểm nhưng không có.',
   })
   state!: 'DONE' | 'PENDING' | 'CLOSED' | 'MISSING';
 
-  @ApiProperty({ type: String, example: 'lgbm-v3-20261204', nullable: true })
-  modelId!: string | null;
+  @ApiProperty({ type: Number, nullable: true, example: 78, description: 'Điểm 0-100 của mốc' })
+  score!: number | null;
 
-  @ApiProperty({ type: Number, example: 0.2057, nullable: true })
-  probability!: number | null;
-
-  @ApiProperty({
-    type: Number,
-    example: 0.0146,
-    nullable: true,
-    description: 'Ngưỡng của chính mốc này, đúng như lúc chấm',
-  })
-  threshold!: number | null;
-
-  @ApiProperty({ type: Boolean, example: true, nullable: true })
-  wouldFlag!: boolean | null;
-
-  @ApiProperty({
-    enum: ['SHADOW', 'NONE', 'OPENED', 'CONFIRMED'],
-    nullable: true,
-    example: 'OPENED',
-    description:
-      'SHADOW: chỉ ghi nhận (mốc tham khảo). NONE: dưới ngưỡng. OPENED: model mở cờ mới. CONFIRMED: cờ đã có, model xác nhận thêm.',
-  })
-  flagOutcome!: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED' | null;
-
-  @ApiProperty({ type: [FraudMlFeatureDto] })
-  topFeatures!: FraudMlFeatureDto[];
+  @ApiProperty({ enum: ['LOW', 'MEDIUM', 'HIGH'], nullable: true, example: 'MEDIUM' })
+  level!: 'LOW' | 'MEDIUM' | 'HIGH' | null;
 
   @ApiProperty({
     type: String,
@@ -205,37 +125,27 @@ export class FraudDetailDto extends FraudFlagDto {
     format: 'date-time',
     example: '2026-12-03T07:00:00.000000Z',
     description:
-      'When the t = 0 assessment (rules, and the t = 0 model if any) was made. For a DELAYED_ML_V2 flag createdAt is later: the 24-hour assessment',
+      'When the t = 0 assessment was made. For a flag opened at 24 or 168 hours createdAt is later',
   })
   decidedAt!: string;
-  @ApiProperty({ type: [FraudHitDto] }) hits!: FraudHitDto[];
   @ApiProperty({
-    type: () => FraudMlDto,
-    nullable: true,
-    description:
-      'Shadow model result (ML M4); null when no model ran for this transfer. It is not part of score',
+    type: [FraudMlFeatureDto],
+    description: 'Tối đa ba lý do làm điểm tăng nhiều nhất, của mốc đã mở cờ; lớn nhất trước',
   })
-  ml!: FraudMlDto | null;
-  @ApiProperty({
-    type: () => FraudDelayedMlDto,
-    nullable: true,
-    description: '24-hour delayed shadow ML result with graph features (M7), or null if not scored',
-  })
-  delayedMl!: FraudDelayedMlDto | null;
+  topFeatures!: FraudMlFeatureDto[];
   @ApiProperty({
     type: [FraudMarkDto],
     description:
-      'Mọi mốc của model ba mốc (0, 24, 168 giờ), theo thứ tự thời gian; rỗng với cờ chấm bằng bộ luật cũ hơn 6. Mốc chưa đến là PENDING, hồ sơ đã đóng là CLOSED.',
+      'Điểm của cả ba mốc (0, 24, 168 giờ), theo thứ tự thời gian. Mốc chưa đến là PENDING, hồ sơ đã đóng là CLOSED.',
   })
   marks!: FraudMarkDto[];
   @ApiProperty({
     enum: ['OPEN', 'CLOSED_REVIEWED', 'CLOSED_AFTER_7_DAYS'],
-    nullable: true,
     example: 'OPEN',
     description:
-      'Trạng thái hồ sơ theo dõi của model ba mốc, suy ra từ dữ liệu sẵn có: OPEN (còn mốc chưa chấm), CLOSED_REVIEWED (operator đã review cờ), CLOSED_AFTER_7_DAYS (đã chấm xong mốc 168 giờ). Điểm và cờ giữ nguyên sau khi đóng. null với cờ chấm bằng bộ luật cũ hơn 6.',
+      'Trạng thái hồ sơ theo dõi, suy ra từ dữ liệu sẵn có: OPEN (còn mốc chưa chấm), CLOSED_REVIEWED (operator đã review cờ), CLOSED_AFTER_7_DAYS (đã chấm xong mốc 168 giờ). Điểm và cờ giữ nguyên sau khi đóng.',
   })
-  caseState!: 'OPEN' | 'CLOSED_REVIEWED' | 'CLOSED_AFTER_7_DAYS' | null;
+  caseState!: 'OPEN' | 'CLOSED_REVIEWED' | 'CLOSED_AFTER_7_DAYS';
   @ApiProperty({
     type: [RelatedGraphAlertDto],
     description:
