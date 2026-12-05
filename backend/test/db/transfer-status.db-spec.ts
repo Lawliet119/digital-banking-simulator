@@ -140,15 +140,22 @@ describe('DBS-87 transfer status (UC-7)', () => {
     const strip = ({ transferId: _t, createdAt: _c, ...rest }: Record<string, unknown>) => rest;
     expect(strip(views.missing)).toEqual(strip(views.funding));
     expect(strip(views.missing)).toEqual(strip(views.locked));
-    // The holder of the LOCKED destination cannot read a REJECTED transfer aimed at them.
+    // The holder of the LOCKED destination cannot read a REJECTED transfer aimed at them: suspended
+    // while locked (ML M10), and not theirs once the account is ACTIVE again.
     const theirs = await get(locked, ids.locked);
-    expect(theirs.status).toBe(404);
+    expect(theirs.status).toBe(403);
+    expect(theirs.body.errorCode).toBe('ACCOUNT_SUSPENDED');
     expect(JSON.stringify(theirs.body)).not.toContain(giang.accountId);
     // A short balance is read the same way.
     const short = await send(giang, locked.accountId, '99999999');
     const readShort = await get(giang, short.body.transferId as string);
     expect(readShort.body).toMatchObject({ status: 'REJECTED' });
     expect(readShort.body.toAccountId).toBeUndefined();
+    // Status-only fixture, as in TC-64-02.
+    await db.runner.query("UPDATE accounts SET status='ACTIVE' WHERE id=$1", [locked.accountId]);
+    const afterUnlock = await get(locked, ids.locked);
+    expect(afterUnlock.status).toBe(404);
+    expect(JSON.stringify(afterUnlock.body)).not.toContain(giang.accountId);
   });
 
   it('TC-87-10 a deposit is readable by the receiver and hides the funding account; a refused deposit by nobody', async () => {
@@ -170,6 +177,8 @@ describe('DBS-87 transfer status (UC-7)', () => {
     const locked = await funded('1000', 'LOCKED');
     const refused = await deposit(locked.accountId, '100');
     expect(refused.status).toBe(422);
+    expect((await get(locked, refused.body.transferId as string)).status).toBe(403);
+    await db.runner.query("UPDATE accounts SET status='ACTIVE' WHERE id=$1", [locked.accountId]);
     expect((await get(locked, refused.body.transferId as string)).status).toBe(404);
   });
 

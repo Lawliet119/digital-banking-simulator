@@ -239,7 +239,7 @@ describe('DBS-61 customer transfers: actual JWT/HTTP/PG double entry', () => {
     expect(bodies[1]).toEqual(bodies[0]);
     expect(bodies[2]).toEqual(bodies[0]);
   });
-  it('TC-61-04 ACTIVE first: locked source/target, missing/SYSTEM target are persisted422', async () => {
+  it('TC-61-04 ACTIVE first: locked target, missing/SYSTEM target are persisted422; a locked source is 403 ACCOUNT_SUSPENDED with nothing written (ML M10)', async () => {
     const a = await target('1000000'),
       b = await target(),
       poor = await target('100'),
@@ -252,7 +252,11 @@ describe('DBS-61 customer transfers: actual JWT/HTTP/PG double entry', () => {
       [FUNDING, null],
     ])
       await assertRejected(a, to!, '300000', 'ACCOUNT_NOT_ACTIVE', fk);
-    await assertRejected(locked, b.accountId, '1', 'ACCOUNT_NOT_ACTIVE', b.accountId);
+    // ML M10: the holder of a LOCKED account is suspended before the transfer is looked at.
+    const before = await totals();
+    const suspended = await transfer(locked, b.accountId, '1', randomUUID()).expect(403);
+    expect(suspended.body.errorCode).toBe('ACCOUNT_SUSPENDED');
+    expect(await totals()).toEqual(before);
   });
   it('TC-61-05 JWT/role/input/key validation has no business effects', async () => {
     const a = await target('1000000'),

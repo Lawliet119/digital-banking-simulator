@@ -157,13 +157,13 @@ export interface paths {
     };
     /**
      * Read own customer profile
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['CustomersController_get_v1'];
     put?: never;
     /**
      * Sign-up: create own profile from the ID card QR and the phone number, or return the existing profile unchanged
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID | TRANSACTION_PIN_WEAK; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID | TRANSACTION_PIN_WEAK; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['CustomersController_create_v1'];
     delete?: never;
@@ -181,13 +181,13 @@ export interface paths {
     };
     /**
      * Customer: list own accounts and committed PostgreSQL balances
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['AccountsController_list_v1'];
     put?: never;
     /**
      * Customer: open a CHECKING or SAVINGS account (maximum three)
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ACCOUNT_LIMIT_REACHED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 409 ACCOUNT_LIMIT_REACHED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['AccountsController_open_v1'];
     delete?: never;
@@ -205,7 +205,7 @@ export interface paths {
     };
     /**
      * Customer: find the owner of an account number (confirm step of a transfer)
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 404 ACCOUNT_NOT_FOUND; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 404 ACCOUNT_NOT_FOUND; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['AccountsController_lookup_v1'];
     put?: never;
@@ -225,7 +225,7 @@ export interface paths {
     };
     /**
      * Customer: read one owned account and its committed balance
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['AccountsController_get_v1'];
     put?: never;
@@ -381,7 +381,7 @@ export interface paths {
      * Customer: transfer between distinct customer accounts with atomic double entry
      * @description Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, the drive of a donation account (FUND_CLOSED into it once the drive has ended, FUND_NOT_AVAILABLE out of it before), per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.
      *
-     *     Vai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_CLOSED | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_CLOSED | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['TransfersController_transfer_v1'];
     delete?: never;
@@ -401,7 +401,7 @@ export interface paths {
      * Customer: status of a transfer the caller sent or received
      * @description The sender sees any status; the recipient only a COMPLETED transfer. Anyone else, a transfer that does not exist and a malformed id are the same 404. A REJECTED transfer shows its reason but never a destination account.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['TransfersController_status_v1'];
     put?: never;
@@ -423,7 +423,7 @@ export interface paths {
      * Customer: the donation accounts (funds) and what they received
      * @description The ACTIVE accounts an operator made donation accounts (ADR-17), at most 50, ordered by name: number, owner name, total and count of completed transfers received, and how many in the last minute. Served from a 5-second cache per task. Not audited: public figures only.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['FundsController_list_v1'];
     put?: never;
@@ -445,7 +445,7 @@ export interface paths {
      * Customer: one fund, with its recent donations and payments
      * @description The figures of the list plus the balance, donations per minute for 30 minutes, the 20 latest donations (donor name masked as "First ••• Last", amount, time) and the 10 latest payments of the fund. 404 for an account that is not an ACTIVE donation account. Served from a 5-second cache per task.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['FundsController_detail_v1'];
     put?: never;
@@ -467,7 +467,7 @@ export interface paths {
      * Customer: transaction history of an owned account, newest first, keyset pagination
      * @description Completed transfers and deposits that moved money in or out of the account (one ledger line each). Rejected transfers are not part of the history: read them by transferId. No OFFSET: pass nextCursor back as cursor. A cursor only works with the filters it was issued for.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['AccountTransactionsController_transactions_v1'];
     put?: never;
@@ -487,7 +487,7 @@ export interface paths {
     };
     /**
      * Customer: transfer limits of an owned account and what is left today
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['CustomerInsightsController_limits_v1'];
     put?: never;
@@ -509,7 +509,7 @@ export interface paths {
      * Customer: money in and out today or over 30 days, per own account
      * @description Calendar days in Vietnam time, today included. The totals leave out transfers between the customer’s own accounts.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['CustomerInsightsController_summary_v1'];
     put?: never;
@@ -529,7 +529,7 @@ export interface paths {
     };
     /**
      * Customer: the last accounts the customer sent money to
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['CustomerInsightsController_recipients_v1'];
     put?: never;
@@ -713,7 +713,7 @@ export interface paths {
      * Customer: own notifications, newest first, keyset pagination
      * @description Ordered by the time the event happened. Pass nextCursor back as cursor; there is no OFFSET.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['NotificationsController_list_v1'];
     put?: never;
@@ -735,7 +735,7 @@ export interface paths {
     put?: never;
     /**
      * Customer: mark own notifications read, from upToId down in list order
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['NotificationsController_markRead_v1'];
     delete?: never;
@@ -2313,6 +2313,7 @@ export interface components {
         | 'UNAUTHENTICATED'
         | 'TOKEN_EXPIRED'
         | 'FORBIDDEN'
+        | 'ACCOUNT_SUSPENDED'
         | 'SESSION_REVOKED'
         | 'ID_CARD_UNREADABLE'
         | 'ID_CARD_INVALID'

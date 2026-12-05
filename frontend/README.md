@@ -105,5 +105,6 @@ Mỗi test dùng `sub` ngẫu nhiên nên không phụ thuộc dữ liệu cũ. 
 - **Token** ở bộ nhớ và `sessionStorage`, không bao giờ `localStorage` (ESLint chặn).
 - **Lỗi** đọc theo `errorCode` (`src/api/problem.ts`), không theo `detail`. Mã chưa biết hiện câu chung kèm mã truy vết.
 - **401** đưa về màn hình đăng nhập với "Phiên đã hết hạn hoặc bị thu hồi".
+- **403 `ACCOUNT_SUSPENDED`** (khách có tài khoản bị khóa, ML M10): `Layout` chỉ còn màn tạm khóa (không menu, không trang), nút "Quay lại" đăng xuất về `/login`. Đăng nhập lại vẫn gặp màn này cho tới khi nhân viên mở khóa.
 - **`RequireRole`** chỉ ẩn màn hình; phân quyền thật ở server.
 - Nguồn token nằm sau interface `AuthSource` (`src/auth/auth-source.ts`): đợt cloud thêm nguồn Identity Provider mà không sửa màn hình.

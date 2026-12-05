@@ -1626,6 +1626,16 @@
                       "errorCode": "FORBIDDEN",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
                   }
                 }
               }
@@ -1815,7 +1825,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "409": [
             "ID_CARD_ALREADY_USED"
@@ -1837,7 +1848,7 @@
         "x-roles": [
           "customer"
         ],
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID | TRANSACTION_PIN_WEAK; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID | TRANSACTION_PIN_WEAK; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       },
       "get": {
         "operationId": "CustomersController_get_v1",
@@ -1910,6 +1921,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -2041,7 +2062,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -2050,7 +2072,7 @@
             "SERVICE_TEMPORARILY_UNAVAILABLE"
           ]
         },
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
     },
     "/v1/accounts": {
@@ -2128,6 +2150,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -2238,7 +2270,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -2247,7 +2280,7 @@
             "SERVICE_TEMPORARILY_UNAVAILABLE"
           ]
         },
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       },
       "post": {
         "operationId": "AccountsController_open_v1",
@@ -2351,6 +2384,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -2496,7 +2539,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "409": [
             "ACCOUNT_LIMIT_REACHED"
@@ -2511,7 +2555,7 @@
         "x-roles": [
           "customer"
         ],
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ACCOUNT_LIMIT_REACHED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 409 ACCOUNT_LIMIT_REACHED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
     },
     "/v1/accounts/lookup": {
@@ -2618,6 +2662,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -2747,7 +2801,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "404": [
             "ACCOUNT_NOT_FOUND"
@@ -2762,7 +2817,7 @@
         "x-roles": [
           "customer"
         ],
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 404 ACCOUNT_NOT_FOUND; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 404 ACCOUNT_NOT_FOUND; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
     },
     "/v1/accounts/{id}": {
@@ -2848,6 +2903,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -2979,7 +3044,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -2988,7 +3054,7 @@
             "SERVICE_TEMPORARILY_UNAVAILABLE"
           ]
         },
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
     },
     "/v1/operator/accounts": {
@@ -4478,7 +4544,7 @@
     },
     "/v1/transfers": {
       "post": {
-        "description": "Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, the drive of a donation account (FUND_CLOSED into it once the drive has ended, FUND_NOT_AVAILABLE out of it before), per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.\n\nVai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_CLOSED | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, the drive of a donation account (FUND_CLOSED into it once the drive has ended, FUND_NOT_AVAILABLE out of it before), per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.\n\nVai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_CLOSED | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "TransfersController_transfer_v1",
         "parameters": [
           {
@@ -4592,6 +4658,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -4845,7 +4921,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "422": [
             "ACCOUNT_NOT_ACTIVE",
@@ -4874,7 +4951,7 @@
     },
     "/v1/transfers/{id}": {
       "get": {
-        "description": "The sender sees any status; the recipient only a COMPLETED transfer. Anyone else, a transfer that does not exist and a malformed id are the same 404. A REJECTED transfer shows its reason but never a destination account.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "The sender sees any status; the recipient only a COMPLETED transfer. Anyone else, a transfer that does not exist and a malformed id are the same 404. A REJECTED transfer shows its reason but never a destination account.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "TransfersController_status_v1",
         "parameters": [
           {
@@ -4956,6 +5033,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -5087,7 +5174,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -5100,7 +5188,7 @@
     },
     "/v1/funds": {
       "get": {
-        "description": "The ACTIVE accounts an operator made donation accounts (ADR-17), at most 50, ordered by name: number, owner name, total and count of completed transfers received, and how many in the last minute. Served from a 5-second cache per task. Not audited: public figures only.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "The ACTIVE accounts an operator made donation accounts (ADR-17), at most 50, ordered by name: number, owner name, total and count of completed transfers received, and how many in the last minute. Served from a 5-second cache per task. Not audited: public figures only.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "FundsController_list_v1",
         "parameters": [],
         "responses": {
@@ -5171,6 +5259,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -5260,7 +5358,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -5273,7 +5372,7 @@
     },
     "/v1/funds/{id}": {
       "get": {
-        "description": "The figures of the list plus the balance, donations per minute for 30 minutes, the 20 latest donations (donor name masked as \"First ••• Last\", amount, time) and the 10 latest payments of the fund. 404 for an account that is not an ACTIVE donation account. Served from a 5-second cache per task.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "The figures of the list plus the balance, donations per minute for 30 minutes, the 20 latest donations (donor name masked as \"First ••• Last\", amount, time) and the 10 latest payments of the fund. 404 for an account that is not an ACTIVE donation account. Served from a 5-second cache per task.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "FundsController_detail_v1",
         "parameters": [
           {
@@ -5375,6 +5474,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -5485,7 +5594,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -5498,7 +5608,7 @@
     },
     "/v1/accounts/{id}/transactions": {
       "get": {
-        "description": "Completed transfers and deposits that moved money in or out of the account (one ledger line each). Rejected transfers are not part of the history: read them by transferId. No OFFSET: pass nextCursor back as cursor. A cursor only works with the filters it was issued for.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "Completed transfers and deposits that moved money in or out of the account (one ledger line each). Rejected transfers are not part of the history: read them by transferId. No OFFSET: pass nextCursor back as cursor. A cursor only works with the filters it was issued for.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "AccountTransactionsController_transactions_v1",
         "parameters": [
           {
@@ -5657,6 +5767,16 @@
                       "errorCode": "FORBIDDEN",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
                   }
                 }
               }
@@ -5786,7 +5906,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -5880,6 +6001,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -6011,7 +6142,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -6020,12 +6152,12 @@
             "SERVICE_TEMPORARILY_UNAVAILABLE"
           ]
         },
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
     },
     "/v1/insights/summary": {
       "get": {
-        "description": "Calendar days in Vietnam time, today included. The totals leave out transfers between the customer’s own accounts.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "Calendar days in Vietnam time, today included. The totals leave out transfers between the customer’s own accounts.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "CustomerInsightsController_summary_v1",
         "parameters": [
           {
@@ -6131,6 +6263,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -6241,7 +6383,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -6324,6 +6467,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -6434,7 +6587,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -6443,7 +6597,7 @@
             "SERVICE_TEMPORARILY_UNAVAILABLE"
           ]
         },
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
     },
     "/v1/audit/entries": {
@@ -8235,7 +8389,7 @@
     },
     "/v1/notifications": {
       "get": {
-        "description": "Ordered by the time the event happened. Pass nextCursor back as cursor; there is no OFFSET.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "Ordered by the time the event happened. Pass nextCursor back as cursor; there is no OFFSET.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "NotificationsController_list_v1",
         "parameters": [
           {
@@ -8367,6 +8521,16 @@
                       "errorCode": "FORBIDDEN",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
                   }
                 }
               }
@@ -8475,7 +8639,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -8601,6 +8766,16 @@
                       "errorCode": "FORBIDDEN",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
                   }
                 }
               }
@@ -8709,7 +8884,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -8718,7 +8894,7 @@
             "SERVICE_TEMPORARILY_UNAVAILABLE"
           ]
         },
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
     }
   },
@@ -11646,6 +11822,7 @@
               "UNAUTHENTICATED",
               "TOKEN_EXPIRED",
               "FORBIDDEN",
+              "ACCOUNT_SUSPENDED",
               "SESSION_REVOKED",
               "ID_CARD_UNREADABLE",
               "ID_CARD_INVALID",

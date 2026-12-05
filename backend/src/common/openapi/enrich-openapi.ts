@@ -113,7 +113,12 @@ function enrichOperation(path: string, operation: Json): void {
     structural['401'] = SIGNED_IN_401;
     structural['503'] = [ErrorCode.SERVICE_TEMPORARILY_UNAVAILABLE];
   }
-  if (roles !== undefined && roles.length > 0) structural['403'] = [ErrorCode.FORBIDDEN];
+  if (roles !== undefined && roles.length > 0) {
+    // ML M10: SuspendedCustomerGuard refuses every customer route to the owner of a LOCKED account.
+    structural['403'] = roles.includes('customer')
+      ? [ErrorCode.FORBIDDEN, ErrorCode.ACCOUNT_SUSPENDED]
+      : [ErrorCode.FORBIDDEN];
+  }
   if (!path.startsWith('/health')) structural['429'] = [ErrorCode.RATE_LIMITED];
 
   const statuses = union(Object.keys(declared), Object.keys(structural)).sort(

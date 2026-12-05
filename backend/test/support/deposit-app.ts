@@ -23,7 +23,7 @@ import { HealthModule } from '@modules/health';
 import { LOCAL_CLIENT_ID, LOCAL_ISSUER } from '@config/auth-local';
 import { TransactionService } from '@database/transaction.service';
 import { assertNotMigratorUser } from '@database/database-url.guard';
-import { AccountsModule } from '@modules/accounts';
+import { AccountsModule, SuspendedCustomerGuard } from '@modules/accounts';
 import { AuditModule } from '@modules/audit';
 import { AuditHttpModule } from '@modules/audit/audit-http.module';
 import { NotificationHttpModule } from '@modules/notification';
@@ -218,6 +218,8 @@ export async function startDepositApp(
       providers: [
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
+        // ML M10: mirrors AppModule (a customer with a LOCKED account gets 403 ACCOUNT_SUSPENDED).
+        { provide: APP_GUARD, useClass: SuspendedCustomerGuard },
         ...(rateLimit
           ? [
               { provide: APP_GUARD, useClass: TransferRateLimitGuard },
