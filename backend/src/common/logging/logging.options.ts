@@ -104,6 +104,13 @@ const DRIVER_SQLSTATE = /^[0-9A-Z]{5}$/;
 /** A bare `code` may come from anywhere, so only classes with no user data are kept. */
 const BARE_SQLSTATE = /^(?:08|23|25|28|3D|40|42|53|55|57|58)[A-Z0-9]{3}$/;
 const NETWORK_CODE = /^(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|ENOTFOUND|EAI_AGAIN)$/;
+/**
+ * A Neo4j status code (`Neo.<Classification>.<Category>.<Title>`, BL-458): a fixed name from the server's list,
+ * never data. Before this, `Delayed graph scoring poll failed` logged only `errorType` and the load test of
+ * 2026-12-04 could not tell a timeout from a lost connection.
+ */
+const NEO4J_CODE =
+  /^Neo\.(?:ClientError|ClientNotification|TransientError|DatabaseError)\.[A-Za-z]{1,40}\.[A-Za-z]{1,80}$/;
 
 /** First `code` on the error or what it wraps, in the order pg-error.util walks it. */
 function findCode(error: unknown): { code: string; fromDriver: boolean } | undefined {
@@ -143,7 +150,8 @@ export function safeErrorMetadata(error: unknown): { errorType: string; code?: s
       found !== undefined &&
       ((found.fromDriver && DRIVER_SQLSTATE.test(found.code)) ||
         BARE_SQLSTATE.test(found.code) ||
-        NETWORK_CODE.test(found.code));
+        NETWORK_CODE.test(found.code) ||
+        NEO4J_CODE.test(found.code));
     return {
       errorType: error instanceof Error || record.errorType === 'Error' ? 'Error' : 'NonError',
       ...(validCode ? { code: found.code } : {}),

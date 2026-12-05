@@ -55,7 +55,114 @@ describe('DelayedGraphScoringService (G5 24h delayed mark)', () => {
       { enabled: true, user: 'neo4j', database: 'neo4j', delayedMarkMs: 180_000 },
     );
     await service.scoreDueOnce({ nowMs: 1_000_000, limit: 10 });
-    expect(query).toHaveBeenCalledWith(expect.any(String), ['180000', '1000000', 10, false]);
+    expect(query).toHaveBeenCalledWith(expect.any(String), ['180000', '1000000', 10, false, []]);
+  });
+
+  describe('BL-458 a transfer Neo4j stops on the read timeout', () => {
+    const SLOW = '00000000-0000-4000-8000-000000000458';
+    const FAST = '00000000-0000-4000-8000-000000000459';
+    const AT = 1_700_000_000_000;
+    const DUE_AT = AT + DELAYED_MARK_MS;
+
+    function setupTimeout() {
+      const dueCalls: unknown[][] = [];
+      const db = {
+        query: jest.fn((sql: string, params: unknown[]) => {
+          if (sql === FIND_DUE_TRANSFERS_SQL) {
+            dueCalls.push(params);
+            const waiting = params[4] as string[];
+            return Promise.resolve(
+              [SLOW, FAST]
+                .filter(id => !waiting.includes(`${id}|${DUE_AT}`))
+                .map(id => ({ transfer_id: id, at_ms: String(AT), ml_features: null })),
+            );
+          }
+          return Promise.resolve([]);
+        }),
+      } as unknown as DataSource;
+      const graphFeatures = {
+        isEnabled: true,
+        computeOnlineBatch: jest.fn((queries: { transferId: string; asOfMs: number }[]) =>
+          Promise.resolve({
+            items: queries
+              .filter(q => q.transferId !== SLOW)
+              .map(q => ({ ...q, features: { inGraph: true } })),
+            failed: queries.filter(q => q.transferId === SLOW),
+            latencyMs: 1,
+          }),
+        ),
+      } as unknown as GraphFeatureService;
+      return {
+        service: new DelayedGraphScoringService(db, graphFeatures),
+        dueCalls,
+        graphFeatures,
+      };
+    }
+
+    it('TC-458-01 backs the slow transfer off and leaves it out of the next due query, the rest is processed', async () => {
+      const t = setupTimeout();
+      await expect(t.service.scoreDueOnce({ nowMs: DUE_AT + 1 })).resolves.toMatchObject({
+        processed: 1,
+      });
+      expect(t.dueCalls[0][4]).toEqual([]);
+
+      await t.service.scoreDueOnce({ nowMs: DUE_AT + 2 });
+      expect(t.dueCalls[1][4]).toEqual([`${SLOW}|${DUE_AT}`]);
+      expect(
+        (t.graphFeatures.computeOnlineBatch as jest.Mock).mock.calls[1][0].map(
+          (q: { transferId: string }) => q.transferId,
+        ),
+      ).toEqual([FAST]);
+    });
+
+    it('TC-458-02 the slow transfer comes back once its backoff is over', async () => {
+      const t = setupTimeout();
+      await t.service.scoreDueOnce({ nowMs: DUE_AT + 1 });
+      await t.service.scoreDueOnce({ nowMs: DUE_AT + 1 + DELAYED_RETRY_INTERVAL_MS + 60_000 });
+      expect(t.dueCalls[1][4]).toEqual([]);
+    });
+  });
+
+  it('TC-458-03 the due-age gauge reads the oldest due transfer of every mark, 0 when none waits', async () => {
+    const statements: string[] = [];
+    let rows: { at_ms: string }[] = [];
+    const manager = {
+      query: jest.fn((sql: string) => {
+        statements.push(sql);
+        return Promise.resolve(sql === FIND_DUE_TRANSFERS_SQL ? rows : []);
+      }),
+    };
+    const db = {
+      query: jest.fn(),
+      transaction: jest.fn((run: (m: typeof manager) => Promise<unknown>) => run(manager)),
+    } as unknown as DataSource;
+    const scorer: DelayedMlScorer = {
+      scoreDelayed: jest.fn(),
+      activeMarks: jest.fn(() => Promise.resolve([24, 168] as const)),
+    };
+    const service = new DelayedGraphScoringService(
+      db,
+      { isEnabled: true } as GraphFeatureService,
+      scorer,
+      undefined,
+      undefined,
+      {
+        enabled: true,
+        user: 'neo4j',
+        database: 'neo4j',
+        delayedMarkMs: 180_000,
+        delayedMark168Ms: 1_260_000,
+      },
+    );
+    const now = 10_000_000;
+    expect(await service.oldestDueAgeSeconds(now)).toBe(0);
+    expect(statements).toContain('SET LOCAL statement_timeout = 2000');
+
+    rows = [{ at_ms: String(now - 1_260_000 - 95_000) }];
+    // The same row comes back for both marks here; the 24-hour reading of it is the older one.
+    expect(await service.oldestDueAgeSeconds(now)).toBe(
+      Math.round((1_260_000 + 95_000 - 180_000) / 1000),
+    );
   });
 
   it('computes 24h graph features for due transfers and persists delayed shadow score', async () => {

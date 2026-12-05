@@ -182,6 +182,42 @@ run "deferred_credit_age_alarm" {
   }
 }
 
+# TC-458-10 (BL-458): giao dịch tới mốc chấm lại chưa chấm. Chỉ có khi graph_enabled; Maximum > 300 giây 3 trên 5 phút,
+# thiếu dữ liệu không vi phạm.
+run "graph_delayed_due_age_alarm" {
+  command = plan
+
+  variables {
+    graph_enabled        = true
+    worker_desired_count = 1
+    autoscaling_enabled  = false
+  }
+
+  assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age[0].alarm_name == "dbs-dev-graph-delayed-due-age" &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age[0].namespace == "DBS/Backend" &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age[0].metric_name == "graph_delayed_oldest_due_age_seconds" &&
+      length(coalesce(aws_cloudwatch_metric_alarm.graph_delayed_due_age[0].dimensions, {})) == 0 &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age[0].statistic == "Maximum" &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age[0].threshold == 300 &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age[0].datapoints_to_alarm == 3 &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age[0].evaluation_periods == 5 &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age[0].treat_missing_data == "notBreaching"
+    )
+    error_message = "graph delayed due age: DBS/Backend gauge, no dimension, Maximum > 300 s for 3 of 5 minutes, missing is not breaching"
+  }
+}
+
+run "graph_delayed_due_age_alarm_off_without_graph" {
+  command = plan
+
+  assert {
+    condition     = length(aws_cloudwatch_metric_alarm.graph_delayed_due_age) == 0
+    error_message = "no delayed-due alarm when the graph layer is off"
+  }
+}
+
 # TC-ALM-03 (BL-182): tuổi outbox. Gauge chỉ có bộ dimension [], thống kê Maximum, thiếu dữ liệu là vi phạm,
 # 3 trên 5 điểm 60 giây (một lô relay bình thường tới 25 s, DBS-91)
 run "outbox_age_alarm" {

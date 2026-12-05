@@ -5,6 +5,7 @@ import {
   Optional,
   type BeforeApplicationShutdown,
   type OnApplicationBootstrap,
+  type OnModuleInit,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { type ConfigType } from '@nestjs/config';
@@ -37,6 +38,8 @@ const RETRY_BACKOFF_BASE_MS = 5 * 60 * 1000;
 const RETRY_BACKOFF_MAX_MS = 6 * 60 * 60 * 1000;
 /** Bound of the in-memory backoff list; past it the oldest entries are dropped (they become eligible again). */
 const RETRY_BACKOFF_MAX_ENTRIES = 500;
+/** How long the gauge query may run; past it the flush skips the gauge for this minute. */
+const DUE_AGE_STATEMENT_TIMEOUT_MS = 2_000;
 
 /** DI token for the optional 20-feature delayed ML shadow scorer (wired in ML M7). */
 export const DELAYED_ML_SCORER = Symbol('DELAYED_ML_SCORER');
@@ -129,12 +132,22 @@ SELECT e.transfer_id,
      SELECT 1 FROM public.fraud_flags rf
       WHERE rf.transfer_id = e.transfer_id AND rf.review_status <> 'OPEN'
    )
+   AND (e.transfer_id::text || '|' || (e.at_ms + $1::bigint)::text) <> ALL($5::text[])
  ORDER BY e.at_ms ASC, e.transfer_id ASC
  LIMIT $3
 `.trim();
 
 /**
- * Due transfers of ONE mark, $1 its length in ms. $4 = true when the active rule set has the three-mark model:
+ * Gauge (BL-458): seconds since the OLDEST transfer still waiting for a mark became due. 0 when none waits.
+ * Read once per metrics flush, per mark of the rule set; backoff is NOT left out here, so a transfer stuck in
+ * retries keeps the gauge up. Under the load test of 2026-12-04 the loop stopped scoring for good and nothing
+ * showed it.
+ */
+export const DELAYED_DUE_AGE_METRIC = 'graph_delayed_oldest_due_age_seconds';
+
+/**
+ * Due transfers of ONE mark, $1 its length in ms. $5 are the `transfer|as_of_ms` keys in backoff (a Neo4j read
+ * timeout, BL-458), left out so a transfer too expensive for the graph cannot hold the head of the queue. $4 = true when the active rule set has the three-mark model:
  * only a transfer DECIDED under a rule set with that model block is scored then, so turning the model on
  * never scores the history of versions 4 and 5 (every old transfer would be "due" at the 168-hour mark). A transfer closes (it is no longer selected, and nothing of
  * it is deleted) when its flag was reviewed; after the 168-hour mark has its graph features it has none left
@@ -225,7 +238,7 @@ RETURNING transfer_id
  */
 @Injectable()
 export class DelayedGraphScoringService
-  implements OnApplicationBootstrap, BeforeApplicationShutdown
+  implements OnModuleInit, OnApplicationBootstrap, BeforeApplicationShutdown
 {
   private readonly logger = new Logger(DelayedGraphScoringService.name);
   /** Transfers whose last attempt failed: when they may be tried again, and how many attempts failed. */
@@ -269,9 +282,41 @@ export class DelayedGraphScoringService
     return this.loop.isRunning;
   }
 
+  onModuleInit(): void {
+    if (!runsWorkers() || !this.graphFeatures.isEnabled) return;
+    this.metrics?.registerGauge({
+      name: DELAYED_DUE_AGE_METRIC,
+      unit: 'Seconds',
+      read: () => this.oldestDueAgeSeconds(),
+    });
+  }
+
   onApplicationBootstrap(): void {
     if (!runsWorkers() || !this.graphFeatures.isEnabled) return;
     this.loop.start();
+  }
+
+  /** The gauge value: age of the oldest due transfer over the marks of the rule set, 0 when none is due. */
+  async oldestDueAgeSeconds(nowMs = Date.now()): Promise<number> {
+    const marks = await this.marks(this.delayedScorer);
+    let oldest = 0;
+    for (const hours of marks.length > 0 ? marks : ([24] as const)) {
+      const markMs = this.markLengthMs(hours);
+      const rows: DueTransferRow[] = await this.db.transaction(async manager => {
+        await manager.query(`SET LOCAL statement_timeout = ${DUE_AGE_STATEMENT_TIMEOUT_MS}`);
+        return manager.query(FIND_DUE_TRANSFERS_SQL, [
+          String(markMs),
+          String(Math.floor(nowMs)),
+          1,
+          marks.includes(168),
+          [],
+        ]);
+      });
+      if (rows.length > 0) {
+        oldest = Math.max(oldest, (nowMs - (Number(rows[0].at_ms) + markMs)) / 1000);
+      }
+    }
+    return Math.max(0, Math.round(oldest));
   }
 
   async beforeApplicationShutdown(): Promise<void> {
@@ -298,6 +343,7 @@ export class DelayedGraphScoringService
     }
 
     const marks = await this.marks(this.delayedScorer);
+    const waiting = [...this.backoff].filter(([, b]) => b.nextMs > nowMs).map(([key]) => key);
     let processed = 0;
     let scored = 0;
     let latencyMs = 0;
@@ -308,6 +354,7 @@ export class DelayedGraphScoringService
         String(Math.floor(nowMs)),
         limit,
         marks.includes(168),
+        waiting,
       ]);
       if (due.length === 0) continue;
       const queries = due.map(row => ({
@@ -317,12 +364,17 @@ export class DelayedGraphScoringService
       const batch = await this.graphFeatures.computeOnlineBatch(queries);
       processed += batch.items.length;
       latencyMs += batch.latencyMs;
+      for (const failed of batch.failed ?? []) {
+        // Neo4j stopped the query on its read timeout: back the transfer off like a failed score, so the next
+        // polls take the transfers after it (FIND_DUE_TRANSFERS_SQL leaves the keys in backoff out).
+        this.deferKey(`${failed.transferId}|${failed.asOfMs}`, nowMs);
+      }
+      const historicalOf = new Map(due.map(row => [row.transfer_id, row.ml_features]));
       const scorer = this.delayedScorer;
       if (!scorer) continue;
-      for (let i = 0; i < due.length; i++) {
-        const historical = due[i].ml_features;
+      for (const item of batch.items) {
+        const historical = historicalOf.get(item.transferId);
         if (!historical) continue;
-        const item = batch.items[i];
         const result = await this.scoreOne(
           scorer,
           {
@@ -413,16 +465,7 @@ export class DelayedGraphScoringService
       if (outcome === 'OPENED') countFlag('MEDIUM');
       return 'scored';
     } catch (error) {
-      const attempts = (this.backoff.get(key)?.attempts ?? 0) + 1;
-      this.backoff.delete(key);
-      this.backoff.set(key, {
-        attempts,
-        nextMs: nowMs + Math.min(RETRY_BACKOFF_BASE_MS * 2 ** (attempts - 1), RETRY_BACKOFF_MAX_MS),
-      });
-      for (const id of this.backoff.keys()) {
-        if (this.backoff.size <= RETRY_BACKOFF_MAX_ENTRIES) break;
-        this.backoff.delete(id);
-      }
+      const attempts = this.deferKey(key, nowMs);
       this.logger.warn(
         {
           transferId,
@@ -434,6 +477,21 @@ export class DelayedGraphScoringService
       );
       return 'failed';
     }
+  }
+
+  /** Puts `transfer|as_of_ms` in exponential backoff; returns how many attempts have now failed. */
+  private deferKey(key: string, nowMs: number): number {
+    const attempts = (this.backoff.get(key)?.attempts ?? 0) + 1;
+    this.backoff.delete(key);
+    this.backoff.set(key, {
+      attempts,
+      nextMs: nowMs + Math.min(RETRY_BACKOFF_BASE_MS * 2 ** (attempts - 1), RETRY_BACKOFF_MAX_MS),
+    });
+    for (const id of this.backoff.keys()) {
+      if (this.backoff.size <= RETRY_BACKOFF_MAX_ENTRIES) break;
+      this.backoff.delete(id);
+    }
+    return attempts;
   }
 
   /**

@@ -64,6 +64,17 @@ variable "relay_batch_size" {
 # Lớp đồ thị chống gian lận: Neo4j chạy thành container phụ trong chính task worker và chỉ nghe 127.0.0.1, nên không cần
 # security group, service discovery hay mật khẩu. Không có volume: worker tự nạp lại đồ thị từ PostgreSQL khi Neo4j trống
 # (graph-sync.consumer.ts). Mỗi task worker có một đồ thị riêng, nên chỉ đúng khi có tối đa một worker.
+variable "neo4j_read_timeout_ms" {
+  type        = number
+  default     = 10000
+  description = "BL-458: thời gian tối đa của một truy vấn đọc Neo4j (đặc trưng đồ thị, luật cảnh báo); quá thì Neo4j dừng nó, giao dịch đó vào backoff thay vì giữ cả vòng chấm lại."
+
+  validation {
+    condition     = var.neo4j_read_timeout_ms >= 100 && var.neo4j_read_timeout_ms <= 600000
+    error_message = "neo4j_read_timeout_ms must be 100..600000 (same bounds as NEO4J_READ_TIMEOUT_MS)."
+  }
+}
+
 variable "graph_enabled" {
   description = "Chạy Neo4j cạnh worker và bật đồng bộ đồ thị, cảnh báo đồ thị, cờ ML sau giao dịch. Cần worker_desired_count ≤ 1 và tắt tự co giãn."
   type        = bool
@@ -122,6 +133,7 @@ locals {
     { name = "NEO4J_PASSWORD", value = "loopback-no-auth" },
     { name = "GRAPH_DELAYED_MARK_MS", value = tostring(var.graph_delayed_mark_ms) },
     { name = "GRAPH_DELAYED_MARK_168_MS", value = tostring(var.graph_delayed_mark_168_ms) },
+    { name = "NEO4J_READ_TIMEOUT_MS", value = tostring(var.neo4j_read_timeout_ms) },
   ] : []
 
   worker_graph_containers = var.graph_enabled ? [{

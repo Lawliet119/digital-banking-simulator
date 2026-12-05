@@ -10,7 +10,7 @@ import { SqsClient } from '@libs/sqs';
 import type { DetectedGraphAlert } from './graph-alerts';
 import type { GraphEdge } from './graph-features';
 import { detectNeo4jAlertsForTransfer } from './neo4j/neo4j-alerts';
-import { Neo4jGraphClient, type GraphQueryRunner } from './neo4j/neo4j-client';
+import { Neo4jGraphClient, isNeo4jTimeout, type GraphQueryRunner } from './neo4j/neo4j-client';
 import { countGraph, loadEdgesBatch, refillGraph } from './neo4j/neo4j-loader';
 import { ensureGraphSchema } from './neo4j/neo4j-schema';
 
@@ -115,6 +115,7 @@ export class GraphSyncConsumer extends ConsumerBase {
           user: this.neo4jCfg.user,
           password: this.neo4jCfg.password,
           database: this.neo4jCfg.database,
+          readTimeoutMs: this.neo4jCfg.readTimeoutMs,
         });
       }
       this.schemaEnsured = false;
@@ -174,7 +175,20 @@ export class GraphSyncConsumer extends ConsumerBase {
     try {
       const client = await this.getClient();
       await loadEdgesBatch(client, [edge], 1);
-      const alerts = await detectNeo4jAlertsForTransfer(client, edge.transferId);
+      let alerts: readonly DetectedGraphAlert[];
+      try {
+        alerts = await detectNeo4jAlertsForTransfer(client, edge.transferId);
+      } catch (error) {
+        // BL-458: the alert rules on a dense graph can run past the read timeout. The edge is in the graph
+        // (the features and the next transfers see it); only the alerts of this one transfer are skipped, so a
+        // too-expensive pattern never blocks the queue with redeliveries.
+        if (!isNeo4jTimeout(error)) throw error;
+        this.logger.warn(
+          { transferId: edge.transferId, timeoutMs: this.neo4jCfg.readTimeoutMs },
+          'Graph alert rules stopped by the Neo4j read timeout; alerts of this transfer skipped',
+        );
+        alerts = [];
+      }
       return { skip: false, edge, alerts };
     } catch (error) {
       // Reset cached driver on Neo4j error so the next delivery reconnects cleanly.

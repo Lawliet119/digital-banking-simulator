@@ -43,8 +43,13 @@ Từ Rule Set v5 (2026-12-04), model `lgbm-v2-20261203` ở mốc 24 giờ khôn
 4. Từ ngưỡng trở lên và giao dịch **đã có cờ**: không tạo cờ thứ hai, không đổi cờ cũ; kết quả được ghi `CONFIRMED` và hiện thêm trong hồ sơ cờ như xác nhận của model.
 5. Cờ, kết quả `delayed_risk_scores` và dòng audit được ghi trong **một transaction**; lỗi ở bước nào thì hoàn tác cả ba.
 6. **Chấm lại khi lỗi.** Đặc trưng đồ thị (`graph_features`) được lưu trước khi chấm, nên giao dịch đã có đặc trưng không còn nằm trong truy vấn «đến hạn». Mỗi 5 phút worker chạy thêm `FIND_RETRY_TRANSFERS_SQL`: giao dịch có đặc trưng 24 giờ, có snapshot ML ở t=0, chưa có kết quả, mốc 24 giờ trong 7 ngày gần nhất. Lần chấm lại dùng **đặc trưng đã lưu**, không hỏi lại Neo4j, để bằng chứng trùng với cái model đã dùng. Giao dịch lỗi tiếp được hoãn 5, 10, 20 phút… (tối đa 6 giờ) và bị loại khỏi truy vấn trong lúc hoãn, nên không chắn các giao dịch khác. Không có snapshot ML ở t=0, hoặc bộ luật không có model mốc 24 giờ, thì không chấm lại.
-7. **Model mốc 24 giờ phụ thuộc vào khối `ml` mốc 0.** 15 đặc trưng lịch sử mà model mốc 24 giờ dùng là bản chụp `risk_decisions.feature_snapshot->'ml'` ghi lúc t=0, và bản chụp này chỉ được ghi khi bộ luật có khối `ml` (`risk-scoring.consumer.ts`). Tắt khối `ml` thì giao dịch mới không được chấm ở mốc 24 giờ.
-8. Worker chỉ có `SELECT, INSERT` trên `fraud_flags`; không có đường nào sửa hoặc xóa cờ. Người vận hành review cờ ML như cờ luật (một lần).
+7. **Truy vấn đồ thị có giới hạn thời gian (BL-458).**
+   - **Đọc Neo4j.** Mỗi lần đọc Neo4j (đặc trưng, luật cảnh báo) chạy tối đa `NEO4J_READ_TIMEOUT_MS`, mặc định 10 giây; quá thời gian thì Neo4j dừng nó với mã `Neo.ClientError.Transaction.TransactionTimedOut…`.
+   - **Một lô bị dừng.** Từng giao dịch trong lô được tính riêng. Giao dịch nào tự nó quá thời gian thì không được lưu, vào danh sách hoãn như mục 6, và bị loại khỏi truy vấn «đến hạn» (tham số `$5`); các giao dịch còn lại vẫn được chấm. Ba lần quá thời gian liên tiếp thì bỏ phần còn lại của lô cho lượt sau.
+   - **Graph-sync.** Ở đây chỉ bỏ cảnh báo của giao dịch đó (cạnh vẫn vào đồ thị), không trả sự kiện về hàng đợi.
+   - **Log và gauge.** Log lỗi giữ mã `Neo.*`. Gauge `graph_delayed_oldest_due_age_seconds` là tuổi của giao dịch tới hạn cũ nhất chưa chấm, kể cả giao dịch đang hoãn. Alarm `dbs-dev-graph-delayed-due-age` kêu khi gauge trên 300 giây trong 3 trên 5 phút; alarm chỉ có khi `graph_enabled`.
+8. **Model mốc 24 giờ phụ thuộc vào khối `ml` mốc 0.** 15 đặc trưng lịch sử mà model mốc 24 giờ dùng là bản chụp `risk_decisions.feature_snapshot->'ml'` ghi lúc t=0, và bản chụp này chỉ được ghi khi bộ luật có khối `ml` (`risk-scoring.consumer.ts`). Tắt khối `ml` thì giao dịch mới không được chấm ở mốc 24 giờ.
+9. Worker chỉ có `SELECT, INSERT` trên `fraud_flags`; không có đường nào sửa hoặc xóa cờ. Người vận hành review cờ ML như cờ luật (một lần).
 
 ## Cơ sở dữ liệu
 
@@ -67,7 +72,7 @@ Mỗi lần đánh giá được hiện với model hoặc bộ luật, ngưỡn
 
 ## Kiểm thử
 
-`TC-M7-60`..`64` (migration, `ml-shadow-migrations.spec.ts`), `TC-M7-70`..`73` (đọc và kiểm bộ luật), `TC-M7-80`..`85` (dịch vụ chấm điểm: mở cờ, xác nhận, dưới ngưỡng, bóng, hoàn tác, lỗi audit) và `TC-M7-86`..`89`, `TC-M7-98` (chấm lại: từ đặc trưng đã lưu, sau lỗi audit, 5 phút một lần, dừng khi không có model, hoãn tăng dần không chắn giao dịch khác) ở unit; `TC-M7-90`..`97`, `TC-M7-99` ở `backend/test/db/delayed-ml-flag.db-spec.ts` trên PostgreSQL thật (bộ luật v5, cờ có bằng chứng, không trùng cờ luật, CHECK, trigger bất biến vẫn xét cờ luật, down, truy vấn chấm lại); hai kịch bản Playwright `ML M7` ở `frontend/e2e/ml-model-block.spec.ts`.
+`TC-M7-60`..`64` (migration, `ml-shadow-migrations.spec.ts`), `TC-M7-70`..`73` (đọc và kiểm bộ luật), `TC-M7-80`..`85` (dịch vụ chấm điểm: mở cờ, xác nhận, dưới ngưỡng, bóng, hoàn tác, lỗi audit) và `TC-M7-86`..`89`, `TC-M7-98` (chấm lại: từ đặc trưng đã lưu, sau lỗi audit, 5 phút một lần, dừng khi không có model, hoãn tăng dần không chắn giao dịch khác) ở unit; `TC-458-01`..`09` (giao dịch quá thời gian vào hoãn, lô chạy tiếp, gauge, mã timeout, graph-sync bỏ cảnh báo) ở unit, `TC-458-10` ở `alarms.tftest.hcl`; `TC-M7-90`..`97`, `TC-M7-99` ở `backend/test/db/delayed-ml-flag.db-spec.ts` trên PostgreSQL thật (bộ luật v5, cờ có bằng chứng, không trùng cờ luật, CHECK, trigger bất biến vẫn xét cờ luật, down, truy vấn chấm lại); hai kịch bản Playwright `ML M7` ở `frontend/e2e/ml-model-block.spec.ts`.
 
 ## Giới hạn
 
