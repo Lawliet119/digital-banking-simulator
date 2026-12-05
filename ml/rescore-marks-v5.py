@@ -13,7 +13,7 @@ TABLES = Path(os.environ["DBS_M10_TABLES"])
 TUNE = Path(os.environ["DBS_M9_DATA"])
 MODELS_DIR = Path(os.environ["DBS_M9_MODELS"])
 OUT_DIR = Path(os.environ["DBS_M10_OUT"])
-FROZEN = "lgbm-v5-20261205"
+FROZEN = os.environ.get("DBS_M10_FROZEN", "lgbm-v5-20261205")
 
 from marks_common import MARKS, TRAIN_SHARE, eligible, sha256_file, share, HIST, V2
 from marks_common_v5 import (

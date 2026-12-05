@@ -29,9 +29,11 @@ from marks_common_v4 import (
     threshold_for_budget, to_score,
 )
 
-RANDOM_SEED = 20261205
+RANDOM_SEED = int(os.environ.get("DBS_M10_SEED", "20261205"))  # lap 5b: other LightGBM seeds
 MAX_MODEL_BYTES = 4_000_000
 MODEL_ID = "lgbm-v4b-" + date.today().strftime("%Y%m%d")
+if RANDOM_SEED != 20261205:
+    MODEL_ID += f"-s{RANDOM_SEED}"
 EXTRA = [x for x in os.environ.get("DBS_M10_EXTRA", "").split(",") if x]  # lap 4: training-only seeds, e.g. x1,x2
 
 main = load(TABLES, TUNE, "v1")

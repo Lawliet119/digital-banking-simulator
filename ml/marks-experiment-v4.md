@@ -324,3 +324,24 @@ Lượt 5 tốt hơn lượt 4 theo đúng tiêu chí đã đăng ký, nhưng c�
 - Thiếu ở bất kỳ hạt giống nào: coi như **không chắc**, dùng `lgbm-v4b` (27 cột) cho phần B. Ghi số của cả sáu lần huấn luyện.
 - Báo cáo thêm (không phải điều kiện): trung bình và khoảng giữa các hạt giống của HN bộ kiểm khái quát cho mỗi model, để thấy độ dao động có lớn hơn chênh lệch 127 so với 97 hay không.
 - Không thêm hạt giống nào ngoài hai hạt đã ghi, không đổi tham số, không chọn lại hạt giống sau khi nhìn số.
+
+### Kết quả lượt 5b (2026-12-05; validation và kiểm khái quát; holdout chưa sinh)
+
+Sáu lần huấn luyện (hai model × ba hạt giống), cùng dữ liệu, tham số và quy tắc ngưỡng lượt 3. Script chấm: `ml/judge-marks-v5b.py`. Bằng chứng: `docs/components/risk/evidence/ml-metrics-lgbm-{v4b,v5}-marks-20261205[-s<hạt>]-lap5*.json`.
+
+HN_FAMILY_LOOP bị cờ ở mốc 24 (trần 95 ở bộ kiểm khái quát; v2 là 86; trần validation 39):
+
+| Hạt giống | v4b kiểm khái quát | v5 kiểm khái quát | v4b validation | v5 validation | Precision kiểm khái quát v4b → v5 | G-24 kiểm khái quát v5 |
+|---|---|---|---|---|---|---|
+| 20261205 | 127 | 97 | 39 | 39 | 70,23% → 70,24% | trượt (97 > 95) |
+| 20261206 | 107 | 78 | 39 | 37 | 69,31% → 69,89% | đạt |
+| 20261207 | 118 | 86 | 35 | 37 | 69,13% → 72,72% | đạt |
+| Trung bình | 117,3 (107–127) | 87,0 (78–97) | | | | |
+
+**Điều kiện 1–5 đạt ở cả 3 hạt giống** (HN v5 thấp hơn hẳn v4b mỗi hạt: −30, −29, −32; recall ≥ 99,99%; precision v5 ≥ v4b trừ 0,5 điểm; cờ/1.000 ≤ 16,1; recall từng kịch bản ≥ 99,87%; G-0 và G-168 đạt). **Theo đăng ký, lượt 5 chắc chắn tốt hơn lượt 4. Dùng `lgbm-v5` (28 cột) cho phần B.**
+
+Đọc số cho đúng:
+- Mức giảm HN (≈ 30 ở mỗi hạt) lớn hơn độ dao động giữa hạt của từng model (khoảng 19–20), và cùng chiều ở cả 3 hạt, nên không phải may rủi của lần huấn luyện.
+- Cột `reciprocal_transfers_30d` vẫn chiếm gain rất nhỏ (0,001–0,003%) dù 19–29 cây dùng nó. Đăng ký này **không** chứng minh cơ chế: cột ít gain nhưng dùng ở đúng chỗ tách HN_FAMILY_LOOP khỏi ROUND_TRIP là khả dĩ, chưa kiểm. Ngưỡng `T` của v5 cũng cao hơn v4b ở cả 3 hạt (0,0028 / 0,0031 / 0,0032 so với 0,0013 / 0,0025 / 0,0015), nên một phần mức giảm đến từ việc ngưỡng đổi.
+- Ở bộ kiểm khái quát, G-24 đạt ở 2 trong 3 hạt của v5 (78, 86) và trượt ở hạt gốc (97). Đăng ký này **không** nêu hạt nào là model chính thức; model đã đóng băng trước khi nhìn các hạt khác là hạt gốc 20261205 (trượt 97/95). Chọn hạt 20261206 hay 20261207 vì nó đạt là chọn theo kết quả, nên chưa làm; chờ techlead.
+- Vẫn phải ghi rõ: cột này nhắm vào một hard negative đã biết của bộ dữ liệu tổng hợp, nên số cải thiện trên dữ liệu này không chứng minh giá trị ngoài đời thật.
