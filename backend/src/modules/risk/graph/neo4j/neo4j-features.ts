@@ -69,13 +69,18 @@ CALL {
     AND a.at >= x.at - $dayMs
     AND (a.at < x.at OR (a.at = x.at AND a.transferId <= x.transferId))
     AND m <> s
+  WITH x, s, asOf, m, collect(a) AS ins
+  // One expansion of the outgoing edges of each M, not one per S -> M edge (BL-458, measured 2026-12-05:
+  // with one edge per transfer the planner range-scanned every edge after a.at for each of them, 200 M db hits
+  // for 20,000 parallel edges between two accounts). "b.at + 0" keeps that range index out of the plan.
   OPTIONAL MATCH (m)-[b:SENT]->(d:Account)
   WHERE x IS NOT NULL AND asOf >= x.at
-    AND a IS NOT NULL AND m IS NOT NULL
+    AND m IS NOT NULL
     AND d <> s AND d <> m
-    AND b.at <= asOf
-    AND b.at <= a.at + $dayMs
-    AND (b.at > a.at OR (b.at = a.at AND b.transferId > a.transferId))
+    AND b.at + 0 <= asOf
+    AND any(a IN ins WHERE
+      b.at <= a.at + $dayMs
+      AND (b.at > a.at OR (b.at = a.at AND b.transferId > a.transferId)))
   WITH d, count(DISTINCT CASE WHEN d IS NOT NULL THEN m ELSE NULL END) AS mules
   WITH coalesce(max(mules), 0) AS best
   RETURN CASE WHEN best >= 2 THEN best ELSE 0 END AS parallelMuleCount

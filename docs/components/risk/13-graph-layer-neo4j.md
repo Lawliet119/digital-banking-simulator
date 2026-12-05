@@ -88,3 +88,20 @@ NEO4J_URI=bolt://localhost:7687 NEO4J_USER=neo4j NEO4J_PASSWORD=neo4j_local_only
   - Lượt đo 04/12 là ca xấu nhất do chính mô hình tải cũ tạo ra, không đại diện cho dữ liệu thật.
   - Giới hạn thời gian của BL-458 chặn được ca đó. Gom cạnh song song (mục 7.5 của bàn giao) vẫn đáng làm cho trường hợp một cặp tài khoản chuyển cho nhau rất nhiều lần.
 - **Giới hạn của phép đo.** Máy cục bộ, không cạnh tranh CPU với worker; 5 mẫu mỗi dòng của `ring3` vì mỗi mẫu chạm giới hạn thời gian; số đo AWS nằm ở báo cáo 11.
+
+### Truy vấn mule song song trên cạnh song song (BL-458, 7.5 một phần, đo cục bộ 2026-12-05)
+
+Hai hình dạng thêm vào `measure-dense-graph.ts` cho kịch bản KB-04 và KB-04b: `pair` (một nguồn chuyển cho một đích, 24 lệnh/giây, như KB-04b) và `hotmerchant` (8.000 khách trả một tài khoản thương nhân, thương nhân gom về một tài khoản mỗi 50 giao dịch). Giới hạn 10 s, 20 mẫu là các giao dịch mới nhất.
+
+| Đồ thị | Số cạnh | Đặc trưng ở mốc 24 giờ (p50 / p95), **trước** | **Sau** | Quá giờ trước → sau |
+|---|---:|---|---|---:|
+| `pair` | 5.000 | 2.429 / 10.523 ms | 53 / 90 ms | 2/20 → 0/20 |
+| `pair` | 20.000 | 10.488 / 11.394 ms | 65 / 79 ms | 20/20 → 0/20 |
+| `hotmerchant` | 20.000 | 93 / 110 ms | 51 / 55 ms | 0/20 → 0/20 |
+| `population` | 20.000 | không đo trước | 49 / 51 ms | 0/20 |
+
+- **Thủ phạm là truy vấn mule song song, không phải chu trình hay lan tỏa.** Với `pair` 20.000 cạnh, chạy riêng từng truy vấn cho thấy dwell 2,6 s, chu trình 3,5 s, lan tỏa 2,4 s (đã gồm thời gian mở `cypher-shell`, chưa tách riêng), còn mule song song 44 s. `PROFILE` cho thấy 200 triệu lượt truy cập cơ sở dữ liệu: với mỗi trong 20.000 cạnh `S → M`, kế hoạch quét theo khoảng chỉ mục `SENT(at)` qua mọi cạnh có thời điểm lớn hơn `a.at` rồi mới lọc theo `M`.
+- **Cách sửa.** Gom các cạnh `S → M` của cùng một `M` (`collect(a)`), mở các cạnh ra khỏi `M` đúng một lần, rồi kiểm điều kiện thứ tự và 24 giờ bằng `any(a IN ins ...)`. `b.at + 0 <= asOf` giữ chỉ mục khoảng ngoài kế hoạch. Ý nghĩa đặc trưng không đổi: đếm `M` phân biệt theo từng `D`, lấy số lớn nhất, giữ khi ≥ 2.
+- **Kiểm giá trị không đổi.** `TC-458-20..22` (`backend/test/services/graph-g2-parallel-edges.services-spec.ts`) so Cypher với bộ tham chiếu trong bộ nhớ (`GraphIndex`) trên đồ thị có cạnh song song và nhiều cạnh cùng mili giây, cả hai mốc 24 và 168 giờ, và đòi có ít nhất 4 dòng có mule > 0 để phép so không rỗng. `TC-G2-01..04`, `TC-G3-01..03`, `TC-G4`, `TC-G5` và `TC-M7-01` vẫn xanh trên Neo4j thật.
+- **Còn lại, chưa làm.** `ring3` (ba khách chuyển vòng) vẫn vượt giới hạn ở truy vấn chu trình `[:SENT*1..5]`, nên 7.5 chưa xong. Hình dạng này đại diện cho mô hình tải cũ, không phải KB-04 hay KB-04b; chạy lại `ring3` sau thay đổi này chưa xong trong 200 s.
+- **Giới hạn của phép đo.** Máy cục bộ, một Neo4j dùng một lần, mẫu 20 giao dịch, chưa chạy trên AWS. `hotmerchant` có một lần luật cảnh báo quá giờ ở 20.000 cạnh (1/20, 10,4 s) cả trước và sau thay đổi; truy vấn luật cảnh báo chưa được sửa.
