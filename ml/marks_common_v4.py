@@ -97,10 +97,17 @@ def high_threshold(prob24: np.ndarray, budget_per_1000: float) -> float:
     return float(np.nextafter(ascending[len(ascending) - allowed - 1], np.inf))
 
 
+def _logit(p):
+    p = np.clip(np.asarray(p, dtype=np.float64), 1e-9, 1.0 - 1e-9)
+    return np.log(p / (1.0 - p))
+
+
 def to_score(prob: np.ndarray, open_thr: float, high_thr: float) -> np.ndarray:
-    """0-100, monotone and piecewise linear: 0 -> 0, open threshold -> 50, HIGH threshold -> 80, 1 -> 100."""
+    """0-100, monotone, piecewise linear in logit(p): 1e-9 -> 0, open threshold -> 50, HIGH threshold -> 80,
+    1 - 1e-9 -> 100 (run 2 of ml/marks-experiment-v4.md; run 1 interpolated in p and flattened 50-79)."""
     assert 0 < open_thr < high_thr < 1, (open_thr, high_thr)
-    return np.interp(prob, [0.0, open_thr, high_thr, 1.0], [0.0, 50.0, 80.0, 100.0])
+    x = [float(_logit(1e-9)), float(_logit(open_thr)), float(_logit(high_thr)), float(_logit(1.0 - 1e-9))]
+    return np.interp(_logit(prob), x, [0.0, 50.0, 80.0, 100.0])
 
 
 def measure(frame: pd.DataFrame, predict, thr: dict, high: float, v1: dict, v2: dict) -> dict:

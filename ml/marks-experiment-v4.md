@@ -137,3 +137,25 @@ Techlead chọn hướng 2 sau khi xem kết quả lượt 1. **Số validation 
 **Phương án 2b (chỉ chạy nếu 2a trượt G-24 trên validation hoặc kiểm khái quát):** thêm một cột thô `reciprocal_transfers_30d` (số giao dịch hoàn thành từ tài khoản nhận về tài khoản gửi trong 30 ngày trước giao dịch; không ngưỡng, không 0/1), `featureVersion: 5`, 28 cột, huấn luyện lại. Phải ghi rõ trong báo cáo rằng cột này nhắm vào một hard negative đã biết của bộ dữ liệu tổng hợp, nên số cải thiện trên dữ liệu này không chứng minh giá trị ngoài đời thật. Nếu 2b cũng trượt: dừng, báo techlead.
 
 **Không đổi:** nếu 2a và 2b đều không cần, `HN_FAMILY_LOOP` ở mốc 24 phải ≤ 110% của v2 như cổng đã đăng ký.
+
+### Kết quả lượt 2a (2026-12-05, validation và kiểm khái quát; holdout chưa sinh)
+
+**Hai lần chạy.** Lần 1 hỏng ở bước đo vì hết bộ nhớ (`ArrayMemoryError`, máy còn 7,4 / 15,7 GB trống khi hai tác vụ Jest và Playwright chạy song song); đã dừng trước khi có số nào ngoài ngưỡng. Lần 2 chạy sạch sau khi các tác vụ kia xong. Model đúng `lgbm-v4-20261205` (kiểm SHA-256 file `.txt` trước khi chạy). Ngưỡng một cho cả ba mốc: `0.01204745` (trùng ngưỡng t=0 của lượt 1). Bằng chứng: `docs/components/risk/evidence/ml-metrics-lgbm-v4-marks-20261205-lap2a.json`.
+
+| Bộ | Mốc | Một đầu điểm | v2 | Ghi chú |
+|---|---|---|---|---|
+| Validation | 24 | 12,24 cờ, recall 99,05%, precision 85,46%, HN_FAMILY_LOOP **10** | 15,14 cờ, recall 99,92%, precision 69,65%, HN 35 | recall thấp hơn v2 0,87 điểm (cổng cho phép 0,5) |
+| Validation | 168 gộp | 13,19 cờ, recall 99,07%, precision 84,56% | | thêm 68 cờ, 1 gian lận chỉ bắt ở mốc này |
+| Kiểm khái quát | 24 | 11,78 cờ, recall 99,59%, precision 85,02%, HN_FAMILY_LOOP **26** | 14,48 cờ, recall 99,93%, precision 69,41%, HN 86 | đạt cả ba điều kiện G-24 |
+| Kiểm khái quát | 168 gộp | 12,72 cờ, recall 99,65%, precision 83,89% | | thêm 265 cờ, 9 gian lận chỉ bắt ở mốc này |
+
+| Cổng | Validation | Kiểm khái quát |
+|---|---|---|
+| G-0 | Đạt | Đạt |
+| G-24 | **Trượt**: recall 99,05% < 99,42% (v2 trừ 0,5 điểm) | Đạt |
+| G-168 | Đạt | Đạt |
+
+- Báo nhầm `HN_FAMILY_LOOP` hết là vấn đề: 10 so với trần 39 (validation), 26 so với trần 95 (kiểm khái quát). Ngân sách cờ gộp giảm từ 15–16 xuống 12–13 / 1.000 và precision tăng từ 70% lên 85%.
+- Cổng trượt đổi chỗ: bây giờ là **recall** ở mốc 24, do `ROUND_TRIP` chỉ bắt được 93,6% (validation) và 96,3% (kiểm khái quát), v2 bắt 99,9% ở kiểm khái quát. `VELOCITY_BURST` 99,8% và `ATO_DRAIN` 99,6% (kiểm khái quát) cũng thấp hơn 100% nhưng không đáng kể.
+- **Phương án 2b đã đăng ký (cột `reciprocal_transfers_30d`) nhắm vào `HN_FAMILY_LOOP`, mà 2a đã giải quyết.** Nó không nhắm vào `ROUND_TRIP`. Vì vậy 2b **không chạy** theo chữ của đăng ký; chạy nó sẽ là làm việc khác với lý do đã nêu. Quyết định tiếp thuộc techlead.
+- Bản đồ điểm logit: p = 1e-6 → 21,17; ngưỡng mở cờ → 50; HIGH → 80; p = 1 − 1e-6 → 85,76; p = 1 → 100. Đoạn 80→100 gần như chỉ dùng cho p rất sát 1; đoạn 0→50 đã không còn phẳng.
