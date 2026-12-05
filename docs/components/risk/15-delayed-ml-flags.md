@@ -61,7 +61,7 @@ Từ Rule Set v5 (2026-12-04), model `lgbm-v2-20261203` ở mốc 24 giờ khôn
 
 Mỗi lần đánh giá được hiện với model hoặc bộ luật, ngưỡng và kết quả của chính nó. Điểm model hiện dạng số thập phân (`0,206 / 0,105`), không dạng phần trăm (ADR-19, mục «Cần hiểu» số 3), và không đặt điểm của hai model cạnh nhau như cùng một thang.
 
-- `/operator/fraud-flags`: cột **Nguồn** (cờ tức thì hoặc cờ ML sau giao dịch).
+- `/operator/fraud-flags`: cột **Nguồn** (cờ tức thì hoặc cờ ML sau giao dịch); hàng ô lọc theo ngày, nguồn, khoảng tiền và tài khoản hoặc tên, áp dụng khi bấm «Lọc». Bốn thẻ đếm ở đầu màn vẫn là số toàn hệ thống.
 - `/operator/fraud-flags/:transferId`:
   - khối **Các lần đánh giá**: sáu luật t=0 (quyết định), model t=0 (tham khảo), model t+24h (quyết định khi bộ luật không còn bóng), theo thứ tự thời gian, mỗi dòng có điểm / ngưỡng và kết quả; thời điểm t=0 là `decidedAt` của API;
   - cờ ML ẩn khối «Luật trúng» và hiện ba lý do của model; kết quả `Mở cờ mới` hoặc `Xác nhận cờ luật`;

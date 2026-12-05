@@ -4779,6 +4779,17 @@ export interface operations {
       query?: {
         cursor?: string;
         limit?: number;
+        /** @description Digits: part of (or the whole 12-digit) account number; otherwise part of the owner name, accent and case insensitive. Matches the sender or the recipient of the flagged transfer. */
+        q?: string;
+        /** @description Largest amount of the flagged transfer, whole VND; not below min_amount */
+        max_amount?: string;
+        /** @description Smallest amount of the flagged transfer, whole VND */
+        min_amount?: string;
+        source?: 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+        /** @description Last day (YYYY-MM-DD, Vietnam time UTC+7), the whole day included; not before from */
+        to?: string;
+        /** @description First day (YYYY-MM-DD, Vietnam time UTC+7), the whole day included */
+        from?: string;
         level?: 'MEDIUM' | 'HIGH';
         review_status?: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
       };

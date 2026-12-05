@@ -303,7 +303,7 @@ stateDiagram-v2
 
 | API | Mô tả |
 |---|---|
-| `GET /v1/operator/fraud-flags?status=OPEN&level=HIGH` | Danh sách cờ, HIGH lên trước, mới nhất trước |
+| `GET /v1/operator/fraud-flags?review_status=OPEN&level=HIGH` | Danh sách cờ, HIGH lên trước, mới nhất trước. Lọc thêm: `from`, `to`, `source`, `min_amount`, `max_amount`, `q` (xem [DBS-129/130](../../features/DBS-129-130-fraud-operator-api.md) §Bộ lọc hàng chờ) |
 | `GET /v1/operator/fraud-flags/{transferId}` | Chi tiết: giao dịch, các luật, giải thích, `ml` (model chạy bóng, xem [11-ml-shadow](11-ml-shadow.md); `null` nếu không có), 10 giao dịch gần nhất của tài khoản nguồn |
 | `POST /v1/operator/fraud-flags/{transferId}/review` | Body: `decision` (`CONFIRMED_FRAUD` / `FALSE_POSITIVE`), `note`. Chỉ review một lần |
 
