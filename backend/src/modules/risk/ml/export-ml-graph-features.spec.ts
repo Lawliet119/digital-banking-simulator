@@ -17,10 +17,6 @@ import {
   ML_V5_FEATURE_VERSION,
 } from './ml-features';
 
-const V4_CONFIG = JSON.parse(
-  readFileSync(join(__dirname, '../evaluation/configs/v4.json'), 'utf8'),
-) as unknown;
-
 const HEADER =
   'tx_id,occurred_at,from_account,to_account,from_customer,to_customer,amount,from_balance_before,from_account_created_at,to_account_created_at,is_fraud,scenario';
 
@@ -76,8 +72,6 @@ describe('exportMlGraphFeaturesFile (ML M7, 20 features)', () => {
     const meta24 = await exportMlGraphFeaturesFile({
       inputPath,
       outputPath: out24,
-      ruleConfig: V4_CONFIG,
-      ruleConfigVersion: 2,
       asOfHours: 24,
     });
     expect(meta24.featureVersion).toBe(ML_V2_FEATURE_VERSION);
@@ -102,8 +96,6 @@ describe('exportMlGraphFeaturesFile (ML M7, 20 features)', () => {
     await exportMlGraphFeaturesFile({
       inputPath,
       outputPath: out0,
-      ruleConfig: V4_CONFIG,
-      ruleConfigVersion: 2,
       asOfHours: 0,
     });
     const rows0 = parseExported(readFileSync(out0, 'utf8'));
@@ -129,15 +121,11 @@ describe('exportMlGraphFeaturesFile (ML M7, 20 features)', () => {
     await exportMlGraphFeaturesFile({
       inputPath: baseIn,
       outputPath: baseOut,
-      ruleConfig: V4_CONFIG,
-      ruleConfigVersion: 2,
       asOfHours: 24,
     });
     await exportMlGraphFeaturesFile({
       inputPath: withLateIn,
       outputPath: lateOut,
-      ruleConfig: V4_CONFIG,
-      ruleConfigVersion: 2,
       asOfHours: 24,
     });
 
@@ -171,15 +159,11 @@ describe('exportMlGraphFeaturesFile (ML M7, 20 features)', () => {
     await exportMlGraphFeaturesFile({
       inputPath,
       outputPath: outDirect,
-      ruleConfig: V4_CONFIG,
-      ruleConfigVersion: 2,
       asOfHours: 24,
     });
     const metaJoined = await exportMlGraphFeaturesFile({
       inputPath,
       outputPath: outJoined,
-      ruleConfig: V4_CONFIG,
-      ruleConfigVersion: 2,
       asOfHours: 24,
       graphFeaturesPath: graphPath,
     });
@@ -197,8 +181,6 @@ describe('exportMlGraphFeaturesFile (ML M7, 20 features)', () => {
       exportMlGraphFeaturesFile({
         inputPath,
         outputPath: join(dir, 'fail.csv'),
-        ruleConfig: V4_CONFIG,
-        ruleConfigVersion: 2,
         asOfHours: 24,
         graphFeaturesPath: incompletePath,
       }),
@@ -208,7 +190,7 @@ describe('exportMlGraphFeaturesFile (ML M7, 20 features)', () => {
   it('TC-M10-01 ruleColumns adds the six raw rule columns (featureVersion 4), the same at every mark', async () => {
     const inputPath = join(dir, 'tune.csv');
     writeFileSync(inputPath, [HEADER, ...CYCLE_ROWS].join('\n') + '\n', 'utf8');
-    const options = { inputPath, ruleConfig: V4_CONFIG, ruleConfigVersion: 2, ruleColumns: true };
+    const options = { inputPath, ruleColumns: true };
     const meta0 = await exportMlGraphFeaturesFile({
       ...options,
       outputPath: join(dir, 'r0.csv'),
@@ -244,7 +226,7 @@ describe('exportMlGraphFeaturesFile (ML M7, 20 features)', () => {
     const inputPath = join(dir, 'tune.csv');
     const back = `${T4_LATE},2026-01-01T03:00:00.000Z,${ACC_B},${ACC_A},${CUST_B},${CUST_A},400000,5000000,2025-01-01T00:00:00.000Z,2025-01-01T00:00:00.000Z,0,NORMAL`;
     writeFileSync(inputPath, [HEADER, ...CYCLE_ROWS, back].join('\n') + '\n', 'utf8');
-    const options = { inputPath, ruleConfig: V4_CONFIG, ruleConfigVersion: 2, ruleColumns: true };
+    const options = { inputPath, ruleColumns: true };
     const meta4 = await exportMlGraphFeaturesFile({
       ...options,
       outputPath: join(dir, 'v4.csv'),

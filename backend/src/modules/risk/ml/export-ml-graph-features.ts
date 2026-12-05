@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, writeFileSync } from 'node:fs';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
-import { parseRuleSet } from '../config/rule-set';
 import { createCsvRowParser } from '../features/export-features';
 import type { TransferEvent } from '../features/feature-provider';
 import {
@@ -16,7 +15,6 @@ import {
   type GraphEdge,
   type GraphFeatures,
 } from '../graph/graph-features';
-import { ScoringService } from '../scoring.service';
 import {
   ML_RULE_FEATURE_NAMES,
   ML_V2_FEATURE_NAMES,
@@ -34,8 +32,6 @@ export const ML_V2_OUTPUT_HEADERS = [
   'from_customer',
   'scenario',
   ...ML_V2_FEATURE_NAMES,
-  'rule_v4_score',
-  'rule_v4_flag',
   'is_laundering',
 ] as const;
 
@@ -46,8 +42,6 @@ export const ML_V4_OUTPUT_HEADERS = [
   'scenario',
   ...ML_V2_FEATURE_NAMES,
   ...ML_RULE_FEATURE_NAMES,
-  'rule_v4_score',
-  'rule_v4_flag',
   'is_laundering',
 ] as const;
 
@@ -59,8 +53,6 @@ export const ML_V5_OUTPUT_HEADERS = [
   ...ML_V2_FEATURE_NAMES,
   ...ML_RULE_FEATURE_NAMES,
   ...ML_V5_EXTRA_FEATURE_NAMES,
-  'rule_v4_score',
-  'rule_v4_flag',
   'is_laundering',
 ] as const;
 
@@ -74,15 +66,11 @@ export interface MlGraphExportMeta {
   readonly inputSha256: string;
   readonly graphFeaturesSha256?: string;
   readonly rows: number;
-  readonly ruleConfigVersion: number;
-  readonly ruleMediumThreshold: number;
 }
 
 export interface MlGraphExportOptions {
   readonly inputPath: string;
   readonly outputPath: string;
-  readonly ruleConfig: unknown;
-  readonly ruleConfigVersion: number;
   /** Cutoff after each transfer (`0` for mark 0 or `24` for the 24h delayed mark). Defaults to `24`. */
   readonly asOfHours?: number;
   /** Optional precomputed Neo4j batch `features.csv` (G2). If omitted, computed in memory via G0 `GraphIndex`. */
@@ -90,7 +78,7 @@ export interface MlGraphExportOptions {
   readonly perTxLimit?: bigint;
   /**
    * Add the six raw rule columns (ML M10, `featureVersion: 4`). They come from t = 0 facts and are
-   * the same at every `asOfHours`. `rule_v4_flag` stays only to compare with; it is not a feature.
+   * the same at every `asOfHours`.
    */
   readonly ruleColumns?: boolean;
   /** ML M10 lap 5: also add `reciprocal_transfers_30d` (`featureVersion: 5`); needs `ruleColumns`. */
@@ -186,7 +174,6 @@ export async function exportMlGraphFeaturesFile(
   }
   const asOfOffsetMs = asOfHours * HOUR_MS;
 
-  const ruleSet = parseRuleSet(options.ruleConfigVersion, options.ruleConfig);
   const { events, labels, scenarios, sha256 } = await loadTune(options.inputPath);
 
   let facts: OfflineTransferFact[] | null = events.map(event => ({
@@ -232,7 +219,6 @@ export async function exportMlGraphFeaturesFile(
     }
   }
 
-  const scoring = new ScoringService();
   const out = createWriteStream(options.outputPath, { encoding: 'utf8' });
   const ruleColumns = options.ruleColumns === true;
   const reciprocal = options.reciprocalColumn === true;
@@ -272,17 +258,14 @@ export async function exportMlGraphFeaturesFile(
       }
 
       const v2 = combineMlWithGraphFeatures(historical, graph);
-      const ruleFacts = await rules.extract(event);
-      const result = scoring.score(event, ruleFacts, ruleSet);
-      if (result === null) throw new Error(`Not a TRANSFER: ${event.transferId}`);
 
       const line: string[] = [event.transferId, event.fromUserId, scenarios[i]];
       for (const name of ML_V2_FEATURE_NAMES) line.push(String(v2[name]));
       if (ruleColumns) {
-        const rule = deriveRuleFeatures(event, ruleFacts);
+        const rule = deriveRuleFeatures(event, await rules.extract(event));
         for (const name of ruleNames) line.push(String(rule[name]));
       }
-      line.push(String(result.score), result.level === 'LOW' ? '0' : '1', labels[i]);
+      line.push(labels[i]);
       buffer += line.join(',') + '\n';
       rows++;
       if (buffer.length > 1 << 20) await flush();
@@ -307,8 +290,6 @@ export async function exportMlGraphFeaturesFile(
     inputSha256: sha256,
     ...(precomputed ? { graphFeaturesSha256: precomputed.sha256 } : {}),
     rows,
-    ruleConfigVersion: options.ruleConfigVersion,
-    ruleMediumThreshold: ruleSet.thresholds.medium,
   };
   writeFileSync(`${options.outputPath}.meta.json`, JSON.stringify(meta, null, 2) + '\n', 'utf8');
   return meta;
