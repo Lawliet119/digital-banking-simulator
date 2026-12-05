@@ -89,44 +89,18 @@ export class RiskConfigHttpService {
     let activeDelayed: MlActiveConfigDto | null = null;
     if (latest) {
       try {
-        const parsed = parseRuleSet(latest.version, latest.config);
-        if (parsed.ml) {
-          active = {
-            ruleSetVersion: latest.version,
-            enabled: true,
-            shadow: true,
-            modelId: parsed.ml.modelId,
-            threshold: parsed.ml.threshold,
-          };
-        }
-        if (parsed.model) {
-          // ML M9: ONE model; t = 0 is advisory (the shadow card), 24 h and 168 h flag (the delayed card).
-          active = {
-            ruleSetVersion: latest.version,
-            enabled: true,
-            shadow: true,
-            modelId: parsed.model.modelId,
-            threshold: parsed.model.marks[0].threshold,
-          };
-          activeDelayed = {
-            ruleSetVersion: latest.version,
-            enabled: true,
-            shadow: false,
-            modelId: parsed.model.modelId,
-            threshold: parsed.model.marks[1].threshold,
-          };
-        }
-        if (parsed.delayedMl) {
-          activeDelayed = {
-            ruleSetVersion: latest.version,
-            enabled: true,
-            shadow: !parsed.delayedMl.live,
-            modelId: parsed.delayedMl.modelId,
-            threshold: parsed.delayedMl.threshold,
-          };
-        }
+        // The one score (ML M10): ONE model, marks 0 / 24 / 168 with the same open threshold (score 50).
+        const { model } = parseRuleSet(latest.version, latest.config);
+        active = {
+          ruleSetVersion: latest.version,
+          enabled: true,
+          shadow: false,
+          modelId: model.modelId,
+          threshold: model.marks[0].threshold,
+        };
+        activeDelayed = { ...active, threshold: model.marks[1].threshold };
       } catch {
-        // Legacy or unparsable rule set: treat as no active ML block rather than failing the read.
+        // A version written before the one score (history) or an unparsable one: no active model, rather than a failed read.
       }
     }
 

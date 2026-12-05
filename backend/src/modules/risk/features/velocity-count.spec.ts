@@ -1,7 +1,4 @@
-import type { Features, TransferEvent } from './feature-provider';
 import { countTransfersInWindow, type TransferStamp } from './velocity-count';
-import { R1VelocityRule } from '../rules/r1-velocity.rule';
-import type { RuleParams } from '../rules/rule';
 
 const NOW = '2026-10-19T03:15:42.123Z';
 const current: TransferStamp = { transferId: 'cur', occurredAt: NOW };
@@ -73,26 +70,5 @@ describe('DBS-93 DoD 2 reference count behind txCount10m', () => {
     [current, NaN],
   ])('TC-93-05a rejects bad input %#', (stamp, windowMinutes) => {
     expect(() => countTransfersInWindow(current, [stamp], windowMinutes)).toThrow(Error);
-  });
-
-  it('TC-93-05a fed into R1: five in the window do not flag, a sixth flags, duplicates and old ones do not push it over', () => {
-    const rule = new R1VelocityRule();
-    const params: RuleParams = {
-      enabled: true,
-      weight: 30,
-      thresholds: { maxTransfers: 5, windowMinutes: 10 },
-    };
-    const event = { type: 'TRANSFER', occurredAt: NOW } as unknown as TransferEvent;
-    const evaluate = (history: TransferStamp[]) =>
-      rule.evaluate(
-        event,
-        { txCount10m: countTransfersInWindow(current, history, 10) } as Features,
-        params,
-      );
-    const four = [1, 2, 3, 4].map(i => ago(i * MIN, `t${i}`));
-    expect(evaluate(four)).toBeNull(); // 4 + current = 5
-    expect(evaluate([...four, ago(5 * MIN, 't5')])).toMatchObject({ id: 'R1' }); // 6
-    // Retried deliveries of the same transfers and transfers outside the window add nothing.
-    expect(evaluate([...four, ...four, ago(11 * MIN, 'old1'), ago(30 * MIN, 'old2')])).toBeNull();
   });
 });

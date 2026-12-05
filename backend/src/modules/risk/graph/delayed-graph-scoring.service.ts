@@ -88,11 +88,6 @@ export interface DelayedMlScorer {
   scoreDelayed(input: DelayedMlScoringInput): Promise<DelayedMlScore | null>;
   /** The marks the current rule set scores; absent = only the 24-hour one. */
   activeMarks?(): Promise<readonly DelayedMarkHours[]>;
-  /**
-   * ML M10: true when the current rule set is the one score. Then only a transfer decided under it (its snapshot
-   * has the seven raw `rule` columns) can be scored: one decided under version 6 is left alone, not retried for ever.
-   */
-  isOneScore?(): Promise<boolean>;
 }
 
 export interface DelayedScoringRunResult {
@@ -145,7 +140,7 @@ SELECT e.transfer_id,
       WHERE rf.transfer_id = e.transfer_id AND rf.review_status <> 'OPEN'
    )
    AND (e.transfer_id::text || '|' || (e.at_ms + $1::bigint)::text) <> ALL($5::text[])
-   AND (NOT $6::boolean OR d.feature_snapshot ? 'rule')
+   AND d.feature_snapshot ? 'rule'
  ORDER BY e.at_ms ASC, e.transfer_id ASC
  LIMIT $3
 `.trim();
@@ -189,7 +184,7 @@ SELECT gf.transfer_id,
  WHERE gf.as_of_ms >= $1::bigint
    AND ((gf.as_of_ms - e.at_ms) <= $4::bigint OR rs.config ? 'model')
    AND jsonb_typeof(d.feature_snapshot->'ml') = 'object'
-   AND (NOT $5::boolean OR d.feature_snapshot ? 'rule')
+   AND d.feature_snapshot ? 'rule'
    AND NOT EXISTS (
      SELECT 1 FROM public.delayed_risk_scores s
       WHERE s.transfer_id = gf.transfer_id AND s.as_of_ms = gf.as_of_ms
@@ -378,7 +373,6 @@ export class DelayedGraphScoringService
     }
 
     const marks = await this.marks(this.delayedScorer);
-    const oneScore = (await this.delayedScorer?.isOneScore?.()) === true;
     const waiting = [...this.backoff].filter(([, b]) => b.nextMs > nowMs).map(([key]) => key);
     let processed = 0;
     let scored = 0;
@@ -391,7 +385,6 @@ export class DelayedGraphScoringService
         limit,
         marks.includes(168),
         waiting,
-        oneScore,
       ]);
       if (due.length === 0) continue;
       const queries = due.map(row => ({
@@ -456,7 +449,6 @@ export class DelayedGraphScoringService
       waiting,
       limit,
       String(this.markLengthMs(24)),
-      (await scorer.isOneScore?.()) === true,
     ]);
     let scored = 0;
     for (const row of rows) {

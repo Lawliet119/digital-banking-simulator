@@ -55,14 +55,7 @@ describe('DelayedGraphScoringService (G5 24h delayed mark)', () => {
       { enabled: true, user: 'neo4j', database: 'neo4j', delayedMarkMs: 180_000 },
     );
     await service.scoreDueOnce({ nowMs: 1_000_000, limit: 10 });
-    expect(query).toHaveBeenCalledWith(expect.any(String), [
-      '180000',
-      '1000000',
-      10,
-      false,
-      [],
-      false,
-    ]);
+    expect(query).toHaveBeenCalledWith(expect.any(String), ['180000', '1000000', 10, false, []]);
   });
 
   describe('BL-458 a transfer Neo4j stops on the read timeout', () => {
@@ -787,12 +780,10 @@ describe('ML M9 DelayedGraphScoringService scores the 24-hour and the 168-hour m
     ]);
   });
 
-  it('TC-M10-56 the scorer says one score: both queries are asked to leave out a decision without the raw columns', async () => {
-    const t = setup([24, 168]);
-    (t.scorer as { isOneScore?: () => Promise<boolean> }).isOneScore = () => Promise.resolve(true);
-    await t.service.scoreDueOnce({ nowMs: AT + WEEK + 1, limit: 10 });
-    expect(t.dueCalls.every(c => c[5] === true)).toBe(true);
+  it('TC-M10-56 both queries leave out a decision without the raw rule columns, and hand the columns over', () => {
     expect(FIND_DUE_TRANSFERS_SQL).toContain("d.feature_snapshot ? 'rule'");
     expect(FIND_RETRY_TRANSFERS_SQL).toContain("d.feature_snapshot ? 'rule'");
+    expect(FIND_DUE_TRANSFERS_SQL).toContain("d.feature_snapshot->'rule' AS rule_features");
+    expect(FIND_RETRY_TRANSFERS_SQL).toContain("d.feature_snapshot->'rule' AS rule_features");
   });
 });

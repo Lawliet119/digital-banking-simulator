@@ -85,7 +85,7 @@ export function scoreAtMark(
     const probability = model.probability(vector);
     const score = toScore(probability, {
       open: config.marks[0].threshold,
-      high: config.highThreshold as number,
+      high: config.highThreshold,
     });
     const top = topFeatures(model, vector, 3);
     const inferenceMs = now() - started;
