@@ -5,9 +5,15 @@ import request from 'supertest';
 import { startRiskConfigApp, type RiskConfigApp } from '../support/risk-config-app';
 
 interface TestConfig {
-  mode: string;
+  mode?: string;
   thresholds: Record<string, number>;
-  rules: Record<string, Record<string, unknown>>;
+  model: {
+    enabled: boolean;
+    modelId: string;
+    highThreshold: number;
+    marks: { hours: number; threshold: number; role: string; extra?: unknown }[];
+  };
+  rules?: Record<string, unknown>;
   ai?: Record<string, unknown>;
   ml?: Record<string, unknown>;
 }
@@ -37,28 +43,29 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
     operator = await fixture.issuer.token('operator', { sub: randomUUID() });
     customer = await fixture.issuer.token('customer', { sub: randomUUID() });
     const [row] = (await fixture.db.runner.query(
-      'SELECT config FROM risk_rule_sets WHERE version=2',
+      'SELECT config FROM risk_rule_sets WHERE version=7',
     )) as { config: TestConfig }[];
-    seed = row.config;
+    // The write boundary takes the one-score keys only; the stored row of v7 also carries the switched-off rules.
+    seed = structuredClone(row.config);
+    delete seed.rules;
   });
 
   afterAll(async () => {
     await fixture?.close();
   });
 
-  // Migrations seed v1 (original), v2 (tuned v4 rules), v3 (v2 + t=0 shadow ML), v4 (v3 + 24h delayed
-  // shadow ML v2), v5 (v4 with the delayed ML live) and v6 (one model of three marks, ML M9): version 6 is the
+  // Migrations seed v1 to v6 (history, refused by the parser) and v7 (the one score, ML M10): version 7 is the
   // current one in a fresh database.
   it('admin reads the seeded current version and immutable history', async () => {
     const current = await request(fixture.url)
       .get(root)
       .auth(admin, { type: 'bearer' })
       .expect(200);
-    expect(current.body.version).toBe(6);
-    expect(current.body.config.mode).toBe('rule_only');
+    expect(current.body.version).toBe(7);
+    expect(current.body.config.mode).toBe('model_only');
     expect(current.body.createdBy).toBeNull();
     const detail = await request(fixture.url)
-      .get(`${root}/versions/6`)
+      .get(`${root}/versions/7`)
       .auth(admin, { type: 'bearer' })
       .expect(200);
     expect(detail.body).toEqual(current.body);
@@ -67,7 +74,7 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
       .auth(admin, { type: 'bearer' })
       .expect(200);
     expect(list.body.items.map((item: { version: number }) => item.version)).toEqual([
-      6, 5, 4, 3, 2, 1,
+      7, 6, 5, 4, 3, 2, 1,
     ]);
     expect(list.body.items[0]).toEqual(current.body);
     expect(list.body.nextBefore).toBeNull();
@@ -89,7 +96,7 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
         .expect(403);
     }
     expect(await fixture.db.runner.query('SELECT count(*)::int AS n FROM risk_rule_sets')).toEqual([
-      { n: 6 },
+      { n: 7 },
     ]);
   });
 
@@ -100,7 +107,7 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
       .auth(admin, { type: 'bearer' })
       .send({ config })
       .expect(201);
-    expect(created.body.version).toBe(7);
+    expect(created.body.version).toBe(8);
     expect(created.body.config).toEqual(config);
     const [actor] = (await fixture.db.runner.query('SELECT id FROM users WHERE cognito_sub=$1', [
       adminSub,
@@ -108,7 +115,7 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
     expect(created.body.createdBy).toBe(actor.id);
     const [audit] = (await fixture.db.runner.query(
       `SELECT actor_user_id,actor_role,action,target_type,target_id,metadata
-       FROM audit_log WHERE action='risk_config.create' AND target_id='7'`,
+       FROM audit_log WHERE action='risk_config.create' AND target_id='8'`,
     )) as {
       actor_user_id: string;
       actor_role: string;
@@ -122,21 +129,21 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
       actor_role: 'admin',
       action: 'risk_config.create',
       target_type: 'risk_rule_set',
-      target_id: '7',
+      target_id: '8',
     });
     expect(JSON.stringify(audit.metadata)).not.toContain(AI.rubric);
     const page = await request(fixture.url)
       .get(`${root}/versions?limit=1`)
       .auth(admin, { type: 'bearer' })
       .expect(200);
-    expect(page.body.items[0].version).toBe(7);
-    expect(page.body.nextBefore).toBe(7);
+    expect(page.body.items[0].version).toBe(8);
+    expect(page.body.nextBefore).toBe(8);
     const next = await request(fixture.url)
-      .get(`${root}/versions?limit=1&before=7`)
+      .get(`${root}/versions?limit=1&before=8`)
       .auth(admin, { type: 'bearer' })
       .expect(200);
-    expect(next.body.items[0].version).toBe(6);
-    expect(next.body.nextBefore).toBe(6);
+    expect(next.body.items[0].version).toBe(7);
+    expect(next.body.nextBefore).toBe(7);
     await request(fixture.url)
       .put(`${root}/versions/1`)
       .auth(admin, { type: 'bearer' })
@@ -169,34 +176,24 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
       bad.push(config);
     };
     wrong(c => (c.mode = 'unknown'));
+    wrong(c => (c.mode = 'rule_only'));
     wrong(c => (c.thresholds.high = c.thresholds.medium));
-    wrong(c => (c.rules.R1.windowMinutes = 11));
-    wrong(c => (c.rules.R2.minHistory = 4));
-    wrong(c => (c.rules.R3.maxAccountAgeHoursExclusive = 0));
-    wrong(c => (c.rules.R4.reverseWindowMinutes = 61));
-    wrong(c => (c.rules.R5.windowMinutes = 59));
-    wrong(c => (c.rules.R6.minBalance = '0'));
-    wrong(c => (c.rules.R5.sameOwnerExempt = false));
-    wrong(c => (c.rules.R1.weight = 2_147_483_647));
-    wrong(c => (c.rules.R1.extra = 'unexpected'));
-    // BL-188: every value a rule would throw on is refused before the write.
-    wrong(c => (c.rules.R2.historyDays = 29));
-    wrong(c => (c.rules.R2.medianMultiplier = 2.005));
-    wrong(c => (c.rules.R3.minAmountExclusive = 10_000_000));
-    wrong(c => (c.rules.R3.minAmountExclusive = 'abc'));
-    wrong(c => (c.rules.R3.maxAccountAgeHoursExclusive = 87_601));
-    wrong(c => (c.rules.R4.reverseWindowMinutes = 0));
-    wrong(c => (c.rules.R4.reverseWindowMinutes = 30.5));
-    wrong(c => (c.rules.R5.noveltyDays = 7));
-    wrong(c => (c.rules.R6.minBalancePercent = 0));
-    wrong(c => (c.rules.R6.minBalancePercent = 101));
-    wrong(c => (c.rules.R6.minBalancePercent = 90.5));
-    wrong(c => (c.rules.R6.minBalance = 1_000_000));
-    wrong(c => {
-      c.rules.R3.enabled = false; // switching a rule off does not excuse a broken value
-      c.rules.R3.minAmountExclusive = 10_000_000;
-    });
-    // Scoring is the six rules only: an `ai` block and the AI mode are refused, whatever they hold.
+    wrong(c => (c.thresholds.medium = 40));
+    wrong(c => (c.thresholds.high = 90));
+    wrong(c => (c.model.enabled = false));
+    wrong(c => (c.model.modelId = 'no-such-model'));
+    wrong(c => (c.model.modelId = '../etc'));
+    wrong(c => (c.model.highThreshold = c.model.marks[0].threshold));
+    wrong(c => (c.model.highThreshold = 1));
+    wrong(c => (c.model.marks[1].threshold = 0.5));
+    wrong(c => (c.model.marks[0].threshold = 0));
+    wrong(c => (c.model.marks[0].hours = 1));
+    wrong(c => (c.model.marks[2].role = 'SHADOW'));
+    wrong(c => (c.model.marks[0].extra = 'unexpected'));
+    wrong(c => c.model.marks.pop());
+    // The six rules, the shadow blocks and the external AI are gone: no version may carry them.
+    wrong(c => (c.rules = {}));
+    wrong(c => (c.ml = { enabled: true }));
     wrong(c => (c.ai = { ...AI }));
     wrong(c => {
       c.mode = 'rules_with_external_ai';
@@ -220,17 +217,21 @@ describe('DBS-160 versioned risk configuration over real HTTP', () => {
     expect(after.n).toBe(before.n);
   });
 
-  it('accepts a version with mode rule_only or without mode', async () => {
-    for (const withMode of [true, false]) {
-      const config = structuredClone(seed) as Partial<typeof seed>;
-      if (!withMode) delete config.mode;
-      const response = await request(fixture.url)
-        .post(`${root}/versions`)
-        .auth(admin, { type: 'bearer' })
-        .send({ config })
-        .expect(201);
-      expect(response.body.config.ai).toBeUndefined();
-    }
+  it('refuses a version without mode, and accepts the one-score configuration', async () => {
+    const config = structuredClone(seed);
+    delete config.mode;
+    await request(fixture.url)
+      .post(`${root}/versions`)
+      .auth(admin, { type: 'bearer' })
+      .send({ config })
+      .expect(400);
+    const response = await request(fixture.url)
+      .post(`${root}/versions`)
+      .auth(admin, { type: 'bearer' })
+      .send({ config: seed })
+      .expect(201);
+    expect(response.body.config.mode).toBe('model_only');
+    expect(response.body.config.ai).toBeUndefined();
   });
 
   it('serializes concurrent creates and rolls back a version when audit fails', async () => {

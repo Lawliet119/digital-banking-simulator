@@ -58,7 +58,7 @@ describe('DBS-135 an auditor traces one transfer end to end by its correlationId
     }
   }
 
-  /** An (21.000.000d) sends 20.000.000d to Binh: R3 + R6 = 65, a MEDIUM flag (rule-only). */
+  /** An (21.000.000d) sends 20.000.000d to Binh: one MODEL flag with three reasons (the audit count is 3). */
   async function completedAndFlagged(headers: Record<string, string> = {}) {
     const an = await fx.customer('Trần Văn An');
     const binh = await fx.customer('Nguyễn Thị Bình');
@@ -171,7 +171,7 @@ describe('DBS-135 an auditor traces one transfer end to end by its correlationId
     const by = (action: string) => entries.find(e => e.action === action)!;
     expect(by('transfer').metadata).toEqual({ id: expect.any(String) as unknown });
     expect(by('notification.sent').metadata).toEqual({ count: 2 });
-    expect(by('fraud.flagged').metadata).toEqual({ count: 2 });
+    expect(by('fraud.flagged').metadata).toEqual({ count: 3 });
     expect(by('fraud_flag.review').metadata).toEqual({
       reason: 'CONFIRMED_FRAUD',
       id: reviewRequestId,

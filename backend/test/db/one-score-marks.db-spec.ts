@@ -138,27 +138,22 @@ describe('ML M10 one score at the marks 24 h and 168 h', () => {
     ]);
   });
 
-  it('TC-M10-63 the due query under the one score takes only a decision with the raw columns, and hands them over', async () => {
+  it('TC-M10-63 the due query takes only a decision with the raw columns, and hands them over', async () => {
     const withRule = await decided(7, { ml: { amount_log: 1 }, rule: RULE });
     const without = await decided(6, { ml: { amount_log: 1 } });
-    const due = (oneScore: boolean) =>
-      q<{ transfer_id: string; rule_features: unknown }>(FIND_DUE_TRANSFERS_SQL, [
-        String(DAY),
-        String(AT + 3 * WEEK),
-        1000,
-        true,
-        [],
-        oneScore,
-      ]);
-    const open = await due(false);
-    expect(open.map(r => r.transfer_id)).toEqual(expect.arrayContaining([withRule, without]));
-    const gated = await due(true);
-    expect(gated.map(r => r.transfer_id)).toContain(withRule);
-    expect(gated.map(r => r.transfer_id)).not.toContain(without);
-    expect(gated.find(r => r.transfer_id === withRule)?.rule_features).toEqual(RULE);
+    const due = await q<{ transfer_id: string; rule_features: unknown }>(FIND_DUE_TRANSFERS_SQL, [
+      String(DAY),
+      String(AT + 3 * WEEK),
+      1000,
+      true,
+      [],
+    ]);
+    expect(due.map(r => r.transfer_id)).toContain(withRule);
+    expect(due.map(r => r.transfer_id)).not.toContain(without);
+    expect(due.find(r => r.transfer_id === withRule)?.rule_features).toEqual(RULE);
   });
 
-  it('TC-M10-64 the retry query under the one score leaves out a decision without the raw columns', async () => {
+  it('TC-M10-64 the retry query leaves out a decision without the raw columns', async () => {
     const withRule = await decided(7, { ml: { amount_log: 1 }, rule: RULE });
     const without = await decided(6, { ml: { amount_log: 1 } });
     for (const id of [withRule, without]) {
@@ -167,21 +162,15 @@ describe('ML M10 one score at the marks 24 h and 168 h', () => {
         String(AT + WEEK),
       ]);
     }
-    const found = async (oneScore: boolean) =>
-      (
-        await q<{ transfer_id: string; rule_features: unknown }>(FIND_RETRY_TRANSFERS_SQL, [
-          String(AT),
-          [],
-          1000,
-          String(DAY),
-          oneScore,
-        ])
-      ).filter(r => r.transfer_id === withRule || r.transfer_id === without);
-    expect((await found(false)).map(r => r.transfer_id)).toEqual(
-      expect.arrayContaining([withRule, without]),
-    );
-    const gated = await found(true);
-    expect(gated.map(r => r.transfer_id)).toEqual([withRule]);
-    expect(gated[0].rule_features).toEqual(RULE);
+    const found = (
+      await q<{ transfer_id: string; rule_features: unknown }>(FIND_RETRY_TRANSFERS_SQL, [
+        String(AT),
+        [],
+        1000,
+        String(DAY),
+      ])
+    ).filter(r => r.transfer_id === withRule || r.transfer_id === without);
+    expect(found.map(r => r.transfer_id)).toEqual([withRule]);
+    expect(found[0].rule_features).toEqual(RULE);
   });
 });

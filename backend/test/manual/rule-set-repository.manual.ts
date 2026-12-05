@@ -12,18 +12,16 @@ import { until } from '../support/manual-wait';
 import { createTempDatabase, migrate } from '../support/temp-database';
 import { startValkeyContainer, type StartedValkey } from '../support/valkey.container';
 
-const rules = (r1Weight: number) => ({
-  R1: { enabled: true, weight: r1Weight, maxTransfers: 5, windowMinutes: 10 },
-  R2: { enabled: true, weight: 25, medianMultiplier: 5, historyDays: 30, minHistory: 5 },
-  R3: {
+/** The one score (ML M10); `weight / 100` is the HIGH threshold, which tells the versions apart. */
+const config = (weight: number) => ({
+  mode: 'model_only',
+  thresholds: { medium: 50, high: 80 },
+  model: {
     enabled: true,
-    weight: 35,
-    maxAccountAgeHoursExclusive: 24,
-    minAmountExclusive: '10000000',
+    modelId: 'lgbm-v5-20261205-s20261206',
+    highThreshold: weight / 100,
+    marks: [0, 24, 168].map(hours => ({ hours, threshold: 0.003, role: 'FLAG' })),
   },
-  R4: { enabled: true, weight: 20, reverseWindowMinutes: 60 },
-  R5: { enabled: true, weight: 40, minNewRecipients: 5, windowMinutes: 60, noveltyDays: 30 },
-  R6: { enabled: true, weight: 30, minBalancePercent: 90, minBalance: '1000000' },
 });
 
 async function main(): Promise<void> {
@@ -48,24 +46,20 @@ async function main(): Promise<void> {
     const add = (n: number, r1Weight: number) =>
       source!.query('INSERT INTO risk_rule_sets(version,config) VALUES($1,$2::jsonb)', [
         n,
-        JSON.stringify({
-          mode: 'rule_only',
-          thresholds: { medium: 40, high: 70 },
-          rules: rules(r1Weight),
-        }),
+        JSON.stringify(config(r1Weight)),
       ]);
 
-    // M-110-01: seed v1 from PostgreSQL, then cached.
+    // M-110-01: seed v7 from PostgreSQL, then cached.
     const first = await fresh().current();
-    assert.equal(first.version, 1);
-    assert.equal((await client.readExpiringVersion(LATEST_KEY))?.version, 1);
+    assert.equal(first.version, 7);
+    assert.equal((await client.readExpiringVersion(LATEST_KEY))?.version, 7);
     console.log(
-      `M-110-01 PASS: current version ${first.version} (R1 weight ${first.rules.R1.weight}); ${LATEST_KEY} stored`,
+      `M-110-01 PASS: current version ${first.version} (HIGH threshold ${first.model.highThreshold}); ${LATEST_KEY} stored`,
     );
 
-    // M-110-02: version 2 appears; the cache keeps v1 until latest expires.
-    await add(2, 55);
-    assert.equal((await fresh().current()).version, 1);
+    // M-110-02: version 8 appears; the cache keeps v1 until latest expires.
+    await add(8, 55);
+    assert.equal((await fresh().current()).version, 7);
     await admin.pExpire(LATEST_KEY, 1);
     await until(
       async () => (await admin!.exists(LATEST_KEY)) === 0,
@@ -73,25 +67,25 @@ async function main(): Promise<void> {
       5000,
     );
     const second = await fresh().current();
-    assert.equal(second.version, 2);
-    assert.equal(second.rules.R1.weight, 55);
+    assert.equal(second.version, 8);
+    assert.equal(second.model.highThreshold, 0.55);
     console.log(
-      `M-110-02 PASS: v2 added; still v1 inside the cache window, v2 (R1 weight ${second.rules.R1.weight}) once ${LATEST_KEY} expired`,
+      `M-110-02 PASS: v2 added; still v7 inside the cache window, v8 (HIGH threshold ${second.model.highThreshold}) once ${LATEST_KEY} expired`,
     );
 
-    // M-110-03: Valkey paused, version 3 added: read straight from PostgreSQL.
+    // M-110-03: Valkey paused, version 9 added: read straight from PostgreSQL.
     await valkey.pause();
     paused = true;
-    await add(3, 61);
+    await add(9, 61);
     const during = await fresh().current();
-    assert.equal(during.version, 3);
-    assert.equal(during.rules.R1.weight, 61);
+    assert.equal(during.version, 9);
+    assert.equal(during.model.highThreshold, 0.61);
     console.log(
       `M-110-03 PASS: Valkey paused -> version ${during.version} read from PostgreSQL at once (config fallbacks=${await metrics.configFallbackCount()})`,
     );
 
     // M-110-04 (BL-212): recovery. After the unpause the cache works again: a cold read stores
-    // `latest` for version 3 and the next read is answered from it.
+    // `latest` for version 9 and the next read is answered from it.
     await valkey.resume();
     paused = false;
     await until(
@@ -108,9 +102,9 @@ async function main(): Promise<void> {
       250,
     );
     await admin.del(LATEST_KEY);
-    assert.equal((await fresh().current()).version, 3);
-    assert.equal((await client.readExpiringVersion(LATEST_KEY))?.version, 3);
-    console.log('M-110-04 PASS: Valkey back -> latest stored again for version 3');
+    assert.equal((await fresh().current()).version, 9);
+    assert.equal((await client.readExpiringVersion(LATEST_KEY))?.version, 9);
+    console.log('M-110-04 PASS: Valkey back -> latest stored again for version 9');
 
     // M-110-05 (BL-212): the error path. A `latest` nobody wrote (junk, outside int4) is not
     // believed: the repository answers from PostgreSQL, counts it as corrupt, and repairs the key.
@@ -120,7 +114,7 @@ async function main(): Promise<void> {
       const set = await fresh(m).current();
       assert.equal(set.version, 3, `junk "${junk}" must not change the answer`);
       assert.equal(await m.configFallbackCount('corrupt'), 1, `junk "${junk}" counted as corrupt`);
-      assert.equal((await client.readExpiringVersion(LATEST_KEY))?.version, 3);
+      assert.equal((await client.readExpiringVersion(LATEST_KEY))?.version, 9);
     }
     console.log(
       'M-110-05 PASS: junk latest ("9999999999", "x", JSON) -> PostgreSQL v3, counted corrupt, key repaired',
