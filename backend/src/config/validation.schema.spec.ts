@@ -243,6 +243,13 @@ describe('validateEnv', () => {
     it('rejects an unknown APP_ROLE', () => {
       expect(() => validateEnv({ ...base, APP_ROLE: 'apii' })).toThrow(/APP_ROLE/);
     });
+
+    it('TC-460-05 WORKER_JOBS defaults to both jobs, takes a list and rejects a typo (BL-460)', () => {
+      expect(validateEnv({ ...base }).WORKER_JOBS).toBe('core,graph');
+      expect(validateEnv({ ...base, WORKER_JOBS: 'graph' }).WORKER_JOBS).toBe('graph');
+      expect(validateEnv({ ...base, WORKER_JOBS: 'core, graph' }).WORKER_JOBS).toBe('core, graph');
+      expect(() => validateEnv({ ...base, WORKER_JOBS: 'grap' })).toThrow(/WORKER_JOBS/);
+    });
   });
 
   describe('APP_ROLE decides whether queues are required', () => {
