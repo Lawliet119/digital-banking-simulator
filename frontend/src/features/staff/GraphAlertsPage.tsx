@@ -9,7 +9,6 @@ import { Icon, type IconName } from '../../components/Icon';
 import { Pagination } from '../../components/Pagination';
 import { PageHead, Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
-import { formatModelScore } from '../../lib/ml-contribution';
 import { clampPage, pageOfIndex, pageSlice } from '../../lib/pagination';
 import {
   GRAPH_ALERT_STATUS_LABEL,
@@ -346,7 +345,6 @@ export function GraphAlertsPage() {
                   <th>Mã</th>
                   <th>Thời điểm</th>
                   <th>Mẫu</th>
-                  <th>Điểm</th>
                   <th>Quy mô</th>
                   <th>Trạng thái</th>
                   <th />
@@ -365,9 +363,6 @@ export function GraphAlertsPage() {
                       <Tag tone={GRAPH_PATTERN_TONE[item.pattern]}>
                         {GRAPH_PATTERN_LABEL[item.pattern]}
                       </Tag>
-                    </td>
-                    <td>
-                      <b>{item.score}</b>
                     </td>
                     <td>
                       {item.accounts.length} TK · {item.transferIds.length} GD
@@ -587,8 +582,7 @@ export function GraphAlertsPage() {
                     <tr>
                       <th>Giao dịch</th>
                       <th>Mốc</th>
-                      <th>Model</th>
-                      <th className="num">Đầu ra / ngưỡng</th>
+                      <th className="num">Điểm</th>
                       <th>Thời điểm chấm</th>
                       <th>Kết quả</th>
                     </tr>
@@ -601,10 +595,7 @@ export function GraphAlertsPage() {
                         </Link>
                       </td>
                       <td className="mono">{MARK_LABEL[score.markHours]}</td>
-                      <td className="mono">{score.modelId}</td>
-                      <td className="num mono">
-                        {formatModelScore(score.probability)} / {formatModelScore(score.threshold)}
-                      </td>
+                      <td className="num">{score.score === null ? '–' : `${score.score} điểm`}</td>
                       <td>{formatDateTime(score.scoredAt)}</td>
                       <td>
                         <Tag tone={DELAYED_OUTCOME_TONE[score.flagOutcome]}>
@@ -620,10 +611,6 @@ export function GraphAlertsPage() {
             <section className="panel detail-side">
               <h2>Thông tin & kết luận</h2>
               <dl className="facts">
-                <dt>Điểm cảnh báo đồ thị</dt>
-                <dd>
-                  <b>{selectedAlert.score}</b> / 100
-                </dd>
                 <dt>Thời điểm phát hiện</dt>
                 <dd>{formatDateTime(selectedAlert.detectedAt)}</dd>
               </dl>

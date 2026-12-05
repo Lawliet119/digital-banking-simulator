@@ -368,7 +368,6 @@ export function FraudFlagDetailPage() {
                           <Tag tone={GRAPH_ALERT_STATUS_TONE[alert.status]}>
                             {GRAPH_ALERT_STATUS_LABEL[alert.status]}
                           </Tag>
-                          <b>{alert.score} điểm</b>
                         </div>
                         <div className="muted">
                           #{alert.id} · {alert.accountCount} TK · {alert.transferCount} GD ·{' '}

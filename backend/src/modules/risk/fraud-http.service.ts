@@ -204,7 +204,6 @@ export class FraudHttpService {
         {
           id: string;
           pattern: 'LAYERING_CYCLE' | 'SMURF_GATHER' | 'PASS_THROUGH';
-          score: number;
           status: 'OPEN' | 'REVIEWED' | 'DISMISSED';
           detected_at: Date | string;
           account_count: number;
@@ -213,7 +212,6 @@ export class FraudHttpService {
       >(
         `SELECT a.id::text AS id,
                 a.pattern,
-                a.score,
                 COALESCE(r.status, a.status) AS status,
                 a.detected_at,
                 cardinality(a.accounts)::int AS account_count,
@@ -223,14 +221,13 @@ export class FraudHttpService {
           WHERE $1::uuid = ANY(a.transfer_ids)
              OR $2::uuid = ANY(a.accounts)
              OR $3::uuid = ANY(a.accounts)
-          ORDER BY a.score DESC, a.detected_at DESC
+          ORDER BY a.detected_at DESC, a.id DESC
           LIMIT 10`,
         [id, rows[0].fromAccountId, rows[0].toAccountId],
       );
       const relatedGraphAlerts: RelatedGraphAlertDto[] = graphAlertRows.map(g => ({
         id: g.id,
         pattern: g.pattern,
-        score: g.score,
         status: g.status,
         detectedAt:
           g.detected_at instanceof Date

@@ -1836,8 +1836,6 @@ export interface components {
        * @enum {string}
        */
       pattern: 'LAYERING_CYCLE' | 'SMURF_GATHER' | 'PASS_THROUGH';
-      /** @example 80 */
-      score: number;
       /**
        * @example OPEN
        * @enum {string}
@@ -1981,8 +1979,6 @@ export interface components {
        *     ]
        */
       transferIds: string[];
-      /** @example 80 */
-      score: number;
       /**
        * Format: date-time
        * @example 2026-12-03T07:00:00.000Z
@@ -2136,6 +2132,11 @@ export interface components {
       probability: number;
       /** @example 0.4 */
       threshold: number;
+      /**
+       * @description Điểm 0-100 của mốc (một điểm, ADR-21); null với lần chấm trước bộ luật 7
+       * @example 83
+       */
+      score: number | null;
       /** @example true */
       wouldFlag: boolean;
       /**

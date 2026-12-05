@@ -75,9 +75,6 @@ export class RelatedGraphAlertDto {
   })
   pattern!: 'LAYERING_CYCLE' | 'SMURF_GATHER' | 'PASS_THROUGH';
 
-  @ApiProperty({ type: Number, example: 80 })
-  score!: number;
-
   @ApiProperty({ enum: ['OPEN', 'REVIEWED', 'DISMISSED'], example: 'OPEN' })
   status!: 'OPEN' | 'REVIEWED' | 'DISMISSED';
 

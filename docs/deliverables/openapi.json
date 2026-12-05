@@ -10679,10 +10679,6 @@
             ],
             "example": "LAYERING_CYCLE"
           },
-          "score": {
-            "type": "number",
-            "example": 80
-          },
           "status": {
             "type": "string",
             "enum": [
@@ -10709,7 +10705,6 @@
         "required": [
           "id",
           "pattern",
-          "score",
           "status",
           "detectedAt",
           "accountCount",
@@ -10956,10 +10951,6 @@
               "type": "string"
             }
           },
-          "score": {
-            "type": "number",
-            "example": 80
-          },
           "detectedAt": {
             "type": "string",
             "format": "date-time",
@@ -10997,7 +10988,6 @@
           "pattern",
           "accounts",
           "transferIds",
-          "score",
           "detectedAt",
           "status",
           "reviewedBy",
@@ -11272,6 +11262,12 @@
             "type": "number",
             "example": 0.4
           },
+          "score": {
+            "type": "number",
+            "nullable": true,
+            "example": 83,
+            "description": "Điểm 0-100 của mốc (một điểm, ADR-21); null với lần chấm trước bộ luật 7"
+          },
           "wouldFlag": {
             "type": "boolean",
             "example": true
@@ -11304,6 +11300,7 @@
           "modelId",
           "probability",
           "threshold",
+          "score",
           "wouldFlag",
           "flagOutcome",
           "topFeatures",

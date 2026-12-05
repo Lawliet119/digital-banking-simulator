@@ -37,9 +37,6 @@ export class GraphAlertItemDto {
   })
   transferIds!: string[];
 
-  @ApiProperty({ type: Number, example: 80 })
-  score!: number;
-
   @ApiProperty({ type: String, format: 'date-time', example: '2026-12-03T07:00:00.000Z' })
   detectedAt!: string;
 
@@ -216,6 +213,14 @@ export class DelayedMlScoreDto {
 
   @ApiProperty({ type: Number, example: 0.4 })
   threshold!: number;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 83,
+    description: 'Điểm 0-100 của mốc (một điểm, ADR-21); null với lần chấm trước bộ luật 7',
+  })
+  score!: number | null;
 
   @ApiProperty({ type: Boolean, example: true })
   wouldFlag!: boolean;

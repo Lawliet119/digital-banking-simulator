@@ -73,7 +73,6 @@ interface AlertRow {
   pattern: GraphAlertPatternDto;
   accounts: string[];
   transfer_ids: string[];
-  score: number;
   detected_at: Date | string;
   effective_status: GraphAlertStatus;
   reviewed_by: string | null;
@@ -115,6 +114,7 @@ interface DelayedScoreRow {
   model_id: string;
   probability: number;
   threshold: number;
+  score: number | null;
   would_flag: boolean;
   flag_outcome: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
   top_features: { label: string; contribution: number }[];
@@ -131,7 +131,6 @@ function mapAlertRow(row: AlertRow): GraphAlertItemDto {
     pattern: row.pattern,
     accounts: row.accounts,
     transferIds: row.transfer_ids,
-    score: row.score,
     detectedAt: toIso(row.detected_at),
     status: row.effective_status,
     reviewedBy: row.reviewed_by,
@@ -258,7 +257,6 @@ export class GraphAlertsHttpService {
                 a.pattern,
                 a.accounts,
                 a.transfer_ids,
-                a.score,
                 a.detected_at,
                 COALESCE(r.status, a.status) AS effective_status,
                 r.reviewed_by,
@@ -310,7 +308,6 @@ export class GraphAlertsHttpService {
                 a.pattern,
                 a.accounts,
                 a.transfer_ids,
-                a.score,
                 a.detected_at,
                 COALESCE(r.status, a.status) AS effective_status,
                 r.reviewed_by,
@@ -402,6 +399,7 @@ export class GraphAlertsHttpService {
                 model_id,
                 probability,
                 threshold,
+                score,
                 would_flag,
                 flag_outcome,
                 top_features,
@@ -460,6 +458,7 @@ export class GraphAlertsHttpService {
         modelId: r.model_id,
         probability: r.probability,
         threshold: r.threshold,
+        score: r.score,
         wouldFlag: r.would_flag,
         flagOutcome: r.flag_outcome,
         topFeatures: (r.top_features ?? []).map(({ label, contribution }) => ({
