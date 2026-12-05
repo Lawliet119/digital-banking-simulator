@@ -6,7 +6,12 @@ import {
 import { randomUUID } from 'node:crypto';
 import { insertRuleOnlyDecision } from '../support/risk-decisions';
 import { TransferFixture } from '../support/transfer-facts-fixture';
-import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
+import {
+  createTempDatabase,
+  migrate,
+  migrateThrough,
+  type TempDatabase,
+} from '../support/temp-database';
 
 /**
  * ML M9, the three-mark model on real PostgreSQL: `fraud_flags.source = 'DELAYED_ML_V3'`, the evidence it
@@ -34,7 +39,9 @@ describe('ML M9 three-mark flags: DELAYED_ML_V3 and mark_hours', () => {
 
   beforeAll(async () => {
     db = await createTempDatabase();
-    await migrate(db.url);
+    // Through rule set 6 only: TC-M9-92 undoes the LAST migration, which must stay this one when newer ones
+    // are added (BL-457 added 1795000036000).
+    await migrateThrough(db.url, 'AddRuleSetMarkModel1795000035000');
     fixture = new TransferFixture(db.runner);
   });
   afterAll(async () => {
