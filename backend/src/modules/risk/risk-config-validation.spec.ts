@@ -71,6 +71,15 @@ describe('BL-188 validateRiskConfig (the write boundary of UC-12), one score', (
     high.model.highThreshold = T;
     expect(() => validateRiskConfig(high)).toThrow(BadRequestException);
   });
+
+  it('TC-M10-29 refuses thresholds that are not the ones of the model file, the worker could not score with them', () => {
+    const open = config();
+    for (const mark of open.model.marks as Record<string, unknown>[]) mark.threshold = T * 1.01;
+    expect(() => validateRiskConfig(open)).toThrow(BadRequestException);
+    const high = config();
+    high.model.highThreshold = 0.999;
+    expect(() => validateRiskConfig(high)).toThrow(BadRequestException);
+  });
 });
 
 describe('BL-188 RiskConfigHttpService.create writes nothing for a refused configuration', () => {

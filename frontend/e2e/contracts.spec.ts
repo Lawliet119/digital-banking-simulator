@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { freshSub, signIn } from './support';
 
-test('BL-235: the admin creates a new rule-set version from the one in force and sees it listed', async ({
+test('BL-235: the admin creates a new rule-set version from the one in force and sees it listed; other thresholds are refused', async ({
   page,
 }) => {
   await signIn(page, 'admin', freshSub('admin'));
@@ -14,11 +14,17 @@ test('BL-235: the admin creates a new rule-set version from the one in force and
   const config = JSON.parse(await editor.inputValue()) as {
     model: { marks: { threshold: number }[] };
   };
-  // A real change inside the allowed range: the same open threshold for the three marks, a little higher.
+  // ML M10: the thresholds belong to the model file; the worker could not score with others, so they are refused.
   const first = config.model.marks[0];
   if (!first) throw new Error('the version in force has no marks');
-  const next = first.threshold * 1.01;
-  for (const mark of config.model.marks) mark.threshold = next;
+  const shifted = structuredClone(config);
+  for (const mark of shifted.model.marks) mark.threshold = first.threshold * 1.01;
+  await editor.fill(JSON.stringify(shifted, null, 2));
+  await page.getByRole('button', { name: 'Lưu phiên bản mới' }).click();
+  await expect(page.getByRole('alert').first()).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/risk-config\/new$/);
+
+  // The configuration in force, saved again, is a new version.
   await editor.fill(JSON.stringify(config, null, 2));
   await page.getByRole('button', { name: 'Lưu phiên bản mới' }).click();
 
