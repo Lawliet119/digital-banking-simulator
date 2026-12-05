@@ -186,7 +186,7 @@ export function FraudFlagsPage() {
             <span className="label">Đến ngày</span>
             <input type="date" value={form.to} onChange={e => change({ to: e.target.value })} />
           </label>
-          <label className="field">
+          <label className="field" style={{ minWidth: '11rem' }}>
             <span className="label">Nguồn</span>
             <select
               value={form.source}
