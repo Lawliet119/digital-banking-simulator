@@ -170,3 +170,18 @@ Chạy trước khi đăng ký lượt 3, chỉ đọc cấu trúc dữ liệu v
 - Tập dừng sớm không có dòng `ROUND_TRIP` nào, nên không chọn được gì cho kịch bản này từ phần train.
 
 **Hệ quả cho thiết kế:** mọi chỉnh sửa nhắm vào recall `ROUND_TRIP` (hạ ngưỡng, đổi ngân sách, thêm cột) chỉ có thể được kiểm trên đúng một khách của validation, rồi được chấm lại trên một đến hai khách của holdout. Số đạt hay trượt khi đó phụ thuộc phần lớn vào việc khách mới trong holdout có giống khách đó hay không, không phải vào chất lượng model. Chưa đăng ký lượt 3; chờ techlead quyết hướng.
+
+## Lượt 3 (2026-12-05): chọn ngưỡng đơn có ràng buộc, đăng ký trước khi chạy
+
+Techlead chốt "nốt cái ROUND_TRIP". **Số validation của lượt 1 và 2a đã bị nhìn**, nên chỉ holdout `dbs-ml-v5` có giá trị làm bằng chứng. Model `lgbm-v4-20261205` giữ nguyên (kiểm SHA-256 file `.txt`), không huấn luyện lại, không thêm cột. Các cổng giữ nguyên chữ.
+
+**Chẩn đoán ở trên cho thấy hạn chế phải nói thẳng:** khách `ROUND_TRIP` duy nhất ở train có `amount_to_median_30d` ≈ 1 và số tiền lớn; khách ở validation có `amount_to_median_30d` ≈ 0,38 và số tiền nhỏ hơn. Model đã thuộc khách ở train, nên 48 dòng bị sót ở validation là lỗi tổng quát hóa, và hạ ngưỡng chỉ vá triệu chứng. Số `ROUND_TRIP` ở lượt này vì thế phản ánh một khách, không phản ánh chất lượng model.
+
+**Quy tắc chọn ngưỡng (một ngưỡng `T` cho cả ba mốc, chọn trên validation của `dbs-ml-v1`):** `T` thấp nhất sao cho đồng thời, trên các dòng đủ 24 giờ quan sát:
+1. cờ gộp mốc 0 hoặc 24 (`p0 ≥ T` hoặc `p24 ≥ T`) ≤ **15** / 1.000 (bằng v2);
+2. số `HN_FAMILY_LOOP` bị cờ ở mốc 24 ≤ **110% của v2, làm tròn lên** (trên validation: 39);
+3. cờ ở t=0 (`p0 ≥ T`) ≤ 20 / 1.000.
+
+`T` tìm trên lưới 400 điểm cách đều theo `log` từ `0.01204745` (ngưỡng lượt 2a) xuống `1e-4`. Ngưỡng HIGH và ngân sách 5 / 1.000 giữ như cũ (đặt ở mốc 24 theo `T` mới không đổi ý nghĩa: vẫn là xác suất sát 1,0).
+
+**Điều kiện dừng:** nếu không có `T` nào thỏa cả ba điều kiện thì ghi rõ và dừng, không nới điều kiện. Nếu có `T` mà G-24 vẫn trượt trên validation hoặc kiểm khái quát thì dừng và báo techlead; không chạy holdout.
