@@ -73,5 +73,12 @@ Hệ quả cần biết: hồ sơ chỉ có màn chi tiết khi giao dịch **đ
   | 300.000 cạnh, 3.000 tài khoản (bậc ra trung bình 100) | | | Neo4j hết bộ nhớ giao dịch (716 MB) ở lần chạy đầu |
 
   Nguyên nhân ở đồ thị dày là truy vấn chu trình `(r)-[:SENT*1..5]->(s)`: Neo4j dựng cả đường đi rồi mới lọc theo thứ tự thời gian, nên số đường đi bùng nổ khi cửa sổ là 7 ngày (truy vấn tiếp cận `*1..3` chỉ mất p50 23 ms). Viết lại thành từng bước hop cho cùng kết quả và p50 giảm 815 → 57 ms, nhưng ca không có chu trình vẫn phải dò đủ 5 bước (khoảng 1 giây), vì đó là chi phí của chính định nghĩa đặc trưng. **Truy vấn không bị đổi** trong thay đổi này: nó được đối chiếu với bộ tham chiếu trong bộ nhớ (G2) và một thay đổi ngữ nghĩa cần phiên có người trông. Hệ quả: ở đồ thị dày worker chấm mốc 168 giờ ở tốc độ khoảng một giao dịch mỗi giây rưỡi, nên lần đo tải cuối trên AWS phải theo dõi độ trễ chấm lại của mốc 168 giờ, và hướng sửa là viết lại chu trình theo từng hop (đã thử, cùng kết quả) cộng giới hạn thời gian mỗi truy vấn.
+- **Chấm lại theo mốc không chạy dưới tải (đo trên AWS 2026-12-04/05, [báo cáo 10](../components/load-tests/10-ket-qua-m9-2026-12-05.md) §4.2):**
+  - Ở `baseline` 12 → 120 RPS, lần chấm lại cuối cùng là của 22 giao dịch có trước tải: `graph_features` dừng ở 22 dòng, không có dòng mốc 168 giờ, không có cờ `DELAYED_ML_V3`.
+  - graph-sync kẹt vì khóa advisory `graph_alerts` cộng `NOT EXISTS` không có index: `55P03`, hàng `graph-events` tồn hơn 100.000 tin.
+  - Task worker + Neo4j (2 vCPU) bão hòa từ 12 RPS.
+  - Sau khi nạp lại đồ thị (≈ 102.000 cạnh), một lõi bận suốt mà không ra kết quả, khớp với truy vấn chu trình ở trên.
+  - Đường tiền không bị ảnh hưởng (p95 45 ms ở 120 RPS).
+  - Thiết kế ba mốc **chưa được chứng minh ở tải 120 RPS**, cho tới khi xong [BL-457](../BACKLOG.md) (graph-sync), [BL-458](../BACKLOG.md) (timeout Neo4j, truy vấn trên cạnh gộp, metric tồn hạn) và có một lần đo lại.
 - **Mốc 168 giờ chưa chạy thật trên production**: toàn bộ kết quả mốc 168 giờ là từ holdout ngoại tuyến cộng với mốc nén trên AWS dev. Mỗi bước nén thời gian chỉ đổi thời lượng chờ, không đổi `as_of_hours`.
 - **Cờ muộn** (mốc 7 ngày) mở sau khi tiền đã chuyển đi 7 ngày; cờ không chặn hay hoàn tác giao dịch, chỉ đưa vào hàng chờ review.

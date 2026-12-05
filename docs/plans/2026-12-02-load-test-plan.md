@@ -232,7 +232,7 @@ Chỉ làm nếu A và B xong sớm và còn thời gian trước demo.
 
 | Bài | Công cụ có sẵn | Đạt khi |
 |---|---|---|
-| Redis tắt và Redis chậm giữa 120 RPS | `redis-fault` (bài k6) và `infra/scripts/redis-fault.sh schedule slow\|down\|none`; stack `loadgen` cần `redis_fault_enabled=true` | Xem [báo cáo 05](../components/load-tests/05-ket-qua-redis.md): tiền không sai, lỗi chỉ trong cửa sổ sự cố |
+| Redis tắt và Redis chậm giữa 120 RPS | `redis-fault` (bài k6) và `infra/scripts/redis-fault.sh schedule slow\|down\|none`; stack `loadgen` cần `redis_fault_enabled=true` | Xem [báo cáo 05](../components/load-tests/05-ket-qua-redis-2026-11-22.md): tiền không sai, lỗi chỉ trong cửa sổ sự cố |
 | Task api bị dừng cứng giữa lệnh chuyển | `infra/scripts/ac-5-10-kill.sh` (prepare, baseline, kill, recover) | Gửi lại cùng `Idempotency-Key` ra đúng một giao dịch; bất biến `PASS` |
 | RDS failover (Multi-AZ) | **chưa có script**; làm tay bằng `aws rds reboot-db-instance --force-failover` giữa plateau 120 | Ghi thời gian gián đoạn và số lỗi. Kết quả này **chưa được xác nhận lần nào**, báo cáo phải ghi đúng như vậy |
 

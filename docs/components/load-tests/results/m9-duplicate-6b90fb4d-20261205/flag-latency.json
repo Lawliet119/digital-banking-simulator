@@ -1,0 +1,66 @@
+{
+  "sloMs": 5000,
+  "settledAfterSeconds": 0.1,
+  "undecidedAfterSettle": 0,
+  "backlog": false,
+  "windows": [
+    {
+      "label": "run",
+      "from": "2026-12-05T00:21:18.817Z",
+      "to": "2026-12-05T00:22:18.887Z",
+      "transfers": 61,
+      "deposits": 0,
+      "decided": 61,
+      "undecided": 0,
+      "flagged": 61,
+      "decisionLagMs": {
+        "p50": 572.47,
+        "p95": 805.02,
+        "p99": 844.16,
+        "max": 844.48,
+        "mean": 561.94
+      },
+      "flagLagMs": {
+        "p50": 575.46,
+        "p95": 815,
+        "p99": 854.09,
+        "max": 854.39,
+        "mean": 569.13
+      },
+      "decisionP95UnderSlo": true,
+      "flagP95UnderSlo": true,
+      "modes": [
+        {
+          "mode": "rule_only",
+          "decisions": 61
+        }
+      ],
+      "perMinute": [
+        {
+          "minute": 0,
+          "transfers": 60,
+          "decided": 60,
+          "flagged": 60,
+          "decisionP95Ms": 805.47,
+          "decisionMaxMs": 844.48,
+          "flagP95Ms": 815.45
+        },
+        {
+          "minute": 1,
+          "transfers": 1,
+          "decided": 1,
+          "flagged": 1,
+          "decisionP95Ms": 622.25,
+          "decisionMaxMs": 622.25,
+          "flagP95Ms": 624.5
+        }
+      ],
+      "sourceAccountRows30d": [
+        {
+          "source": "nguon-1",
+          "rows30d": 47497
+        }
+      ]
+    }
+  ]
+}
