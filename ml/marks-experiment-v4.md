@@ -231,3 +231,30 @@ Techlead chọn hướng A: nguyên nhân gần nhất của hai lỗi đổi ch
 - Trượt G-24 hoặc G-0 hoặc G-168 trên validation hoặc kiểm khái quát: dừng, không sinh holdout, báo techlead.
 - Đạt cả ba trên cả hai bộ: đóng băng model, ngưỡng và hai mốc điểm, rồi sinh `dbs-ml-v5`, chạy holdout đúng một lần (từ chối hash holdout M6, M7, `dbs-ml-v4`).
 - Nếu sau 6 hạt giống vẫn chưa đủ 5 khách `ROUND_TRIP`: ghi nhận, huấn luyện với số khách có và nêu rõ giả thuyết "thiếu khách" chưa được kiểm tới mức đã đăng ký.
+
+### Kết quả lượt 4 (2026-12-05, validation và kiểm khái quát; holdout chưa sinh)
+
+**Dữ liệu huấn luyện:** `dbs-ml-v1` (phần train) cộng hai bộ huấn luyện riêng `dbs-ml-x1`, `dbs-ml-x2` (mỗi bộ 2 khách `ROUND_TRIP`). Tổng **5 khách `ROUND_TRIP`** (đạt mốc đã đăng ký) và 952 khách `HN_FAMILY_LOOP`, 12.276.422 dòng huấn luyện (cả ba mốc). Không trùng `customer_id` với `v1`, `v2`. Đã sinh thêm `x3..x6` (mỗi bộ cũng 2 khách `ROUND_TRIP`) nhưng **chưa dùng**, vì mốc 5 khách đã đạt. Model `lgbm-v4b-20261205`: 212 cây (dừng sớm ở 282, cắt để dưới 4 MB), 3,94 MB, SHA-256 `7fb72fe629f0...`.
+
+**Chạy:** lượt huấn luyện tính một lần, sau đó đo lại bằng quy tắc ngưỡng đã đăng ký cho lượt 3 (`rescore-marks-v4b-lap3.py`). Còn hai việc phải ghi để báo cáo đủ: (1) một lượt `x1`-only khởi động nhầm cùng lúc và bị dừng trước khi ra bất kỳ số nào, nên không có kết quả; (2) script huấn luyện tự in thêm một bộ số bằng quy tắc ngưỡng cũ của lượt 1 (12 cờ ở t=0, 15 cờ ở mốc 24; **không phải** quy tắc đã đăng ký cho lượt 4). Cả hai bộ số cho cùng kết luận cổng; bộ đăng ký là bộ lượt 3 dưới đây, bộ kia nằm ở `ml-metrics-lgbm-v4b-marks-20261205.json`.
+
+**Ngưỡng theo quy tắc đã đăng ký:** `T = 0.00127538`, chặn bởi `HN_FAMILY_LOOP` trên validation (39 là trần; `T` kế tiếp cho 40). Bằng chứng: `ml-metrics-lgbm-v4b-marks-20261205-lap4.json`.
+
+| Bộ | Mốc | Một đầu điểm | v2 | Ghi chú |
+|---|---|---|---|---|
+| Validation | 0 | 14,56 cờ, recall 100,00%, trong phạm vi 100,00% | luật: 6,35 cờ, recall 44,49% | hơn luật +55,5 điểm [41,6; 66,4] |
+| Validation | 24 | 14,82 cờ, recall 100,00%, precision 71,24%, HN_FAMILY_LOOP 39, ROUND_TRIP 100% | 15,14 cờ, recall 99,92%, precision 69,65%, HN 35 | |
+| Validation | 168 gộp | 16,09 cờ, recall 100,00% | | thêm 137 cờ, 0 gian lận chỉ bắt ở mốc này |
+| Kiểm khái quát | 0 | 14,05 cờ, recall 100,00%, trong phạm vi 100,00% | luật: 5,52 cờ, recall 38,83% | hơn luật +61,2 điểm [53,5; 68,0] |
+| Kiểm khái quát | 24 | 14,32 cờ, recall 100,00%, precision 70,23%, HN_FAMILY_LOOP **127**, ROUND_TRIP 100% | 14,48 cờ, recall 99,93%, precision 69,41%, HN **86** | trần 95 |
+| Kiểm khái quát | 168 gộp | 15,52 cờ, recall 100,00% | | thêm 415 cờ, 0 gian lận chỉ bắt ở mốc này |
+
+| Cổng | Validation | Kiểm khái quát |
+|---|---|---|
+| G-0 | Đạt | Đạt |
+| G-24 | Đạt | **Trượt** (chỉ HN_FAMILY_LOOP 127 > 95; recall, precision đạt) |
+| G-168 | Đạt | Đạt |
+
+- **Giả thuyết "thiếu khách ROUND_TRIP" đúng:** recall `ROUND_TRIP` từ 98,0% / 98,9% (lượt 3) lên 100% / 100%, và recall gộp ở mốc 24 lên 100,00% trên cả hai bộ. Không còn lỗi recall.
+- **`HN_FAMILY_LOOP` không đổi vì cùng nguyên nhân:** 952 khách `HN_FAMILY_LOOP` trong huấn luyện mà số bị cờ ở bộ kiểm khái quát vẫn 127 (lượt 3: 126). Vậy lỗi này không do thiếu khách. `HN_FAMILY_LOOP` giống gian lận ở mọi đặc trưng đang có trừ việc người nhận từng chuyển ngược cho người gửi (xem chẩn đoán ở trên), nên đây là chỗ phương án 2b (cột `reciprocal_transfers_30d`) nhắm tới.
+- **Kết luận: không GO theo tiêu chí đã đăng ký.** Không sinh holdout `dbs-ml-v5`. Phương án 2b là lượt kế tiếp đã đăng ký. Techlead đã yêu cầu làm tiếp phần hệ thống (B) song song; phần đó chạy ở nhánh riêng, không merge main và không đẩy AWS cho tới khi model qua cổng hoặc techlead miễn cổng bằng văn bản.
