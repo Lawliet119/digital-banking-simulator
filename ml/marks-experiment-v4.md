@@ -280,3 +280,26 @@ Techlead chọn chạy 2b và chấp nhận kết quả dù vẫn trượt G-24 
 **Điều kiện dừng:**
 - Đủ 1–5: ghi model là bản mới, đi tiếp. G-24 trên bộ kiểm khái quát có thể vẫn trượt (techlead đã chấp nhận), phải ghi rõ số còn trượt bao nhiêu. Vẫn **không** sinh holdout trừ khi đạt cả ba cổng trên cả hai bộ.
 - Thiếu bất kỳ điều nào trong 1–5: **không** coi là tốt hơn, **giữ `lgbm-v4b-20261205`**, dừng và báo techlead. Không thêm cột hay đổi tham số ngoài đăng ký này để vớt.
+
+### Kết quả lượt 5 (2026-12-05; validation và kiểm khái quát; holdout chưa sinh)
+
+Bảng 28 cột: 27 cột đầu **trùng từng ô** với bảng lượt 4 ở cả 8 bảng (`v1`, `v2`, `x1`, `x2` × mốc 24, 168), cùng số dòng, cùng SHA-256 đầu vào. Model `lgbm-v5-20261205`: 215 cây (dừng sớm ở 255), 3,99 MB, SHA-256 `400592bacd07...`. Ngưỡng theo quy tắc lượt 3: `T = 0.00281739` (cao hơn lượt 4: 0.00127538). Bằng chứng: `ml-metrics-lgbm-v5-marks-20261205-lap5.json` (quy tắc đăng ký) và `ml-metrics-lgbm-v5-marks-20261205.json` (script tự in thêm bộ số theo quy tắc ngưỡng lượt 1, không phải bộ đăng ký).
+
+| Bộ | Mốc | Lượt 5 | Lượt 4 |
+|---|---|---|---|
+| Validation | 0 | 14,53 cờ/1000, recall 100% | 14,56, recall 100% |
+| Validation | 24 | 14,88 cờ, recall 100%, precision 70,95%, HN_FAMILY_LOOP 39 | 14,82, 100%, 71,24%, 39 |
+| Validation | 168 gộp | 16,02 cờ, recall 100% | 16,09, 100% |
+| Kiểm khái quát | 0 | 13,98 cờ, recall 100% | 14,05, 100% |
+| Kiểm khái quát | 24 | 14,32 cờ, recall 100%, precision 70,24%, HN_FAMILY_LOOP **97** (trần 95; v2: 86) | 14,32, 100%, 70,23%, **127** |
+| Kiểm khái quát | 168 gộp | 15,38 cờ, recall 100% | 15,52, 100% |
+
+**Đối chiếu tiêu chí "tốt hơn lượt 4" đã đăng ký:** 1 đạt (97 < 127); 2 đạt (recall 100% ≥ 99,5%; precision 70,24% ≥ 70,23%, hơn 0,01 điểm); 3 đạt (HN 39 ≤ 39, recall 100%); 4 đạt (cờ/1000 ≤ 16,02 ở mọi mốc, recall từng kịch bản 100%); 5 đạt (G-0, G-168). **Theo chữ đăng ký, lượt 5 tốt hơn lượt 4.**
+
+**Cổng:** validation đạt cả ba. Kiểm khái quát: G-0 và G-168 đạt, **G-24 vẫn trượt**: HN_FAMILY_LOOP 97 so với trần 95, hụt 2 khách-giao-dịch (v2: 86). Recall và precision của G-24 đều đạt. Techlead đã chấp nhận trượt này nếu model tốt hơn lượt 4.
+
+**Điều phải nói thẳng về nguyên nhân của phần "tốt hơn":**
+- Cột mới gần như **không được model dùng**: chia sẻ gain 0,002% (19 cây dùng nó trên 215 cây). Giảm HN từ 127 xuống 97 vì thế **không chắc do cột này**; rất có thể do khác biệt của lần huấn luyện (tập cột khác nên `colsample_bytree 0,8` rút khác) và ngưỡng `T` rơi ở chỗ khác.
+- Cùng model, theo quy tắc ngưỡng lượt 1 (số script tự in, **không phải quy tắc đăng ký lượt này**), lượt 5 **tệ hơn** lượt 4: HN 51 so với 31 (validation), 143 so với 119 (kiểm khái quát).
+- Vì thế "tốt hơn" ở đây chỉ đúng theo quy tắc ngưỡng đã đăng ký cho lượt này. Chưa có bằng chứng rằng nó tốt hơn vì đặc trưng mới. Chưa đo độ dao động giữa các lần huấn luyện (hạt giống khác); chưa đăng ký phép đo đó.
+- Theo đăng ký, phải ghi rõ: cột này nhắm vào một hard negative đã biết của bộ dữ liệu tổng hợp, nên số cải thiện trên dữ liệu này không chứng minh giá trị ngoài đời thật.
