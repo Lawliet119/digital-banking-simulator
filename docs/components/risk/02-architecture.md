@@ -50,7 +50,7 @@ Nhận `TransferCompleted`; chỉ chấm `TRANSFER`, không chấm `DEPOSIT`. Ev
 
 | Method và path | Vai trò | Hành vi |
 |---|---|---|
-| `GET /v1/operator/fraud-flags` | operator | Lọc `review_status`, `level`, phân trang cursor/limit; audit truy cập |
+| `GET /v1/operator/fraud-flags` | operator | Lọc `review_status`, `level`, `from`/`to` (ngày giờ Việt Nam), `source`, `min_amount`/`max_amount`, `q` (số tài khoản hoặc tên chủ, bên gửi hoặc bên nhận); phân trang cursor/limit; audit truy cập |
 | `GET /v1/operator/fraud-flags/:transferId` | operator | Score tổng, hits, `ml` (kết quả model chạy bóng hoặc `null`, ML M5), tối đa 10 movement gần nhất của tài khoản nguồn; audit |
 | `POST /v1/operator/fraud-flags/:transferId/review` | operator | `CONFIRMED_FRAUD` hoặc `FALSE_POSITIVE`, note tùy chọn; lần hai/đua thua → 409 `FLAG_ALREADY_REVIEWED` |
 

@@ -37,7 +37,7 @@ import {
   FraudSummaryDto,
   ReviewFraudDto,
 } from './fraud-http.dto';
-import { FraudQueryPipe, type FraudQuery } from './fraud-http.query';
+import { FRAUD_SOURCES, FraudQueryPipe, type FraudQuery } from './fraud-http.query';
 import { FraudHttpService } from './fraud-http.service';
 
 const problemContent = {
@@ -80,6 +80,40 @@ export class FraudHttpController {
     enum: ['OPEN', 'CONFIRMED_FRAUD', 'FALSE_POSITIVE'],
   })
   @ApiQuery({ name: 'level', required: false, enum: ['MEDIUM', 'HIGH'] })
+  @ApiQuery({
+    name: 'from',
+    required: false,
+    schema: { type: 'string', format: 'date', example: '2026-12-01' },
+    description: 'First day (YYYY-MM-DD, Vietnam time UTC+7), the whole day included',
+  })
+  @ApiQuery({
+    name: 'to',
+    required: false,
+    schema: { type: 'string', format: 'date', example: '2026-12-05' },
+    description:
+      'Last day (YYYY-MM-DD, Vietnam time UTC+7), the whole day included; not before from',
+  })
+  @ApiQuery({ name: 'source', required: false, enum: FRAUD_SOURCES })
+  @ApiQuery({
+    name: 'min_amount',
+    required: false,
+    schema: { type: 'string', pattern: '^(0|[1-9][0-9]{0,18})$', example: '1000000' },
+    description: 'Smallest amount of the flagged transfer, whole VND',
+  })
+  @ApiQuery({
+    name: 'max_amount',
+    required: false,
+    schema: { type: 'string', pattern: '^(0|[1-9][0-9]{0,18})$', example: '50000000' },
+    description: 'Largest amount of the flagged transfer, whole VND; not below min_amount',
+  })
+  @ApiQuery({
+    name: 'q',
+    required: false,
+    schema: { type: 'string', minLength: 1, maxLength: 100 },
+    description:
+      'Digits: part of (or the whole 12-digit) account number; otherwise part of the owner name, ' +
+      'accent and case insensitive. Matches the sender or the recipient of the flagged transfer.',
+  })
   @ApiQuery({
     name: 'limit',
     required: false,
