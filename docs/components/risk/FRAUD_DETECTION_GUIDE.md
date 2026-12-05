@@ -304,10 +304,12 @@ stateDiagram-v2
 | API | Mô tả |
 |---|---|
 | `GET /v1/operator/fraud-flags?review_status=OPEN&level=HIGH` | Danh sách cờ, HIGH lên trước, mới nhất trước. Lọc thêm: `from`, `to`, `source`, `min_amount`, `max_amount`, `q` (xem [DBS-129/130](../../features/DBS-129-130-fraud-operator-api.md) §Bộ lọc hàng chờ) |
-| `GET /v1/operator/fraud-flags/{transferId}` | Chi tiết: giao dịch, các luật, giải thích, `ml` (model chạy bóng, xem [11-ml-shadow](11-ml-shadow.md); `null` nếu không có), 10 giao dịch gần nhất của tài khoản nguồn |
+| `GET /v1/operator/fraud-flags/{transferId}` | Chi tiết: giao dịch, các luật, giải thích, `ml` (model chạy bóng, xem [11-ml-shadow](11-ml-shadow.md); `null` nếu không có), 10 giao dịch gần nhất của tài khoản nguồn, trạng thái hiện tại của hai tài khoản (`fromAccountStatus`, `toAccountStatus`: `ACTIVE`, `LOCKED` hoặc `null` với tài khoản hệ thống) và `sameOwner` (hai tài khoản cùng một khách) |
 | `POST /v1/operator/fraud-flags/{transferId}/review` | Body: `decision` (`CONFIRMED_FRAUD` / `FALSE_POSITIVE`), `note`. Chỉ review một lần |
 
 Mọi lần xem chi tiết và review đều ghi nhật ký. Kết luận của nhân viên là **nhãn thật** dùng để chỉnh luật về sau.
+
+**Khóa tài khoản từ màn chi tiết cờ.** Review **không** đổi `accounts.status`: tài khoản nhận có thể là nạn nhân bị lợi dụng, nên khóa là một thao tác riêng của nhân viên. Trang chi tiết có hai nút «Khóa tài khoản gửi» và «Khóa tài khoản nhận»; mỗi nút chỉ mở hộp khóa (cùng hộp với `/operator/accounts`) với lý do `CONFIRMED_FRAUD` điền sẵn, và chỉ khi nhân viên bấm «Xác nhận khóa» mới gọi `POST /v1/operator/accounts/{id}/lock` (ghi nhật ký `account.lock`, thu hồi phiên chủ tài khoản). Nút chỉ hiện với tài khoản `ACTIVE`; tài khoản đã khóa hiện nhãn «Bị khóa»; tài khoản hệ thống (`null`) và chuyển nội bộ cùng chủ (`sameOwner`, chỉ còn nút bên gửi) không có nút. Sau khi khóa, trang tải lại chi tiết.
 
 ### 4.6 Cấu hình luật có phiên bản (UC-12)
 

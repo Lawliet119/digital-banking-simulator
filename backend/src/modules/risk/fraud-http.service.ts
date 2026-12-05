@@ -381,8 +381,18 @@ export class FraudHttpService {
         metadata: { id: correlationId },
       });
       const [flag] = await this.named(manager, rows);
+      const lockStates = await this.holders.lockStateOf(manager, [
+        flag.fromAccountId,
+        flag.toAccountId,
+      ]);
+      const fromState = lockStates.get(flag.fromAccountId);
+      const toState = lockStates.get(flag.toAccountId);
       return {
         ...flag,
+        // A SYSTEM account has no customer: the lock endpoint answers 404 for it, so no status here.
+        fromAccountStatus: fromState?.customerId ? fromState.status : null,
+        toAccountStatus: toState?.customerId ? toState.status : null,
+        sameOwner: !!fromState?.customerId && fromState.customerId === toState?.customerId,
         hits,
         ml,
         delayedMl,

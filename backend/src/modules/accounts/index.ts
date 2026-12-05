@@ -3,7 +3,11 @@ export { AccountsModule } from './accounts.module';
 export { accountIdByNumber } from './account-id-by-number';
 export { AccountNumberReader } from './account-number.reader';
 export { TransactionPinService } from './transaction-pin.service';
-export { AccountHolderReader, type AccountHolder } from './account-holder.reader';
+export {
+  AccountHolderReader,
+  type AccountHolder,
+  type AccountLockState,
+} from './account-holder.reader';
 export type {
   Account,
   LockedAccount,

@@ -1975,6 +1975,23 @@ export interface components {
        * @example 2026-12-03T07:00:00.000000Z
        */
       decidedAt: string;
+      /**
+       * @description Trạng thái hiện tại của tài khoản gửi, để màn chi tiết cờ biết có đưa nút khóa hay không. null khi tài khoản không có chủ (tài khoản hệ thống, không khóa được).
+       * @example ACTIVE
+       * @enum {string|null}
+       */
+      fromAccountStatus: 'ACTIVE' | 'LOCKED' | null;
+      /**
+       * @description Trạng thái hiện tại của tài khoản nhận; null như fromAccountStatus.
+       * @example ACTIVE
+       * @enum {string|null}
+       */
+      toAccountStatus: 'ACTIVE' | 'LOCKED' | null;
+      /**
+       * @description true khi tài khoản gửi và nhận cùng một khách (so khóa khách hàng, không so tên): chuyển nội bộ, nhận không phải nạn nhân nào khác.
+       * @example false
+       */
+      sameOwner: boolean;
       hits: components['schemas']['FraudHitDto'][];
       /** @description Shadow model result (ML M4); null when no model ran for this transfer. It is not part of score */
       ml: components['schemas']['FraudMlDto'] | null;
