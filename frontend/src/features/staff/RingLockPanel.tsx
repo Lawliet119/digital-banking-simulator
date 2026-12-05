@@ -2,94 +2,134 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { call, type Schemas } from '../../api/client';
+import { ApiProblem } from '../../api/problem';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
+import { Tag } from '../../components/ui';
 import { FLAG_LOCK_REASON } from './flag-lock';
 import { lockRing, ringLockTargets, type RingLockResult } from './ring-lock';
 
+type Mode = 'idle' | 'lock' | 'dismiss';
+
 /**
- * Locks every ACTIVE account of one graph alert (the ring) with one reason, one account after the
- * other through `POST /v1/operator/accounts/{id}/lock`: each lock is its own audit line, as from the
- * accounts screen. Opens with the code `CONFIRMED_FRAUD`; nothing is sent before "Xác nhận khóa".
- * Also links to the flag queue filtered on this alert.
+ * What the staff conclude on one graph alert (the ring), ML M10:
+ * - "Khóa đường dây": every customer account of the ring is locked for `CONFIRMED_FRAUD`, one after the
+ *   other through `POST /v1/operator/accounts/{id}/lock` (the server closes their open flags as fraud),
+ *   then the alert becomes REVIEWED;
+ * - "Bỏ qua đường dây": the alert becomes DISMISSED and the server closes its open flags as false positives.
+ * Nothing is sent before the staff confirm. Also links to the flag queue filtered on this alert.
  */
 export function RingLockPanel({
-  alertId,
+  alert,
   nodes,
   onChanged,
 }: {
-  alertId: string;
+  alert: Schemas['GraphAlertItemDto'];
   nodes: readonly Schemas['GraphNodeDto'][];
-  /** Called once the locks ran (some may have failed): refresh the graph so the statuses show. */
+  /** Called after anything was sent (even in part): refresh the alert, its graph and the flags. */
   onChanged: () => unknown;
 }) {
   const api = useApi();
   const targets = ringLockTargets(nodes);
-  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<Mode>('idle');
   const [reason, setReason] = useState(FLAG_LOCK_REASON);
   const [result, setResult] = useState<RingLockResult | null>(null);
-  const run = useMutation({
-    mutationFn: () =>
-      lockRing(targets, accountId =>
+
+  /** Records the conclusion of the alert; one already concluded (409) is not an error here. */
+  async function conclude(status: 'REVIEWED' | 'DISMISSED'): Promise<void> {
+    try {
+      await call(
+        api.POST('/v1/operator/graph-alerts/{alertId}/review', {
+          params: { path: { alertId: alert.id } },
+          body: { status },
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof ApiProblem && error.status === 409)) throw error;
+    }
+  }
+
+  const lock = useMutation({
+    mutationFn: async () => {
+      const outcome = await lockRing(targets, accountId =>
         call(
           api.POST('/v1/operator/accounts/{id}/lock', {
             params: { path: { id: accountId } },
             body: { reason: reason.trim() },
           }),
         ),
-      ),
-    onSuccess: async outcome => {
-      setResult(outcome);
-      await onChanged();
-      if (outcome.failed.length === 0) setOpen(false);
+      );
+      if (outcome.failed.length === 0) await conclude('REVIEWED');
+      return outcome;
     },
+    onSuccess: outcome => {
+      setResult(outcome);
+      if (outcome.failed.length === 0) setMode('idle');
+    },
+    onSettled: () => onChanged(),
   });
 
+  const dismiss = useMutation({
+    mutationFn: () => conclude('DISMISSED'),
+    onSuccess: () => setMode('idle'),
+    onSettled: () => onChanged(),
+  });
+
+  const open = alert.status === 'OPEN';
+
   return (
-    <div className="col" data-testid="ring-lock">
+    <div className="col" data-testid="ring-actions">
       <div className="row">
         <Link
-          to={`/operator/fraud-flags?graph_alert=${encodeURIComponent(alertId)}`}
+          to={`/operator/fraud-flags?graph_alert=${encodeURIComponent(alert.id)}`}
           className="chip"
         >
           Cờ của đường dây →
         </Link>
-        {targets.length > 0 && !open && (
+        {open && mode === 'idle' && targets.length > 0 && (
           <button
             type="button"
             className="danger"
             onClick={() => {
               setResult(null);
-              setOpen(true);
+              setMode('lock');
             }}
           >
             <Icon name="lock" /> Khóa đường dây ({targets.length})
           </button>
         )}
+        {open && mode === 'idle' && (
+          <button type="button" className="secondary" onClick={() => setMode('dismiss')}>
+            Bỏ qua đường dây
+          </button>
+        )}
       </div>
 
-      {result && !open && result.failed.length === 0 && (
+      {result && mode === 'idle' && result.failed.length === 0 && (
         <p role="status" className="notice">
           Đã khóa {result.locked.length} tài khoản.
         </p>
       )}
 
-      {open && (
+      {mode === 'lock' && (
         <form
           className="panel"
           aria-label="Khóa đường dây"
           onSubmit={event => {
             event.preventDefault();
-            if (reason.trim() && targets.length > 0) run.mutate();
+            if (reason.trim() && targets.length > 0) lock.mutate();
           }}
         >
           <h2>Khóa {targets.length} tài khoản</h2>
           <ul className="items">
             {targets.map(target => (
-              <li key={target.accountId} className="item">
-                {target.ownerName ?? '–'} ·{' '}
-                <span className="mono">{target.accountNumber ?? target.accountId}</span>
+              <li key={target.accountId} className="item row">
+                <span className="grow">
+                  {target.ownerName ?? '–'} ·{' '}
+                  <span className="mono">{target.accountNumber ?? target.accountId}</span>
+                </span>
+                {target.status === 'LOCKED' && <Tag tone="bad">Đã khóa</Tag>}
               </li>
             ))}
           </ul>
@@ -118,16 +158,39 @@ export function RingLockPanel({
               </ul>
             </div>
           )}
-          <ErrorBanner error={run.error} />
+          <ErrorBanner error={lock.error} />
           <div className="row">
             <button
               type="submit"
               className="danger grow"
-              disabled={!reason.trim() || targets.length === 0 || run.isPending}
+              disabled={!reason.trim() || targets.length === 0 || lock.isPending}
             >
-              {run.isPending ? 'Đang khóa…' : 'Xác nhận khóa'}
+              {lock.isPending ? 'Đang khóa…' : 'Xác nhận khóa'}
             </button>
-            <button type="button" className="secondary" onClick={() => setOpen(false)}>
+            <button type="button" className="secondary" onClick={() => setMode('idle')}>
+              Hủy
+            </button>
+          </div>
+        </form>
+      )}
+
+      {mode === 'dismiss' && (
+        <form
+          className="panel"
+          aria-label="Bỏ qua đường dây"
+          onSubmit={event => {
+            event.preventDefault();
+            dismiss.mutate();
+          }}
+        >
+          <h2>Bỏ qua đường dây</h2>
+          <p className="warning">Các cờ đang mở của đường dây sẽ thành Báo nhầm.</p>
+          <ErrorBanner error={dismiss.error} />
+          <div className="row">
+            <button type="submit" className="grow" disabled={dismiss.isPending}>
+              Xác nhận bỏ qua
+            </button>
+            <button type="button" className="secondary" onClick={() => setMode('idle')}>
               Hủy
             </button>
           </div>

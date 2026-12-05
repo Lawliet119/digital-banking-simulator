@@ -1,0 +1,70 @@
+import type { EntityManager } from 'typeorm';
+import { AuditReason, type AuditService } from '@modules/audit';
+import { transferCorrelationId } from '@modules/ledger';
+
+export type FlagDecision = 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
+
+/** Which open flags to close: those of one account (sender or receiver), or those of some transfers. */
+export type FlagScope = { accountId: string } | { transferIds: readonly string[] };
+
+const SET = `review_status = $1, reviewed_by = $2, reviewed_at = clock_timestamp(), review_note = $3`;
+
+/**
+ * Closes the OPEN flags of a scope with one decision, as a review by `actor` would (ML M10: a lock for a
+ * confirmed fraud, or a graph alert dismissed). Each closed flag gets the same `fraud_flag.review` audit
+ * line as a review from its page, filed under the transfer's own chain code. A flag already reviewed is
+ * left as it is. Runs in the caller's transaction; returns the transfer ids closed, in order.
+ */
+export async function closeOpenFlags(
+  manager: EntityManager,
+  audit: AuditService,
+  scope: FlagScope,
+  input: {
+    decision: FlagDecision;
+    actor: string;
+    requestCorrelationId: string;
+    note: string | null;
+  },
+): Promise<string[]> {
+  const base = [input.decision, input.actor, input.note];
+  // RETURNING is required: TypeORM PostgreSQL UPDATE returns [rows, affectedCount].
+  const [rows] =
+    'accountId' in scope
+      ? await manager.query<[{ transfer_id: string }[], number]>(
+          `UPDATE fraud_flags f SET ${SET}
+             FROM transfers t
+            WHERE t.id = f.transfer_id AND f.review_status = 'OPEN'
+              AND (t.from_account_id = $4::uuid OR t.to_account_id = $4::uuid)
+            RETURNING f.transfer_id::text AS transfer_id`,
+          [...base, scope.accountId],
+        )
+      : scope.transferIds.length === 0
+        ? [[] as { transfer_id: string }[], 0]
+        : await manager.query<[{ transfer_id: string }[], number]>(
+            `UPDATE fraud_flags SET ${SET}
+              WHERE review_status = 'OPEN' AND transfer_id = ANY($4::uuid[])
+              RETURNING transfer_id::text AS transfer_id`,
+            [...base, scope.transferIds],
+          );
+  const closed = rows.map(row => row.transfer_id).sort();
+  for (const transferId of closed) {
+    const chainCode = await transferCorrelationId(manager, transferId);
+    if (!chainCode) throw new Error('Transfer of a closed flag has no correlationId');
+    await audit.record(manager, {
+      actor: input.actor,
+      role: 'operator',
+      action: 'fraud_flag.review',
+      outcome: 'SUCCESS',
+      target: { type: 'fraud_flag', id: transferId },
+      correlationId: chainCode,
+      metadata: {
+        reason:
+          input.decision === 'CONFIRMED_FRAUD'
+            ? AuditReason.CONFIRMED_FRAUD
+            : AuditReason.FRAUD_FALSE_POSITIVE,
+        id: input.requestCorrelationId,
+      },
+    });
+  }
+  return closed;
+}

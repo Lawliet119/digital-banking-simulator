@@ -1,8 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { call, type Schemas } from '../../api/client';
-import { ApiProblem } from '../../api/problem';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon, type IconName } from '../../components/Icon';
@@ -36,7 +35,6 @@ import {
 
 type PatternFilter = GraphPattern | '';
 type StatusFilter = GraphAlertStatus | '';
-type ReviewDecision = 'REVIEWED' | 'DISMISSED';
 type AlertItem = Schemas['GraphAlertItemDto'];
 
 const PATTERNS: [PatternFilter, string][] = [
@@ -57,11 +55,6 @@ const COUNTS: [keyof Schemas['GraphAlertCountsDto'], string, string, IconName][]
   ['open', GRAPH_ALERT_STATUS_LABEL.OPEN, 'warn', 'network'],
   ['reviewed', GRAPH_ALERT_STATUS_LABEL.REVIEWED, 'in', 'check'],
   ['dismissed', GRAPH_ALERT_STATUS_LABEL.DISMISSED, 'info', 'list'],
-];
-
-const DECISIONS: [ReviewDecision, string][] = [
-  ['REVIEWED', 'Ghi nhận mẫu bất thường'],
-  ['DISMISSED', 'Giao dịch bình thường'],
 ];
 
 type Detail = Schemas['GraphAlertDetailDto'];
@@ -150,8 +143,6 @@ export function GraphAlertsPage() {
   const [pattern, setPattern] = useState<PatternFilter>('');
   const [status, setStatus] = useState<StatusFilter>(initialAlertId ? '' : 'OPEN');
   const [selectedId, setSelectedId] = useState<string | null>(initialAlertId);
-  const [decision, setDecision] = useState<ReviewDecision | ''>('');
-  const [note, setNote] = useState('');
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
   const detailRef = useRef<HTMLDivElement>(null);
@@ -205,24 +196,6 @@ export function GraphAlertsPage() {
       ),
   });
 
-  const review = useMutation({
-    mutationFn: ({ alertId, chosen }: { alertId: string; chosen: ReviewDecision }) =>
-      call(
-        api.POST('/v1/operator/graph-alerts/{alertId}/review', {
-          params: { path: { alertId } },
-          body: { status: chosen, ...(note.trim() ? { note: note.trim() } : {}) },
-        }),
-      ),
-    onSuccess: () => {
-      setDecision('');
-      setNote('');
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['operator', 'graph-alerts'] }),
-  });
-
-  const alreadyReviewed =
-    review.error instanceof ApiProblem && review.error.errorCode === 'ALERT_ALREADY_REVIEWED';
-
   const selectedAlert: AlertItem | null =
     detail.data?.alert ?? items.find(i => i.id === activeAlertId) ?? null;
 
@@ -234,10 +207,7 @@ export function GraphAlertsPage() {
       next.set('alertId', item.id);
       return next;
     });
-    setDecision('');
-    setNote('');
     setTab('graph');
-    review.reset();
   }
 
   function step(by: -1 | 1) {
@@ -258,12 +228,6 @@ export function GraphAlertsPage() {
       next.delete('alertId');
       return next;
     });
-  }
-
-  function submitReview(event: FormEvent) {
-    event.preventDefault();
-    if (!selectedAlert || !decision) return;
-    review.mutate({ alertId: selectedAlert.id, chosen: decision });
   }
 
   const detailId = selectedAlert?.id;
@@ -634,56 +598,17 @@ export function GraphAlertsPage() {
               {detail.data && (
                 <RingLockPanel
                   key={selectedAlert.id}
-                  alertId={selectedAlert.id}
+                  alert={selectedAlert}
                   nodes={detail.data.nodes}
-                  onChanged={() =>
-                    queryClient.invalidateQueries({
-                      queryKey: ['operator', 'graph-alerts', 'detail', activeAlertId],
-                    })
-                  }
+                  onChanged={() => queryClient.invalidateQueries({ queryKey: ['operator'] })}
                 />
               )}
 
-              {selectedAlert.status !== 'OPEN' || alreadyReviewed ? (
+              {selectedAlert.status !== 'OPEN' && (
                 <p role="status" className="notice" data-testid="graph-review-closed">
-                  {alreadyReviewed
-                    ? 'Cảnh báo này đã được xử lý trước đó.'
-                    : `Đã xử lý: ${GRAPH_ALERT_STATUS_LABEL[selectedAlert.status]}`}
+                  {`Đã xử lý: ${GRAPH_ALERT_STATUS_LABEL[selectedAlert.status]}`}
                   {selectedAlert.reviewNote ? ` · ${selectedAlert.reviewNote}` : ''}
                 </p>
-              ) : (
-                <form className="col" onSubmit={submitReview}>
-                  <fieldset aria-label="Kết luận cảnh báo đồ thị">
-                    {DECISIONS.map(([option, hint]) => (
-                      <label key={option} className="choice">
-                        <input
-                          type="radio"
-                          name="graph-decision"
-                          checked={decision === option}
-                          onChange={() => setDecision(option)}
-                        />
-                        <span>
-                          <b>{GRAPH_ALERT_STATUS_LABEL[option]}</b>
-                          <span className="muted"> · {hint}</span>
-                        </span>
-                      </label>
-                    ))}
-                  </fieldset>
-                  <div className="field">
-                    <label htmlFor="graph-note">Ghi chú (không bắt buộc)</label>
-                    <textarea
-                      id="graph-note"
-                      rows={3}
-                      maxLength={500}
-                      value={note}
-                      onChange={event => setNote(event.target.value)}
-                    />
-                  </div>
-                  <ErrorBanner error={review.error} />
-                  <button type="submit" disabled={!decision || review.isPending}>
-                    Gửi kết luận
-                  </button>
-                </form>
               )}
             </section>
           </div>

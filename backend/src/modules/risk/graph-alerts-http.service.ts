@@ -7,6 +7,7 @@ import {
 import { TransactionService } from '@database/transaction.service';
 import { AccountHolderReader } from '@modules/accounts';
 import { AuditService } from '@modules/audit';
+import { closeOpenFlags } from './flag-closing';
 import type {
   DelayedMlScoreDto,
   GraphAlertDetailDto,
@@ -495,8 +496,8 @@ export class GraphAlertsHttpService {
     correlationId: string,
   ): Promise<ReviewGraphAlertResultDto> {
     return this.tx.run(async manager => {
-      const existing: { id: string }[] = await manager.query(
-        'SELECT id::text AS id FROM public.graph_alerts WHERE id = $1::bigint',
+      const existing: { id: string; transfer_ids: string[] }[] = await manager.query(
+        'SELECT id::text AS id, transfer_ids FROM public.graph_alerts WHERE id = $1::bigint',
         [alertId],
       );
       if (existing.length === 0) {
@@ -522,6 +523,22 @@ export class GraphAlertsHttpService {
         target: { type: 'graph_alert', id: alertId },
         correlationId,
       });
+
+      // ML M10: dismissing a ring says its transfers are normal, so their open flags close as false
+      // positives, each with its own review audit line. A flag already concluded stays as it is.
+      if (body.status === 'DISMISSED') {
+        await closeOpenFlags(
+          manager,
+          this.audit,
+          { transferIds: existing[0].transfer_ids },
+          {
+            decision: 'FALSE_POSITIVE',
+            actor,
+            requestCorrelationId: correlationId,
+            note: body.note ?? null,
+          },
+        );
+      }
 
       return {
         alertId,

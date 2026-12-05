@@ -4,6 +4,7 @@ import { TransactionService } from '@database/transaction.service';
 import { AuditReason, AuditService } from '@modules/audit';
 import { IdentityService } from '@modules/identity';
 import { OutboxWriter } from '@modules/outbox';
+import { AccountLockHooks } from './account-lock-hooks';
 import {
   OperatorAccountStatusResponseDto,
   fingerprintReason,
@@ -56,6 +57,7 @@ export class OperatorAccountStatusService {
     private readonly identity: IdentityService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxWriter,
+    private readonly lockHooks: AccountLockHooks,
   ) {}
 
   /**
@@ -159,6 +161,14 @@ export class OperatorAccountStatusService {
             reason: auditReason,
           },
         });
+        if (targetStatus === 'LOCKED') {
+          await this.lockHooks.run(manager, {
+            accountId: canonicalAccountId,
+            operatorId: canonicalOperatorId,
+            reason: auditReason,
+            correlationId: canonicalCorrelationId,
+          });
+        }
         return {
           response: {
             id: canonicalAccountId,
@@ -192,6 +202,15 @@ export class OperatorAccountStatusService {
           reason: auditReason,
         },
       });
+
+      if (targetStatus === 'LOCKED') {
+        await this.lockHooks.run(manager, {
+          accountId: canonicalAccountId,
+          operatorId: canonicalOperatorId,
+          reason: auditReason,
+          correlationId: canonicalCorrelationId,
+        });
+      }
 
       await this.outbox.add(manager, {
         eventId: randomUUID(),

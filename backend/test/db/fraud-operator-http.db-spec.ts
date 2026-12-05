@@ -397,6 +397,95 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
       sameOwner: false,
     });
   });
+  /** The review state of flags, keyed by transfer id. */
+  const states = async (...ids: string[]): Promise<string[]> => {
+    const rows = (await q(
+      'SELECT transfer_id::text AS id, review_status AS s FROM fraud_flags WHERE transfer_id = ANY($1::uuid[])',
+      [ids],
+    )) as { id: string; s: string }[];
+    const byId = new Map(rows.map(row => [row.id, row.s]));
+    return ids.map(id => byId.get(id) ?? '?');
+  };
+  const lock = (accountId: string, reason: string) =>
+    request(app.url)
+      .post(`/v1/operator/accounts/${accountId}/lock`)
+      .auth(operator, { type: 'bearer' })
+      .send({ reason });
+
+  it('TC-M10-LOCK-01: a lock for CONFIRMED_FRAUD closes the open flags of the account as fraud, other reasons do not', async () => {
+    const [a, b, c] = await fixture.accounts(3);
+    const ab = await flagBetween(a, b, '2026-10-24T00:00:00.000001Z');
+    const bc = await flagBetween(b, c, '2026-10-24T00:00:00.000002Z');
+    const ca = await flagBetween(c, a, '2026-10-24T00:00:00.000003Z');
+    const reviewedBefore = await flagBetween(a, b, '2026-10-24T00:00:00.000004Z');
+    await review(reviewedBefore, 'FALSE_POSITIVE').expect(200);
+
+    // Locked for another reason: the flags wait for a conclusion.
+    await lock(b, 'OPERATOR_LOCK').expect(200);
+    expect(await states(ab, bc, ca)).toEqual(['OPEN', 'OPEN', 'OPEN']);
+
+    // Locked again for fraud (the account is already locked): the flags it sent or received close.
+    const res = await lock(b, 'CONFIRMED_FRAUD').expect(200);
+    expect(await states(ab, bc, ca, reviewedBefore)).toEqual([
+      'CONFIRMED_FRAUD',
+      'CONFIRMED_FRAUD',
+      'OPEN',
+      'FALSE_POSITIVE',
+    ]);
+    const rows = (await q(
+      `SELECT f.reviewed_by::text AS by, a.correlation_id AS code, t.correlation_id AS chain, a.metadata
+         FROM fraud_flags f
+         JOIN transfers t ON t.id = f.transfer_id
+         JOIN audit_log a ON a.target_id = f.transfer_id::text AND a.action = 'fraud_flag.review'
+        WHERE f.transfer_id = ANY($1::uuid[])`,
+      [[ab, bc]],
+    )) as { by: string; code: string; chain: string; metadata: Record<string, unknown> }[];
+    expect(rows).toHaveLength(2);
+    const [locker] = (await q(
+      `SELECT actor_user_id::text AS id FROM audit_log WHERE action = 'account.lock' AND correlation_id = $1`,
+      [res.headers['x-correlation-id']],
+    )) as { id: string }[];
+    for (const row of rows) {
+      expect(row.by).toBe(locker.id);
+      expect(row.code).toBe(row.chain);
+      expect(row.metadata).toEqual({
+        reason: 'CONFIRMED_FRAUD',
+        id: res.headers['x-correlation-id'],
+      });
+    }
+
+    // A first lock for fraud closes too.
+    await lock(c, 'CONFIRMED_FRAUD').expect(200);
+    expect(await states(ca)).toEqual(['CONFIRMED_FRAUD']);
+  });
+
+  it('TC-M10-LOCK-02: dismissing a graph alert closes its open flags as false positives, a concluded one stays', async () => {
+    const [d, e] = await fixture.accounts(2);
+    const de = await flagBetween(d, e, '2026-10-25T00:00:00.000001Z');
+    const ed = await flagBetween(e, d, '2026-10-25T00:00:00.000002Z');
+    const outside = await flagBetween(d, e, '2026-10-25T00:00:00.000003Z');
+    await review(ed, 'CONFIRMED_FRAUD').expect(200);
+    const [alert] = (await q(
+      `INSERT INTO graph_alerts(pattern, accounts, transfer_ids, score)
+       VALUES('LAYERING_CYCLE', $1::uuid[], $2::uuid[], 80) RETURNING id::text AS id`,
+      [
+        [d, e],
+        [de, ed],
+      ],
+    )) as { id: string }[];
+    await request(app.url)
+      .post(`/v1/operator/graph-alerts/${alert.id}/review`)
+      .auth(operator, { type: 'bearer' })
+      .send({ status: 'DISMISSED' })
+      .expect(200);
+    expect(await states(de, ed, outside)).toEqual(['FALSE_POSITIVE', 'CONFIRMED_FRAUD', 'OPEN']);
+    const [line] = (await q(
+      `SELECT metadata FROM audit_log WHERE action = 'fraud_flag.review' AND target_id = $1`,
+      [de],
+    )) as { metadata: Record<string, unknown> }[];
+    expect(line.metadata).toMatchObject({ reason: 'FRAUD_FALSE_POSITIVE' });
+  });
+
   it('UI v2: summary counts flags per review state, audits, and is for the operator only', async () => {
     const id = await seed('2026-10-23T00:00:00.000002Z');
     const before = (await get('/summary').expect(200)).body as {

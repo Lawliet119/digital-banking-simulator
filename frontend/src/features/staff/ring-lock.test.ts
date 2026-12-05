@@ -16,7 +16,7 @@ const node = (accountId: string, status: GraphNode['status']): GraphNode => ({
 });
 
 describe('ringLockTargets', () => {
-  it('keeps only ACTIVE accounts, once each, in the order of the graph', () => {
+  it('keeps every customer account, ACTIVE or LOCKED, once each, in the order of the graph', () => {
     expect(
       ringLockTargets([
         node('a', 'ACTIVE'),
@@ -25,11 +25,11 @@ describe('ringLockTargets', () => {
         node('d', 'ACTIVE'),
         node('a', 'ACTIVE'),
       ]).map(target => target.accountId),
-    ).toEqual(['a', 'd']);
+    ).toEqual(['a', 'b', 'd']);
   });
 
-  it('is empty when every account is locked or cannot be locked', () => {
-    expect(ringLockTargets([node('b', 'LOCKED'), node('c', null)])).toEqual([]);
+  it('never sends an account that cannot be locked (SYSTEM)', () => {
+    expect(ringLockTargets([node('c', null)])).toEqual([]);
   });
 });
 
