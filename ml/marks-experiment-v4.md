@@ -211,3 +211,23 @@ Techlead chốt "nốt cái ROUND_TRIP". **Số validation của lượt 1 và 2
 - `ROUND_TRIP` ở kiểm khái quát 98,9%.
 - **Kết luận: không GO.** Cổng trượt trên kiểm khái quát, nên không sinh holdout `dbs-ml-v5`. Đây là lượt thứ ba cùng một bộ validation; mọi lượt sau chỉ có ý nghĩa nếu dừng tối ưu theo validation.
 - **Điều đã học được ở ba lượt:** một ngưỡng đơn chỉ đổi qua lại giữa hai lỗi. Hạ ngưỡng để lấy lại `ROUND_TRIP` thì `HN_FAMILY_LOOP` tăng, và ngược lại (lượt 2a: HN 10 / recall 99,05%; lượt 3: HN 39 / recall 99,71%). Cả hai là hệ quả của việc dữ liệu tổng hợp chỉ có một khách `ROUND_TRIP` mỗi bộ. Phương án 2b (`reciprocal_transfers_30d`, nhắm vào `HN_FAMILY_LOOP`) là cách duy nhất còn đăng ký để tách hai lỗi này.
+
+## Lượt 4 (2026-12-05): thêm khách `ROUND_TRIP` vào dữ liệu huấn luyện, đăng ký trước khi sinh
+
+Techlead chọn hướng A: nguyên nhân gần nhất của hai lỗi đổi chỗ (xem lượt 2a và 3) là mỗi bộ chỉ có **một khách** `ROUND_TRIP`. Số validation của lượt 1, 2a, 3 đã bị nhìn; chỉ holdout `dbs-ml-v5` có giá trị làm bằng chứng.
+
+**Thay đổi duy nhất: dữ liệu huấn luyện.**
+- Sinh thêm các bộ `split.mjs --seed dbs-ml-x<k> --customers 50000 --days 90 --structured` (`k` = 1, 2, ...) vào `F:\dbs-ml-d\x<k>\`. Chỉ dùng để **huấn luyện**: mọi dòng và khách của chúng vào phần `core`. Không vào validation, kiểm khái quát hay holdout; tên hạt giống khác `dbs-ml-v1..v5`.
+- Xuất bảng như cũ (`export-features --ml-graph --rule-columns`, hai mốc 24 và 168).
+- Dừng sinh thêm khi tổng số khách `ROUND_TRIP` trong dữ liệu huấn luyện (gồm `dbs-ml-v1` phần train) đạt **5**, hoặc sau **6 hạt giống**, lấy cái đến trước. Giới hạn 6 là để không chạy vô hạn; nếu chưa đạt 5 thì báo kết quả với số khách thực có.
+- Tập dừng sớm (`es`) giữ như cũ: 20% khách của phần train của `dbs-ml-v1`, không có `ROUND_TRIP`. Cây dừng theo tập đó như cũ.
+- Va chạm định danh: khách của các hạt giống `x<k>` phải không trùng `customer_id` với `dbs-ml-v1`, `v2`, `v4`, `v5`; script kiểm và dừng nếu trùng.
+
+**Giữ nguyên:** 27 cột, tham số LightGBM, giới hạn `model.json` 4 MB, cắt cuối kỳ, bản đồ điểm logit, quy tắc chọn ngưỡng đơn của lượt 3 (ba ràng buộc trên validation), các cổng G-0, G-24, G-168 như đã đăng ký, `HN_FAMILY_LOOP` là cổng.
+
+**Đo thêm (không phải cổng):** số khách và dòng `ROUND_TRIP` và `HN_FAMILY_LOOP` trong huấn luyện; recall `ROUND_TRIP` và số `HN_FAMILY_LOOP` bị cờ trên validation và kiểm khái quát; so với lượt 3.
+
+**Điều kiện dừng:**
+- Trượt G-24 hoặc G-0 hoặc G-168 trên validation hoặc kiểm khái quát: dừng, không sinh holdout, báo techlead.
+- Đạt cả ba trên cả hai bộ: đóng băng model, ngưỡng và hai mốc điểm, rồi sinh `dbs-ml-v5`, chạy holdout đúng một lần (từ chối hash holdout M6, M7, `dbs-ml-v4`).
+- Nếu sau 6 hạt giống vẫn chưa đủ 5 khách `ROUND_TRIP`: ghi nhận, huấn luyện với số khách có và nêu rõ giả thuyết "thiếu khách" chưa được kiểm tới mức đã đăng ký.
