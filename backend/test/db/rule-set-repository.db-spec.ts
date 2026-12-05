@@ -28,6 +28,7 @@ const features: Features = {
   distinctRecipients24h: 1,
   sumOut24h: '950000',
   smallTxCount24h: 0,
+  reciprocalTransfers30d: 0,
 };
 
 /** DBS-110: the repository over the real `risk_rule_sets` table, seeded v1, v2 (the tuned v4 rules, ML M0) and v3 (v2 plus the shadow model, ML M4) included. */

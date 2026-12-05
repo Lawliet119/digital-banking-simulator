@@ -31,6 +31,7 @@ const facts = (over: Partial<Features> = {}): Features => ({
   distinctRecipients24h: 5,
   sumOut24h: '0',
   smallTxCount24h: 0,
+  reciprocalTransfers30d: 2,
   ...over,
 });
 
@@ -43,6 +44,7 @@ describe('deriveRuleFeatures (ML M10)', () => {
       account_age_hours: 12,
       amount_to_balance: 0.5,
       seconds_since_reverse: 120,
+      reciprocal_transfers_30d: 2,
     });
   });
 

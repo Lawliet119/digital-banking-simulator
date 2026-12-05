@@ -30,6 +30,7 @@ const facts: Features = {
   distinctRecipients24h: 1,
   sumOut24h: '20000000',
   smallTxCount24h: 0,
+  reciprocalTransfers30d: 0,
 };
 const baseline: ScoringConfig = {
   thresholds: { medium: 40, high: 70 },

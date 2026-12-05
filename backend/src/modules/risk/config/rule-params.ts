@@ -51,6 +51,7 @@ const PROBE_FEATURES: Features = {
   historyCount30d: 0,
   medianAmount30dTimes2: null,
   reverseTransferOccurredAt: null,
+  reciprocalTransfers30d: 0,
   newRecipients1h: 1,
   distinctRecipients24h: 1,
   sumOut24h: '1',

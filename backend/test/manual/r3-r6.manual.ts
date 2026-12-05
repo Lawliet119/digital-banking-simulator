@@ -33,6 +33,7 @@ const features: Features = {
   distinctRecipients24h: 5,
   sumOut24h: '20000000',
   smallTxCount24h: 0,
+  reciprocalTransfers30d: 0,
 };
 const configs: Record<'R3' | 'R4' | 'R5' | 'R6', RuleParams> = {
   R3: {

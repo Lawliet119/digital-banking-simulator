@@ -34,6 +34,7 @@ const features: Features = {
   distinctRecipients24h: 5,
   sumOut24h: '95000000',
   smallTxCount24h: 0,
+  reciprocalTransfers30d: 0,
 };
 const configs: Array<[RiskRule, RuleParams]> = [
   [

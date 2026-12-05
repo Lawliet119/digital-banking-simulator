@@ -22,6 +22,8 @@ import {
   ML_V2_FEATURE_NAMES,
   ML_V2_FEATURE_VERSION,
   ML_V4_FEATURE_VERSION,
+  ML_V5_EXTRA_FEATURE_NAMES,
+  ML_V5_FEATURE_VERSION,
   combineMlWithGraphFeatures,
 } from './ml-features';
 import { deriveRuleFeatures } from './ml-rule-features';
@@ -49,11 +51,24 @@ export const ML_V4_OUTPUT_HEADERS = [
   'is_laundering',
 ] as const;
 
+/** With `reciprocalColumn` (ML M10 lap 5): the 28th column follows the six rule columns. */
+export const ML_V5_OUTPUT_HEADERS = [
+  'tx_id',
+  'from_customer',
+  'scenario',
+  ...ML_V2_FEATURE_NAMES,
+  ...ML_RULE_FEATURE_NAMES,
+  ...ML_V5_EXTRA_FEATURE_NAMES,
+  'rule_v4_score',
+  'rule_v4_flag',
+  'is_laundering',
+] as const;
+
 const OFFLINE_PER_TX_LIMIT = 500_000_000n;
 const HOUR_MS = 3_600_000;
 
 export interface MlGraphExportMeta {
-  readonly featureVersion: 2 | 4;
+  readonly featureVersion: 2 | 4 | 5;
   readonly featureNames: readonly string[];
   readonly asOfHours: number;
   readonly inputSha256: string;
@@ -78,6 +93,8 @@ export interface MlGraphExportOptions {
    * the same at every `asOfHours`. `rule_v4_flag` stays only to compare with; it is not a feature.
    */
   readonly ruleColumns?: boolean;
+  /** ML M10 lap 5: also add `reciprocal_transfers_30d` (`featureVersion: 5`); needs `ruleColumns`. */
+  readonly reciprocalColumn?: boolean;
 }
 
 interface LoadedTune {
@@ -218,10 +235,20 @@ export async function exportMlGraphFeaturesFile(
   const scoring = new ScoringService();
   const out = createWriteStream(options.outputPath, { encoding: 'utf8' });
   const ruleColumns = options.ruleColumns === true;
+  const reciprocal = options.reciprocalColumn === true;
+  if (reciprocal && !ruleColumns) throw new Error('reciprocalColumn needs ruleColumns');
+  const ruleNames = reciprocal
+    ? [...ML_RULE_FEATURE_NAMES, ...ML_V5_EXTRA_FEATURE_NAMES]
+    : [...ML_RULE_FEATURE_NAMES];
   const featureNames = ruleColumns
-    ? [...ML_V2_FEATURE_NAMES, ...ML_RULE_FEATURE_NAMES]
+    ? [...ML_V2_FEATURE_NAMES, ...ruleNames]
     : [...ML_V2_FEATURE_NAMES];
-  let buffer = (ruleColumns ? ML_V4_OUTPUT_HEADERS : ML_V2_OUTPUT_HEADERS).join(',') + '\n';
+  const headers = reciprocal
+    ? ML_V5_OUTPUT_HEADERS
+    : ruleColumns
+      ? ML_V4_OUTPUT_HEADERS
+      : ML_V2_OUTPUT_HEADERS;
+  let buffer = headers.join(',') + '\n';
   let rows = 0;
   const flush = async (): Promise<void> => {
     if (!out.write(buffer)) await once(out, 'drain');
@@ -253,7 +280,7 @@ export async function exportMlGraphFeaturesFile(
       for (const name of ML_V2_FEATURE_NAMES) line.push(String(v2[name]));
       if (ruleColumns) {
         const rule = deriveRuleFeatures(event, ruleFacts);
-        for (const name of ML_RULE_FEATURE_NAMES) line.push(String(rule[name]));
+        for (const name of ruleNames) line.push(String(rule[name]));
       }
       line.push(String(result.score), result.level === 'LOW' ? '0' : '1', labels[i]);
       buffer += line.join(',') + '\n';
@@ -270,7 +297,11 @@ export async function exportMlGraphFeaturesFile(
   }
 
   const meta: MlGraphExportMeta = {
-    featureVersion: ruleColumns ? ML_V4_FEATURE_VERSION : ML_V2_FEATURE_VERSION,
+    featureVersion: reciprocal
+      ? ML_V5_FEATURE_VERSION
+      : ruleColumns
+        ? ML_V4_FEATURE_VERSION
+        : ML_V2_FEATURE_VERSION,
     featureNames,
     asOfHours,
     inputSha256: sha256,

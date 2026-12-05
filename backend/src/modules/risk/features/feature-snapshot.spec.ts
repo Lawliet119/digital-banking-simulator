@@ -90,6 +90,7 @@ describe('AI feature projection', () => {
       distinctRecipients24h: 3,
       sumOut24h: '25000000',
       smallTxCount24h: 1,
+      reciprocalTransfers30d: 0,
     };
 
     expect(toFeatureSnapshot(event, features)).toEqual({
@@ -205,6 +206,7 @@ describe('AI feature projection', () => {
         distinctRecipients24h: 1,
         sumOut24h: '20000000',
         smallTxCount24h: 0,
+        reciprocalTransfers30d: 0,
       };
       expect(toFeatureSnapshot(event, features).accountAgeHours).toBe(0);
     },

@@ -5,6 +5,7 @@ import { FEATURES_HEADER } from '../graph/graph-batch';
 import {
   ML_V2_OUTPUT_HEADERS,
   ML_V4_OUTPUT_HEADERS,
+  ML_V5_OUTPUT_HEADERS,
   exportMlGraphFeaturesFile,
 } from './export-ml-graph-features';
 import {
@@ -12,6 +13,8 @@ import {
   ML_V2_FEATURE_NAMES,
   ML_V2_FEATURE_VERSION,
   ML_V4_FEATURE_VERSION,
+  ML_V5_EXTRA_FEATURE_NAMES,
+  ML_V5_FEATURE_VERSION,
 } from './ml-features';
 
 const V4_CONFIG = JSON.parse(
@@ -235,5 +238,37 @@ describe('exportMlGraphFeaturesFile (ML M7, 20 features)', () => {
       seconds_since_reverse: 'NaN',
     });
     expect(Number(rows24[0].account_age_hours)).toBeCloseTo(8760, 5);
+  });
+
+  it('TC-M10-02 reciprocalColumn adds reciprocal_transfers_30d (featureVersion 5); the 27 earlier columns are unchanged', async () => {
+    const inputPath = join(dir, 'tune.csv');
+    const back = `${T4_LATE},2026-01-01T03:00:00.000Z,${ACC_B},${ACC_A},${CUST_B},${CUST_A},400000,5000000,2025-01-01T00:00:00.000Z,2025-01-01T00:00:00.000Z,0,NORMAL`;
+    writeFileSync(inputPath, [HEADER, ...CYCLE_ROWS, back].join('\n') + '\n', 'utf8');
+    const options = { inputPath, ruleConfig: V4_CONFIG, ruleConfigVersion: 2, ruleColumns: true };
+    const meta4 = await exportMlGraphFeaturesFile({
+      ...options,
+      outputPath: join(dir, 'v4.csv'),
+      asOfHours: 24,
+    });
+    const meta5 = await exportMlGraphFeaturesFile({
+      ...options,
+      reciprocalColumn: true,
+      outputPath: join(dir, 'v5.csv'),
+      asOfHours: 24,
+    });
+    expect(meta4.featureVersion).toBe(ML_V4_FEATURE_VERSION);
+    expect(meta5.featureVersion).toBe(ML_V5_FEATURE_VERSION);
+    expect(meta5.featureNames).toEqual([...meta4.featureNames, ...ML_V5_EXTRA_FEATURE_NAMES]);
+    const text5 = readFileSync(join(dir, 'v5.csv'), 'utf8');
+    expect(text5.split('\n')[0]).toBe(ML_V5_OUTPUT_HEADERS.join(','));
+    const rows4 = parseExported(readFileSync(join(dir, 'v4.csv'), 'utf8'));
+    const rows5 = parseExported(text5);
+    for (const name of meta4.featureNames) {
+      expect(rows5.map(row => row[name])).toEqual(rows4.map(row => row[name]));
+    }
+    // Nothing was sent back before the first A->B; B->A at 03:00 finds the A->B of 00:00, so exactly 1.
+    const byId = Object.fromEntries(rows5.map(row => [row.tx_id, row.reciprocal_transfers_30d]));
+    expect(byId[T1]).toBe('0');
+    expect(byId[T4_LATE]).toBe('1');
   });
 });

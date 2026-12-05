@@ -44,5 +44,7 @@ export function deriveRuleFeatures(event: TransferEvent, features: Features): Ml
     account_age_hours: accountAgeHours,
     amount_to_balance: balance > 0n ? Number(amount) / Number(balance) : Number.NaN,
     seconds_since_reverse: secondsSinceReverse,
+    // Lap 5: the transfers the recipient already sent back in the 30 days before this one.
+    reciprocal_transfers_30d: features.reciprocalTransfers30d,
   };
 }

@@ -30,6 +30,7 @@ const baseFeatures: Features = {
   distinctRecipients24h: 1,
   sumOut24h: '500000',
   smallTxCount24h: 1,
+  reciprocalTransfers30d: 0,
 };
 const v1: RuleParams = {
   enabled: true,

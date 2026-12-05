@@ -34,6 +34,7 @@ const facts: Features = {
   distinctRecipients24h: 1,
   sumOut24h: '950000',
   smallTxCount24h: 0,
+  reciprocalTransfers30d: 0,
 };
 const rules: Record<RuleId, RuleParams> = {
   R1: { enabled: true, weight: 30, thresholds: { maxTransfers: 5, windowMinutes: 10 } },

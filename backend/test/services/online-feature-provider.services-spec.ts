@@ -69,6 +69,7 @@ describe('OnlineFeatureProvider (real PostgreSQL, no Redis dependency)', () => {
       distinctRecipients24h: 3,
       sumOut24h: '280000',
       smallTxCount24h: 7,
+      reciprocalTransfers30d: 0,
     });
     expect(await provider.extract(last)).toEqual(features);
     expect((await provider.extract(events[0])).txCount1h).toBe(1);

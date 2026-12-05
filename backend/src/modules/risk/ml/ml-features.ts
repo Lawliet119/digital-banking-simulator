@@ -66,6 +66,9 @@ export const ML_V3_FEATURE_NAMES = [...ML_V2_FEATURE_NAMES, 'as_of_hours'] as co
 
 export type MlV3FeatureName = (typeof ML_V3_FEATURE_NAMES)[number];
 
+/** Feature version 5 (ML M10 lap 5): version 4 and `reciprocal_transfers_30d`. */
+export const ML_V5_FEATURE_VERSION = 5;
+
 /** Feature version 4 (ML M10): one score, so the six hard rules become six raw columns of the model. */
 export const ML_V4_FEATURE_VERSION = 4;
 
@@ -91,12 +94,22 @@ export const ML_V4_FEATURE_NAMES = [...ML_V3_FEATURE_NAMES, ...ML_RULE_FEATURE_N
 
 export type MlV4FeatureName = (typeof ML_V4_FEATURE_NAMES)[number];
 
+/**
+ * Lap 5: how many times the recipient sent money back to the sender in the 30 days before the transfer.
+ * A raw integer, no threshold. Defined once, in `deriveRuleFeatures`.
+ */
+export const ML_V5_EXTRA_FEATURE_NAMES = ['reciprocal_transfers_30d'] as const;
+
+/** The 28 features of lap 5: v4 and the reciprocal-transfer count. */
+export const ML_V5_FEATURE_NAMES = [...ML_V4_FEATURE_NAMES, ...ML_V5_EXTRA_FEATURE_NAMES] as const;
+
 /** Supported model feature versions -> exact ordered column lists. */
-export const ML_FEATURE_SETS: Readonly<Record<1 | 2 | 3 | 4, readonly string[]>> = {
+export const ML_FEATURE_SETS: Readonly<Record<1 | 2 | 3 | 4 | 5, readonly string[]>> = {
   1: ML_FEATURE_NAMES,
   2: ML_V2_FEATURE_NAMES,
   3: ML_V3_FEATURE_NAMES,
   4: ML_V4_FEATURE_NAMES,
+  5: ML_V5_FEATURE_NAMES,
 };
 
 /** One number per column. Money is a `number`: the model needs its magnitude, and sums stay far below 2^53. */
@@ -273,5 +286,23 @@ export function mlV4FeatureVector(
   ];
 }
 
+/**
+ * The 28-element vector of lap 5 (`featureVersion: 5`) in `ML_V5_FEATURE_NAMES` order: the 27 of
+ * `mlV4FeatureVector`, then `reciprocal_transfers_30d` (taken at t = 0 and reused at every mark).
+ */
+export function mlV5FeatureVector(
+  historical: MlFeatures,
+  graph: GraphFeatures | null,
+  asOfHours: number,
+  rule: MlRuleFeatures,
+): number[] {
+  return [
+    ...mlV4FeatureVector(historical, graph, asOfHours, rule),
+    ...ML_V5_EXTRA_FEATURE_NAMES.map(name => rule[name]),
+  ];
+}
+
 /** One number per rule column; `NaN` means "not available" (the model learned a branch for it). */
-export type MlRuleFeatures = Readonly<Record<MlRuleFeatureName, number>>;
+export type MlRuleFeatures = Readonly<
+  Record<MlRuleFeatureName | 'reciprocal_transfers_30d', number>
+>;
