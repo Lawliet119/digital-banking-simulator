@@ -345,3 +345,9 @@ HN_FAMILY_LOOP bị cờ ở mốc 24 (trần 95 ở bộ kiểm khái quát; v2
 - Cột `reciprocal_transfers_30d` vẫn chiếm gain rất nhỏ (0,001–0,003%) dù 19–29 cây dùng nó. Đăng ký này **không** chứng minh cơ chế: cột ít gain nhưng dùng ở đúng chỗ tách HN_FAMILY_LOOP khỏi ROUND_TRIP là khả dĩ, chưa kiểm. Ngưỡng `T` của v5 cũng cao hơn v4b ở cả 3 hạt (0,0028 / 0,0031 / 0,0032 so với 0,0013 / 0,0025 / 0,0015), nên một phần mức giảm đến từ việc ngưỡng đổi.
 - Ở bộ kiểm khái quát, G-24 đạt ở 2 trong 3 hạt của v5 (78, 86) và trượt ở hạt gốc (97). Đăng ký này **không** nêu hạt nào là model chính thức; model đã đóng băng trước khi nhìn các hạt khác là hạt gốc 20261205 (trượt 97/95). Chọn hạt 20261206 hay 20261207 vì nó đạt là chọn theo kết quả, nên chưa làm; chờ techlead.
 - Vẫn phải ghi rõ: cột này nhắm vào một hard negative đã biết của bộ dữ liệu tổng hợp, nên số cải thiện trên dữ liệu này không chứng minh giá trị ngoài đời thật.
+
+### Quyết định chọn model (2026-12-05, techlead: "chọn cái nào tốt nhất trung bình")
+
+Dùng `lgbm-v5` hạt **20261206** làm model chính thức của một đầu điểm. Tiêu chí chọn, nêu sau khi đã thấy số của ba hạt: HN_FAMILY_LOOP trung bình trên hai bộ ở mốc 24 (validation, kiểm khái quát), vì đó là cổng đang trượt. 20261206: (37 + 78) / 2 = 57,5; 20261207: (37 + 86) / 2 = 61,5; 20261205: (39 + 97) / 2 = 68. Hạt 20261206 đạt G-0, G-24, G-168 trên cả hai bộ.
+
+**Hạn chế phải ghi:** hạt được chọn sau khi nhìn kết quả validation và kiểm khái quát, nên hai bộ này không còn là phép đo khách quan cho riêng model này (số của hạt 20261206 hơi lạc quan). Holdout `dbs-ml-v5` chưa sinh và chưa đọc: nếu chạy, nó là phép đo duy nhất còn khách quan.
