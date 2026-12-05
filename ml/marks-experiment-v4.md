@@ -258,3 +258,25 @@ Techlead chọn hướng A: nguyên nhân gần nhất của hai lỗi đổi ch
 - **Giả thuyết "thiếu khách ROUND_TRIP" đúng:** recall `ROUND_TRIP` từ 98,0% / 98,9% (lượt 3) lên 100% / 100%, và recall gộp ở mốc 24 lên 100,00% trên cả hai bộ. Không còn lỗi recall.
 - **`HN_FAMILY_LOOP` không đổi vì cùng nguyên nhân:** 952 khách `HN_FAMILY_LOOP` trong huấn luyện mà số bị cờ ở bộ kiểm khái quát vẫn 127 (lượt 3: 126). Vậy lỗi này không do thiếu khách. `HN_FAMILY_LOOP` giống gian lận ở mọi đặc trưng đang có trừ việc người nhận từng chuyển ngược cho người gửi (xem chẩn đoán ở trên), nên đây là chỗ phương án 2b (cột `reciprocal_transfers_30d`) nhắm tới.
 - **Kết luận: không GO theo tiêu chí đã đăng ký.** Không sinh holdout `dbs-ml-v5`. Phương án 2b là lượt kế tiếp đã đăng ký. Chờ techlead quyết: chạy 2b, miễn cổng HN_FAMILY_LOOP ở bộ kiểm khái quát (như M9b), hoặc đi tiếp phần hệ thống (B) với model này làm bản chạy thử cho demo local. Không đẩy AWS và không coi model là đã qua cổng khi chưa có quyết định đó.
+
+## Lượt 5 (2026-12-05): chạy phương án 2b, thêm cột `reciprocal_transfers_30d`, đăng ký trước khi sinh bảng
+
+Techlead chọn chạy 2b và chấp nhận kết quả dù vẫn trượt G-24 trên bộ kiểm khái quát, với một điều kiện: **model mới phải chắc chắn tốt hơn `lgbm-v4b-20261205`** (lượt 4) thì mới đi tiếp theo các bước (phần hệ thống B). Số lượt 1–4 trên validation và bộ kiểm khái quát đã bị nhìn; holdout `dbs-ml-v5` chưa sinh.
+
+**Thay đổi duy nhất so với lượt 4: một cột.**
+- `reciprocal_transfers_30d` = số giao dịch hoàn thành từ **tài khoản nhận về tài khoản gửi** trong `[t − 30 ngày, t)` (chặt trước `t`, tính theo mili giây như R4). Là số nguyên thô, không ngưỡng, không 0/1. Là dữ kiện có sẵn tại t = 0, nên dùng chung giá trị ở cả ba mốc, như sáu cột thô trước.
+- `featureVersion: 5`, 28 cột. Định nghĩa một chỗ (`ml-rule-features.ts`), bảng huấn luyện và worker cùng gọi.
+- Giữ nguyên: dữ liệu huấn luyện (`dbs-ml-v1` phần train + `x1`, `x2`), tập dừng sớm, tham số LightGBM, hạt giống, giới hạn 4 MB, cắt cây, bản đồ điểm logit, **quy tắc chọn ngưỡng của lượt 3** (ba ràng buộc trên validation), các cổng G-0, G-24, G-168.
+- Kiểm bảng: 27 cột đầu của bảng mới phải **trùng từng ô** với bảng lượt 4 (cùng đầu vào, cùng mã); chỉ khác cột mới.
+- Phải ghi rõ trong báo cáo: cột này nhắm vào một hard negative đã biết của bộ dữ liệu tổng hợp, nên số cải thiện trên dữ liệu này không chứng minh giá trị ngoài đời thật.
+
+**Tiêu chí "tốt hơn lượt 4" (đăng ký trước, đo bằng cùng quy tắc ngưỡng lượt 3).** Model mới `lgbm-v5-...` là TỐT HƠN khi đủ **tất cả**:
+1. Bộ kiểm khái quát, mốc 24: `HN_FAMILY_LOOP` bị cờ **< 127** (số của lượt 4).
+2. Bộ kiểm khái quát, mốc 24: recall **≥ 99,5%** và precision **≥ 70,23%** (số của lượt 4).
+3. Validation, mốc 24: `HN_FAMILY_LOOP` ≤ 39 (trần, do quy tắc ngưỡng) và recall ≥ 99,5%.
+4. Cờ/1.000 gộp ≤ 20 ở cả ba mốc, trên cả hai bộ; recall từng kịch bản không tụt dưới 99% ở bộ nào (lượt 4 là 100%).
+5. G-0 và G-168 vẫn đạt trên cả hai bộ.
+
+**Điều kiện dừng:**
+- Đủ 1–5: ghi model là bản mới, đi tiếp. G-24 trên bộ kiểm khái quát có thể vẫn trượt (techlead đã chấp nhận), phải ghi rõ số còn trượt bao nhiêu. Vẫn **không** sinh holdout trừ khi đạt cả ba cổng trên cả hai bộ.
+- Thiếu bất kỳ điều nào trong 1–5: **không** coi là tốt hơn, **giữ `lgbm-v4b-20261205`**, dừng và báo techlead. Không thêm cột hay đổi tham số ngoài đăng ký này để vớt.
