@@ -119,3 +119,21 @@ GO khi G-0, G-24, G-168 đạt trên holdout. Khác M9b: báo nhầm `HN_FAMILY_
 - Ngưỡng HIGH `0.99998` rất sát 1,0: đoạn 50→80 của bản đồ điểm trải trên khoảng xác suất `0.00065`→`0.99998`, nên điểm 50–79 gần như phẳng theo xác suất. Điểm xếp hạng giữa MEDIUM và HIGH cần xem lại nếu đi tiếp.
 - ROUND_TRIP ở t=0 đạt 93,4% (validation), thấp hơn các kịch bản khác, vì `seconds_since_reverse` không giúp được.
 
+
+## Lượt 2 (2026-12-05): một ngưỡng cho mọi mốc, đăng ký trước khi chạy
+
+Techlead chọn hướng 2 sau khi xem kết quả lượt 1. **Số validation của lượt 1 đã bị nhìn**, nên cũng như M9b, chỉ holdout `dbs-ml-v5` mới có giá trị làm bằng chứng. Các cổng G-0, G-24, G-168 giữ nguyên chữ, không sửa.
+
+**Chẩn đoán (chỉ trên khách thuộc phần train của `dbs-ml-v1`, không đụng validation, kiểm khái quát, holdout):**
+- Ngưỡng mốc 24 của lượt 1 (`0.00065`) mở thêm 3.203 cờ so với t=0, trong đó 3.117 là giao dịch bình thường, 85 là `HN_FAMILY_LOOP`, 1 là gian lận. Đây là cách chọn "tiêu hết ngân sách" mà M8 đã gặp ở mốc 168. Nó không bắt thêm gian lận, chỉ thêm báo nhầm.
+- `HN_FAMILY_LOOP` không giống gian lận ở đặc trưng đang có: không chu trình, không bị người nhận chuyển tiếp, số tiền nhỏ. Điểm khác là người nhận từng chuyển ngược cho người gửi (33,7% so với 0% ở gian lận chu trình và giao dịch thường). Cột này **chưa có**; xem "Phương án 2b".
+
+**Thay đổi ở lượt 2a (không huấn luyện lại, không thêm cột):**
+1. **Một ngưỡng cho cả ba mốc:** `thr[0] = thr[24] = thr[168]`, chọn như lượt 1 ở t=0 với ngân sách 12 / 1.000 trên validation. Giao dịch được mở cờ ở mốc 24 hoặc 168 khi điểm tại mốc đó ≥ ngưỡng này. Lý do: một model thì một ngưỡng, và ngưỡng mốc 24 không còn dùng hết ngân sách còn dư.
+2. **Bản đồ điểm 0–100 nội suy trong không gian logit:** `logit(p)` tuyến tính từng đoạn qua ba điểm (ngưỡng mở cờ → 50, ngưỡng HIGH → 80, `logit` của `1 − 1e-9` → 100, và `logit` của `1e-9` → 0). Đơn điệu như cũ. Bản đồ lượt 1 nội suy theo `p`, làm điểm 50–79 gần như phẳng vì ngưỡng HIGH là `0.99998`.
+3. Ngưỡng HIGH và ngân sách 5 / 1.000: đặt ở mốc 24 như cũ (ước lượng).
+4. Model, dữ liệu, tham số, cắt cuối kỳ, cổng: giữ nguyên. Chạy lại phải ra đúng model `lgbm-v4-20261205` (SHA-256 `4d406e5b3c44...`); lệch thì lượt này hỏng và phải báo.
+
+**Phương án 2b (chỉ chạy nếu 2a trượt G-24 trên validation hoặc kiểm khái quát):** thêm một cột thô `reciprocal_transfers_30d` (số giao dịch hoàn thành từ tài khoản nhận về tài khoản gửi trong 30 ngày trước giao dịch; không ngưỡng, không 0/1), `featureVersion: 5`, 28 cột, huấn luyện lại. Phải ghi rõ trong báo cáo rằng cột này nhắm vào một hard negative đã biết của bộ dữ liệu tổng hợp, nên số cải thiện trên dữ liệu này không chứng minh giá trị ngoài đời thật. Nếu 2b cũng trượt: dừng, báo techlead.
+
+**Không đổi:** nếu 2a và 2b đều không cần, `HN_FAMILY_LOOP` ở mốc 24 phải ≤ 110% của v2 như cổng đã đăng ký.
