@@ -315,10 +315,11 @@ describe('DBS-162 FeatureProvider parity (Online PostgreSQL vs Offline in-memory
         index,
         await offline.extractAiInput(event),
       ]);
-      if (onScore.amount_to_balance >= 0.9) withHits++;
+      // The history columns are really exercised: a burst in 10 minutes, or a reverse transfer seen.
+      if (onScore.tx_count_10m > 1 || Number.isFinite(onScore.seconds_since_reverse)) withHits++;
       if (offFeat.medianAmount30dTimes2 !== null) withMedian++;
     }
-    // The comparison is not vacuous: large shares of the balance occur and the median is exercised on both sides.
+    // The comparison is not vacuous: bursts or reverse transfers occur and the median is exercised on both sides.
     expect(targets.size).toBeGreaterThan(400);
     expect(withHits).toBeGreaterThan(0);
     expect(withMedian).toBeGreaterThan(0);
