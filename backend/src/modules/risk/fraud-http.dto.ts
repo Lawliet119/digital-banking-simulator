@@ -129,6 +129,27 @@ export class FraudDetailDto extends FraudFlagDto {
   })
   decidedAt!: string;
   @ApiProperty({
+    enum: ['ACTIVE', 'LOCKED'],
+    nullable: true,
+    example: 'ACTIVE',
+    description:
+      'Trạng thái hiện tại của tài khoản gửi, để màn chi tiết cờ biết có đưa nút khóa hay không. null khi tài khoản không có chủ (tài khoản hệ thống, không khóa được).',
+  })
+  fromAccountStatus!: 'ACTIVE' | 'LOCKED' | null;
+  @ApiProperty({
+    enum: ['ACTIVE', 'LOCKED'],
+    nullable: true,
+    example: 'ACTIVE',
+    description: 'Trạng thái hiện tại của tài khoản nhận; null như fromAccountStatus.',
+  })
+  toAccountStatus!: 'ACTIVE' | 'LOCKED' | null;
+  @ApiProperty({
+    example: false,
+    description:
+      'true khi tài khoản gửi và nhận cùng một khách (so khóa khách hàng, không so tên): chuyển nội bộ, nhận không phải nạn nhân nào khác.',
+  })
+  sameOwner!: boolean;
+  @ApiProperty({
     type: [FraudMlFeatureDto],
     description: 'Tối đa ba lý do làm điểm tăng nhiều nhất, của mốc đã mở cờ; lớn nhất trước',
   })

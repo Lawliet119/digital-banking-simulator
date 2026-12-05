@@ -64,8 +64,8 @@ Từ Rule Set v5 (2026-12-04), model `lgbm-v2-20261203` ở mốc 24 giờ khôn
 
 Mỗi mốc hiện điểm số và mức của chính nó; không có điểm model dạng xác suất hay phần trăm trên màn hình, và không có văn bản giải thích.
 
-- `/operator/fraud-flags`: cột **Nguồn** (`Model` cho cờ v7; nhãn cũ cho cờ lịch sử).
-- `/operator/fraud-flags/:transferId`: một điểm trên 100, khối **Ba lý do chính**, bảng **Điểm theo mốc** (t=0, 1 ngày, 7 ngày; mốc chưa đến hiện «Chưa đến mốc», hồ sơ đã đóng hiện «Hồ sơ đã đóng»), trạng thái hồ sơ. Cờ của bộ luật dưới 7 chỉ có một dòng: điểm lúc mở cờ.
+- `/operator/fraud-flags`: cột **Nguồn** (`Model` cho cờ v7; nhãn cũ cho cờ lịch sử); hàng ô lọc theo ngày, nguồn, khoảng tiền và tài khoản hoặc tên, áp dụng khi bấm «Lọc». Bốn thẻ đếm ở đầu màn vẫn là số toàn hệ thống.
+- `/operator/fraud-flags/:transferId`: một điểm trên 100, khối **Ba lý do chính**, bảng **Điểm theo mốc** (t=0, 1 ngày, 7 ngày; mốc chưa đến hiện «Chưa đến mốc», hồ sơ đã đóng hiện «Hồ sơ đã đóng»), trạng thái hồ sơ; nút khóa tài khoản gửi và nhận (không hiện khi tài khoản không có chủ). Cờ của bộ luật dưới 7 chỉ có một dòng: điểm lúc mở cờ.
 - `/operator/graph-alerts`: bảng cờ liên kết có cột **Căn cứ mở cờ** (`Model · 78 điểm`) và cột **Mức**.
 - `/admin/ml-models`: model đang chấm, ngưỡng mở cờ và mức cao, số lần chấm theo mốc.
 - `/admin/risk-config`: khối model một điểm (hai ngưỡng, ba mốc); phiên bản mới bắt đầu từ cấu hình đang hiệu lực không có khối `rules`.

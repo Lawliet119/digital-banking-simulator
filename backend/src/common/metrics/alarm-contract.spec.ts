@@ -123,7 +123,7 @@ describe('alarm contract: dimensions of counters (BL-412)', () => {
     ]);
     // The application renames the Reason dimension.
     const renamed = new Map(emitted);
-    renamed.set('risk_ml_error_total', [['Role', 'Cause']]);
+    renamed.set('risk_ml_error_total', [['Role', 'Scope']]);
     expect(findDrift(alarms, renamed)).toHaveLength(1);
   });
 

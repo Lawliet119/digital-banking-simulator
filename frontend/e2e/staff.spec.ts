@@ -213,3 +213,72 @@ test('ML M10: admin views the bundled models and the one in use (read-only), ope
     page.getByText('Không có cảnh báo').or(page.getByTestId('graph-alert-row').first()),
   ).toBeVisible();
 });
+
+test('flag queue filters: the boxes send their values, a bad value is refused in the page, clearing resets', async ({
+  page,
+}) => {
+  const seen: URLSearchParams[] = [];
+  await page.route('**/v1/operator/fraud-flags/summary', route =>
+    route.fulfill({ json: { open: 7, confirmedFraud: 2, falsePositive: 3 } }),
+  );
+  await page.route('**/v1/operator/graph-alerts?**', route =>
+    route.fulfill({
+      json: { items: [], nextCursor: null, counts: { open: 4, reviewed: 0, dismissed: 0 } },
+    }),
+  );
+  await page.route('**/v1/operator/fraud-flags?**', route => {
+    seen.push(new URL(route.request().url()).searchParams);
+    return route.fulfill({ json: { items: [], nextCursor: null } });
+  });
+  await signIn(page, 'operator', freshSub('operator'));
+  await page.goto('/operator/fraud-flags');
+  await expect(page.getByText('Không có cờ nào.')).toBeVisible();
+  expect([...(seen[0]?.keys() ?? [])].sort()).toEqual(['limit', 'review_status']);
+
+  await page.getByLabel('Từ ngày').fill('2026-12-01');
+  await page.getByLabel('Đến ngày').fill('2026-12-05');
+  await page.getByLabel('Nguồn').selectOption('DELAYED_ML_V3');
+  await page.getByLabel('Từ số tiền').fill('1.000.000');
+  await page.getByLabel('Đến số tiền').fill('50000000');
+  await page.getByLabel('Tài khoản hoặc tên').fill('1000 0000 0006');
+  // Nothing is sent until the filter is applied.
+  expect(seen).toHaveLength(1);
+  const request = page.waitForRequest(r => r.url().includes('min_amount='));
+  await page.getByRole('button', { name: 'Lọc', exact: true }).click();
+  const query = new URL((await request).url()).searchParams;
+  expect(Object.fromEntries(query)).toMatchObject({
+    from: '2026-12-01',
+    to: '2026-12-05',
+    source: 'DELAYED_ML_V3',
+    min_amount: '1000000',
+    max_amount: '50000000',
+    q: '100000000006',
+    review_status: 'OPEN',
+  });
+  // The four counts are the ones of the whole system, not of the filter.
+  await expect(page.getByTestId('count-open')).toHaveText('7');
+  await expect(page.getByTestId('count-graph-open')).toHaveText('4');
+
+  // A wrong value is refused in the page and nothing more is sent.
+  const sent = seen.length;
+  await page.getByLabel('Từ số tiền').fill('1,5');
+  await page.getByRole('button', { name: 'Lọc', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Số tiền không hợp lệ.');
+  await page.getByLabel('Từ số tiền').fill('60000000');
+  await page.getByRole('button', { name: 'Lọc', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('không được lớn hơn');
+  await page.getByLabel('Từ số tiền').fill('');
+  await page.getByLabel('Đến ngày').fill('2026-11-30');
+  await page.getByRole('button', { name: 'Lọc', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Từ ngày');
+  expect(seen).toHaveLength(sent);
+
+  // Clearing empties every box and goes back to the plain list.
+  await page.getByRole('button', { name: 'Xóa lọc' }).click();
+  await expect(page.getByLabel('Tài khoản hoặc tên')).toHaveValue('');
+  await expect(page.getByLabel('Nguồn')).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Xóa lọc' })).toHaveCount(0);
+  await expect
+    .poll(() => [...(seen[seen.length - 1]?.keys() ?? [])].sort())
+    .toEqual(['limit', 'review_status']);
+});

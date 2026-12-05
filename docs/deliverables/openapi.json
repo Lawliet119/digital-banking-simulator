@@ -6716,6 +6716,74 @@
             }
           },
           {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "Digits: part of (or the whole 12-digit) account number; otherwise part of the owner name, accent and case insensitive. Matches the sender or the recipient of the flagged transfer."
+          },
+          {
+            "name": "max_amount",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$",
+              "example": "50000000"
+            },
+            "description": "Largest amount of the flagged transfer, whole VND; not below min_amount"
+          },
+          {
+            "name": "min_amount",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$",
+              "example": "1000000"
+            },
+            "description": "Smallest amount of the flagged transfer, whole VND"
+          },
+          {
+            "name": "source",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "RULES",
+                "DELAYED_ML_V2",
+                "DELAYED_ML_V3"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-12-05"
+            },
+            "description": "Last day (YYYY-MM-DD, Vietnam time UTC+7), the whole day included; not before from"
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-12-01"
+            },
+            "description": "First day (YYYY-MM-DD, Vietnam time UTC+7), the whole day included"
+          },
+          {
             "name": "level",
             "required": false,
             "in": "query",
@@ -10739,6 +10807,31 @@
             "example": "2026-12-03T07:00:00.000000Z",
             "description": "When the t = 0 assessment was made. For a flag opened at 24 or 168 hours createdAt is later"
           },
+          "fromAccountStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "LOCKED"
+            ],
+            "nullable": true,
+            "example": "ACTIVE",
+            "description": "Trạng thái hiện tại của tài khoản gửi, để màn chi tiết cờ biết có đưa nút khóa hay không. null khi tài khoản không có chủ (tài khoản hệ thống, không khóa được)."
+          },
+          "toAccountStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "LOCKED"
+            ],
+            "nullable": true,
+            "example": "ACTIVE",
+            "description": "Trạng thái hiện tại của tài khoản nhận; null như fromAccountStatus."
+          },
+          "sameOwner": {
+            "type": "boolean",
+            "example": false,
+            "description": "true khi tài khoản gửi và nhận cùng một khách (so khóa khách hàng, không so tên): chuyển nội bộ, nhận không phải nạn nhân nào khác."
+          },
           "topFeatures": {
             "description": "Tối đa ba lý do làm điểm tăng nhiều nhất, của mốc đã mở cờ; lớn nhất trước",
             "type": "array",
@@ -10794,6 +10887,9 @@
           "source",
           "createdAt",
           "decidedAt",
+          "fromAccountStatus",
+          "toAccountStatus",
+          "sameOwner",
           "topFeatures",
           "marks",
           "caseState",

@@ -15,7 +15,7 @@ import {
   RelatedGraphAlertDto,
   ReviewFraudDto,
 } from './fraud-http.dto';
-import { cursorFor, type FraudQuery } from './fraud-http.query';
+import { buildListSql, cursorFor, type FraudQuery } from './fraud-http.query';
 
 const PROJECTION = `f.transfer_id AS "transferId", t.from_account_id AS "fromAccountId",
  t.to_account_id AS "toAccountId", t.amount::text AS amount, f.score, f.risk_level AS "riskLevel",
@@ -153,22 +153,8 @@ export class FraudHttpService {
 
   list(query: FraudQuery, actor: string, correlationId: string): Promise<FraudListDto> {
     return this.tx.run(async manager => {
-      const rows: FlagRow[] = await manager.query(
-        `SELECT ${PROJECTION}
-        FROM fraud_flags f JOIN v_transfer_facts t ON t.id = f.transfer_id
-        WHERE f.review_status = $1 AND ($2::text IS NULL OR f.risk_level = $2)
-        AND ($3::text IS NULL OR f.risk_level > $3 OR
-          (f.risk_level = $3 AND (f.created_at, f.transfer_id) < ($4::timestamptz, $5::uuid)))
-        ORDER BY f.risk_level, f.created_at DESC, f.transfer_id DESC LIMIT $6`,
-        [
-          query.status,
-          query.level,
-          query.after ? (query.after.rank === 0 ? 'HIGH' : 'MEDIUM') : null,
-          query.after?.time ?? null,
-          query.after?.id ?? null,
-          query.limit + 1,
-        ],
-      );
+      const page = buildListSql(query, PROJECTION);
+      const rows: FlagRow[] = await manager.query(page.sql, page.parameters);
       const items = await this.named(manager, rows.slice(0, query.limit));
       await this.audit.record(manager, {
         actor,
@@ -298,8 +284,18 @@ export class FraudHttpService {
         metadata: { id: correlationId },
       });
       const [flag] = await this.named(manager, [flagRow]);
+      const lockStates = await this.holders.lockStateOf(manager, [
+        flag.fromAccountId,
+        flag.toAccountId,
+      ]);
+      const fromState = lockStates.get(flag.fromAccountId);
+      const toState = lockStates.get(flag.toAccountId);
       return {
         ...flag,
+        // A SYSTEM account has no customer: the lock endpoint answers 404 for it, so no status here.
+        fromAccountStatus: fromState?.customerId ? fromState.status : null,
+        toAccountStatus: toState?.customerId ? toState.status : null,
+        sameOwner: !!fromState?.customerId && fromState.customerId === toState?.customerId,
         decidedAt,
         topFeatures,
         marks,
