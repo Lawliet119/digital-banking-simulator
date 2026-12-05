@@ -26,11 +26,11 @@ desired_count        = 0      # bước 1d đổi thành 1
 worker_desired_count = 0      # bước 1d đổi thành 1
 web_enabled          = true
 waf_enabled          = false  # bắt buộc khi bật web: WAF đếm IP của CloudFront, không phải IP người dùng
-graph_enabled         = true   # Neo4j cạnh worker: cảnh báo đồ thị và cờ ML sau giao dịch
+graph_enabled         = true   # service worker-graph (Neo4j cạnh nó): cảnh báo đồ thị và cờ ML sau giao dịch
 graph_delayed_mark_ms = 180000 # chấm ML sau 3 phút thay vì 24 giờ, chỉ để demo
 ```
 
-`graph_enabled` cần queue `graph-events` ở stack `base`: lần đầu chạy `terraform apply` ở `envs/dev/base` trước (thêm 2 queue, 2 alarm và sửa policy SQS). Chỉ chạy đúng một worker. Task worker lớn hơn (1 vCPU, 3 GB), thêm khoảng 0,06 USD/giờ. Giao diện vẫn ghi «t+24h» cho cờ ML.
+`graph_enabled` cần queue `graph-events` ở stack `base`: lần đầu chạy `terraform apply` ở `envs/dev/base` trước (thêm 2 queue, 2 alarm và sửa policy SQS). Bật nó thêm một service `worker-graph` (đúng một task, 1 vCPU / 3 GB, Neo4j chạy cạnh; thêm khoảng 0,06 USD/giờ); service `worker` vẫn chạy được nhiều task. Sau lần `terraform apply` đầu, `deploy.sh` lăn cả hai service. Giao diện vẫn ghi «t+24h» cho cờ ML.
 
 RDS, Valkey để mặc định (`db.t4g.micro` Single-AZ, không replica): đủ cho demo, rẻ nhất. Không thêm `api_extra_environment` (chỉ dùng khi đo tải).
 

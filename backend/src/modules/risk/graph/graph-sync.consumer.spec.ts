@@ -176,6 +176,31 @@ describe('graph layer G4: GraphSyncConsumer (unit)', () => {
     expect(fakeNeo.writes).toHaveLength(2); // the reload, then the edge of this event
   });
 
+  describe('WORKER_JOBS (BL-460)', () => {
+    const OLD_ENV = { ...process.env };
+    afterEach(() => {
+      process.env = { ...OLD_ENV };
+    });
+
+    function startsPolling(jobs: string | undefined): boolean {
+      process.env.APP_ROLE = 'worker';
+      if (jobs === undefined) delete process.env.WORKER_JOBS;
+      else process.env.WORKER_JOBS = jobs;
+      const { consumer } = makeConsumer({ graphQueueUrl: 'http://q/graph' });
+      const loop = (consumer as unknown as { loop: { start: () => void } }).loop;
+      const start = jest.spyOn(loop, 'start').mockImplementation(() => undefined);
+      consumer.onApplicationBootstrap();
+      return start.mock.calls.length > 0;
+    }
+
+    it('TC-460-06 the graph consumer polls only in a worker that runs the graph job', () => {
+      expect(startsPolling('graph')).toBe(true);
+      expect(startsPolling('core,graph')).toBe(true);
+      expect(startsPolling(undefined)).toBe(true);
+      expect(startsPolling('core')).toBe(false);
+    });
+  });
+
   it('TC-458-08 an alert rule stopped by the Neo4j read timeout skips the alerts, keeps the edge, does not redeliver', async () => {
     const fakeNeo = new FakeNeo4j();
     fakeNeo.alertReadError = 'Neo.ClientError.Transaction.TransactionTimedOutClientConfiguration';

@@ -23,6 +23,25 @@ Chặng G1 dựng hạ tầng cục bộ Neo4j 5 Community, schema/index, bộ n
 | Đặc trưng online (G5) | `backend/src/modules/risk/graph/graph-feature.service.ts` | Tính 5 đặc trưng trực tuyến cho 1 giao dịch hoặc theo lô, đo độ trễ (`risk_graph_feature_ms`, mục tiêu p95 < 1 giây) và ghi idempotent vào `graph_features` |
 | Chấm điểm trễ mốc 24 giờ (G5) | `delayed-graph-scoring.service.ts`, migration `1795000029000-AddDelayedRiskScores` | Quét định kỳ trong worker các giao dịch ≥ 24 giờ qua `v_graph_edges`, tính `graph_features` tại `t + 24h`, gọi scorer 20 đặc trưng (M7) ghi bóng vào `delayed_risk_scores` chỉ-thêm |
 
+## Tách worker và Neo4j (BL-460)
+
+Một image, hai service worker, chọn việc bằng `WORKER_JOBS` (`backend/src/common/app-role/app-role.ts`, `runsJob()`):
+
+| Service | `WORKER_JOBS` | Việc | Số task |
+|---|---|---|---|
+| `worker` | `core` | outbox relay, chấm điểm rủi ro, thông báo, đối soát sổ cái, ghi có trễ | tự co giãn 2–4 (`worker_max_count`) |
+| `worker-graph` | `graph` | graph-sync, chấm lại ở mốc 24 giờ và 168 giờ, gauge `graph_delayed_oldest_due_age_seconds`; Neo4j là container phụ chỉ nghe loopback | đúng 1 (mỗi task có một đồ thị riêng) |
+
+- **Bật.** `graph_enabled = true` thêm service `worker-graph`. Cỡ task theo `worker_graph_profile`: `standard` (1 vCPU / 3 GB), `large` (2 / 6) hoặc `xlarge` (4 vCPU / 12 GB, Neo4j heap 4g, page cache 2g). Cỡ task `worker`: `worker_cpu`, `worker_memory`.
+- **Biến môi trường.**
+  - `SQS_GRAPH_QUEUE_URL` có ở **cả hai** service: relay nằm trong job `core` và chỉ gửi bản sao vào hàng đồ thị khi biến này có. Thiếu nó ở `worker` thì đồ thị ngừng nhận cạnh mà không lỗi nào báo.
+  - `NEO4J_URI`, mốc chấm lại và `NEO4J_READ_TIMEOUT_MS` chỉ có ở `worker-graph`.
+  - `worker-graph` vẫn cần hai URL hàng đợi `risk` và `notification` vì Joi bắt buộc chúng với mọi `APP_ROLE=worker`.
+- **Trần kết nối RDS** tính thêm một task `worker-graph`.
+- **Deploy.** `deploy.sh` lăn `worker-graph` sau `worker` bằng cùng hàm và cùng bước kiểm không còn task cũ (BL-188). `DEPLOY_WORKER_GRAPH=0` chỉ bỏ bước này. Quyền deploy thêm service và family `dbs-worker-graph` (`base/deploy_role.tf`).
+- **Alarm.** `dbs-dev-graph-delayed-due-age` chỉ có số đo từ `worker-graph`; dashboard `dbs-dev-infra` vẽ CPU và bộ nhớ của service này.
+- **Kiểm cục bộ.** Với `APP_ROLE=worker`, `WORKER_JOBS=graph` chỉ chạy `GraphSyncConsumer` và `DelayedGraphScoringService`; `WORKER_JOBS=core` chạy relay, chấm điểm, thông báo và đối soát; không đặt thì chạy cả hai.
+
 ## Lưu ý Neo4j Community Edition
 
 Neo4j 5 Community chỉ hỗ trợ ràng buộc duy nhất trên nút (`Account.id`), không hỗ trợ relationship uniqueness constraint (tính năng Enterprise). Do đó cạnh `:SENT` dùng index `sent_transfer_id_idx` kết hợp `MERGE (s)-[e:SENT {transferId: row.transferId}]->(r)` để đảm bảo nạp lặp nhiều lần không tạo cạnh trùng. Không có trường định danh nào (không `customer_id`, họ tên, CCCD) được ghi vào Neo4j.

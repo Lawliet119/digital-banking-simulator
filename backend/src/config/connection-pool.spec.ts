@@ -116,11 +116,14 @@ describe('connection pool capacity (DBS-172)', () => {
     if (!workerMax) throw new Error('worker task cap not found in session/worker.tf');
     // docs/03 section 13.1: 1-4 worker tasks (2 until the fan-in measurement of 2026-11-29)
     expect(Number(workerMax[1])).toBeLessThanOrEqual(4);
-    expect(worker).toContain('var.desired_count + var.worker_desired_count <= local.db_task_cap');
+    // BL-460: the one worker-graph task (graph_enabled) holds a pool of its own, so it counts too.
+    expect(worker).toContain(
+      'var.desired_count + var.worker_desired_count + local.worker_graph_count <= local.db_task_cap',
+    );
     expect(tf('variables.tf')).toContain('var.desired_count <= local.db_task_cap');
     expect(tf('autoscaling.tf')).toContain('var.api_max_count <= local.db_task_cap');
     expect(tf('autoscaling.tf')).toContain(
-      'var.api_max_count + var.worker_max_count <= local.db_task_cap',
+      'var.api_max_count + var.worker_max_count + local.worker_graph_count <= local.db_task_cap',
     );
   });
 

@@ -14,7 +14,7 @@ import { OutboxRelayService } from './outbox-relay.service';
  * The relay half of the outbox (docs/03 §10). Kept apart from `OutboxModule`, which every role
  * loads to write events: a producer needs no queue client, and an `api` instance must not own a
  * relay. It is listed in `workerModules`; the relay and the cleanup job (DBS-92) also check
- * `runsWorkers()` before they start.
+ * `runsJob('core')` before they start.
  */
 @Module({
   imports: [

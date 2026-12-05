@@ -90,6 +90,7 @@ override_data {
       worker_log_group_arn       = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/worker"
       sqs_risk_queue_url         = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events"
       sqs_notification_queue_url = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-notification-events"
+      sqs_graph_queue_url        = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-graph-events"
       # DBS-145: dashboard đọc tên DLQ từ base.
       # BL-051: alarm của session gửi vào topic SNS của base.
       alarm_topic_arn = "arn:aws:sns:ap-southeast-1:123456789012:dbs-dev-alarms"
@@ -769,5 +770,34 @@ run "dashboard_layout_and_notes" {
       strcontains([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w.properties.markdown if w.type == "text" && w.height > 1 && w.y > 0][0], "ping")
     )
     error_message = "the how-to-read note is the last widget and explains /health/ready (200 redis degraded), the probe ping in redis_fallback_total"
+  }
+}
+
+# TC-460-11 (BL-460): dashboard hạ tầng vẽ thêm worker-graph (CPU và bộ nhớ) khi graph_enabled, và chỉ khi đó.
+run "infra_dashboard_worker_graph_lines" {
+  command = plan
+
+  variables {
+    graph_enabled = true
+  }
+
+  assert {
+    condition = alltrue([
+      for title in ["ECS: CPU (%)", "ECS: bộ nhớ (%)"] :
+      length([for m in [for w in jsondecode(aws_cloudwatch_dashboard.infra.dashboard_body).widgets : w if try(w.properties.title, "") == title][0].properties.metrics : m if m[5] == "worker-graph"]) == 1
+    ])
+    error_message = "worker-graph has one CPU line and one memory line when the graph layer is on"
+  }
+}
+
+run "infra_dashboard_without_worker_graph_lines" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for title in ["ECS: CPU (%)", "ECS: bộ nhớ (%)"] :
+      length([for m in [for w in jsondecode(aws_cloudwatch_dashboard.infra.dashboard_body).widgets : w if try(w.properties.title, "") == title][0].properties.metrics : m if m[5] == "worker-graph"]) == 0
+    ])
+    error_message = "no worker-graph line when the graph layer is off"
   }
 }

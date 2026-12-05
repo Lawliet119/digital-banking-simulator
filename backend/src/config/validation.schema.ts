@@ -32,6 +32,7 @@ export interface Env {
   NODE_ENV: 'development' | 'test' | 'staging' | 'production';
   PORT: number;
   APP_ROLE: 'api' | 'worker' | 'both';
+  WORKER_JOBS: string;
   LOG_LEVEL: 'fatal' | 'error' | 'warn' | 'log' | 'debug' | 'verbose';
   CORS_ORIGINS: string;
   TRUST_PROXY_HOPS: number;
@@ -111,6 +112,10 @@ export const validationSchema = Joi.object<Env>({
     .default('development'),
   PORT: Joi.number().port().default(3000),
   APP_ROLE: Joi.string().valid('api', 'worker', 'both').default('both'),
+  // BL-460: which jobs a worker runs, `core` and/or `graph` (app-role.ts). Unset runs both.
+  WORKER_JOBS: Joi.string()
+    .pattern(/^\s*(core|graph)\s*(,\s*(core|graph)\s*)*$/i)
+    .default('core,graph'),
   LOG_LEVEL: Joi.string().valid('fatal', 'error', 'warn', 'log', 'debug', 'verbose').default('log'),
   CORS_ORIGINS: Joi.string().allow('').default(''),
   // How many reverse proxies (the ALB) sit in front. Per-IP rate limiting keys on the client IP:

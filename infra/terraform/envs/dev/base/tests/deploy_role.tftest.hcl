@@ -109,13 +109,19 @@ run "deploy_policy" {
     error_message = "DescribeServices and UpdateService only on the dbs-dev/worker service, in their own statement"
   }
 
+  # TC-460-12: service worker-graph (BL-460): cũng một statement riêng, đúng một service
+  assert {
+    condition     = anytrue([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement : toset(flatten([s.Action])) == toset(["ecs:DescribeServices", "ecs:UpdateService"]) && s.Resource == "arn:aws:ecs:ap-southeast-1:123456789012:service/dbs-dev/worker-graph"])
+    error_message = "DescribeServices and UpdateService only on the dbs-dev/worker-graph service, in their own statement"
+  }
+
   assert {
     condition = anytrue([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement :
       flatten([s.Action]) == ["ecs:TagResource"]
-      && toset(flatten([s.Resource])) == toset(["arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-api:*", "arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-migrate:*", "arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-worker:*"])
+      && toset(flatten([s.Resource])) == toset(["arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-api:*", "arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-migrate:*", "arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-worker:*", "arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-worker-graph:*"])
       && s.Condition.StringEquals["ecs:CreateAction"] == "RegisterTaskDefinition"
     ])
-    error_message = "TagResource on dbs-api, dbs-migrate and dbs-worker task definitions, only at RegisterTaskDefinition"
+    error_message = "TagResource on dbs-api, dbs-migrate, dbs-worker and dbs-worker-graph task definitions, only at RegisterTaskDefinition"
   }
 
   # TC-120-11 và TC-121-11: PassRole đúng role của dbs-api, dbs-migrate và dbs-worker, không ai khác

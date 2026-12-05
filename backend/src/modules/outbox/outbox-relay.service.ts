@@ -13,7 +13,7 @@ import { relayConfig } from '@config/relay.config';
 import { RELAY_DEFAULT_BATCH_SIZE, RELAY_DEFAULT_IDLE_DELAY_MS } from '@config/relay.defaults';
 import { sqsConfig } from '@config/sqs.config';
 import { SqsClient } from '@libs/sqs';
-import { runsWorkers } from '@common/app-role/app-role';
+import { runsJob } from '@common/app-role/app-role';
 import { safeErrorMetadata } from '@common/logging/logging.options';
 import { PollingLoop } from '@common/utils/polling-loop';
 import { OUTBOX_ROUTES, ROUTED_EVENT_TYPES, type OutboxQueue } from './outbox-routing';
@@ -207,7 +207,7 @@ export class OutboxRelayService implements OnApplicationBootstrap, BeforeApplica
 
   onApplicationBootstrap(): void {
     // Producers run in every role; only the worker (and `both`) moves events on.
-    if (!runsWorkers()) return;
+    if (!runsJob('core')) return;
     this.stopping = false;
     // The values in force, once: with an optional config a wiring mistake would otherwise fall back to the defaults silently.
     this.logger.log(

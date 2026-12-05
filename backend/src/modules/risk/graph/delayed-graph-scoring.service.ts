@@ -10,7 +10,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { type ConfigType } from '@nestjs/config';
 import { DataSource, type EntityManager } from 'typeorm';
-import { runsWorkers } from '@common/app-role/app-role';
+import { runsJob } from '@common/app-role/app-role';
 import { safeErrorMetadata } from '@common/logging/logging.options';
 import { MetricsService } from '@common/metrics';
 import { neo4jConfig } from '@config/neo4j.config';
@@ -234,7 +234,7 @@ RETURNING transfer_id
  * or above the threshold also opens a flag with source `DELAYED_ML_V2` when the transfer has none, or
  * is recorded as a confirmation when the rules already flagged it; `risk_decisions` is never touched.
  *
- * Isolation (AC #7): inactive unless both `runsWorkers()` and `NEO4J_URI` are enabled.
+ * Isolation (AC #7): inactive unless both `runsJob('graph')` and `NEO4J_URI` are enabled.
  */
 @Injectable()
 export class DelayedGraphScoringService
@@ -283,7 +283,7 @@ export class DelayedGraphScoringService
   }
 
   onModuleInit(): void {
-    if (!runsWorkers() || !this.graphFeatures.isEnabled) return;
+    if (!runsJob('graph') || !this.graphFeatures.isEnabled) return;
     this.metrics?.registerGauge({
       name: DELAYED_DUE_AGE_METRIC,
       unit: 'Seconds',
@@ -292,7 +292,7 @@ export class DelayedGraphScoringService
   }
 
   onApplicationBootstrap(): void {
-    if (!runsWorkers() || !this.graphFeatures.isEnabled) return;
+    if (!runsJob('graph') || !this.graphFeatures.isEnabled) return;
     this.loop.start();
   }
 

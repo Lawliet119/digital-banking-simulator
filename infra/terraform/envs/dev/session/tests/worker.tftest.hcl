@@ -183,7 +183,7 @@ run "worker_task_definition" {
     condition = (
       toset([for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name]) == toset([
         "NODE_ENV", "APP_ROLE", "TRUST_PROXY_HOPS", "AWS_REGION", "LOG_LEVEL", "COGNITO_USER_POOL_ID", "COGNITO_CLIENT_ID", "COGNITO_ISSUER",
-        "DB_HOST", "DB_PORT", "DB_NAME", "DATABASE_SSL", "DATABASE_SSL_CA_PATH", "REDIS_HOST", "REDIS_PORT", "SQS_RISK_QUEUE_URL", "SQS_NOTIFICATION_QUEUE_URL", "RECONCILIATION_INTERVAL_MS", "OUTBOX_RELAY_IDLE_DELAY_MS", "OUTBOX_RELAY_BATCH_SIZE",
+        "DB_HOST", "DB_PORT", "DB_NAME", "DATABASE_SSL", "DATABASE_SSL_CA_PATH", "REDIS_HOST", "REDIS_PORT", "SQS_RISK_QUEUE_URL", "SQS_NOTIFICATION_QUEUE_URL", "RECONCILIATION_INTERVAL_MS", "OUTBOX_RELAY_IDLE_DELAY_MS", "OUTBOX_RELAY_BATCH_SIZE", "WORKER_JOBS",
       ])
     )
     error_message = "worker env must be exactly the documented set: no SQS_ENDPOINT, no PORT, no secrets in plain text"
@@ -224,64 +224,116 @@ run "worker_task_definition" {
   }
 }
 
-# Lớp đồ thị: Neo4j cạnh worker, chỉ nghe loopback, không essential
-run "worker_with_graph" {
+# BL-460: lớp đồ thị là service riêng worker-graph (WORKER_JOBS=graph) với Neo4j là container phụ chỉ nghe loopback.
+# Service worker (WORKER_JOBS=core) không có Neo4j nhưng vẫn có địa chỉ hàng đồ thị để relay gửi bản sao.
+run "worker_graph_service" {
   command = apply
 
   variables {
-    worker_desired_count      = 1
+    worker_desired_count      = 2
     graph_enabled             = true
     graph_delayed_mark_ms     = 180000
     graph_delayed_mark_168_ms = 1260000
   }
 
   assert {
-    condition     = aws_ecs_task_definition.worker.cpu == "1024" && aws_ecs_task_definition.worker.memory == "3072"
-    error_message = "the worker task needs 1 vCPU / 3 GB to hold Neo4j"
+    condition = (
+      aws_ecs_task_definition.worker_graph[0].family == "dbs-worker-graph"
+      && aws_ecs_task_definition.worker_graph[0].cpu == "1024" && aws_ecs_task_definition.worker_graph[0].memory == "3072"
+      && aws_ecs_service.worker_graph[0].name == "worker-graph"
+      && aws_ecs_service.worker_graph[0].desired_count == 1
+      && aws_ecs_service.worker_graph[0].deployment_minimum_healthy_percent == 0
+      && aws_ecs_service.worker_graph[0].deployment_maximum_percent == 100
+    )
+    error_message = "worker-graph is one task, 1 vCPU / 3 GB by default, rolled 0%/100%"
   }
 
   assert {
     condition = (
-      [for c in jsondecode(aws_ecs_task_definition.worker.container_definitions) : c.name] == ["worker", "neo4j"]
-      && jsondecode(aws_ecs_task_definition.worker.container_definitions)[1].essential == false
-      && !contains(keys(jsondecode(aws_ecs_task_definition.worker.container_definitions)[1]), "portMappings")
-      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[1].environment : e.name => e.value }["NEO4J_server_default__listen__address"] == "127.0.0.1"
+      [for c in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions) : c.name] == ["worker", "neo4j"]
+      && jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].essential == true
+      && jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[1].essential == false
+      && !contains(keys(jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[1]), "portMappings")
+      && { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[1].environment : e.name => e.value }["NEO4J_server_default__listen__address"] == "127.0.0.1"
     )
-    error_message = "neo4j is a non-essential sidecar that listens on loopback only"
+    error_message = "neo4j is a non-essential sidecar of worker-graph that listens on loopback only"
   }
 
   assert {
     condition = (
-      { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["NEO4J_URI"] == "bolt://127.0.0.1:7687"
-      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_GRAPH_QUEUE_URL"] == "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-graph-events"
-      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["GRAPH_DELAYED_MARK_MS"] == "180000"
-      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["GRAPH_DELAYED_MARK_168_MS"] == "1260000"
+      { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }["WORKER_JOBS"] == "graph"
+      && { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }["NEO4J_URI"] == "bolt://127.0.0.1:7687"
+      && { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }["GRAPH_DELAYED_MARK_MS"] == "180000"
+      && { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }["GRAPH_DELAYED_MARK_168_MS"] == "1260000"
+      && { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }["NEO4J_READ_TIMEOUT_MS"] == "10000"
     )
-    error_message = "the worker reads the graph queue, the sidecar and the configured marks (24 h and 168 h)"
+    error_message = "worker-graph runs only the graph job, with the sidecar, the configured marks and the Neo4j read timeout"
+  }
+
+  # Joi bắt buộc cả hai URL hàng đợi cho mọi APP_ROLE=worker, kể cả task không đọc chúng.
+  assert {
+    condition = (
+      { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }["APP_ROLE"] == "worker"
+      && contains(keys({ for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }), "SQS_RISK_QUEUE_URL")
+      && contains(keys({ for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }), "SQS_NOTIFICATION_QUEUE_URL")
+    )
+    error_message = "worker-graph still gets the risk and notification queue URLs, or the app refuses to boot"
+  }
+
+  assert {
+    condition = (
+      { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["WORKER_JOBS"] == "core"
+      && [for c in jsondecode(aws_ecs_task_definition.worker.container_definitions) : c.name] == ["worker"]
+      && !contains(keys({ for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }), "NEO4J_URI")
+    )
+    error_message = "the worker service runs the core job only and has no Neo4j"
+  }
+
+  # Relay là job core; không có biến này thì đồ thị không nhận cạnh mới và không có lỗi nào báo.
+  assert {
+    condition     = { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_GRAPH_QUEUE_URL"] == "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-graph-events"
+    error_message = "the core worker keeps SQS_GRAPH_QUEUE_URL so the outbox relay keeps copying transfers to the graph queue"
   }
 }
 
-# Đợt đo tải có chấm lại ba mốc (ADR-20): task worker lớn, Neo4j heap và page cache lớn theo
-run "worker_with_graph_large_profile" {
-  command = apply
+run "worker_without_graph_has_no_graph_service" {
+  command = plan
 
   variables {
     worker_desired_count = 1
-    graph_enabled        = true
-    worker_graph_profile = "large"
-  }
-
-  assert {
-    condition     = aws_ecs_task_definition.worker.cpu == "2048" && aws_ecs_task_definition.worker.memory == "6144"
-    error_message = "the large profile is 2 vCPU / 6 GB"
   }
 
   assert {
     condition = (
-      { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[1].environment : e.name => e.value }["NEO4J_server_memory_heap_max__size"] == "2g"
-      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[1].environment : e.name => e.value }["NEO4J_server_memory_pagecache_size"] == "1g"
+      length(aws_ecs_service.worker_graph) == 0
+      && length(aws_ecs_task_definition.worker_graph) == 0
+      && !contains(keys({ for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }), "SQS_GRAPH_QUEUE_URL")
     )
-    error_message = "neo4j gets the larger heap and page cache with the large profile"
+    error_message = "without graph_enabled there is no worker-graph and the worker has no graph queue"
+  }
+}
+
+# Cỡ worker-graph cho đợt đo tải bản 2 (ADR-20, BL-460): 4 vCPU / 12 GB, Neo4j heap 4g và page cache 2g.
+run "worker_graph_xlarge_profile" {
+  command = apply
+
+  variables {
+    worker_desired_count = 2
+    graph_enabled        = true
+    worker_graph_profile = "xlarge"
+  }
+
+  assert {
+    condition     = aws_ecs_task_definition.worker_graph[0].cpu == "4096" && aws_ecs_task_definition.worker_graph[0].memory == "12288"
+    error_message = "the xlarge profile is 4 vCPU / 12 GB"
+  }
+
+  assert {
+    condition = (
+      { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[1].environment : e.name => e.value }["NEO4J_server_memory_heap_max__size"] == "4g"
+      && { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[1].environment : e.name => e.value }["NEO4J_server_memory_pagecache_size"] == "2g"
+    )
+    error_message = "neo4j gets 4g heap and 2g page cache with the xlarge profile"
   }
 }
 
@@ -296,15 +348,37 @@ run "worker_graph_profile_rejects_unknown" {
   expect_failures = [var.worker_graph_profile]
 }
 
-run "graph_rejects_two_workers" {
+# Sau khi tách, worker core co giãn được cả khi graph bật; worker-graph không co giãn (một task).
+run "graph_allows_core_autoscaling" {
   command = plan
 
   variables {
+    desired_count        = 1
+    api_max_count        = 1
     worker_desired_count = 2
+    worker_max_count     = 4
+    graph_enabled        = true
+    autoscaling_enabled  = true
+  }
+
+  assert {
+    condition     = aws_appautoscaling_target.worker.min_capacity == 2 && aws_appautoscaling_target.worker.max_capacity == 4
+    error_message = "the core worker scales 2..4 while the graph layer is on (1 api + 4 worker + 1 worker-graph = 6, the micro cap)"
+  }
+}
+
+# Trần kết nối RDS tính thêm một task worker-graph (docs/03 mục 13.2).
+run "graph_task_counts_toward_db_cap" {
+  command = plan
+
+  variables {
+    db_instance_class    = "db.t4g.micro"
+    desired_count        = 2
+    worker_desired_count = 4
     graph_enabled        = true
   }
 
-  expect_failures = [var.graph_enabled]
+  expect_failures = [var.worker_desired_count]
 }
 
 # TC-121-06: service worker
