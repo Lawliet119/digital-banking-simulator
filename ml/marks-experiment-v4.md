@@ -86,4 +86,36 @@ GO khi G-0, G-24, G-168 đạt trên holdout. Khác M9b: báo nhầm `HN_FAMILY_
 
 ## Kết quả
 
-(chưa có: ghi sau khi chạy)
+## Kết quả huấn luyện thử trên validation (2026-12-05): TRƯỢT G-24, dừng, chờ techlead
+
+**Một lượt huấn luyện duy nhất, không lượt hỏng.** Holdout `dbs-ml-v5` chưa sinh, chưa chạy. Chưa làm phần hệ thống.
+
+- `python ml/train-marks-v4.py` (`DBS_M10_TABLES=F:/dbs-ml-d/v4`), khoảng 6 phút. Model `lgbm-v4-20261205`: 211 cây (dừng sớm ở 341, cắt xuống 211 để dưới 4 MB), 3,91 MB, SHA-256 `4d406e5b3c44...`.
+- Ngưỡng mở cờ (xác suất): mốc 0 `0.01204745`, mốc 24 và 168 `0.00065454`; ngưỡng HIGH `0.99998365` (4,91 cờ / 1.000 ở mốc 24, theo ngân sách 5 đã đăng ký).
+- Số đo đầy đủ: `docs/components/risk/evidence/ml-metrics-lgbm-v4-marks-20261205.json`.
+
+| Bộ | Mốc | Một đầu điểm | Luật v4 / v2 | Ghi chú |
+|---|---|---|---|---|
+| Validation | 0 | 12,00 cờ / 1.000, recall 99,01%, trong phạm vi 98,01%, precision 86,19% | luật: 6,35 cờ, recall 44,49%, trong phạm vi 82,40% | hơn luật +54,5 điểm [39,3; 66,4]; HN_FAMILY_LOOP bị cờ 10 |
+| Validation | 24 | 15,00 cờ, recall 99,98%, precision 70,37% | v2: 15,14 cờ, recall 99,92%, precision 69,65% | HN_FAMILY_LOOP **51** so với 35 (trần 39) |
+| Validation | 168 gộp | 16,47 cờ, recall 100,00%, precision 68,36% | | thêm 226 cờ, 1 giao dịch gian lận chỉ bắt được ở mốc này |
+| Kiểm khái quát | 0 | 11,57 cờ, recall 99,58%, trong phạm vi 99,08%, precision 85,67% | luật: 5,52 cờ, recall 38,83%, trong phạm vi 78,10% | hơn luật +60,8 điểm [52,4; 67,9] |
+| Kiểm khái quát | 24 | 14,48 cờ, recall 99,98%, precision 69,45% | v2: 14,48 cờ, recall 99,93%, precision 69,41% | HN_FAMILY_LOOP **145** so với 86 (trần 95) |
+| Kiểm khái quát | 168 gộp | 15,96 cờ, recall 100,00%, precision 67,09% | | thêm 839 cờ, 3 giao dịch gian lận |
+
+**Cổng:**
+
+| Cổng | Validation | Kiểm khái quát |
+|---|---|---|
+| G-0 | Đạt | Đạt |
+| G-24 | **Trượt** (chỉ vì HN_FAMILY_LOOP 51 > 39; recall và precision đạt) | **Trượt** (145 > 95; recall và precision đạt) |
+| G-168 | Đạt | Đạt |
+
+**Kết luận: NO-GO theo tiêu chí đã đăng ký.** Trượt đúng cổng mà M9 đã trượt (báo nhầm `HN_FAMILY_LOOP` ở mốc 24); M9b đã được techlead miễn cổng này, bản đăng ký này đặt lại làm cổng theo bàn giao. Không sửa tiêu chí sau khi có số. Quyết định tiếp (miễn lại cổng HN, hoặc đổi cách khác) thuộc techlead.
+
+**Điều cần biết khi đọc số:**
+- Sáu cột mới chỉ chiếm 3,7% tổng gain. `amount_to_median_30d` 1,55% và `amount_to_balance` 1,46% là hai cột có đóng góp; `account_age_hours` 0,06% và `seconds_since_reverse` 0,00% gần như không dùng. Trên dữ liệu tổng hợp này, `seconds_since_reverse` gần như luôn NaN (1 giá trị trong 400.000 dòng đầu). Model dựa chủ yếu vào `time_delta_seconds` (46%) và `unique_senders_to_account_24h` (37%).
+- Recall t=0 99% so với luật 44% là do luật yếu ở các kịch bản không có chu trình (FAN_IN, LAYERING_CYCLE, PASS_THROUGH, SLOW_DRIP, STRUCTURING đều 0% ở luật), không phải do sáu cột. Dữ liệu tổng hợp tách sạch, nên số cao không chứng minh model tốt ngoài đời thật (như M9).
+- Ngưỡng HIGH `0.99998` rất sát 1,0: đoạn 50→80 của bản đồ điểm trải trên khoảng xác suất `0.00065`→`0.99998`, nên điểm 50–79 gần như phẳng theo xác suất. Điểm xếp hạng giữa MEDIUM và HIGH cần xem lại nếu đi tiếp.
+- ROUND_TRIP ở t=0 đạt 93,4% (validation), thấp hơn các kịch bản khác, vì `seconds_since_reverse` không giúp được.
+
