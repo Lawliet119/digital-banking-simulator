@@ -303,3 +303,24 @@ Bảng 28 cột: 27 cột đầu **trùng từng ô** với bảng lượt 4 ở
 - Cùng model, theo quy tắc ngưỡng lượt 1 (số script tự in, **không phải quy tắc đăng ký lượt này**), lượt 5 **tệ hơn** lượt 4: HN 51 so với 31 (validation), 143 so với 119 (kiểm khái quát).
 - Vì thế "tốt hơn" ở đây chỉ đúng theo quy tắc ngưỡng đã đăng ký cho lượt này. Chưa có bằng chứng rằng nó tốt hơn vì đặc trưng mới. Chưa đo độ dao động giữa các lần huấn luyện (hạt giống khác); chưa đăng ký phép đo đó.
 - Theo đăng ký, phải ghi rõ: cột này nhắm vào một hard negative đã biết của bộ dữ liệu tổng hợp, nên số cải thiện trên dữ liệu này không chứng minh giá trị ngoài đời thật.
+
+## Lượt 5b (2026-12-05): đo độ dao động giữa các lần huấn luyện, đăng ký trước khi chạy
+
+Lượt 5 tốt hơn lượt 4 theo đúng tiêu chí đã đăng ký, nhưng cột mới gần như không được dùng (gain 0,002%) và đổi quy tắc ngưỡng thì kết luận đảo chiều. Techlead yêu cầu phải **chắc chắn** tốt hơn. Phép đo này nhằm trả lời: phần tốt hơn là do cột mới hay do may rủi của lần huấn luyện.
+
+**Thay đổi duy nhất: hạt giống huấn luyện** (`RANDOM_SEED` của LightGBM; ảnh hưởng việc rút dòng `subsample` và cột `colsample_bytree`). Thêm hai hạt giống **20261206** và **20261207**, cho **cả hai model** (`lgbm-v4b`, 27 cột, và `lgbm-v5`, 28 cột), cùng dữ liệu, cùng tham số, cùng tập dừng sớm, cùng quy tắc ngưỡng của lượt 3, cùng bảng (v4 cho 27 cột, v5 cho 28 cột). Kèm hạt giống gốc 20261205 đã có, mỗi model có 3 lần huấn luyện. Không đọc holdout.
+
+**Cách so:** mỗi hạt giống so `lgbm-v5` với `lgbm-v4b` **cùng hạt giống**, đo bằng quy tắc ngưỡng lượt 3.
+
+**Lượt 5 được coi là CHẮC CHẮN tốt hơn lượt 4 chỉ khi, ở cả 3 hạt giống:**
+1. Bộ kiểm khái quát, mốc 24: số `HN_FAMILY_LOOP` bị cờ của v5 **thấp hơn hẳn** (nhỏ hơn, không bằng) của v4b cùng hạt giống.
+2. Bộ kiểm khái quát, mốc 24: recall v5 ≥ 99,5% và precision v5 ≥ precision v4b cùng hạt giống **trừ 0,5 điểm** (dung sai cho nhiễu; lượt 5 đã hơn lượt 4 có 0,01 điểm, nên không dùng "≥" chặt).
+3. Validation, mốc 24: `HN_FAMILY_LOOP` của v5 ≤ trần 39 và recall ≥ 99,5%.
+4. Cờ/1.000 gộp ≤ 20 ở ba mốc trên cả hai bộ; recall từng kịch bản ≥ 99%.
+5. G-0 và G-168 đạt trên cả hai bộ.
+
+**Điều kiện dừng và quyết định:**
+- Đủ ở cả 3 hạt giống: dùng `lgbm-v5` (28 cột) cho phần hệ thống B.
+- Thiếu ở bất kỳ hạt giống nào: coi như **không chắc**, dùng `lgbm-v4b` (27 cột) cho phần B. Ghi số của cả sáu lần huấn luyện.
+- Báo cáo thêm (không phải điều kiện): trung bình và khoảng giữa các hạt giống của HN bộ kiểm khái quát cho mỗi model, để thấy độ dao động có lớn hơn chênh lệch 127 so với 97 hay không.
+- Không thêm hạt giống nào ngoài hai hạt đã ghi, không đổi tham số, không chọn lại hạt giống sau khi nhìn số.
