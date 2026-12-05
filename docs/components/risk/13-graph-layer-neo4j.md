@@ -2,6 +2,8 @@
 
 > **Status:** Implemented (chặng G1–G5; chặng G0 xem [`12-graph-layer-g0.md`](12-graph-layer-g0.md))
 
+> **Cập nhật 2026-12-05 ([ADR-21](../../adr/0021-one-score.md)):** lớp đồ thị vẫn cung cấp 5 đặc trưng, nhưng người dùng của chúng nay là model một điểm chấm ở t=0 (đồ thị `NaN`), 24 giờ và 168 giờ; phần «chấm điểm trễ 24 giờ» bên dưới là mô tả của chặng G5 (một mốc, model `lgbm-v2`, chạy bóng). Hiện hành: [15-delayed-ml-flags](15-delayed-ml-flags.md).
+
 Chặng G1 dựng hạ tầng cục bộ Neo4j 5 Community, schema/index, bộ nạp hàng loạt từ `edges.csv` và bộ nạp lại (`reload`) phân trang theo khóa từ view `v_graph_edges` của PostgreSQL. Chặng G2 cài đặt đủ 5 đặc trưng đồ thị bằng Cypher ở chế độ batch (`queries.csv` → `features.csv`), khớp từng byte với `docs/components/risk/graph-sample/expected.csv`. Chặng G3 cài đặt 3 luật cảnh báo bảo thủ (`LAYERING_CYCLE` = 80, `SMURF_GATHER` = 70, `PASS_THROUGH` = 40) cùng bản đối chiếu trong bộ nhớ, bảo đảm 0 cảnh báo trên `HN_FAMILY_LOOP` và 150 cạnh nhiễu nền, kèm lệnh đo tốc độ `graph:bench`. Chặng G4 bổ sung hàng đợi `graph-events`, consumer `graph-sync`, bảng `graph_alert_reviews` chỉ-thêm và API cho nhân viên. Chặng G5 hoàn thiện chế độ online (`GraphFeatureService`, p95 < 1 giây) và công việc chấm điểm trễ mốc 24 giờ (`DelayedGraphScoringService`) ghi vào `graph_features` và bảng chỉ-thêm `delayed_risk_scores` mà không sửa `risk_decisions` hay `fraud_flags`. Lớp đồ thị vẫn nằm ngoài đường chuyển tiền; khi `NEO4J_URI` để trống, toàn bộ hệ thống chạy bình thường mà không chạm Neo4j.
 
 ## Thành phần

@@ -1,25 +1,28 @@
-# 15. Cờ ML sau giao dịch (t+24h, và theo ba mốc từ bộ luật v6)
+# 15. Chấm lại theo mốc: một điểm ở t=0, 24 giờ, 168 giờ (bộ luật v7)
 
-> **Từ bộ luật v6 (2026-12-05, [ADR-20](../../adr/0020-one-model-three-marks.md))** một model `lgbm-v3-20261204` thay cho hai model bên dưới và chấm lại giao dịch ở ba mốc. Phần dưới mô tả bộ luật v4 và v5, vẫn đúng cho cờ đã mở trước đó (`source = 'DELAYED_ML_V2'`).
+> **Từ bộ luật v7 (2026-12-05, [ADR-21](../../adr/0021-one-score.md))** chỉ còn một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm; sáu luật, model `lgbm-v1/v2/v3` và chế độ chạy bóng đã bị xóa khỏi mã. Phần từ «Lịch sử» trở xuống mô tả bộ luật v4–v6, chỉ còn đúng cho cờ đã mở trước đó (`source` là `RULES`, `DELAYED_ML_V2`, `DELAYED_ML_V3`): chúng vẫn đọc được, nhưng không còn đường mã nào tạo ra chúng.
 >
-> ## Ba mốc (bộ luật v6)
+> ## Ba mốc (bộ luật v7)
 >
-> | Mốc | Ngưỡng | Vai trò | Ở đâu |
-> |---|---:|---|---|
-> | t=0 | 0,0016464291365832246 | **tham khảo**: luật quyết định | `risk-scoring.consumer.ts`, ghi vào `risk_decisions.ml_*`; 5 cột đồ thị là NaN, `as_of_hours = 0` |
-> | 24 giờ | 0,014607583145735136 | **mở cờ** | `DelayedGraphScoringService`, `delayed_risk_scores.mark_hours = 24` |
-> | 168 giờ | 0,014607583145735136 | **mở cờ** | như trên, `mark_hours = 168` |
+> | Mốc | Ngưỡng mở cờ (điểm 50) | Mức cao (điểm 80) | Ở đâu |
+> |---|---:|---:|---|
+> | t=0 | 0,0031014794324192227 | 0,9999798270803327 | `risk-scoring.consumer.ts`, ghi `risk_decisions.rule_score` (điểm) và `ml_*`; 5 cột đồ thị là NaN, `as_of_hours = 0` |
+> | 24 giờ | như trên | như trên | `DelayedGraphScoringService`, `delayed_risk_scores.mark_hours = 24`, `score` |
+> | 168 giờ | như trên | như trên | như trên, `mark_hours = 168` |
 >
-> - Cờ mới có `source = 'DELAYED_ML_V3'`; mọi quy tắc 2–5 và 8 bên dưới giữ nguyên (không trùng cờ, một transaction, `CONFIRMED` khi đã có cờ, worker chỉ `SELECT, INSERT`).
-> - **Mỗi mốc tính lại đặc trưng đồ thị** tại `t + mốc` (cửa sổ 7 ngày giữ nguyên) rồi chấm v3 với `as_of_hours` danh nghĩa 24 hoặc 168. Khóa chính `(transfer_id, as_of_ms, model_id)` đã có `as_of_ms`, nên hai mốc là hai dòng.
-> - **Chấm lại khi lỗi** áp cho từng mốc: khóa hoãn là `transfer|as_of_ms`, nên lỗi ở mốc 24 giờ không hoãn mốc 168 giờ của cùng giao dịch.
-> - **Hồ sơ tự đóng**: một giao dịch ra khỏi hàng chờ khi cờ của nó đã được review (truy vấn đến hạn và truy vấn chấm lại đều loại `review_status <> 'OPEN'`), hoặc khi đã có đặc trưng ở mốc 168 giờ (không còn mốc nào để chấm). **Không xóa gì**: điểm từng mốc và cờ đã mở là bằng chứng kiểm toán.
+> - **Một ngưỡng mở cho cả ba mốc**; cả ba mốc đều mở cờ (`role: 'FLAG'`), không còn mốc «tham khảo». Điểm là phần nguyên của phép ánh xạ logit từng đoạn (`ml/model-score.ts`), nên cờ mở khi điểm ≥ 50 và mức HIGH khi ≥ 80.
+> - **Cờ** có `source = 'MODEL'` và `ml_mark_hours` (0, 24 hoặc 168). Cờ giữ điểm và mức của chính mốc đã mở nó: mốc 24/168 là 50–100, không phải điểm của quyết định t=0. Điểm các mốc còn lại ở `delayed_risk_scores.score`.
+> - **Không trùng cờ, một transaction, `CONFIRMED` khi đã có cờ, worker chỉ `SELECT, INSERT`**: các quy tắc 2–5 và 9 bên dưới giữ nguyên cho cờ `MODEL`.
+> - **Mỗi mốc tính lại đặc trưng đồ thị** tại `t + mốc` (cửa sổ 7 ngày giữ nguyên) rồi chấm với `as_of_hours` danh nghĩa 24 hoặc 168. Sáu cột thô của luật cũ (`tx_count_10m`, `new_recipients_1h`, `amount_to_median_30d`, `account_age_hours`, `amount_to_balance`, `seconds_since_reverse`) lấy ở t=0 từ `feature_snapshot->'rule'` (`NaN` lưu `null`) và dùng lại nguyên giá trị. Truy vấn đến hạn và truy vấn chấm lại chỉ lấy giao dịch có `feature_snapshot ? 'rule'`, tức giao dịch được quyết định dưới v7.
+> - **Model lỗi ở t=0** ném lỗi (thử lại, nhận lần thứ 5 vào DLQ, không ghi gì). **Chấm lại khi lỗi** áp cho từng mốc: khóa hoãn là `transfer|as_of_ms`, nên lỗi ở mốc 24 giờ không hoãn mốc 168 giờ.
+> - **Hồ sơ tự đóng**: một giao dịch ra khỏi hàng chờ khi cờ của nó đã được review, hoặc khi đã có đặc trưng ở mốc 168 giờ. **Không xóa gì**: điểm từng mốc và cờ đã mở là bằng chứng kiểm toán.
 > - **Demo nén thời gian**: `GRAPH_DELAYED_MARK_MS` (24 giờ, ví dụ 180000 = 3 phút) và `GRAPH_DELAYED_MARK_168_MS` (168 giờ, ví dụ 1260000 = 21 phút). Bắt buộc 168 giờ lớn hơn 24 giờ; ở production cả hai bị cố định ở giá trị thật. `as_of_hours` không đổi theo đồng hồ nén.
-> - **Snapshot lịch sử luôn được ghi**: 15 đặc trưng lịch sử vào `feature_snapshot->'ml'` bất kể bộ luật có khối `ml`; mục 7 bên dưới chỉ còn đúng cho bộ luật v4 và v5.
 > - **Chi phí truy vấn ở mốc 168 giờ** (đã đo, số liệu ở [ADR-20](../../adr/0020-one-model-three-marks.md)): p95 73 ms ở đồ thị thưa nhưng 2,3 giây ở đồ thị dày (bậc ra trung bình 20), do truy vấn chu trình. Chỉ chạy lại `backend/scripts/measure-mark168.ts` khi đổi truy vấn.
-> - **Seed demo** `backend/scripts/seed-ml-marks.mjs`: mỗi đợt một tài khoản mới nhận 21 triệu, chuyển 20 triệu (luật R3 và R6 mở cờ ở t=0), rồi vòng B → C → A để đồ thị có chu trình. Chỉ qua API (sổ cái, outbox, worker), nên tổng sổ cái giữ 0 (`npm run check:invariants` PASS). **Không lùi ngày được**: `transfers` chỉ-ghi-thêm và `created_at` do DB đặt; "lùi ngày" làm bằng mốc nén của worker và giãn cách giữa các đợt.
-> - **API** `GET /v1/operator/fraud-flags/{id}` trả thêm `marks[]` (mọi mốc; mỗi mốc `DONE` / `PENDING` / `CLOSED`, điểm, ngưỡng của chính mốc, vai trò, kết quả). `PENDING` là mốc chưa đến, `CLOSED` là hồ sơ đã đóng trước khi mốc đến.
-> - **Cơ sở dữ liệu** `1795000035000-AddRuleSetMarkModel`: `DELAYED_ML_V3` trong CHECK nguồn cờ, `delayed_risk_scores.mark_hours`, bộ luật v6. Test: `TC-M9-20`..`24` (bộ luật), `TC-M9-30`..`34` (scorer), `TC-M9-40`..`44` (worker), `TC-M9-89`..`92` ở `backend/test/db/mark-model.db-spec.ts`.
+> - **API** `GET /v1/operator/fraud-flags/{id}`: `score`, `topFeatures` (ba lý do, nhãn tiếng Việt), `marks[]` (điểm và mức từng mốc; trạng thái `DONE`, `PENDING`, `CLOSED`, `MISSING`), `caseState`. Không còn `hits`, `ml`, `delayedMl`.
+> - **Cơ sở dữ liệu** `1795000037000-AddOneScoreModel`: nguồn `MODEL`, `fraud_flags.ml_mark_hours`, `delayed_risk_scores.score`, hai bất biến BL-223 mới, bộ luật v7. Test: `TC-M10-30`..`38` (migration), `TC-M10-40`..`47` (worker t=0), `TC-M10-50`..`56` (scorer và dịch vụ mốc), `TC-M10-60`..`64` (`one-score-marks.db-spec.ts`).
+> - **Seed demo** `backend/scripts/seed-ml-marks.mjs` chuyển 20 triệu từ một tài khoản mới rồi vòng B → C → A để đồ thị có chu trình. Chỉ qua API (sổ cái, outbox, worker), nên tổng sổ cái giữ 0 (`npm run check:invariants` PASS). **Không lùi ngày được**: `transfers` chỉ-ghi-thêm và `created_at` do DB đặt.
+
+## Lịch sử: bộ luật v4–v6 (đã bỏ khỏi mã)
 
 Từ Rule Set v5 (2026-12-04), model `lgbm-v2-20261203` ở mốc 24 giờ không còn chạy bóng: khi xác suất ≥ ngưỡng đóng băng `0.10508542398757115`, worker mở cờ gian lận cho giao dịch mà sáu luật không gắn cờ ở t=0. Căn cứ: holdout một lần GO ([14-ml-graph-m7.md](14-ml-graph-m7.md)). Model mốc 0 (`lgbm-v1-20261202`) vẫn chạy bóng.
 
@@ -59,16 +62,13 @@ Từ Rule Set v5 (2026-12-04), model `lgbm-v2-20261203` ở mốc 24 giờ khôn
 
 ## Giao diện
 
-Mỗi lần đánh giá được hiện với model hoặc bộ luật, ngưỡng và kết quả của chính nó. Điểm model hiện dạng số thập phân (`0,206 / 0,105`), không dạng phần trăm (ADR-19, mục «Cần hiểu» số 3), và không đặt điểm của hai model cạnh nhau như cùng một thang.
+Mỗi mốc hiện điểm số và mức của chính nó; không có điểm model dạng xác suất hay phần trăm trên màn hình, và không có văn bản giải thích.
 
-- `/operator/fraud-flags`: cột **Nguồn** (cờ tức thì hoặc cờ ML sau giao dịch).
-- `/operator/fraud-flags/:transferId`:
-  - khối **Các lần đánh giá**: sáu luật t=0 (quyết định), model t=0 (tham khảo), model t+24h (quyết định khi bộ luật không còn bóng), theo thứ tự thời gian, mỗi dòng có điểm / ngưỡng và kết quả; thời điểm t=0 là `decidedAt` của API;
-  - cờ ML ẩn khối «Luật trúng» và hiện ba lý do của model; kết quả `Mở cờ mới` hoặc `Xác nhận cờ luật`;
-  - khối model t=0 ghi «tham khảo», kết quả «Vượt ngưỡng» hoặc «Dưới ngưỡng».
-- `/operator/graph-alerts`: chi tiết cảnh báo chia tab (Sơ đồ, Chuỗi giao dịch, Cờ liên kết, ML sau 24 giờ), mỗi bảng phân trang. Bảng cờ liên kết có cột **Căn cứ mở cờ** (`Luật t=0 · 110 điểm` hoặc `ML t+24h · vượt ngưỡng`) và cột **Mức**; không còn hiện điểm model t=0. Tab ML sau 24 giờ hiện kết quả thay cho «sẽ gắn cờ». Panel kết luận dính khi cuộn.
-- `/admin/ml-models`: thẻ model mốc 24 giờ có nhãn «Mở cờ thật (t+24h)» khi bộ luật hiệu lực không còn bóng.
-- `/admin/risk-config`: trạng thái mốc t+24h (đang tắt, chạy bóng, mở cờ thật).
+- `/operator/fraud-flags`: cột **Nguồn** (`Model` cho cờ v7; nhãn cũ cho cờ lịch sử).
+- `/operator/fraud-flags/:transferId`: một điểm trên 100, khối **Ba lý do chính**, bảng **Điểm theo mốc** (t=0, 1 ngày, 7 ngày; mốc chưa đến hiện «Chưa đến mốc», hồ sơ đã đóng hiện «Hồ sơ đã đóng»), trạng thái hồ sơ. Cờ của bộ luật dưới 7 chỉ có một dòng: điểm lúc mở cờ.
+- `/operator/graph-alerts`: bảng cờ liên kết có cột **Căn cứ mở cờ** (`Model · 78 điểm`) và cột **Mức**.
+- `/admin/ml-models`: model đang chấm, ngưỡng mở cờ và mức cao, số lần chấm theo mốc.
+- `/admin/risk-config`: khối model một điểm (hai ngưỡng, ba mốc); phiên bản mới bắt đầu từ cấu hình đang hiệu lực không có khối `rules`.
 
 ## Kiểm thử
 

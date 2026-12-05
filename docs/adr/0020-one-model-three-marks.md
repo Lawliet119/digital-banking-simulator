@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Trạng thái | Accepted (quyết định: **GO** cho thiết kế một model ba mốc; t=0 chỉ tham khảo) |
+| Trạng thái | **Superseded by [ADR-21](0021-one-score.md)** (quyết định: **GO** cho thiết kế một model ba mốc; t=0 chỉ tham khảo, luật quyết định; phần ba mốc và vòng đời hồ sơ vẫn giữ) |
 | Ngày | 2026-12-05 |
 | Người viết | Dev (phiên Techlead) |
 | Người duyệt | Techlead |
