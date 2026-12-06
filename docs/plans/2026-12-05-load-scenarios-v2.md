@@ -1,6 +1,6 @@
 # Kịch bản đo tải bản 2: mô hình tải theo phiên người dùng, dân số khách thật, kịch bản chuẩn
 
-> **Status:** Draft (đặc tả; harness chưa làm, xem §6) · **Owner:** Dev (phiên Techlead) · **Cập nhật:** 2026-12-05 (viết lại cho bộ luật v7, [ADR-21](../adr/0021-one-score.md): một điểm do model chấm, không còn sáu luật) · **Thay cho:** mô hình «80 % đọc / 20 % chuyển, 3 khách» của các báo cáo [02](../components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md)–[10](../components/load-tests/10-ket-qua-m9-2026-12-05.md) · **Dùng cho:** phiên đo AWS kế tiếp (báo cáo 11) và chương đánh giá hiệu năng của technical report
+> **Status:** Draft (đặc tả; harness chưa làm, xem §6; đã audit ở §8 và chốt thứ tự local trước, AWS sau ở §9, 2026-12-06) · **Owner:** Dev (phiên Techlead) · **Cập nhật:** 2026-12-05 (viết lại cho bộ luật v7, [ADR-21](../adr/0021-one-score.md): một điểm do model chấm, không còn sáu luật) · **Thay cho:** mô hình «80 % đọc / 20 % chuyển, 3 khách» của các báo cáo [02](../components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md)–[10](../components/load-tests/10-ket-qua-m9-2026-12-05.md) · **Dùng cho:** phiên đo AWS kế tiếp (báo cáo 11) và chương đánh giá hiệu năng của technical report
 
 ## 0. Vì sao phải viết lại kịch bản
 
@@ -452,3 +452,36 @@ Phạm vi: đọc toàn bộ đặc tả, kiểm từng khẳng định kiểm c
 | X6 | Bộ `-var` của phiên đo, `SHOW max_connections`, đếm pool Cognito, bảng giá tier | runbook phiên AWS | A5, A6, A11 |
 
 Thứ tự đề xuất: X4 và X5 (rẻ, mở khóa KB-00), P0-A, P0-B, X1 cùng P0-F, KB-00 cục bộ, rồi P0-C, P0-H, P0-D, P0-E, X2 cùng P0-G, P0-I, X3, X6. Chi tiết ở bàn giao `F:\dbs-ml-d\handoff-load-v2-phien1.md`.
+
+## 9. Nguyên tắc đo và thứ tự thực hiện (techlead chốt 2026-12-06)
+
+### 9.1 Thứ tự: local trước, AWS sau
+
+1. **Local (không tốn tiền, không cho số đo):** làm từng mục P0 (§6) kèm test, rồi chạy **KB-00 cục bộ** (Docker, auth cục bộ, khoảng 200 khách, 2 RPS, 2 phút). Mục đích duy nhất là bắt lỗi của harness: token, hành trình, manifest, postflight, evaluator. Số đo ở local **không** đưa vào báo cáo: máy một node, không RDS Multi-AZ, không ALB, không worker-graph tách riêng.
+2. **AWS (tốn tiền, ra số đo):** chỉ lên khi mọi P0 và KB-00 cục bộ đạt và các việc ngoài harness ở §8.3 đã xong. Mọi số trong báo cáo 11 và technical report lấy từ AWS.
+
+### 9.2 Thế nào là đo "chuẩn chỉ"
+
+Báo cáo 08 (29/11) là mẫu **không** lặp lại: 3 khách, mỗi bài chỉ gọi vài endpoint của API, năm bài rời nhau. Kết quả đúng cho ca đó nhưng không nói được hệ thống chịu tải của người dùng thật ra sao. Lượt đo của báo cáo 11 chỉ được coi là đạt chuẩn khi **đủ cả sáu điều kiện**:
+
+| # | Điều kiện | Kiểm bằng |
+|---|---|---|
+| 1 | **Hành trình người dùng, không phải endpoint rời.** Tải là phiên J1/J2/J3 theo §1.2 (đủ chuỗi request của màn hình), cộng biến thể W (§1.2) | tag `journey` và `step` trên mọi request; không có request ngoài hành trình trừ kịch bản chức năng (KB-06, KB-07) |
+| 2 | **Dân số thật.** 8.000 khách sạch, danh bạ cố định, xoay vòng và Zipf theo §1.3, không dùng 3 khách | `manifest.json` ghi seed, số khách, số tác nhân; `validateFixture` bắt fixture sai cỡ |
+| 3 | **Gian lận có đáp án chạy giữa tải.** 200 tác nhân, sáu mẫu §2, nhãn trong `injected.jsonl` | evaluator (P0-C) ra TP, cờ trên lệnh sạch, thời gian tới cờ, kết quả mốc 24 giờ và 168 giờ, cảnh báo đồ thị |
+| 4 | **Đo mọi tầng, không chỉ API.** Mỗi lượt có số của: api; worker-risk (hàng `risk-events`, thông báo, relay, ghi có trễ); worker-graph và Neo4j (graph-sync, chấm lại theo mốc); RDS; Valkey; SQS (độ sâu, tuổi tin cũ nhất, DLQ); outbox; màn nhân viên (KB-12); alarm | §3.2, §3.3; Container Insights bật (X3); `pg_stat_statements` đầu và cuối mỗi plateau |
+| 5 | **Đúng đắn sau mỗi lượt.** Bất biến sổ cái, không ghi trùng, số 201 bằng số dòng `transfers`, mốc chấm lại đủ | postflight chạy bằng role chỉ-đọc (X1); P0-F, P0-H |
+| 6 | **Tải sinh từ bên trong VPC.** k6 chạy trên máy tải EC2 **cùng VPC** với ALB (qua SSM), không chạy từ máy cá nhân hay từ mạng ngoài, vì đường internet cộng độ trễ và giới hạn băng thông của mạng nhà vào mọi số đo. Báo cáo 08 đã dùng máy `t3.medium` trong VPC; bản này dùng `t3.large` (§5.1) | `loadgen-run.sh` ghi instance id và vùng của máy tải vào đầu báo cáo; **cấm** chạy k6 ngoài máy tải |
+
+Những gì **không** nằm trong phạm vi và phải ghi vào technical report (§7 đã có phần lớn): WAF và web tĩnh (S3, CloudFront) tắt hoặc không đo; một IP nguồn nên không đo giới hạn theo IP; nhịp đến đều, không Poisson.
+
+### 9.3 Cổng giữa hai giai đoạn
+
+Trước khi `terraform apply` cho phiên đo, tick đủ:
+
+- [ ] P0-A..P0-I xong, test harness xanh trong CI
+- [ ] KB-00 cục bộ đạt: 0 lỗi, mỗi mẫu chèn có trong manifest, bất biến PASS, evaluator ra số
+- [ ] X1 (role chỉ-đọc), X2 (phân loại 503), X3 (Container Insights), X4 (sửa số liệu đặc tả) xong và đã merge
+- [ ] Bộ `-var` của phiên, image `main` đã build của workflow Image, `image_tag` đúng ngay lần apply đầu
+- [ ] Bảng giá tier Cognito và số người dùng pool (21) đã kiểm
+- [ ] Techlead đồng ý ngày chạy; cả phiên (khoảng 5 giờ), hủy và `verify-clean` vừa một lần ngồi
