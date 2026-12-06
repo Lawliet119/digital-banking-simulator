@@ -215,7 +215,7 @@ async function main(argv) {
       return 0;
     }
     if (command === "delete-population" && rest.length === 0) {
-      await deleteUsers(poolId, Number(process.env.EXPECT_REMAINING || 21), TEMP_PREFIXES);
+      await deleteUsers(poolId, Number(process.env.EXPECT_REMAINING || 21), [POP_PREFIX]);
       return 0;
     }
     if (command === "count" && rest.length === 0) {
