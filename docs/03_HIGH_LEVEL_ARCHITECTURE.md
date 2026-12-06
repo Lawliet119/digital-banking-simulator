@@ -523,6 +523,7 @@ sequenceDiagram
 | POST | `/v1/operator/fraud-flags/{transferId}/review` | operator | UC-10 | Chỉ review một lần; lần hai trả 409 `FLAG_ALREADY_REVIEWED` |
 | GET | `/v1/operator/graph-alerts` | operator | UC-10 | Danh sách cảnh báo lớp đồ thị (G4) kèm trạng thái hiệu lực (`OPEN`, `REVIEWED`, `DISMISSED`) và đếm theo trạng thái; audit `graph_alert.list` |
 | GET | `/v1/operator/graph-alerts/{alertId}` | operator | UC-10 | Hồ sơ một cảnh báo đồ thị: tài khoản kèm tên chủ và số tài khoản, tối đa 40 cạnh giao dịch trong ±24 giờ, cờ luật liên quan và điểm model v2 sau 24 giờ; audit `graph_alert.view` |
+| GET | `/v1/operator/graph-alerts/{alertId}/lock-preview` | operator | UC-10 | Xem trước lệnh "Khóa đường dây" (BL-469): mỗi tài khoản có chủ của alert kèm trạng thái, `fund` (tài khoản nhận ủng hộ), số cờ OPEN phía gửi và phía nhận, và mã giao dịch của các cờ một lệnh khóa `CONFIRMED_FRAUD` sẽ đóng (cùng điều kiện SQL với `closeOpenFlags`: gửi hoặc nhận, mọi thời điểm). Chỉ đọc; audit `graph_alert.view`. Tài khoản hệ thống không có trong danh sách; alert không có thì 404 |
 | POST | `/v1/operator/graph-alerts/{alertId}/review` | operator | UC-10 | Ghi kết luận `REVIEWED` hoặc `DISMISSED` một lần vào bảng chỉ-thêm `graph_alert_reviews` (G4), lần hai trả 409; audit `graph_alert.review` |
 | GET | `/v1/audit/entries` | auditor | UC-8 | Lọc theo người, hành động, thời gian, `correlationId` |
 | GET | `/v1/admin/risk-config` | admin | UC-12 | Phiên bản cấu hình mới nhất đã commit; 404 nếu chưa có phiên bản nào (DBS-160) |

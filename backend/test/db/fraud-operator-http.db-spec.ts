@@ -509,6 +509,80 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
     });
   });
 
+  it('TC-M10-P2-01 (BL-469): the lock preview lists each customer account with its fund flag and the open flags a lock closes, and a lock closes exactly those', async () => {
+    const [d, e, f, g] = await fixture.accounts(4);
+    const de = await flagBetween(d, e, '2026-10-26T00:00:00.000001Z');
+    const ef = await flagBetween(e, f, '2026-10-26T00:00:00.000002Z');
+    const fd = await flagBetween(f, d, '2026-10-26T00:00:00.000003Z');
+    // Outside the ring, months earlier: a lock of d still closes it (receiver side, any time).
+    const gd = await flagBetween(g, d, '2026-07-01T00:00:00.000001Z');
+    await review(fd, 'FALSE_POSITIVE').expect(200);
+    await q('UPDATE accounts SET deferred_credit = true WHERE id = $1', [e]);
+    const [alert] = (await q(
+      `INSERT INTO graph_alerts(pattern, accounts, transfer_ids, score)
+       VALUES('LAYERING_CYCLE', $1::uuid[], $2::uuid[], 80) RETURNING id::text AS id`,
+      [
+        [d, e, f, '00000000-0000-4000-8000-000000000001'],
+        [de, ef, fd],
+      ],
+    )) as { id: string }[];
+    const preview = await request(app.url)
+      .get(`/v1/operator/graph-alerts/${alert.id}/lock-preview`)
+      .auth(operator, { type: 'bearer' })
+      .expect(200);
+    expect(preview.body.alertId).toBe(alert.id);
+    const byId = new Map(
+      (preview.body.accounts as { accountId: string }[]).map(a => [a.accountId, a]),
+    );
+    // The SYSTEM account has no owner and cannot be locked: it is not listed.
+    expect([...byId.keys()].sort()).toEqual([d, e, f].sort());
+    expect(byId.get(d)).toMatchObject({
+      status: 'ACTIVE',
+      fund: false,
+      sentOpenFlags: 1,
+      receivedOpenFlags: 1,
+      openFlagTransferIds: [de, gd].sort(),
+    });
+    expect(byId.get(e)).toMatchObject({
+      fund: true,
+      sentOpenFlags: 1,
+      receivedOpenFlags: 1,
+      openFlagTransferIds: [de, ef].sort(),
+    });
+    expect(byId.get(f)).toMatchObject({
+      sentOpenFlags: 0,
+      receivedOpenFlags: 1,
+      openFlagTransferIds: [ef],
+    });
+    expect(byId.get(d)).toHaveProperty('ownerName');
+    expect(byId.get(d)).toHaveProperty('accountNumber');
+
+    // The preview and the lock share one predicate: locking d closes exactly the flags listed for d.
+    await lock(d, 'CONFIRMED_FRAUD').expect(200);
+    const closed = (await q(
+      `SELECT transfer_id::text AS id FROM fraud_flags
+        WHERE closed_by_action = 'ACCOUNT_LOCK' AND transfer_id = ANY($1::uuid[]) ORDER BY 1`,
+      [[de, ef, fd, gd]],
+    )) as { id: string }[];
+    expect(closed.map(r => r.id)).toEqual([de, gd].sort());
+
+    // Operators only; an unknown alert is 404; each preview is audited as a view of the alert.
+    const customer = await app.issuer.token('customer', { sub: randomUUID() });
+    await request(app.url)
+      .get(`/v1/operator/graph-alerts/${alert.id}/lock-preview`)
+      .auth(customer, { type: 'bearer' })
+      .expect(403);
+    await request(app.url)
+      .get('/v1/operator/graph-alerts/999999999/lock-preview')
+      .auth(operator, { type: 'bearer' })
+      .expect(404);
+    const views = (await q(
+      `SELECT count(*)::int AS n FROM audit_log WHERE action = 'graph_alert.view' AND target_id = $1`,
+      [alert.id],
+    )) as { n: number }[];
+    expect(views[0].n).toBe(1);
+  });
+
   it('UI v2: summary counts flags per review state, audits, and is for the operator only', async () => {
     const id = await seed('2026-10-23T00:00:00.000002Z');
     const before = (await get('/summary').expect(200)).body as {
@@ -831,6 +905,17 @@ describe('DBS-129/130 restricted dbs_api HTTP', () => {
         review_status: 'CONFIRMED_FRAUD',
         closed_by_action: 'ACCOUNT_LOCK',
       });
+      // BL-469: the lock preview reads with dbs_api's own grants (accounts, transfers, fraud_flags).
+      const [ring] = await fixture.owner.query(
+        `INSERT INTO graph_alerts(pattern, accounts, transfer_ids, score)
+         VALUES('PASS_THROUGH', $1::uuid[], $2::uuid[], 80) RETURNING id::text AS id`,
+        [[locked.fromAccountId, locked.toAccountId], [locked.id]],
+      );
+      const preview = await http()
+        .get(`/v1/operator/graph-alerts/${ring.id}/lock-preview`)
+        .auth(token, { type: 'bearer' })
+        .expect(200);
+      expect(preview.body.accounts.length).toBeGreaterThan(0);
     } finally {
       await fixture.close();
     }

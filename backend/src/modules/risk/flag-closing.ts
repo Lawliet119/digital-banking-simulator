@@ -7,6 +7,15 @@ export type FlagDecision = 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
 /** Which open flags to close: those of one account (sender or receiver), or those of some transfers. */
 export type FlagScope = { accountId: string } | { transferIds: readonly string[] };
 
+/**
+ * The OPEN flags a lock of an account closes: every flag on a transfer the account sent or received, any time
+ * (ML M10). `match` is the comparison with the account id(s), e.g. `= $4::uuid` or `= ANY($1::uuid[])`. The
+ * lock preview (BL-469) counts with the same predicate, so it shows exactly what a lock will close.
+ */
+export function openFlagsOfAccountsWhere(match: string): string {
+  return `f.review_status = 'OPEN' AND (t.from_account_id ${match} OR t.to_account_id ${match})`;
+}
+
 const SET = `review_status = $1, reviewed_by = $2, reviewed_at = clock_timestamp(), review_note = $3,
   closed_by_action = $5`;
 
@@ -37,8 +46,7 @@ export async function closeOpenFlags(
       ? await manager.query<[{ transfer_id: string }[], number]>(
           `UPDATE fraud_flags f SET ${SET}
              FROM transfers t
-            WHERE t.id = f.transfer_id AND f.review_status = 'OPEN'
-              AND (t.from_account_id = $4::uuid OR t.to_account_id = $4::uuid)
+            WHERE t.id = f.transfer_id AND ${openFlagsOfAccountsWhere('= $4::uuid')}
             RETURNING f.transfer_id::text AS transfer_id`,
           [...base, scope.accountId, input.closedBy],
         )

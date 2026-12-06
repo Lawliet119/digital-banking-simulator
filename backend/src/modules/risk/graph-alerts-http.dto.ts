@@ -95,6 +95,62 @@ export class ReviewGraphAlertResultDto {
   reviewedAt!: string;
 }
 
+/** One customer account of a ring, as a lock would treat it (BL-469). */
+export class LockPreviewAccountDto {
+  @ApiProperty({ format: 'uuid', example: '10000000-0000-4000-8000-000000000001' })
+  accountId!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: '100000000002' })
+  accountNumber!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Nguyễn Văn An' })
+  ownerName!: string | null;
+
+  @ApiProperty({ enum: ['ACTIVE', 'LOCKED'], example: 'ACTIVE' })
+  status!: 'ACTIVE' | 'LOCKED';
+
+  @ApiProperty({
+    example: false,
+    description:
+      'Tài khoản nhận ủng hộ (deferred_credit, ADR-17). Form khóa bỏ chọn sẵn tài khoản này.',
+  })
+  fund!: boolean;
+
+  @ApiProperty({
+    type: 'integer',
+    example: 2,
+    description: 'Cờ OPEN trên giao dịch tài khoản này gửi',
+  })
+  sentOpenFlags!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    example: 1,
+    description: 'Cờ OPEN trên giao dịch tài khoản này nhận',
+  })
+  receivedOpenFlags!: number;
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    example: ['11111111-1111-4111-8111-111111111111'],
+    description:
+      'Mã giao dịch của mọi cờ OPEN mà khóa CONFIRMED_FRAUD tài khoản này sẽ đóng (gửi hoặc nhận, mọi thời điểm). Tổng cờ của nhiều tài khoản là hợp các tập này: một cờ giữa hai tài khoản đã chọn chỉ đếm một lần.',
+  })
+  openFlagTransferIds!: string[];
+}
+
+export class GraphAlertLockPreviewDto {
+  @ApiProperty({ type: String, example: '1' })
+  alertId!: string;
+
+  @ApiProperty({
+    type: [LockPreviewAccountDto],
+    description: 'Các tài khoản có chủ của alert (tài khoản hệ thống không khóa được nên không có)',
+  })
+  accounts!: LockPreviewAccountDto[];
+}
+
 export class GraphNodeDto {
   @ApiProperty({ format: 'uuid', example: '10000000-0000-4000-8000-000000000001' })
   accountId!: string;

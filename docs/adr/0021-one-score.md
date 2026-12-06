@@ -65,6 +65,12 @@ SELECT f.transfer_id, f.review_status = 'CONFIRMED_FRAUD' AS label
    AND f.closed_by_action = 'REVIEW';   -- bỏ ACCOUNT_LOCK, RING_DISMISS và NULL (đóng trước cột này)
 ```
 
+### Khóa đường dây: xem trước và bỏ chọn (BL-469)
+
+- Form "Khóa đường dây" đọc `GET /v1/operator/graph-alerts/{id}/lock-preview`: mỗi tài khoản có ô chọn, số cờ phía gửi và phía nhận, nhãn "Quỹ" cho tài khoản nhận ủng hộ. Mặc định chọn mọi tài khoản trừ quỹ. Tổng "Cờ sẽ đóng" là hợp tập cờ của các tài khoản đã chọn (cờ giữa hai tài khoản đã chọn đếm một lần).
+- Preview và lệnh khóa dùng chung một điều kiện SQL (`openFlagsOfAccountsWhere`), nên số xem trước đúng bằng số cờ lệnh khóa đóng (db-spec TC-M10-P2-01 kiểm cả hai).
+- Chỉ các tài khoản đã chọn được khóa; alert sang REVIEWED khi mọi tài khoản đã chọn khóa xong. Tài khoản bỏ chọn giữ ACTIVE và cờ của nó (trừ cờ chung với tài khoản đã khóa) giữ OPEN.
+
 ## Rủi ro và điều chưa đo
 
 - **Hạt giống được chọn sau khi đã thấy kết quả** validation và kiểm khái quát (HN_FAMILY_LOOP trung bình thấp nhất trong ba hạt; hạt gốc 20261205 trượt G-24 ở 97 so với trần 95). Hai bộ này không còn là phép đo khách quan cho riêng model này. **Holdout `dbs-ml-v5` chưa sinh và chưa đọc**: nếu chạy, nó là phép đo duy nhất còn khách quan. Mọi con số "cờ trên 1.000 giao dịch" và recall của model này là số trên dữ liệu tổng hợp, không chứng minh giá trị ngoài đời thật.

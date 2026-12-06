@@ -682,6 +682,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/operator/graph-alerts/{alertId}/lock-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Preview a ring lock: each customer account of the alert with its status, donation-fund flag and the OPEN flags a CONFIRMED_FRAUD lock would close (BL-469)
+     * @description Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['GraphAlertsHttpController_lockPreview_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/operator/graph-alerts/{alertId}/review': {
     parameters: {
       query?: never;
@@ -2169,6 +2189,50 @@ export interface components {
       edges: components['schemas']['GraphEdgeDto'][];
       linkedFlags: components['schemas']['LinkedFraudFlagDto'][];
       delayedScores: components['schemas']['DelayedMlScoreDto'][];
+    };
+    LockPreviewAccountDto: {
+      /**
+       * Format: uuid
+       * @example 10000000-0000-4000-8000-000000000001
+       */
+      accountId: string;
+      /** @example 100000000002 */
+      accountNumber: string | null;
+      /** @example Nguyễn Văn An */
+      ownerName: string | null;
+      /**
+       * @example ACTIVE
+       * @enum {string}
+       */
+      status: 'ACTIVE' | 'LOCKED';
+      /**
+       * @description Tài khoản nhận ủng hộ (deferred_credit, ADR-17). Form khóa bỏ chọn sẵn tài khoản này.
+       * @example false
+       */
+      fund: boolean;
+      /**
+       * @description Cờ OPEN trên giao dịch tài khoản này gửi
+       * @example 2
+       */
+      sentOpenFlags: number;
+      /**
+       * @description Cờ OPEN trên giao dịch tài khoản này nhận
+       * @example 1
+       */
+      receivedOpenFlags: number;
+      /**
+       * @description Mã giao dịch của mọi cờ OPEN mà khóa CONFIRMED_FRAUD tài khoản này sẽ đóng (gửi hoặc nhận, mọi thời điểm). Tổng cờ của nhiều tài khoản là hợp các tập này: một cờ giữa hai tài khoản đã chọn chỉ đếm một lần.
+       * @example [
+       *       "11111111-1111-4111-8111-111111111111"
+       *     ]
+       */
+      openFlagTransferIds: string[];
+    };
+    GraphAlertLockPreviewDto: {
+      /** @example 1 */
+      alertId: string;
+      /** @description Các tài khoản có chủ của alert (tài khoản hệ thống không khóa được nên không có) */
+      accounts: components['schemas']['LockPreviewAccountDto'][];
     };
     ReviewGraphAlertDto: {
       /**
@@ -5227,6 +5291,98 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['GraphAlertDetailDto'];
+        };
+      };
+      /** @description Malformed query, alert id or body */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /**
+       * @description The caller has none of the allowed roles (errorCode FORBIDDEN)
+       *
+       *     FORBIDDEN
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Graph alert not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Internal server error; audit failure returns no data and rolls back review */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  GraphAlertsHttpController_lockPreview_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        alertId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['GraphAlertLockPreviewDto'];
         };
       };
       /** @description Malformed query, alert id or body */

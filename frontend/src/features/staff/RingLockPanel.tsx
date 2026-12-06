@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { call, type Schemas } from '../../api/client';
@@ -8,15 +8,23 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { Tag } from '../../components/ui';
 import { FLAG_LOCK_REASON } from './flag-lock';
-import { lockRing, ringLockTargets, type RingLockResult } from './ring-lock';
+import {
+  defaultLockSelection,
+  flagsClosedBy,
+  lockRing,
+  ringLockTargets,
+  selectedTargets,
+  type RingLockResult,
+} from './ring-lock';
 
 type Mode = 'idle' | 'lock' | 'dismiss';
 
 /**
  * What the staff conclude on one graph alert (the ring), ML M10:
- * - "Khóa đường dây": every customer account of the ring is locked for `CONFIRMED_FRAUD`, one after the
- *   other through `POST /v1/operator/accounts/{id}/lock` (the server closes their open flags as fraud),
- *   then the alert becomes REVIEWED;
+ * - "Khóa đường dây": the form lists every customer account of the ring from the lock preview (BL-469), each
+ *   with a box (a donation fund starts unticked) and the flags a lock closes; the ticked accounts are locked for
+ *   `CONFIRMED_FRAUD`, one after the other through `POST /v1/operator/accounts/{id}/lock` (the server closes
+ *   their open flags as fraud), then the alert becomes REVIEWED once every ticked account is locked;
  * - "Bỏ qua đường dây": the alert becomes DISMISSED and the server closes its open flags as false positives.
  * Nothing is sent before the staff confirm. Also links to the flag queue filtered on this alert.
  */
@@ -35,6 +43,29 @@ export function RingLockPanel({
   const [mode, setMode] = useState<Mode>('idle');
   const [reason, setReason] = useState(FLAG_LOCK_REASON);
   const [result, setResult] = useState<RingLockResult | null>(null);
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+
+  const preview = useQuery({
+    queryKey: ['operator', 'graph-alerts', alert.id, 'lock-preview'],
+    enabled: mode === 'lock',
+    queryFn: () =>
+      call(
+        api.GET('/v1/operator/graph-alerts/{alertId}/lock-preview', {
+          params: { path: { alertId: alert.id } },
+        }),
+      ),
+  });
+  const accounts = preview.data?.accounts ?? [];
+  const chosen = selected ?? defaultLockSelection(accounts);
+  const chosenTargets = selectedTargets(accounts, chosen);
+  const closing = flagsClosedBy(accounts, chosen);
+
+  function toggle(accountId: string, on: boolean): void {
+    const next = new Set(chosen);
+    if (on) next.add(accountId);
+    else next.delete(accountId);
+    setSelected(next);
+  }
 
   /** Records the conclusion of the alert; one already concluded (409) is not an error here. */
   async function conclude(status: 'REVIEWED' | 'DISMISSED'): Promise<void> {
@@ -52,7 +83,7 @@ export function RingLockPanel({
 
   const lock = useMutation({
     mutationFn: async () => {
-      const outcome = await lockRing(targets, accountId =>
+      const outcome = await lockRing(chosenTargets, accountId =>
         call(
           api.POST('/v1/operator/accounts/{id}/lock', {
             params: { path: { id: accountId } },
@@ -93,6 +124,7 @@ export function RingLockPanel({
             className="danger"
             onClick={() => {
               setResult(null);
+              setSelected(null);
               setMode('lock');
             }}
           >
@@ -118,21 +150,43 @@ export function RingLockPanel({
           aria-label="Khóa đường dây"
           onSubmit={event => {
             event.preventDefault();
-            if (reason.trim() && targets.length > 0) lock.mutate();
+            if (reason.trim() && chosenTargets.length > 0) lock.mutate();
           }}
         >
-          <h2>Khóa {targets.length} tài khoản</h2>
-          <ul className="items">
-            {targets.map(target => (
-              <li key={target.accountId} className="item row">
-                <span className="grow">
-                  {target.ownerName ?? '–'} ·{' '}
-                  <span className="mono">{target.accountNumber ?? target.accountId}</span>
-                </span>
-                {target.status === 'LOCKED' && <Tag tone="bad">Đã khóa</Tag>}
-              </li>
-            ))}
-          </ul>
+          <h2>Khóa {chosenTargets.length} tài khoản</h2>
+          <ErrorBanner error={preview.error} />
+          {preview.isPending ? (
+            <p className="muted">Đang tải…</p>
+          ) : (
+            <ul className="items" data-testid="ring-lock-accounts">
+              {accounts.map(account => (
+                <li key={account.accountId} className="item col top">
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={chosen.has(account.accountId)}
+                      onChange={event => toggle(account.accountId, event.target.checked)}
+                      data-testid={`ring-lock-pick-${account.accountId}`}
+                    />
+                    <span>{account.ownerName ?? '–'}</span>
+                  </label>
+                  <div className="row">
+                    <span className="mono muted grow">
+                      {account.accountNumber ?? account.accountId}
+                    </span>
+                    {account.fund && <Tag tone="info">Quỹ</Tag>}
+                    {account.status === 'LOCKED' && <Tag tone="bad">Đã khóa</Tag>}
+                  </div>
+                  <span className="muted" data-testid={`ring-lock-flags-${account.accountId}`}>
+                    Cờ gửi {account.sentOpenFlags} · Cờ nhận {account.receivedOpenFlags}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p data-testid="ring-lock-total">
+            Cờ sẽ đóng: <b>{closing}</b>
+          </p>
           <div className="field">
             <label htmlFor="ring-reason">Lý do (bắt buộc)</label>
             <textarea
@@ -163,7 +217,9 @@ export function RingLockPanel({
             <button
               type="submit"
               className="danger grow"
-              disabled={!reason.trim() || targets.length === 0 || lock.isPending}
+              disabled={
+                !reason.trim() || chosenTargets.length === 0 || preview.isPending || lock.isPending
+              }
             >
               {lock.isPending ? 'Đang khóa…' : 'Xác nhận khóa'}
             </button>

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client';
-import { lockRing, ringLockTargets } from './ring-lock';
+import {
+  defaultLockSelection,
+  flagsClosedBy,
+  lockRing,
+  ringLockTargets,
+  selectedTargets,
+} from './ring-lock';
 
 type GraphNode = Schemas['GraphNodeDto'];
 
@@ -60,5 +66,40 @@ describe('lockRing', () => {
       failed: [],
     });
     expect(calls).toEqual([]);
+  });
+});
+
+type PreviewAccount = Schemas['LockPreviewAccountDto'];
+
+const account = (accountId: string, fund: boolean, flags: string[]): PreviewAccount => ({
+  accountId,
+  accountNumber: `1000${accountId}`,
+  ownerName: `Chủ ${accountId}`,
+  status: 'ACTIVE',
+  fund,
+  sentOpenFlags: flags.length,
+  receivedOpenFlags: 0,
+  openFlagTransferIds: flags,
+});
+
+describe('lock preview selection (BL-469)', () => {
+  const ring = [
+    account('a', false, ['t1', 't2']),
+    account('b', true, ['t2', 't3']),
+    account('c', false, []),
+  ];
+
+  it('ticks every account but a donation fund', () => {
+    expect([...defaultLockSelection(ring)]).toEqual(['a', 'c']);
+  });
+
+  it('counts the union of the flags of the ticked accounts, a shared flag once', () => {
+    expect(flagsClosedBy(ring, new Set(['a', 'c']))).toBe(2);
+    expect(flagsClosedBy(ring, new Set(['a', 'b']))).toBe(3);
+    expect(flagsClosedBy(ring, new Set())).toBe(0);
+  });
+
+  it('locks only the ticked accounts, in the order of the preview', () => {
+    expect(selectedTargets(ring, new Set(['c', 'a'])).map(t => t.accountId)).toEqual(['a', 'c']);
   });
 });
