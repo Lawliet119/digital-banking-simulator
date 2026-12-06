@@ -74,7 +74,7 @@ terraform apply \
 AWS_PROFILE=dbs bash infra/scripts/db-roles.sh
 
 # 4.2 Chạy migration (bao gồm 1795000041000-AddReadonlyRole)
-AWS_PROFILE=dbs bash infra/scripts/migrate.sh
+AWS_PROFILE=dbs bash .github/scripts/migrate.sh
 
 # 4.3 Kiểm tra SHOW max_connections; trên db.m7g.xlarge (A6) và ghi vào báo cáo
 # Nếu thực tế < 400 (map trong db_capacity.tf), cập nhật trước khi chạy KB-08.
@@ -98,6 +98,9 @@ aws s3 cp /tmp/pop-tokens.json "s3://<bucket>/tokens/pop-tokens.json" --only-sho
 rm -f /tmp/pop-tokens.json
 
 # 5.3 Trên máy tải (qua SSM): onboard qua API và ghi fixture 3 file (xóa token trên máy & S3 ngay sau khi xong)
+# Lưu ý: prepare-population gửi hàng nghìn request từ một IP máy tải; cần tạm nâng RATE_LIMIT_REQUESTS_PER_IP_PER_MINUTE=1000000
+# trước khi chạy prepare-population rồi hạ về mặc định (100) trước KB-07 (và chạy aws ecs update-service --task-definition mới,
+# vì aws_ecs_service.api có lifecycle ignore_changes = [task_definition]).
 # sudo -u ec2-user bash /opt/loadgen/src/infra/scripts/loadgen-run.sh prepare-population
 ```
 
@@ -111,7 +114,7 @@ Mỗi lệnh đều chạy qua `loadgen-run.sh run <scenario>` (ghi instance id/
 2. **KB-07 Giới hạn tốc độ (chạy với giới hạn mặc định trước khi nâng IP):**
    `bash infra/scripts/loadgen-run.sh run rate-limit`
 3. **Nâng duy nhất giới hạn theo IP lên 1.000.000** (giữ nguyên mặc định 10 lệnh/phút và 20 tra cứu/phút theo khách, §5.1):
-   Chạy lại `terraform apply` ở `session` chỉ thêm `"RATE_LIMIT_REQUESTS_PER_IP_PER_MINUTE":"1000000"` vào `api_extra_environment` và chờ service `api` ổn định 4 task.
+   Chạy lại `terraform apply` ở `session` chỉ thêm `"RATE_LIMIT_REQUESTS_PER_IP_PER_MINUTE":"1000000"` vào `api_extra_environment`, sau đó chạy tường minh `aws ecs update-service --cluster dbs-dev --service api --task-definition <revision-mới>` (vì Terraform có `ignore_changes = [task_definition]`) và chờ service `api` ổn định đủ số task.
 4. **KB-01 Làm ấm (60 RPS, 30 phút):**
    `bash infra/scripts/loadgen-run.sh run v2-warmup`
 5. **KB-02 Tải bậc thang chính (12 → 60 → 120 RPS, 45 phút) + chèn gian lận + nhân viên đọc KB-12:**
@@ -121,7 +124,8 @@ Mỗi lệnh đều chạy qua `loadgen-run.sh run <scenario>` (ghi instance id/
      `node load-tests/delayed-scoring.cjs <kb02-dir>`
      `node load-tests/eval-fraud.cjs <kb02-dir>`
    - **KB-12 pha review riêng (2 lượt/giây, sau khi xong cửa sổ xả):**
-     `LOAD_FIXTURE=/opt/loadgen/results/fixture.json node load-tests/kb12-review.cjs <kb02-dir> --limit 100 --rate 2`
+     `NODE_TLS_REJECT_UNAUTHORIZED=0 LOAD_FIXTURE=/opt/loadgen/results/fixture.json node load-tests/kb12-review.cjs <kb02-dir> --limit 100 --rate 2`
+     *(Chỉ thêm `NODE_TLS_REJECT_UNAUTHORIZED=0` trên dev ALB chứng chỉ tự ký khi `K6_INSECURE_SKIP_TLS_VERIFY=true`.)*
 6. *(Kiểm hạn token: nếu đã quá 3 giờ kể từ bước 5.2, cấp lại token trước các bài còn lại.)*
 7. **KB-03 Biến thể ghi nặng W (120 RPS, 80/20, 15 phút):**
    `bash infra/scripts/loadgen-run.sh run v2-write-heavy`

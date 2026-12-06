@@ -21,6 +21,13 @@ const checkerFile = join(backend, "src/scripts/invariants/invariants.ts");
  * Exit 0 only when the CLI exited 0 AND printed a PASS report. A silent exit 0 means the checker never
  * ran, which is "not checked" (2), never a pass. 1 (violations) and 2 (check error) pass through.
  */
+function injectorEnv(baseEnv) {
+  return baseEnv.K6_INSECURE_SKIP_TLS_VERIFY === "true" &&
+    baseEnv.NODE_TLS_REJECT_UNAUTHORIZED === undefined
+    ? { ...baseEnv, NODE_TLS_REJECT_UNAUTHORIZED: "0" }
+    : baseEnv;
+}
+
 function checkerExit({ status, stdout }) {
   if (status !== 0) return status ?? 2;
   for (const line of String(stdout || "").split(/\r?\n/)) {
@@ -193,7 +200,7 @@ async function main(argv = process.argv.slice(2)) {
             String(injDuration),
             ...(smoke ? ["--fast"] : []),
           ],
-          { cwd: __dirname, env, stdio: "inherit", windowsHide: true },
+          { cwd: __dirname, env: injectorEnv(env), stdio: "inherit", windowsHide: true },
         );
       }
       const status = spawn(
@@ -298,4 +305,4 @@ if (require.main === module)
       );
       process.exitCode = 2;
     });
-module.exports = { runChecked, main, checkerExit, checkerFile };
+module.exports = { runChecked, main, checkerExit, checkerFile, injectorEnv };

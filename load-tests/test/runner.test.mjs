@@ -78,7 +78,21 @@ test("TC-165-02 negative control: balanced extra transactions must fail cardinal
 
 // DBS-166 (TC-166-10..12): `backend/test/support/invariants.ts` chỉ re-export từ BL-128, nên chạy nó thoát 0 mà không
 // in gì. Runner phải chạy CLI thật và chỉ nhận PASS khi thoát 0 kèm báo cáo PASS trên stdout.
-const { checkerExit, checkerFile } = require("../run.cjs");
+const { checkerExit, checkerFile, injectorEnv } = require("../run.cjs");
+
+test("injectorEnv passes NODE_TLS_REJECT_UNAUTHORIZED=0 only when K6_INSECURE_SKIP_TLS_VERIFY=true", () => {
+  const base = { BASE_URL: "https://alb.example" };
+  assert.equal(injectorEnv(base), base);
+  const insecure = injectorEnv({ ...base, K6_INSECURE_SKIP_TLS_VERIFY: "true" });
+  assert.equal(insecure.NODE_TLS_REJECT_UNAUTHORIZED, "0");
+  assert.equal(base.NODE_TLS_REJECT_UNAUTHORIZED, undefined);
+  const explicit = injectorEnv({
+    ...base,
+    K6_INSECURE_SKIP_TLS_VERIFY: "true",
+    NODE_TLS_REJECT_UNAUTHORIZED: "1",
+  });
+  assert.equal(explicit.NODE_TLS_REJECT_UNAUTHORIZED, "1");
+});
 
 test("TC-166-10 runner runs the real checker CLI, not the re-export", async () => {
   const { readFileSync } = await import("node:fs");
