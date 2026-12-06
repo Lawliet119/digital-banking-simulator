@@ -1,4 +1,4 @@
-const { spawnSync } = require("node:child_process");
+const { spawnSync, spawn: spawnAsync } = require("node:child_process");
 const {
   mkdirSync,
   readFileSync,
@@ -178,6 +178,24 @@ async function main(argv = process.argv.slice(2)) {
           cloudAcceptance: false,
         }),
       );
+      let injector = null;
+      if (isV2 && env.LOAD_INJECT_FRAUD === "1") {
+        const injProfile = kind === "v2-baseline" && !smoke ? "baseline" : "smoke";
+        const injDuration = Math.max(10, durationSeconds(kind, smoke) - 20);
+        injector = spawnAsync(
+          process.execPath,
+          [
+            join(__dirname, "inject-fraud.cjs"),
+            results,
+            "--profile",
+            injProfile,
+            "--duration",
+            String(injDuration),
+            ...(smoke ? ["--fast"] : []),
+          ],
+          { cwd: __dirname, env, stdio: "inherit", windowsHide: true },
+        );
+      }
       const status = spawn(
         process.env.K6_BIN || "k6",
         [
@@ -190,6 +208,19 @@ async function main(argv = process.argv.slice(2)) {
         ],
         { cwd: __dirname, timeout: (durationSeconds(kind, smoke) + 60) * 1000 },
       );
+      if (injector) {
+        await new Promise((resolveDone) => {
+          if (injector.exitCode !== null) return resolveDone();
+          const timer = setTimeout(() => {
+            injector.kill();
+            resolveDone();
+          }, 30000);
+          injector.once("exit", () => {
+            clearTimeout(timer);
+            resolveDone();
+          });
+        });
+      }
       if (fanIn) {
         await waitPendingCredits();
         const summary = JSON.parse(
