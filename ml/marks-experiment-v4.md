@@ -351,3 +351,32 @@ HN_FAMILY_LOOP bị cờ ở mốc 24 (trần 95 ở bộ kiểm khái quát; v2
 Dùng `lgbm-v5` hạt **20261206** làm model chính thức của một đầu điểm. Tiêu chí chọn, nêu sau khi đã thấy số của ba hạt: HN_FAMILY_LOOP trung bình trên hai bộ ở mốc 24 (validation, kiểm khái quát), vì đó là cổng đang trượt. 20261206: (37 + 78) / 2 = 57,5; 20261207: (37 + 86) / 2 = 61,5; 20261205: (39 + 97) / 2 = 68. Hạt 20261206 đạt G-0, G-24, G-168 trên cả hai bộ.
 
 **Hạn chế phải ghi:** hạt được chọn sau khi nhìn kết quả validation và kiểm khái quát, nên hai bộ này không còn là phép đo khách quan cho riêng model này (số của hạt 20261206 hơi lạc quan). Holdout `dbs-ml-v5` chưa sinh và chưa đọc: nếu chạy, nó là phép đo duy nhất còn khách quan.
+
+## Holdout `dbs-ml-v5`: đăng ký chạy (BL-462)
+
+Đăng ký ngày 2026-12-06, commit trước khi sinh dữ liệu. Techlead cho phép chạy trong phiên followups với điều kiện: sinh và chấm đúng một lần, không chỉnh model sau khi xem số.
+
+**Cái được chấm, đã đóng băng và đang triển khai** (`backend/src/modules/risk/ml/models/lgbm-v5-20261205-s20261206.json`):
+
+- Model `lgbm-v5-20261205-s20261206`, file LightGBM sha256 `220d4419…a606a001`, 211 cây, 28 cột (featureVersion 5).
+- Một ngưỡng `T = 0,0031014794324192227` cho cả ba mốc 0, 24, 168 (quy tắc lượt 3); ngưỡng HIGH `0,9999798270803327`.
+
+**Dữ liệu:**
+
+- `split.mjs --seed dbs-ml-v5 --customers 50000 --days 90 --structured`, phần holdout (`--private-dir F:\dbs-ml-d\h5-private`), chép thành `F:\dbs-ml-d\h5\h5\tune.csv`.
+- Hai bảng `export-features --ml-graph --as-of-hours 24 | 168 --rule-columns --reciprocal-column` (`h5-g24.csv`, `h5-g168.csv`).
+- Hạt giống `dbs-ml-v5` chưa dùng ở lượt nào. Script từ chối nếu hash file vào trùng holdout M6, M7, M9 (`dbs-ml-v4`) hoặc tune của `dbs-ml-v1`, `v2`, `x1`..`x6`.
+
+**Cách chạy:** `ml/holdout-marks-v5.py` (sha256 `4deadc653c3c5afacc1e8e6454d7f73069417e9e7ff98297581808e49c7a6be4`). Script kiểm hash model và ngưỡng với file JSON đang triển khai, đo bằng `marks_common_v5.measure` và `gates` như ở validation. Kết quả và file khóa `holdout-m10-result.lock` được ghi trong cùng một lần chạy; chạy lần hai dừng ngay.
+
+**Báo cáo:**
+
+- Mỗi mốc: số cờ trên 1.000 giao dịch, recall, recall trong phạm vi, precision, recall từng kịch bản, báo nhầm từng kịch bản `HN_`.
+- Mốc 168: số gian lận chỉ mốc 168 bắt được.
+- Ba cổng G-0, G-24, G-168 đúng định nghĩa đã đăng ký ở đầu file, cùng mốc so sánh (bộ luật v4, v1, v2 đóng băng).
+
+**Quy tắc sau khi xem số:**
+
+- Không đổi model, ngưỡng hay mốc điểm, dù cổng nào trượt.
+- Cổng trượt thì ghi số trượt và mở dòng backlog mới; không huấn luyện lại trong phiên này.
+- Lỗi chạy (thiếu file, sai hash) trước khi in số không tính là đã đọc holdout: sửa và chạy lại, ghi lý do. Đã in số thì không chạy lại.
