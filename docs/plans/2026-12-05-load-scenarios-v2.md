@@ -400,3 +400,55 @@ Mỗi P0 có test của harness (`load-tests/test/*.test.mjs`) và một lượt
 - **Tài khoản đều mới.** Mọi tài khoản dưới 24 giờ tuổi. Vì vậy số tiền sạch bị cắt dưới 10 triệu (§1.3), và mẫu «tài khoản mới chuyển số tiền lớn» chỉ xuất hiện trong mẫu chèn.
 - **Gian lận chèn theo mô tả hành vi, nhãn do harness gán.** Đo được hệ thống chấm và mở cờ ra sao dưới tải trên các mẫu đã biết nhãn, **không** đo độ chính xác phát hiện gian lận ngoài đời. Model được huấn luyện trên dữ liệu tổng hợp, và hạt giống chọn sau khi thấy kết quả validation (ADR-21): số đo ở đây không thay cho holdout `dbs-ml-v5`, chưa chạy. Độ chính xác đó thuộc đánh giá ngoại tuyến (NFR-FRD-02/03, `ml/`).
 - **Mốc nén.** 24 giờ thành 3 phút, 168 giờ thành 21 phút. Hàng chấm lại vì thế dày hơn production khoảng 480 lần: đây là ca xấu có chủ ý.
+
+## 8. Audit đặc tả (2026-12-06, đối chiếu với `main` tại `5e583061`)
+
+Phạm vi: đọc toàn bộ đặc tả, kiểm từng khẳng định kiểm chứng được bằng code, Terraform và tài liệu trong repo. **Không** dùng AWS, **không** chạy tải. Mục nào cần AWS để kiểm thì ghi rõ "chưa kiểm". Mức: **Sai** (đặc tả nói khác thực tế, phải sửa trước khi làm), **Thiếu việc** (đặc tả đúng nhưng chưa nêu việc phải làm), **Đúng** (đã kiểm).
+
+### 8.1 Phát hiện cần sửa hoặc làm thêm
+
+| # | Mục | Đặc tả nói | Thực tế (bằng chứng) | Mức | Việc cần làm |
+|---|---|---|---|---|---|
+| A1 | §1.3 Zipf | s = 1,1: "20 % khách chiếm khoảng 70 % lượt xem" | Với s = 1,1 trên 8.000 khách, 20 % khách đầu chiếm **89 %** (tính trực tiếp; 200 khách thì 78 %). Hai con số trong đặc tả không cùng đúng | Sai | Chọn một: giữ s = 1,1 và sửa câu thành "khoảng 89 %", hoặc đổi s để ra khoảng 70 %. Lượt xem chỉ đọc, không đổi cột nào của model, nên không ảnh hưởng kết luận; chỉ cần số ghi trong báo cáo khớp số chạy. Bản nháp P0-A giữ s = 1,1 và ghi 89 % vào manifest |
+| A2 | §1.4 bảng | "Ramp trên 288 RPS (T > 26,7)" | T = RPS × 0,55 / 5,55 ≈ 0,0991 × RPS. T > 26,7 tương ứng **RPS > 269**, không phải 288 (288 RPS cho T = 28,5, khoảng cách 280 s). Bậc ramp thứ 6 của KB-08 (120 + 30 × 5 = **270**) là bậc đầu tiên vượt | Sai | Sửa 288 thành 269 ở §1.4 và các chỗ nhắc (§1.4 đoạn sau bảng, KB-08 "từ 288 RPS tách cờ do mật độ tải"). Bốn bậc cuối KB-08 (270, 300, 330, 360) nằm ngoài vùng sạch |
+| A3 | §4 KB-04 | "20 lệnh/giây + nền 60 RPS, khoảng cách 400 s, `tx_count_10m` không vượt 2" | Khoảng cách 400 s chỉ đúng cho riêng 20 lệnh/giây. Cộng nền 60 RPS (5,95 lệnh/giây) thì T = 25,95, khoảng cách 8.000 / 25,95 = **308 s**, và 2 × 308 = 616 > 600: còn đúng nhưng **sát biên** (dư 16 s) | Đúng, sát biên | Ghi vào KB-04 "khoảng cách thực 308 s, biên 16 s"; chỉ cần lệch 3 % (khách bị bỏ vì lỗi, jitter) là có khách có 3 lệnh trong 600 s. Cân nhắc P = 9.000 cho KB-04, hoặc đo `tx_count_10m` thật của lệnh sạch |
+| A4 | §5.1 Container Insights | "Bật trong phiên" | `infra/terraform/envs/dev/session/ecs.tf:5` đặt cứng `containerInsights = "disabled"`, **không có biến** | Thiếu việc | Commit hạ tầng: thêm biến `container_insights` (mặc định `disabled`, đo tải đặt `enabled`) và test Terraform; chưa có thì §3.3 không tách được CPU, bộ nhớ theo container (Neo4j so với worker) |
+| A5 | §5.1 Valkey, RDS | `cache.t4g.small` × (1 primary + 1 replica), RDS `db.m7g.xlarge` Multi-AZ | Biến có đủ: `redis_node_type` (mặc định `cache.t4g.micro`), `redis_replicas` (0..2, mặc định 0), `db_instance_class` (cho phép `db.m7g.xlarge`), `db_multi_az` (mặc định false), `worker_graph_profile = "xlarge"` (4 vCPU / 12 GB, heap 4g, page cache 2g). Mặc định đều là cỡ nhỏ | Đúng, phải truyền tay | Ghi đủ bộ `-var` của phiên đo vào runbook phiên (`redis_node_type`, `redis_replicas=1`, `db_instance_class`, `db_multi_az=true`, `worker_graph_profile=xlarge`, `container_insights`, `graph_enabled`) |
+| A6 | §5.1 RDS `max_connections` | RDS `db.m7g.xlarge` | `db_capacity.tf` đặt cứng 400 cho cỡ này và ghi "chưa đo". Trần task = 39 (api 4 + worker 2 + graph 1 = 7; KB-08 tối đa api 6 + worker 4 + graph 1 = 11, đều dưới trần) | Đúng, chưa đo | Chạy `SHOW max_connections;` ở đầu phiên và ghi vào báo cáo; nếu thấp hơn 400 thì sửa map trước khi chạy KB-08 |
+| A7 | §3.4, §6 P0-F, BL-456 | Postflight và bất biến chạy bằng "role chỉ-đọc (BL-456)" | `infra/scripts/db-roles.sql` chỉ tạo `dbs_migrator`, `dbs_api`, `dbs_worker`; **chưa có** role chỉ-đọc nào. BL-456 vẫn mở | Thiếu việc | P0-F không phải việc harness thuần: cần role mới (migration và `db-roles.sql`, cả hai chỗ như P7), secret mới trong Secrets Manager, quyền cho task checker (Terraform), db-spec. Làm trước khi KB-00 cục bộ có ý nghĩa với postflight |
+| A8 | §6 P0-G, BL-459 | "Phân loại 503" | `problem-details.filter.ts:117-131` trả **một** `errorCode` (`SERVICE_TEMPORARILY_UNAVAILABLE`) và một `detail` cho cả `TemporarilyBusyError` lẫn lỗi DB tạm; vách ngăn, chờ khóa, pool không phân biệt được ở phía client. Chưa kiểm `TemporarilyBusyError` có mang lý do nội bộ không | Thiếu việc | P0-G là thay đổi backend trên đường chuyển tiền (ghi lý do vào log có cấu trúc; thêm header `X-Busy-Reason` hoặc trường `reason` nếu muốn k6 đếm theo loại), không phải harness thuần; cần một dòng cảnh báo §5 của CONTRIBUTING và test |
+| A9 | §5.1 mốc nén | 24 giờ → 3 phút, 168 giờ → 21 phút | `GRAPH_DELAYED_MARK_MS` (≥ 60.000 ms) và `GRAPH_DELAYED_MARK_168_MS` (phải lớn hơn mốc 24 giờ) cho phép 180.000 và 1.260.000, nhưng `NODE_ENV=production` **ép** về 24 giờ và 168 giờ (`validation.schema.ts:320-333`). Stack dev chạy `staging` (`variables.tf:46`) | Đúng | Ghi hai biến này vào bộ cấu hình của phiên; kiểm lại `NODE_ENV` của task trước khi apply |
+| A10 | §5.1 máy tải | k6 v2.3.0 | `loadgen-bootstrap.sh` mặc định v2.3.0 (đúng). Máy dev có **k6 v2.0.0-rc1**, nên test cục bộ chạy khác bản với AWS | Thiếu việc | Cài k6 2.3.0 cho KB-00 cục bộ, hoặc ghi rõ khác bản; `SharedArray` và `open()` trong init là chỗ dễ khác hành vi |
+| A11 | §5.3 Cognito | 8.204 người dùng, pool về đúng 21 | `loadgen-fanin-users.mjs delete` chỉ xóa nhóm fan-in (đúng như §6 P0-I nói). Số 21 và tier miễn phí 10.000 MAU **chưa kiểm** (cần AWS) | Chưa kiểm | Kiểm ở đầu phiên AWS, trước khi tạo người dùng: đếm pool, đọc bảng giá tier |
+| A12 | cấu hình cục bộ | KB-00 cục bộ dùng cấu hình đóng băng (§5.1) | `F:\dbs-ml-d\m10-followups\local-up.sh` đặt `RATE_LIMIT_TRANSFERS_PER_MINUTE=1000` và `RATE_LIMIT_REQUESTS_PER_IP_PER_MINUTE=10000`, trái với "giữ mặc định theo khách (10 lệnh, 20 tra cứu mỗi phút), chỉ nâng giới hạn theo IP". KB-00 ở 2 RPS cũng là khoảng 120 request/phút/IP, trên mức 100 mặc định | Thiếu việc | Cấu hình KB-00 cục bộ: `RATE_LIMIT_TRANSFERS_PER_MINUTE` và `RATE_LIMIT_LOOKUPS_PER_MINUTE` để mặc định; chỉ nâng `RATE_LIMIT_REQUESTS_PER_IP_PER_MINUTE`. Dùng P nhỏ (khoảng 200 khách cho 2 RPS theo P > 300 × T) và `GRAPH_DELAYED_MARK_MS=180000`, `GRAPH_DELAYED_MARK_168_MS=1260000` |
+| A13 | §2 chèn gian lận | Mẫu dựng từ §2 và `neo4j-alerts.ts`; không dùng `load-tests/fraud-dataset/` | Đúng hướng, nhưng bảng "Ở t = 0" của §2 còn ghi kết quả của v6 ("v6: cờ HIGH", "R5 trúng") trong khi v7 không còn luật; chỉ còn cột **chưa biết, đo điểm** | Thiếu việc | Evaluator (P0-C) không được mã hóa kỳ vọng "mẫu nào phải có cờ ở t = 0": đáp án là nhãn, điểm và có cờ hay không là số đo. Đặt ngưỡng đạt chỉ cho cổng đã nêu ở KB-02 (cờ trên lệnh sạch ≤ 20/1.000, p95 tới cờ < 5 s) |
+| A14 | §3.1 | Tag k6 `journey`, `step`, `plateau` | Số chuỗi thời gian tăng theo tích các giá trị tag. Chưa kiểm hành vi của k6 khi cardinality lớn (đặc tả không nêu giới hạn, và k6 2.3.0 chưa được chạy với tag này) | Thiếu việc | Chỉ tag theo `journey`, `step`, `plateau` (khoảng 10 × 12 × 6 tổ hợp), **không** tag theo khách hay `transferId`; kiểm cảnh báo và kích thước đầu ra ở KB-00 cục bộ |
+
+### 8.2 Đã kiểm, khớp đặc tả
+
+| Mục | Khẳng định | Bằng chứng |
+|---|---|---|
+| §1.2 | `lookup`, `limits`, `insights/summary`, `transfers/{id}`, `notifications` có trong API | `docs/deliverables/openapi.json` |
+| §1.2 | Tỉ lệ chuyển tiền 9,9 %, bảng tải theo RPS | 0,55 / 5,55 = 9,91 %; 120 RPS → 21,6 phiên/giây, 11,9 lệnh/giây |
+| §1.3 | P(số tiền > 5 × trung vị) ≈ 5,4 % | log-normal σ = 1: P(Z > ln 5) = 5,38 % |
+| §1.4 | P > 300 × T; P tối thiểu 3.570 (T = 11,9) và 7.200 (T = 24) | 2 × P / T > 600 |
+| §4 KB-01 | 60 RPS × 30 phút ≈ 10.700 lệnh | 108.000 request / 5,55 × 0,55 |
+| §4 KB-07 | Mặc định 10 lệnh, 20 tra cứu, 100 request/IP mỗi phút | `validation.schema.ts:274-277` |
+| §5.1 | `TRANSFER_ACCOUNT_CONCURRENCY` mặc định 4 | `validation.schema.ts:265` |
+| §5.1 | worker-graph 4 vCPU / 12 GB với Neo4j sidecar (heap 4g, page cache 2g) | `worker.tf:140-142`, `worker_graph_profile = "xlarge"`; worker core tự co giãn 0..4 |
+| §5.3 | Token Cognito 240 phút | `envs/dev/loadgen/main.tf:176-177` |
+| §3.2–3.3 | `graph_delayed_oldest_due_age_seconds`, `risk_graph_feature_ms`, `FIND_DUE_TRANSFERS_SQL`, `pgss.sh`, `flag-latency` | có trong `backend/src`, `infra/scripts`, `load-tests/lib` |
+| §6 | Hiện trạng harness: `validateFixture` đòi đúng 3 khách, `prepare.cjs` tạo 3, `read()`/`write()` xoay vòng 3 khách và số tiền cố định | `load-tests/lib/config.js:327-348`, `prepare.cjs`, `lib/client.js` |
+
+### 8.3 Việc phải làm ngoài harness (suy ra từ audit)
+
+| Mã | Việc | Loại | Từ |
+|---|---|---|---|
+| X1 | Role chỉ-đọc cho checker/postflight (migration + `db-roles.sql` + secret + quyền task + db-spec) | backend + hạ tầng | A7 (BL-456) |
+| X2 | Phân loại 503 (log có cấu trúc, tùy chọn header/trường `reason`) | backend, đường chuyển tiền | A8 (BL-459) |
+| X3 | Biến `container_insights` trong Terraform session | hạ tầng | A4 |
+| X4 | Sửa số liệu đặc tả: 70 % → 89 % (hoặc đổi s), 288 → 269 RPS, bảng "Ở t = 0" bỏ cột v6 | tài liệu | A1, A2, A13 |
+| X5 | Cài k6 2.3.0 cục bộ; cấu hình KB-00 cục bộ theo A12 | môi trường | A10, A12 |
+| X6 | Bộ `-var` của phiên đo, `SHOW max_connections`, đếm pool Cognito, bảng giá tier | runbook phiên AWS | A5, A6, A11 |
+
+Thứ tự đề xuất: X4 và X5 (rẻ, mở khóa KB-00), P0-A, P0-B, X1 cùng P0-F, KB-00 cục bộ, rồi P0-C, P0-H, P0-D, P0-E, X2 cùng P0-G, P0-I, X3, X6. Chi tiết ở bàn giao `F:\dbs-ml-d\handoff-load-v2-phien1.md`.
