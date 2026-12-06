@@ -31,6 +31,9 @@ export const AUDIT_ACTIONS = [
   'transfer',
   'ledger.transfer',
   'transfer.read',
+  // BL-468: a customer with a suspended app (SuspendedCustomerGuard) tried a write route. One line per user and
+  // minute; the route template only, never the body.
+  'customer.suspended_attempt',
   // ADR-18: a wrong transaction PIN, and the lock that follows too many of them. Never the PIN.
   'transaction_pin.rejected',
   'transaction_pin.locked',
@@ -45,9 +48,11 @@ export const AUDIT_ACTIONS = [
   'fraud_flag.search',
   'fraud_flag.view',
   'fraud_flag.review',
+  'fraud_flag.reopen',
   'graph_alert.list',
   'graph_alert.view',
   'graph_alert.review',
+  'graph_alert.reopen',
   // Auditor and admin
   'audit.search',
   'risk_config.create',

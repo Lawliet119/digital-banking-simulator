@@ -31,6 +31,7 @@ import { OperatorAccountSearchDto } from './operator-account-search.dto';
 import { SearchQueryPipe, type ParsedSearch } from './operator-account-search.query';
 import { OperatorAccountSearchService } from './operator-account-search.service';
 import {
+  OperatorAccountLockBodyDto,
   OperatorAccountStatusBodyDto,
   OperatorAccountStatusResponseDto,
 } from './operator-account-status.dto';
@@ -92,7 +93,7 @@ export class OperatorAccountsController {
       'Atomically locks a customer account (status = LOCKED), revokes the owner active sessions (users.sessions_revoked_at = clock_timestamp()), writes a fail-closed audit row, and emits AccountStatusChanged in one transaction. Never returns a balance and never exposes the lock reason in events or customer responses (BR-13).',
   })
   @ApiParam({ name: 'id', required: true, schema: { type: 'string', format: 'uuid' } })
-  @ApiBody({ type: OperatorAccountStatusBodyDto })
+  @ApiBody({ type: OperatorAccountLockBodyDto })
   @ApiOkResponse({ type: OperatorAccountStatusResponseDto })
   @ApiBadRequestResponse({ description: 'Invalid account UUID or invalid/missing reason' })
   @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED, TOKEN_EXPIRED, or SESSION_REVOKED' })
@@ -106,7 +107,7 @@ export class OperatorAccountsController {
   })
   lock(
     @Param('id') id: string,
-    @Body() body: OperatorAccountStatusBodyDto,
+    @Body() body: OperatorAccountLockBodyDto,
     @CurrentUser() user: CurrentUserInfo,
     @Req() request: RequestWithCorrelationId,
   ): Promise<OperatorAccountStatusResponseDto> {

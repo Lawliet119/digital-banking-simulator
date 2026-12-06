@@ -256,7 +256,15 @@ describe('DBS-61 customer transfers: actual JWT/HTTP/PG double entry', () => {
     const before = await totals();
     const suspended = await transfer(locked, b.accountId, '1', randomUUID()).expect(403);
     expect(suspended.body.errorCode).toBe('ACCOUNT_SUSPENDED');
-    expect(await totals()).toEqual(before);
+    // BL-468: nothing moves; the only row written is the attempt line of the audit.
+    expect(await totals()).toEqual([{ ...before[0], audits: before[0].audits + 1 }]);
+    expect(
+      await q(
+        `SELECT target_id FROM audit_log WHERE action = 'customer.suspended_attempt' AND actor_user_id =
+          (SELECT c.user_id FROM accounts a JOIN customers c ON c.id = a.customer_id WHERE a.id = $1)`,
+        [locked.accountId],
+      ),
+    ).toEqual([{ target_id: 'POST /v1/transfers' }]);
   });
   it('TC-61-05 JWT/role/input/key validation has no business effects', async () => {
     const a = await target('1000000'),

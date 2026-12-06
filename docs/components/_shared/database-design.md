@@ -213,17 +213,23 @@ CREATE TABLE accounts (
   account_number text NOT NULL DEFAULT nextval('account_number_seq')::text, -- số tài khoản khách đọc và gõ được (kế hoạch UI, chặng A)
   sent_today  bigint NOT NULL DEFAULT 0,                -- BL-418, dẫn xuất từ ledger_entries (trigger)
   sent_day    date,                                     -- ngày giờ VN lớn nhất có dòng DEBIT; NULL = chưa từng ghi nợ
+  lock_reason text,                                     -- BL-472: mã lý do của lần khóa hiện tại; NULL khi ACTIVE
   CONSTRAINT accounts_balance_non_negative CHECK (type = 'SYSTEM' OR balance >= 0),
   CONSTRAINT accounts_owner_matches_type   CHECK ((type = 'SYSTEM') = (customer_id IS NULL)),
   CONSTRAINT accounts_sent_today_non_negative CHECK (sent_today >= 0),
   CONSTRAINT accounts_sent_day_when_sent   CHECK (sent_day IS NOT NULL OR sent_today = 0),
   CONSTRAINT accounts_account_number_key  UNIQUE (account_number),
-  CONSTRAINT accounts_account_number_format CHECK (account_number ~ '^[0-9]{12}$')
+  CONSTRAINT accounts_account_number_format CHECK (account_number ~ '^[0-9]{12}$'),
+  CONSTRAINT accounts_lock_reason_check CHECK (lock_reason IN
+    ('CONFIRMED_FRAUD','SUSPICIOUS_ACTIVITY','CUSTOMER_REQUEST','COMPLIANCE_HOLD','OPERATOR_LOCK')),
+  CONSTRAINT accounts_lock_reason_locked_check CHECK (status = 'LOCKED' OR lock_reason IS NULL)
 ) WITH (fillfactor = 80);                                -- chừa chỗ cho HOT update, xem §9
 
 CREATE UNIQUE INDEX accounts_single_system ON accounts (type) WHERE type = 'SYSTEM';
 CREATE INDEX accounts_customer_idx ON accounts (customer_id) WHERE customer_id IS NOT NULL;
 ```
+
+**Lý do khóa (BL-472, `1795000039000-AddAccountLockReason`).** `accounts.lock_reason` giữ mã lý do của lần khóa hiện tại, một trong năm mã operator chọn. `SuspendedCustomerGuard` chỉ chặn cả app của khách khi có tài khoản `LOCKED` với mã điều tra (`CONFIRMED_FRAUD`, `SUSPICIOUS_ACTIVITY`, `COMPLIANCE_HOLD`) hoặc `NULL` (khóa trước migration, giữ hành vi cũ, không suy ngược). Khóa lại tài khoản đang `LOCKED` thay mã; mở khóa đặt về `NULL`. Cột không ra outbox hay response của khách (BR-13). `dbs_api` ghi bằng quyền cột `UPDATE (lock_reason)` (cả trong `infra/scripts/db-roles.sql`).
 
 **`account_number`** (migration `1795000013000-AddAccountNumber`): chuỗi 12 chữ số lấy từ sequence `account_number_seq` bắt đầu `100000000001`, không suy ra từ thông tin khách và không đổi sau khi cấp. Cột có `DEFAULT nextval(...)::text` nên một `INSERT` không biết cột này (image API cũ trong lúc triển khai cuốn chiếu, helper test, `seed.ts`) vẫn mở được tài khoản: rollback ứng dụng không cần rollback schema. Dòng cũ được điền theo `created_at, id`. `dbs_api` có `USAGE` trên sequence và vẫn **không** có `UPDATE` trên cột (quyền `UPDATE` chỉ theo `balance`, `status`, `updated_at`), nên ứng dụng không đổi được số đã cấp. UNIQUE tạo index phục vụ `GET /v1/accounts/lookup` và tìm theo số của nhân viên. `POST /v1/transfers` vẫn nhận UUID; số chỉ dùng để tìm và hiển thị. `down()` mất các số đã cấp: đừng revert khi số đã hiện cho khách.
 
@@ -362,7 +368,7 @@ CREATE TABLE audit_log (
 );
 ```
 
-`outcome = 'DENIED'` là lần bị từ chối quyền (A mở tài khoản của B): vẫn phải ghi (FR-AUD-02). Có hai loại, phân biệt bằng `metadata.reason`: sở hữu (`NOT_OWNER`, `action` là thao tác bị thử, ví dụ `account.read`, trả 404) và vai trò (`NO_PERMISSION`, `action = 'access.denied'`, `target_type = 'route'`, `target_id = '<METHOD> <mẫu route>'`, `actor_role` là mọi vai trò đã suy ra nối bằng dấu phẩy, trả 403; `RolesGuard`, BL-132). `action`, `actor_role` và `target_type` vẫn là text mở ở DB nhưng đóng ở compile time bằng registry `backend/src/modules/audit/audit.registry.ts`: thêm giá trị mới thì thêm vào registry trước. Không dùng chuỗi hash nối các dòng (kiểu blockchain) vì mọi lệnh ghi sẽ tranh nhau cập nhật "dòng cuối", tạo nút thắt đúng ở đường chuyển tiền. Bảo vệ chống sửa bằng quyền, trigger và (tùy chọn) export sang S3 Object Lock.
+`outcome = 'DENIED'` là lần bị từ chối quyền (A mở tài khoản của B): vẫn phải ghi (FR-AUD-02). Có hai loại, phân biệt bằng `metadata.reason`: sở hữu (`NOT_OWNER`, `action` là thao tác bị thử, ví dụ `account.read`, trả 404) và vai trò (`NO_PERMISSION`, `action = 'access.denied'`, `target_type = 'route'`, `target_id = '<METHOD> <mẫu route>'`, `actor_role` là mọi vai trò đã suy ra nối bằng dấu phẩy, trả 403; `RolesGuard`, BL-132). Khách có tài khoản bị khóa thử một route ghi: `action = 'customer.suspended_attempt'`, `reason = ACCOUNT_SUSPENDED`, cùng dạng `target`, tối đa một dòng mỗi người dùng mỗi phút (BL-468). `action`, `actor_role` và `target_type` vẫn là text mở ở DB nhưng đóng ở compile time bằng registry `backend/src/modules/audit/audit.registry.ts`: thêm giá trị mới thì thêm vào registry trước. Không dùng chuỗi hash nối các dòng (kiểu blockchain) vì mọi lệnh ghi sẽ tranh nhau cập nhật "dòng cuối", tạo nút thắt đúng ở đường chuyển tiền. Bảo vệ chống sửa bằng quyền, trigger và (tùy chọn) export sang S3 Object Lock.
 
 **Ý nghĩa của `correlation_id` (DBS-135, AC-8.2):** với hành động gắn vào một giao dịch, đó là mã chuỗi của giao dịch (`transfers.correlation_id`, server sinh ở request chuyển tiền), để kiểm toán viên tra trọn chuỗi bằng một mã. Nguồn các dòng của một chuỗi: `transfer` (API, cùng transaction với hai bút toán ledger nên là bằng chứng ghi sổ), `notification.sent` (worker, một dòng mỗi event thông báo, chỉ `count`), `fraud.flagged` (worker), `fraud_flag.view` (API, mỗi lượt xem chi tiết một cờ, nếu có; BL-226) và `fraud_flag.review` (API): với hai dòng `fraud_flag.*`, mã của giao dịch gốc lấy qua hàm export của ledger và mã của request xem hoặc review nằm ở `metadata.id`. Hành động không gắn một giao dịch (`audit.search`, `fraud_flag.search`) vẫn dùng mã của request. Dung lượng: thêm một dòng mỗi event thông báo, khoảng 10.000 dòng/ngày ở tải thiết kế (§6.3), cận trên theo ADR-14 (120 RPS liên tục, toàn bộ là chuyển tiền) khoảng 10,4 triệu dòng/ngày; bảng có ba index và không xóa được, nên phân vùng hoặc lưu trữ khi tải thật gần cận trên là việc còn mở (BL-227).
 
@@ -418,6 +424,9 @@ CREATE TABLE fraud_rule_hits (
   - `fraud_flags.score` là **điểm 0–100 của model** (không còn là tổng trọng số); `fraud_flags.source` nhận thêm `MODEL`; `fraud_flags.ml_mark_hours` (0, 24 hoặc 168, chỉ có ở cờ `MODEL`) cho biết mốc đã mở cờ. Cờ giữ điểm và mức của chính mốc đó; mức luôn khớp điểm theo ngưỡng 50/80 (bất biến BL-223 viết lại).
   - `delayed_risk_scores.score` (0–100, có thể rỗng ở dòng cũ) là điểm của mốc 24 và 168 giờ; điểm t=0 là `risk_decisions.rule_score` (tên cột giữ nguyên vì dashboard và test đọc).
   - `fraud_rule_hits` không còn được ghi; bảng và dữ liệu của cờ `RULES` cũ giữ nguyên, API không đọc nó nữa.
+- **Cờ đóng bằng cách nào (BL-467, `1795000038000-AddFlagClosedByAction`).** `fraud_flags.closed_by_action` (`text`, nullable, không mặc định nên không viết lại bảng): `REVIEW` (operator review từ trang cờ), `ACCOUNT_LOCK` (khóa tài khoản vì `CONFIRMED_FRAUD` đóng mọi cờ mở của tài khoản đó, cả phía gửi lẫn phía nhận), `RING_DISMISS` (bỏ qua đường dây đóng cờ của các giao dịch trong alert thành `FALSE_POSITIVE`). Cờ OPEN không có giá trị (`fraud_flags_closed_by_action_open_check`); cờ đóng trước migration giữ NULL, không suy ngược. `dbs_api` ghi cột này bằng quyền cột riêng (`GRANT UPDATE (closed_by_action)`, cả trong `infra/scripts/db-roles.sql`). Câu lọc nhãn khi huấn luyện lại: [ADR-21](../../adr/0021-one-score.md) mục "Việc kèm theo sau đánh giá".
+- **Cột `graph_alerts.score` (ML M10).** Worker vẫn ghi điểm cố định theo mẫu (`LAYERING_CYCLE` 80, `SMURF_GATHER` 70, `PASS_THROUGH` 40) và chỉ dùng nó để xếp, gộp cảnh báo khi quét (`graph-alerts.ts`). Từ M10 (ADR-21) API và giao diện không còn trả hay hiện cột này: điểm duy nhất người dùng thấy là điểm model. Cột được giữ để không phải đổi bảng chỉ-thêm; khi worker bỏ xếp theo điểm mẫu thì xóa hẳn bằng migration riêng.
+- **Mở lại đường dây (BL-474, `1795000040000-AddGraphAlertReviewGenerations`).** `graph_alert_reviews` vẫn chỉ-thêm (trigger `forbid_mutation` giữ nguyên) nhưng có cột `generation int NOT NULL DEFAULT 0`: `UNIQUE (alert_id)` đổi thành `UNIQUE (alert_id, generation)`, trạng thái thêm `REOPENED`. Kết luận hiện tại của alert là dòng có `generation` lớn nhất; `REOPENED` đọc như OPEN (không người xem xét). Kết luận mới chỉ được ghi khi chưa có kết luận hoặc dòng cuối là `REOPENED`; ghi đồng thời tranh cùng `generation` nên một bên nhận 409. Mở lại đưa cờ `closed_by_action = ACCOUNT_LOCK` của các tài khoản trong alert về OPEN (`reviewed_by`, `reviewed_at`, `review_note`, `closed_by_action` về NULL), trừ cờ có một phía còn `LOCKED` với `lock_reason` `CONFIRMED_FRAUD` hoặc NULL. Không cần quyền mới: `dbs_api` đã có INSERT trên bảng và UPDATE các cột review của `fraud_flags`. `down()` từ chối khi đã có dòng `generation > 0`.
 - Mỗi nhóm luật một dòng (khóa chính `(transfer_id, rule_id)`). Nếu sau này bật chế độ `v3` (ADR-08), điểm của mô hình được cộng vào dòng của nhóm được quy kết hoặc tạo dòng mới có `explanation` bắt đầu bằng `[AI-Rn]`. Không đổi cột. Theo ADR-14 (Accepted), bất biến là `risk_decisions.rule_score = sum(fraud_rule_hits.weight)` và `fraud_flags.score = rule_score + ai_applied_weight`: cờ do AI cộng điểm có thể có tổng `weight` nhỏ hơn `score`, và cờ AI-only có 0 hit. DB chưa ép bất biến liên bảng này (constraint trigger: BL-223).
 
 **`risk_decisions`** ([RSK-01](../../features/RSK-01-risk-decisions-migration.md), ADR-14): một dòng bất biến cho mỗi TRANSFER đã chấm, mọi mode, kể cả LOW. Schema đúng [FRAUD-API-01 §3.8](../../features/FRAUD-API-01-external-ai-decision.md#38-phụ-lục-schema-đề-xuất-bảng-quyết-định-risk-proposed-chưa-có-migration), mọi ràng buộc đặt tên `risk_decisions_<quy tắc>`.
@@ -652,7 +661,7 @@ Ma trận quyền (S = SELECT, I = INSERT, U = UPDATE, D = DELETE):
 |---|---|---|
 | `users` | S I U (`sessions_revoked_at`) | — |
 | `customers` | S I U (`full_name`; cần để `SELECT … FOR UPDATE` khóa hàng khi mở tài khoản) | — |
-| `accounts` | S I U (`balance`, `status`, `updated_at`) | S (đối soát) |
+| `accounts` | S I U (`balance`, `status`, `updated_at`, `lock_reason`) | S (đối soát) |
 | `transfers` | S I | — (đọc qua view bên dưới) |
 | `v_transfer_facts` (view) | — | S |
 | `ledger_entries` | S I | S |
@@ -660,7 +669,7 @@ Ma trận quyền (S = SELECT, I = INSERT, U = UPDATE, D = DELETE):
 | `outbox_events` | I | S, U (`published_at`, `attempts`, `last_attempt_at`, `last_error_code`, `quarantined_at`), D |
 | `processed_events` | — | S I D |
 | `audit_log` | S I | I |
-| `fraud_flags` | S U (cột `review_*`) | S I |
+| `fraud_flags` | S U (cột `review_*`, `closed_by_action`) | S I |
 | `fraud_rule_hits` | S | S I |
 | `risk_decisions` ([RSK-01](../../features/RSK-01-risk-decisions-migration.md)) | S | S I |
 | `risk_rule_sets` | S I | S |

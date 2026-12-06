@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { call, type Schemas } from '../../api/client';
@@ -8,16 +8,29 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { Tag } from '../../components/ui';
 import { FLAG_LOCK_REASON } from './flag-lock';
-import { lockRing, ringLockTargets, type RingLockResult } from './ring-lock';
+import { LockReasonFields } from './LockReasonFields';
+import { lockBody, type LockReason } from './lock-reason';
+import {
+  defaultLockSelection,
+  flagsClosedBy,
+  lockRing,
+  ringLockTargets,
+  selectedTargets,
+  type RingLockResult,
+} from './ring-lock';
 
-type Mode = 'idle' | 'lock' | 'dismiss';
+type Mode = 'idle' | 'lock' | 'dismiss' | 'unlock';
 
 /**
  * What the staff conclude on one graph alert (the ring), ML M10:
- * - "Khóa đường dây": every customer account of the ring is locked for `CONFIRMED_FRAUD`, one after the
- *   other through `POST /v1/operator/accounts/{id}/lock` (the server closes their open flags as fraud),
- *   then the alert becomes REVIEWED;
+ * - "Khóa đường dây": the form lists every customer account of the ring from the lock preview (BL-469), each
+ *   with a box (a donation fund starts unticked) and the flags a lock closes; the ticked accounts are locked for
+ *   `CONFIRMED_FRAUD`, one after the other through `POST /v1/operator/accounts/{id}/lock` (the server closes
+ *   their open flags as fraud), then the alert becomes REVIEWED once every ticked account is locked;
  * - "Bỏ qua đường dây": the alert becomes DISMISSED and the server closes its open flags as false positives.
+ * - "Mở khóa đường dây" (BL-474, on a REVIEWED alert): each LOCKED account of the ring is unlocked through
+ *   `POST /v1/operator/accounts/{id}/unlock`, then, only if every unlock succeeded,
+ *   `POST /v1/operator/graph-alerts/{id}/reopen` reopens the alert and the flags its fraud locks closed.
  * Nothing is sent before the staff confirm. Also links to the flag queue filtered on this alert.
  */
 export function RingLockPanel({
@@ -33,8 +46,33 @@ export function RingLockPanel({
   const api = useApi();
   const targets = ringLockTargets(nodes);
   const [mode, setMode] = useState<Mode>('idle');
-  const [reason, setReason] = useState(FLAG_LOCK_REASON);
+  const [reason, setReason] = useState<LockReason | ''>(FLAG_LOCK_REASON);
+  const [note, setNote] = useState('');
   const [result, setResult] = useState<RingLockResult | null>(null);
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+
+  const preview = useQuery({
+    queryKey: ['operator', 'graph-alerts', alert.id, 'lock-preview'],
+    enabled: mode === 'lock',
+    queryFn: () =>
+      call(
+        api.GET('/v1/operator/graph-alerts/{alertId}/lock-preview', {
+          params: { path: { alertId: alert.id } },
+        }),
+      ),
+  });
+  const accounts = preview.data?.accounts ?? [];
+  const chosen = selected ?? defaultLockSelection(accounts);
+  const chosenTargets = selectedTargets(accounts, chosen);
+  // Only a CONFIRMED_FRAUD lock closes flags (FraudLockListener).
+  const closing = reason === 'CONFIRMED_FRAUD' ? flagsClosedBy(accounts, chosen) : 0;
+
+  function toggle(accountId: string, on: boolean): void {
+    const next = new Set(chosen);
+    if (on) next.add(accountId);
+    else next.delete(accountId);
+    setSelected(next);
+  }
 
   /** Records the conclusion of the alert; one already concluded (409) is not an error here. */
   async function conclude(status: 'REVIEWED' | 'DISMISSED'): Promise<void> {
@@ -52,11 +90,11 @@ export function RingLockPanel({
 
   const lock = useMutation({
     mutationFn: async () => {
-      const outcome = await lockRing(targets, accountId =>
+      const outcome = await lockRing(chosenTargets, accountId =>
         call(
           api.POST('/v1/operator/accounts/{id}/lock', {
             params: { path: { id: accountId } },
-            body: { reason: reason.trim() },
+            body: lockBody(reason as LockReason, note),
           }),
         ),
       );
@@ -66,6 +104,36 @@ export function RingLockPanel({
     onSuccess: outcome => {
       setResult(outcome);
       if (outcome.failed.length === 0) setMode('idle');
+    },
+    onSettled: () => onChanged(),
+  });
+
+  const lockedTargets = targets.filter(target => target.status === 'LOCKED');
+  const [reopened, setReopened] = useState<{ unlocked: number; flags: number } | null>(null);
+  const unlock = useMutation({
+    mutationFn: async () => {
+      const outcome = await lockRing(lockedTargets, accountId =>
+        call(
+          api.POST('/v1/operator/accounts/{id}/unlock', {
+            params: { path: { id: accountId } },
+            body: { reason: 'OPERATOR_UNLOCK' },
+          }),
+        ),
+      );
+      if (outcome.failed.length > 0) return { outcome, flags: null };
+      const done = await call(
+        api.POST('/v1/operator/graph-alerts/{alertId}/reopen', {
+          params: { path: { alertId: alert.id } },
+        }),
+      );
+      return { outcome, flags: done.reopenedFlagTransferIds.length };
+    },
+    onSuccess: ({ outcome, flags }) => {
+      setResult(outcome.failed.length > 0 ? outcome : null);
+      if (flags !== null) {
+        setReopened({ unlocked: outcome.locked.length, flags });
+        setMode('idle');
+      }
     },
     onSettled: () => onChanged(),
   });
@@ -93,6 +161,7 @@ export function RingLockPanel({
             className="danger"
             onClick={() => {
               setResult(null);
+              setSelected(null);
               setMode('lock');
             }}
           >
@@ -104,7 +173,72 @@ export function RingLockPanel({
             Bỏ qua đường dây
           </button>
         )}
+        {alert.status === 'REVIEWED' && mode === 'idle' && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setResult(null);
+              setReopened(null);
+              setMode('unlock');
+            }}
+          >
+            <Icon name="lock" /> Mở khóa đường dây ({lockedTargets.length})
+          </button>
+        )}
       </div>
+
+      {reopened && mode === 'idle' && (
+        <p role="status" className="notice" data-testid="ring-reopened">
+          Đã mở khóa {reopened.unlocked} tài khoản · Mở lại {reopened.flags} cờ
+        </p>
+      )}
+
+      {mode === 'unlock' && (
+        <form
+          className="panel"
+          aria-label="Mở khóa đường dây"
+          onSubmit={event => {
+            event.preventDefault();
+            unlock.mutate();
+          }}
+        >
+          <h2>Mở khóa {lockedTargets.length} tài khoản</h2>
+          <ul className="items" data-testid="ring-unlock-accounts">
+            {lockedTargets.map(target => (
+              <li key={target.accountId} className="item">
+                <span className="grow">
+                  {target.ownerName ?? '–'} ·{' '}
+                  <span className="mono">{target.accountNumber ?? target.accountId}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {result && result.failed.length > 0 && (
+            <div role="alert" className="error">
+              Đã mở {result.locked.length} / {result.locked.length + result.failed.length}. Chưa mở
+              được:
+              <ul>
+                {result.failed.map(({ target }) => (
+                  <li key={target.accountId}>
+                    {target.ownerName ?? '–'} ·{' '}
+                    <span className="mono">{target.accountNumber ?? target.accountId}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <ErrorBanner error={unlock.error} />
+          <div className="row">
+            <button type="submit" className="grow" disabled={unlock.isPending}>
+              {unlock.isPending ? 'Đang mở khóa…' : 'Xác nhận mở khóa'}
+            </button>
+            <button type="button" className="secondary" onClick={() => setMode('idle')}>
+              Hủy
+            </button>
+          </div>
+        </form>
+      )}
 
       {result && mode === 'idle' && result.failed.length === 0 && (
         <p role="status" className="notice">
@@ -118,31 +252,50 @@ export function RingLockPanel({
           aria-label="Khóa đường dây"
           onSubmit={event => {
             event.preventDefault();
-            if (reason.trim() && targets.length > 0) lock.mutate();
+            if (reason && chosenTargets.length > 0) lock.mutate();
           }}
         >
-          <h2>Khóa {targets.length} tài khoản</h2>
-          <ul className="items">
-            {targets.map(target => (
-              <li key={target.accountId} className="item row">
-                <span className="grow">
-                  {target.ownerName ?? '–'} ·{' '}
-                  <span className="mono">{target.accountNumber ?? target.accountId}</span>
-                </span>
-                {target.status === 'LOCKED' && <Tag tone="bad">Đã khóa</Tag>}
-              </li>
-            ))}
-          </ul>
-          <div className="field">
-            <label htmlFor="ring-reason">Lý do (bắt buộc)</label>
-            <textarea
-              id="ring-reason"
-              rows={2}
-              maxLength={200}
-              value={reason}
-              onChange={event => setReason(event.target.value)}
-            />
-          </div>
+          <h2>Khóa {chosenTargets.length} tài khoản</h2>
+          <ErrorBanner error={preview.error} />
+          {preview.isPending ? (
+            <p className="muted">Đang tải…</p>
+          ) : (
+            <ul className="items" data-testid="ring-lock-accounts">
+              {accounts.map(account => (
+                <li key={account.accountId} className="item col top">
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={chosen.has(account.accountId)}
+                      onChange={event => toggle(account.accountId, event.target.checked)}
+                      data-testid={`ring-lock-pick-${account.accountId}`}
+                    />
+                    <span>{account.ownerName ?? '–'}</span>
+                  </label>
+                  <div className="row">
+                    <span className="mono muted grow">
+                      {account.accountNumber ?? account.accountId}
+                    </span>
+                    {account.fund && <Tag tone="info">Quỹ</Tag>}
+                    {account.status === 'LOCKED' && <Tag tone="bad">Đã khóa</Tag>}
+                  </div>
+                  <span className="muted" data-testid={`ring-lock-flags-${account.accountId}`}>
+                    Cờ gửi {account.sentOpenFlags} · Cờ nhận {account.receivedOpenFlags}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p data-testid="ring-lock-total">
+            Cờ sẽ đóng: <b>{closing}</b>
+          </p>
+          <LockReasonFields
+            id="ring"
+            reason={reason}
+            note={note}
+            onReason={setReason}
+            onNote={setNote}
+          />
           <p className="warning">Khách sẽ bị đăng xuất ngay.</p>
           {result && result.failed.length > 0 && (
             <div role="alert" className="error">
@@ -163,7 +316,9 @@ export function RingLockPanel({
             <button
               type="submit"
               className="danger grow"
-              disabled={!reason.trim() || targets.length === 0 || lock.isPending}
+              disabled={
+                !reason || chosenTargets.length === 0 || preview.isPending || lock.isPending
+              }
             >
               {lock.isPending ? 'Đang khóa…' : 'Xác nhận khóa'}
             </button>

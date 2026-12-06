@@ -16,6 +16,7 @@ import {
   ReviewFraudDto,
 } from './fraud-http.dto';
 import { buildListSql, cursorFor, type FraudQuery } from './fraud-http.query';
+import { CURRENT_REVIEW_JOIN } from './graph-alert-review.sql';
 
 const PROJECTION = `f.transfer_id AS "transferId", t.from_account_id AS "fromAccountId",
  t.to_account_id AS "toAccountId", t.amount::text AS amount, f.score, f.risk_level AS "riskLevel",
@@ -178,18 +179,20 @@ export class FraudHttpService {
         (FlagRow & {
           decidedAt: string;
           decisionScore: number;
+          closedByAction: FraudDetailDto['closedByAction'];
           reasons: { label: string; contribution: number }[] | null;
         })[]
       >(
         `SELECT ${PROJECTION},
         to_char(d.decided_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "decidedAt",
-        d.rule_score AS "decisionScore", f.ml_top_features AS reasons
+        d.rule_score AS "decisionScore", f.ml_top_features AS reasons,
+        f.closed_by_action AS "closedByAction"
         FROM fraud_flags f JOIN risk_decisions d ON d.transfer_id = f.transfer_id
         JOIN v_transfer_facts t ON t.id = f.transfer_id WHERE f.transfer_id = $1`,
         [id],
       );
       if (!rows.length) throw new NotFoundException('Fraud flag not found');
-      const { decidedAt, decisionScore, reasons, ...flagRow } = rows[0];
+      const { decidedAt, decisionScore, reasons, closedByAction, ...flagRow } = rows[0];
       const topFeatures: FraudMlFeatureDto[] = (reasons ?? []).map(({ label, contribution }) => ({
         label,
         contribution,
@@ -217,7 +220,7 @@ export class FraudHttpService {
                 cardinality(a.accounts)::int AS account_count,
                 cardinality(a.transfer_ids)::int AS transfer_count
            FROM public.graph_alerts a
-           LEFT JOIN public.graph_alert_reviews r ON r.alert_id = a.id
+           ${CURRENT_REVIEW_JOIN}
           WHERE $1::uuid = ANY(a.transfer_ids)
              OR $2::uuid = ANY(a.accounts)
              OR $3::uuid = ANY(a.accounts)
@@ -294,6 +297,7 @@ export class FraudHttpService {
         toAccountStatus: toState?.customerId ? toState.status : null,
         sameOwner: !!fromState?.customerId && fromState.customerId === toState?.customerId,
         decidedAt,
+        closedByAction,
         topFeatures,
         marks,
         caseState,
@@ -313,7 +317,7 @@ export class FraudHttpService {
       // RETURNING is required: TypeORM PostgreSQL UPDATE returns [rows, affectedCount].
       const result = await manager.query<[Array<{ transfer_id: string }>, number]>(
         `UPDATE fraud_flags SET review_status = $2,
-        reviewed_by = $3, reviewed_at = clock_timestamp(), review_note = $4
+        reviewed_by = $3, reviewed_at = clock_timestamp(), review_note = $4, closed_by_action = 'REVIEW'
         WHERE transfer_id = $1 AND review_status = 'OPEN' RETURNING transfer_id`,
         [id, body.decision, actor, body.note ?? null],
       );
@@ -348,6 +352,7 @@ export class FraudHttpService {
               ? AuditReason.CONFIRMED_FRAUD
               : AuditReason.FRAUD_FALSE_POSITIVE,
           id: correlationId,
+          closedBy: 'REVIEW',
         },
       });
       return { transferId: id, reviewStatus: body.decision };

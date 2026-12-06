@@ -20,6 +20,7 @@ import { AccountStatusPanel } from './AccountStatusPanel';
 import { FLAG_LOCK_REASON, lockableSides, type FlagSide } from './flag-lock';
 import {
   CASE_STATE,
+  CLOSED_BY,
   CASE_STATE_TONE,
   FLAG_SOURCE,
   FLAG_SOURCE_TONE,
@@ -337,6 +338,12 @@ export function FraudFlagDetailPage() {
                   <Tag tone={REVIEW_TONE[data.reviewStatus]} data-testid="flag-review-status">
                     {REVIEW_STATUS[data.reviewStatus]}
                   </Tag>
+                  {(data.closedByAction === 'ACCOUNT_LOCK' ||
+                    data.closedByAction === 'RING_DISMISS') && (
+                    <Tag tone="info" data-testid="flag-closed-by">
+                      {CLOSED_BY[data.closedByAction]}
+                    </Tag>
+                  )}
                 </dd>
               </dl>
             </section>

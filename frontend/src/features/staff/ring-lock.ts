@@ -58,3 +58,40 @@ export async function lockRing(
   }
   return result;
 }
+
+type PreviewAccount = Schemas['LockPreviewAccountDto'];
+
+/** BL-469: the accounts ticked when the lock form opens: every account of the ring but a donation fund. */
+export function defaultLockSelection(accounts: readonly PreviewAccount[]): Set<string> {
+  return new Set(accounts.filter(account => !account.fund).map(account => account.accountId));
+}
+
+/**
+ * How many OPEN flags locking the selected accounts closes: the union of their flags, so a flag between two
+ * selected accounts counts once.
+ */
+export function flagsClosedBy(
+  accounts: readonly PreviewAccount[],
+  selected: ReadonlySet<string>,
+): number {
+  const ids = new Set<string>();
+  for (const account of accounts) {
+    if (selected.has(account.accountId)) for (const id of account.openFlagTransferIds) ids.add(id);
+  }
+  return ids.size;
+}
+
+/** The lock targets of the selected preview accounts, in the order of the preview. */
+export function selectedTargets(
+  accounts: readonly PreviewAccount[],
+  selected: ReadonlySet<string>,
+): RingLockTarget[] {
+  return accounts
+    .filter(account => selected.has(account.accountId))
+    .map(({ accountId, ownerName, accountNumber, status }) => ({
+      accountId,
+      ownerName,
+      accountNumber,
+      status,
+    }));
+}

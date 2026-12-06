@@ -48,9 +48,52 @@ Techlead trả lời "xóa như đề xuất, không cần đọc cờ cũ" về
 - **Giao diện**: chi tiết cờ hiện một điểm, ba lý do và một dòng cho mỗi mốc; trang cấu hình hiện khối model (hai ngưỡng, ba mốc) và phiên bản mới bắt đầu không có sáu luật; trang model hiện model đang chấm và số lần chấm. Không thêm văn bản giải thích (quy ước giao diện).
 - **Số liệu vận hành**: `risk_decision_total`, `risk_flag_total{RiskLevel}` và `risk_ml_error_total{Reason}` giữ nguyên tên.
 
+## Việc kèm theo sau đánh giá (2026-12-06)
+
+Report đánh giá M10 giữ cả bảy feature và đề xuất các việc nhỏ (BL-467..478). Quyết định và đổi hành vi của các việc đó ghi ở đây.
+
+### Cờ đóng theo khóa: giữ đóng cả hai phía, đánh dấu để lọc (BL-467)
+
+- Khóa tài khoản vì `CONFIRMED_FRAUD` vẫn đóng **mọi** cờ OPEN mà tài khoản đó gửi **hoặc nhận**, mọi thời điểm. Techlead chốt 2026-12-06: giữ hành vi này, không đổi thành "chỉ phía gửi".
+- Lý do: cột `fraud_flags.closed_by_action` cho biết cờ nào đóng theo khóa (`ACCOUNT_LOCK`) hay theo bỏ qua đường dây (`RING_DISMISS`), tách khỏi cờ review tay (`REVIEW`). Nhãn phía nhận có thể sai (tài khoản nhận ủng hộ, người gửi lương thiện), nhưng lọc được khi huấn luyện lại.
+- Câu lọc nhãn cho lượt huấn luyện lại dùng nhãn review (chưa có script xuất nhãn từ DB, BL-465 và memory "huấn luyện lại tự động" còn hoãn):
+
+```sql
+SELECT f.transfer_id, f.review_status = 'CONFIRMED_FRAUD' AS label
+  FROM fraud_flags f
+ WHERE f.review_status <> 'OPEN'
+   AND f.closed_by_action = 'REVIEW';   -- bỏ ACCOUNT_LOCK, RING_DISMISS và NULL (đóng trước cột này)
+```
+
+### Khóa đường dây: xem trước và bỏ chọn (BL-469)
+
+- Form "Khóa đường dây" đọc `GET /v1/operator/graph-alerts/{id}/lock-preview`: mỗi tài khoản có ô chọn, số cờ phía gửi và phía nhận, nhãn "Quỹ" cho tài khoản nhận ủng hộ. Mặc định chọn mọi tài khoản trừ quỹ. Tổng "Cờ sẽ đóng" là hợp tập cờ của các tài khoản đã chọn (cờ giữa hai tài khoản đã chọn đếm một lần).
+- Preview và lệnh khóa dùng chung một điều kiện SQL (`openFlagsOfAccountsWhere`), nên số xem trước đúng bằng số cờ lệnh khóa đóng (db-spec TC-M10-P2-01 kiểm cả hai).
+- Chỉ các tài khoản đã chọn được khóa; alert sang REVIEWED khi mọi tài khoản đã chọn khóa xong. Tài khoản bỏ chọn giữ ACTIVE và cờ của nó (trừ cờ chung với tài khoản đã khóa) giữ OPEN.
+
+### Lý do khóa chọn từ danh sách, guard theo lý do (BL-472)
+
+- Form khóa (trang tài khoản, trang cờ, khóa đường dây) chọn một trong năm mã, cộng ghi chú tùy chọn. Trang cờ và khóa đường dây mở sẵn `CONFIRMED_FRAUD`; trang tài khoản bắt chọn. Khóa đường dây với mã khác `CONFIRMED_FRAUD` không đóng cờ (`FraudLockListener` chỉ chạy với mã này), nên "Cờ sẽ đóng" hiện 0.
+- Mã lưu ở `accounts.lock_reason` (migration `1795000039000`). `SuspendedCustomerGuard` chỉ chặn cả app khi tài khoản `LOCKED` có mã điều tra (`CONFIRMED_FRAUD`, `SUSPICIOUS_ACTIVITY`, `COMPLIANCE_HOLD`) hoặc chưa có mã (khóa cũ). Vẫn một câu `EXISTS`, không cache.
+- Đổi hành vi so với M10: khóa vì `CUSTOMER_REQUEST` hoặc `OPERATOR_LOCK` (kể cả chữ tự do cũ) không còn đưa khách vào màn tạm khóa; tài khoản đó vẫn `LOCKED`, các route tiền vẫn từ chối nó. 403 vẫn là `ACCOUNT_SUSPENDED`, không nêu mã (BR-13).
+
+### Khách bị khóa vẫn xem được tiền của mình, chỉ đọc (BL-473)
+
+- `SuspendedCustomerGuard` cho qua bốn route đọc theo danh sách cho phép `SUSPENDED_READ_ROUTES` (method + mẫu route): `GET /v1/accounts`, `GET /v1/accounts/{id}`, `GET /v1/accounts/{id}/transactions`, `GET /v1/notifications`. Route mới thêm sau mặc định bị chặn. Mọi lệnh ghi vẫn 403.
+- `GET /v1/customers/me` cố ý vẫn bị chặn: mọi trang khách hỏi nó trước (`CustomerGate`), nên app vẫn hiện màn tạm khóa ở mọi URL.
+- Màn tạm khóa giữ hộp thoại, thêm danh sách tài khoản và số dư chỉ đọc (không link, không nút chuyển).
+- db-spec TC-M10-P4-01 duyệt mọi thao tác khách trong `openapi.json`: route mở trả 200, route khác 403 `ACCOUNT_SUSPENDED`.
+
+### Mở khóa đường dây, mở lại cờ đóng theo khóa (BL-474)
+
+- Alert `REVIEWED` có nút "Mở khóa đường dây": giao diện mở từng tài khoản đang `LOCKED` bằng `/unlock` (`OPERATOR_UNLOCK`), chỉ khi mọi lệnh mở thành công mới gọi `POST /v1/operator/graph-alerts/{id}/reopen`.
+- Reopen ghi thêm dòng `REOPENED` (thế hệ kế tiếp của `graph_alert_reviews`, bảng vẫn chỉ-thêm), alert đọc lại là OPEN và có thể kết luận lần nữa.
+- Cờ mở lại: `closed_by_action = ACCOUNT_LOCK`, chạm một tài khoản của alert, và không phía nào còn `LOCKED` vì gian lận. Cờ `REVIEW` và `RING_DISMISS` không bị đụng. Audit `fraud_flag.reopen` từng cờ, `graph_alert.reopen` cho alert.
+- Gần đúng đã chấp nhận: "cờ đóng bởi lệnh khóa đó" được tính là mọi cờ `ACCOUNT_LOCK` chạm tài khoản của alert. Một cờ do lệnh khóa gian lận cũ, không liên quan, trên cùng tài khoản (đã mở khóa) cũng được mở lại. Muốn chính xác cần ghi mã lệnh khóa lên cờ.
+
 ## Rủi ro và điều chưa đo
 
-- **Hạt giống được chọn sau khi đã thấy kết quả** validation và kiểm khái quát (HN_FAMILY_LOOP trung bình thấp nhất trong ba hạt; hạt gốc 20261205 trượt G-24 ở 97 so với trần 95). Hai bộ này không còn là phép đo khách quan cho riêng model này. **Holdout `dbs-ml-v5` chưa sinh và chưa đọc**: nếu chạy, nó là phép đo duy nhất còn khách quan. Mọi con số "cờ trên 1.000 giao dịch" và recall của model này là số trên dữ liệu tổng hợp, không chứng minh giá trị ngoài đời thật.
+- **Hạt giống được chọn sau khi đã thấy kết quả** validation và kiểm khái quát (HN_FAMILY_LOOP trung bình thấp nhất trong ba hạt; hạt gốc 20261205 trượt G-24 ở 97 so với trần 95). Hai bộ này không còn là phép đo khách quan cho riêng model này. **Holdout `dbs-ml-v5` đã chạy đúng một lần (2026-12-06, [kết quả](../../ml/marks-experiment-v4.md))**: ba cổng đạt (mốc 0: 14,54 cờ/1.000, recall 1,0000; mốc 24: 14,81 cờ/1.000; mốc 168: 15,90 cờ/1.000), nhưng `HN_FAMILY_LOOP` vẫn bị cờ 44/162 ở mốc 24. Mọi con số "cờ trên 1.000 giao dịch" và recall của model này là số trên dữ liệu tổng hợp, không chứng minh giá trị ngoài đời thật.
 - **Phần "tốt hơn v4b" chủ yếu do ngưỡng và hạt giống**: cột `reciprocal_transfers_30d` chiếm gain 0,001–0,003%. Cột này nhắm vào một hard negative đã biết của bộ dữ liệu tổng hợp.
 - **Chưa đo tải trên AWS** với thiết kế một điểm (AWS đã hủy sạch 2026-12-05). Các vấn đề đã đo ở M9 vẫn còn nguyên và không do ADR này sinh ra: chấm lại theo mốc không chạy dưới tải (graph-sync kẹt khóa advisory, Neo4j bão hòa), truy vấn chu trình Neo4j ở đồ thị dày (mục "Rủi ro" của ADR-20, [báo cáo 10](../components/load-tests/10-ket-qua-m9-2026-12-05.md)). Kịch bản chờ chạy: [load-scenarios-v2](../plans/2026-12-05-load-scenarios-v2.md).
 - **Chưa chạy e2e Playwright** của giao diện mới (cần cả stack); đã chạy kiểm kiểu, lint, 140 test đơn vị giao diện và các db-spec của API.

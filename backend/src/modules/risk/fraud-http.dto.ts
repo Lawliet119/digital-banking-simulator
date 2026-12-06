@@ -147,6 +147,14 @@ export class FraudDetailDto extends FraudFlagDto {
   })
   sameOwner!: boolean;
   @ApiProperty({
+    enum: ['REVIEW', 'ACCOUNT_LOCK', 'RING_DISMISS'],
+    nullable: true,
+    example: null,
+    description:
+      'Cờ đã đóng bằng cách nào (BL-467): REVIEW (review từ trang cờ), ACCOUNT_LOCK (khóa tài khoản vì CONFIRMED_FRAUD), RING_DISMISS (bỏ qua đường dây). null khi cờ còn OPEN hoặc đóng trước khi có cột này.',
+  })
+  closedByAction!: 'REVIEW' | 'ACCOUNT_LOCK' | 'RING_DISMISS' | null;
+  @ApiProperty({
     type: [FraudMlFeatureDto],
     description: 'Tối đa ba lý do làm điểm tăng nhiều nhất, của mốc đã mở cờ; lớn nhất trước',
   })

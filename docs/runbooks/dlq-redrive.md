@@ -218,6 +218,27 @@ Nâng bản (đổi digest) chỉ khi cần, theo thứ tự:
 4. Đổi digest ở cả ba nơi trong cùng một PR (test `TC-BL225-01` trong `elasticmq.container.spec.ts` kiểm `docker-compose.yml` và tài liệu khớp hằng số), cập nhật đoạn này.
 
 ## Lần chạy thật
+### Diễn tập "model hỏng, sửa, redrive" sau ADR-21 (BL-476, ElasticMQ local, 2026-12-06)
+
+Từ ADR-21, model là bộ chấm duy nhất: lỗi model thì không ghi gì, mọi sự kiện `TRANSFER` vào `risk-events-dlq`. Hai tín hiệu là `risk_ml_error_total` và DLQ. Diễn tập trên stack local (Postgres, ElasticMQ, Neo4j, backend `APP_ROLE=both`, `METRICS_EMF=true`), script `F:\dbs-ml-d\m10-followups\dlq-drill.mjs`:
+
+| Bước | Làm | Thấy |
+|---|---|---|
+| 0 | Đếm `risk-events-dlq` (mục 1) | 0 |
+| 1 | Làm hỏng: đổi tên file model đang triển khai trong `dist/modules/risk/ml/models` rồi khởi động lại backend | registry không có model của bộ luật đang chạy |
+| 2 | Tạo một đường dây 3 giao dịch | 5 lần nhận rồi 3 tin vào DLQ (khoảng 2 phút 45 giây sau khi tạo), không có dòng `risk_decisions` nào; dòng EMF `risk_ml_error_total` = 3, `Reason=model_missing` |
+| 3 | Sửa: trả file model, khởi động lại backend | backend sẵn sàng |
+| 4 | Đếm lại, chạy `dlq:age-check` (chỉ báo cáo) | `checked 3, fresh 3, stale [], complete true`, thoát 0 |
+| 5 | `start-message-move-task` với `--destination-arn` (mục 4), đếm DLQ tới 0 | trả về `TaskHandle`; DLQ về 0 trong khoảng 1 giây |
+| 6 | Kiểm kết quả | 3 dòng `risk_decisions` và 3 cờ của đường dây (giao dịch cuối khoảng 30 giây sau), queue chính về 0 |
+
+Ghi nhận:
+
+- Bằng chứng ghép từ hai lần chạy: lần 1 đạt 9/10 (mọi bước trừ dòng metric, vì EMF tắt); lần 2 (bật EMF) ghi được dòng metric ở bước 2 rồi bị dừng giữa chừng vì máy thiếu RAM, nên bước 3–6 của lần 2 không có số. Output thô: `F:dbs-ml-dm10-followupsdrill`.
+- Lần đầu không thấy dòng metric: ở `NODE_ENV=development` EMF tắt nếu không đặt `METRICS_EMF=true`. Diễn tập local cần biến này (và `METRICS_FLUSH_MS` ngắn) để thấy `risk_ml_error_total`; trên AWS EMF bật sẵn.
+- Message redrive không có dòng `processed_events` (lỗi thì rollback), nên worker chấm lại bình thường, không bị bỏ qua như lần redrive BL-051.
+- Không thử `list-message-move-tasks` ở local (làm ElasticMQ sập, xem mục 4).
+
 
 - **AWS dev, SQS thật, ngày 2026-11-15 ([DBS-164](../features/DBS-164-dlq-runbook-dev-trial.md), [output thô](../features/screenshots/DBS-164/manual-test.txt)):** chạy trọn mục tóm tắt trên `dbs-dev-notification-events-dlq` với ba message tổng hợp (hợp lệ, không phải JSON, loại sự kiện lạ): alarm `ALARM` sau 139 s; `dlq:age-check` báo 3 `fresh`; quét tách hai message "bỏ qua" ra file ngoài repo rồi xóa theo handle; redrive bằng `start-message-move-task` `COMPLETED` (1 message); dọn queue chính theo `eventId`; nhánh quá hạn mô phỏng (`--max-age-days 0.0007`) báo `stale` 1, `deleted` 1 và file quarantine có body; cuối cùng bốn queue 0 và hai alarm `OK`. **Chưa kiểm:** dòng log của worker (không có worker), `processed_events` (không có phiên RDS), danh sách quyền tối thiểu của mục "Quyền" (chạy bằng IAM user nhóm `dbs-admin`, BL-363).
 - **Hệ quả của lần chạy:** DLQ notification được redrive thật ngày 2026-11-15 nên **không redrive lại trước 2026-11-21**; DLQ risk đã redrive ngày 2026-11-14 nên **không trước 2026-11-20**. Sự cố thật trên hai DLQ này trong khoảng đó xử lý tay (xem, quét, bỏ qua có ghi nhận, và xử lý message hợp lệ ngoài `start-message-move-task`, ví dụ gửi lại bằng `dlq:resend` (mục 3d) sau khi sửa nguyên nhân, kèm file ghi nhận `eventId`).

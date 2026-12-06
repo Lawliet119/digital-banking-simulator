@@ -173,22 +173,24 @@ describe('notification detail and read marks', () => {
     expect(JSON.stringify(body)).not.toContain('100000000001');
   });
 
-  it('TC-N-03 a status change carries the account and no transfer (read after the unlock: a LOCKED account suspends its owner, ML M10)', async () => {
+  it('TC-N-03 a status change carries the account and no transfer; a suspended owner still reads the list but cannot mark it read (BL-473)', async () => {
     const owner = await customer('Bị Khóa');
     await request(app.url)
       .post(`/v1/operator/accounts/${owner.accountId}/lock`)
       .auth(operator, { type: 'bearer' })
-      .send({ reason: 'Khách yêu cầu' })
+      // BL-472: an investigation code suspends the owner; the free note never reaches the customer.
+      .send({ reason: 'SUSPICIOUS_ACTIVITY', note: 'Khách yêu cầu' })
       .expect(200);
     await deliver();
     // Locking cut the sessions: sign in again with a token issued afterwards.
     await new Promise(resolve => setTimeout(resolve, 1100));
     const token = await app.issuer.token('customer', { sub: owner.sub });
-    const suspended = await request(app.url)
-      .get('/v1/notifications')
-      .auth(token, { type: 'bearer' })
-      .expect(403);
-    expect(suspended.body.errorCode).toBe('ACCOUNT_SUSPENDED');
+    // BL-473: the list is one of the reads a suspended customer keeps; marking read is a write, still 403.
+    const whileLocked = await list(token, '?filter=account');
+    expect(whileLocked.items).toHaveLength(1);
+    expect(JSON.stringify(whileLocked)).not.toMatch(/Khách yêu cầu|SUSPICIOUS/);
+    const mark = await markRead(token, { upToId: whileLocked.items[0]?.id }).expect(403);
+    expect(mark.body.errorCode).toBe('ACCOUNT_SUSPENDED');
     await request(app.url)
       .post(`/v1/operator/accounts/${owner.accountId}/unlock`)
       .auth(operator, { type: 'bearer' })

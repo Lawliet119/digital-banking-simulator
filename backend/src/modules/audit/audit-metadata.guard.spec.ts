@@ -14,6 +14,10 @@ describe('assertValidMetadata (DBS-56)', () => {
       ['fraud false positive', { reason: AuditReason.FRAUD_FALSE_POSITIVE }],
       ['count zero', { count: 0 }],
       ['all three valid fields', { id: 'abc123', reason: AuditReason.NO_PERMISSION, count: 3 }],
+      // BL-467: how a fraud flag was closed, a closed set.
+      ['closedBy REVIEW', { reason: AuditReason.CONFIRMED_FRAUD, closedBy: 'REVIEW' as const }],
+      ['closedBy ACCOUNT_LOCK', { closedBy: 'ACCOUNT_LOCK' as const }],
+      ['closedBy RING_DISMISS', { closedBy: 'RING_DISMISS' as const }],
     ])('%s', (_label, metadata) => {
       expect(() => assertValidMetadata(metadata)).not.toThrow();
     });
@@ -39,6 +43,8 @@ describe('assertValidMetadata (DBS-56)', () => {
       ['count negative', { count: -1 }],
       ['count not an integer', { count: 1.5 }],
       ['count not a safe integer', { count: Number.MAX_SAFE_INTEGER + 1 }],
+      ['closedBy not in the closed set', { closedBy: 'BULK' }],
+      ['closedBy not a string', { closedBy: 1 }],
     ])('%s', (_label, metadata) => {
       expect(() => assertValidMetadata(metadata as never)).toThrow(AuditMetadataError);
     });

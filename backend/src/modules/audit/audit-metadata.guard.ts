@@ -1,7 +1,8 @@
 import { ErrorCode } from '@common/errors/error-code.enum';
-import { AuditMetadataError, AuditReason, type AuditMetadata } from './audit.types';
+import { AuditMetadataError, AuditReason, FLAG_CLOSED_BY, type AuditMetadata } from './audit.types';
 
-const ALLOWED_KEYS = new Set(['id', 'reason', 'count']);
+const ALLOWED_KEYS = new Set(['id', 'reason', 'count', 'closedBy']);
+const VALID_CLOSED_BY: ReadonlySet<string> = new Set(FLAG_CLOSED_BY);
 const ID_PATTERN = /^[0-9a-fA-F-]{1,36}$/;
 const VALID_REASONS: ReadonlySet<string> = new Set([
   ...Object.values(ErrorCode),
@@ -31,6 +32,12 @@ export function assertValidMetadata(metadata: AuditMetadata | undefined): void {
   if (
     metadata.reason !== undefined &&
     (typeof metadata.reason !== 'string' || !VALID_REASONS.has(metadata.reason))
+  ) {
+    throw new AuditMetadataError();
+  }
+  if (
+    metadata.closedBy !== undefined &&
+    (typeof metadata.closedBy !== 'string' || !VALID_CLOSED_BY.has(metadata.closedBy))
   ) {
     throw new AuditMetadataError();
   }

@@ -29,6 +29,7 @@ export class FraudLockListener implements OnModuleInit {
       { accountId: event.accountId },
       {
         decision: 'CONFIRMED_FRAUD',
+        closedBy: 'ACCOUNT_LOCK',
         actor: event.operatorId,
         requestCorrelationId: event.correlationId,
         note: null,

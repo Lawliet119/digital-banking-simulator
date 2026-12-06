@@ -525,7 +525,8 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
       });
       const suspended = await transfer(fresh, randomUUID(), move).expect(403);
       expect(suspended.body.errorCode).toBe(ErrorCode.ACCOUNT_SUSPENDED);
-      expect(await snapshot()).toEqual(before);
+      // BL-468: nothing moves; the blocked write leaves its one attempt line in the audit.
+      expect(await snapshot()).toEqual({ ...before, audit: before.audit + 1 });
       await request(app.url)
         .post(`/v1/operator/accounts/${an.accounts[1]}/unlock`)
         .auth(chi, { type: 'bearer' })

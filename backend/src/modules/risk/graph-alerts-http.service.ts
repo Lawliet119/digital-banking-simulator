@@ -7,10 +7,13 @@ import {
 import { TransactionService } from '@database/transaction.service';
 import { AccountHolderReader } from '@modules/accounts';
 import { AuditService } from '@modules/audit';
-import { closeOpenFlags } from './flag-closing';
+import { closeOpenFlags, openFlagsOfAccountsWhere, reopenLockClosedFlags } from './flag-closing';
+import { APPEND_REVIEW_SQL, CURRENT_REVIEW_JOIN } from './graph-alert-review.sql';
 import type {
+  ReopenGraphAlertResultDto,
   DelayedMlScoreDto,
   GraphAlertDetailDto,
+  GraphAlertLockPreviewDto,
   GraphAlertItemDto,
   GraphAlertListDto,
   GraphAlertPatternDto,
@@ -264,7 +267,7 @@ export class GraphAlertsHttpService {
                 r.note AS review_note,
                 r.reviewed_at
            FROM public.graph_alerts a
-           LEFT JOIN public.graph_alert_reviews r ON r.alert_id = a.id
+           ${CURRENT_REVIEW_JOIN}
           WHERE ($1::text IS NULL OR COALESCE(r.status, a.status) = $1)
             AND ($2::text IS NULL OR a.pattern = $2)
           ORDER BY a.detected_at DESC, a.id DESC
@@ -277,7 +280,7 @@ export class GraphAlertsHttpService {
                 COUNT(*) FILTER (WHERE COALESCE(r.status, a.status) = 'REVIEWED')::int AS reviewed,
                 COUNT(*) FILTER (WHERE COALESCE(r.status, a.status) = 'DISMISSED')::int AS dismissed
            FROM public.graph_alerts a
-           LEFT JOIN public.graph_alert_reviews r ON r.alert_id = a.id`,
+           ${CURRENT_REVIEW_JOIN}`,
       );
 
       await this.audit.record(manager, {
@@ -315,7 +318,7 @@ export class GraphAlertsHttpService {
                 r.note AS review_note,
                 r.reviewed_at
            FROM public.graph_alerts a
-           LEFT JOIN public.graph_alert_reviews r ON r.alert_id = a.id
+           ${CURRENT_REVIEW_JOIN}
           WHERE a.id = $1::bigint`,
         [alertId],
       );
@@ -489,6 +492,78 @@ export class GraphAlertsHttpService {
     });
   }
 
+  /**
+   * BL-469: what "Khóa đường dây" would do to each customer account of the alert, before anything is sent: its
+   * status, whether it is a donation fund, and the OPEN flags a lock for CONFIRMED_FRAUD closes (same predicate as
+   * `closeOpenFlags`), split by side. Read only; audited as a view of the alert.
+   */
+  async lockPreview(
+    alertId: string,
+    actor: string,
+    correlationId: string,
+  ): Promise<GraphAlertLockPreviewDto> {
+    return this.tx.run(async manager => {
+      const existing: { accounts: string[] }[] = await manager.query(
+        'SELECT accounts FROM public.graph_alerts WHERE id = $1::bigint',
+        [alertId],
+      );
+      if (existing.length === 0) {
+        throw new NotFoundException('Graph alert not found');
+      }
+      const ids = [...new Set(existing[0].accounts)];
+      const lockStates = await this.holders.lockStateOf(manager, ids);
+      const owned = ids.filter(id => lockStates.get(id)?.customerId);
+      const holderMap = await this.holders.holdersOf(manager, owned);
+      const funds: { id: string }[] = owned.length
+        ? await manager.query(
+            'SELECT id::text AS id FROM public.accounts WHERE id = ANY($1::uuid[]) AND deferred_credit',
+            [owned],
+          )
+        : [];
+      const fundIds = new Set(funds.map(row => row.id));
+      const flags: { transfer_id: string; from_id: string; to_id: string }[] = owned.length
+        ? await manager.query(
+            `SELECT f.transfer_id::text AS transfer_id, t.from_account_id::text AS from_id,
+                    t.to_account_id::text AS to_id
+               FROM public.fraud_flags f JOIN public.transfers t ON t.id = f.transfer_id
+              WHERE ${openFlagsOfAccountsWhere('= ANY($1::uuid[])')}
+              ORDER BY f.transfer_id`,
+            [owned],
+          )
+        : [];
+
+      await this.audit.record(manager, {
+        actor,
+        role: 'operator',
+        action: 'graph_alert.view',
+        outcome: 'SUCCESS',
+        target: { type: 'graph_alert', id: alertId },
+        correlationId,
+      });
+
+      return {
+        alertId,
+        accounts: owned.map(accountId => {
+          const sent = flags.filter(f => f.from_id === accountId);
+          const received = flags.filter(f => f.to_id === accountId);
+          const holder = holderMap.get(accountId);
+          return {
+            accountId,
+            accountNumber: holder?.accountNumber ?? null,
+            ownerName: holder?.ownerName ?? null,
+            status: lockStates.get(accountId)!.status,
+            fund: fundIds.has(accountId),
+            sentOpenFlags: sent.length,
+            receivedOpenFlags: received.length,
+            openFlagTransferIds: [
+              ...new Set([...sent, ...received].map(f => f.transfer_id)),
+            ].sort(),
+          };
+        }),
+      };
+    });
+  }
+
   async review(
     alertId: string,
     body: ReviewGraphAlertDto,
@@ -504,13 +579,15 @@ export class GraphAlertsHttpService {
         throw new NotFoundException('Graph alert not found');
       }
 
-      const inserted: { reviewed_at: Date | string }[] = await manager.query(
-        `INSERT INTO public.graph_alert_reviews(alert_id, status, reviewed_by, note)
-         VALUES ($1::bigint, $2, $3::uuid, $4)
-         ON CONFLICT (alert_id) DO NOTHING
-         RETURNING reviewed_at`,
-        [alertId, body.status, actor, body.note ?? null],
-      );
+      // BL-474: a conclusion is the next generation, allowed while the alert has none (never reviewed,
+      // or reopened). A concluded alert, or a concurrent conclusion, gives no row: 409.
+      const inserted: { reviewed_at: Date | string }[] = await manager.query(APPEND_REVIEW_SQL, [
+        alertId,
+        body.status,
+        actor,
+        body.note ?? null,
+        ['NONE', 'REOPENED'],
+      ]);
       if (inserted.length === 0) {
         throw new ConflictException('Graph alert already reviewed');
       }
@@ -533,6 +610,7 @@ export class GraphAlertsHttpService {
           { transferIds: existing[0].transfer_ids },
           {
             decision: 'FALSE_POSITIVE',
+            closedBy: 'RING_DISMISS',
             actor,
             requestCorrelationId: correlationId,
             note: body.note ?? null,
@@ -544,6 +622,59 @@ export class GraphAlertsHttpService {
         alertId,
         status: body.status,
         reviewedAt: toIso(inserted[0].reviewed_at),
+      };
+    });
+  }
+
+  /**
+   * BL-474 ("Mở khóa đường dây"): ends the REVIEWED conclusion of an alert with an appended `REOPENED` row
+   * (the alert reads OPEN again) and reopens the flags the ring's fraud locks closed
+   * (`reopenLockClosedFlags`). The client unlocks the accounts first, through the account endpoint; a flag
+   * whose transfer still has an account locked for fraud stays closed. One transaction; audit
+   * `graph_alert.reopen` (`count` = flags reopened) and one `fraud_flag.reopen` per flag. 404 for an
+   * unknown alert, 409 unless the alert is REVIEWED (or when a concurrent reopen won).
+   */
+  async reopen(
+    alertId: string,
+    actor: string,
+    correlationId: string,
+  ): Promise<ReopenGraphAlertResultDto> {
+    return this.tx.run(async manager => {
+      const existing: { accounts: string[] }[] = await manager.query(
+        'SELECT accounts FROM public.graph_alerts WHERE id = $1::bigint',
+        [alertId],
+      );
+      if (existing.length === 0) {
+        throw new NotFoundException('Graph alert not found');
+      }
+      const inserted: { reviewed_at: Date | string }[] = await manager.query(APPEND_REVIEW_SQL, [
+        alertId,
+        'REOPENED',
+        actor,
+        null,
+        ['REVIEWED'],
+      ]);
+      if (inserted.length === 0) {
+        throw new ConflictException('Graph alert is not REVIEWED');
+      }
+      const reopened = await reopenLockClosedFlags(manager, this.audit, existing[0].accounts, {
+        actor,
+        correlationId,
+      });
+      await this.audit.record(manager, {
+        actor,
+        role: 'operator',
+        action: 'graph_alert.reopen',
+        outcome: 'SUCCESS',
+        target: { type: 'graph_alert', id: alertId },
+        correlationId,
+        metadata: { count: reopened.length },
+      });
+      return {
+        alertId,
+        status: 'OPEN',
+        reopenedFlagTransferIds: reopened,
+        reopenedAt: toIso(inserted[0].reviewed_at),
       };
     });
   }

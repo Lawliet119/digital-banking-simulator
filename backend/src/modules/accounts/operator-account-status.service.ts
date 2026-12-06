@@ -9,6 +9,8 @@ import {
   OperatorAccountStatusResponseDto,
   fingerprintReason,
   parseAccountUuid,
+  lockReasonText,
+  parseLockBody,
   parseStatusReason,
   resolveLockReason,
   resolveUnlockReason,
@@ -45,10 +47,13 @@ FOR NO KEY UPDATE OF a
 
 const UPDATE_ACCOUNT_STATUS_SQL = `
 UPDATE accounts
-SET status = $2, updated_at = clock_timestamp()
+SET status = $2, lock_reason = $3, updated_at = clock_timestamp()
 WHERE id = $1::uuid
 RETURNING updated_at AS "updatedAt"
 `;
+
+/** BL-472: locking a LOCKED account again replaces the reason of the lock (and so what the guard does). */
+const UPDATE_LOCK_REASON_SQL = 'UPDATE accounts SET lock_reason = $2 WHERE id = $1::uuid';
 
 @Injectable()
 export class OperatorAccountStatusService {
@@ -73,15 +78,15 @@ export class OperatorAccountStatusService {
     correlationId: string,
   ): Promise<OperatorAccountStatusResponseDto> {
     const normalizedAccountId = parseAccountUuid(accountId);
-    const normalizedReason = parseStatusReason(rawBody);
+    const body = parseLockBody(rawBody);
     return this.changeStatus({
       operatorId,
       normalizedAccountId,
-      normalizedReason,
+      normalizedReason: lockReasonText(body),
       correlationId,
       targetStatus: 'LOCKED',
       action: ACCOUNT_LOCK_ACTION,
-      auditReason: resolveLockReason(normalizedReason),
+      auditReason: resolveLockReason(body.reason),
       revokeOwnerSessions: true,
     });
   }
@@ -162,6 +167,7 @@ export class OperatorAccountStatusService {
           },
         });
         if (targetStatus === 'LOCKED') {
+          await manager.query(UPDATE_LOCK_REASON_SQL, [canonicalAccountId, auditReason]);
           await this.lockHooks.run(manager, {
             accountId: canonicalAccountId,
             operatorId: canonicalOperatorId,
@@ -182,7 +188,7 @@ export class OperatorAccountStatusService {
       // The pg driver answers an UPDATE ... RETURNING as [rows, affectedCount], unlike a SELECT.
       const [updatedRows] = await manager.query<[{ updatedAt: Date }[], number]>(
         UPDATE_ACCOUNT_STATUS_SQL,
-        [canonicalAccountId, targetStatus],
+        [canonicalAccountId, targetStatus, targetStatus === 'LOCKED' ? auditReason : null],
       );
       const updatedAtIso = updatedRows[0].updatedAt.toISOString();
 

@@ -17,8 +17,10 @@ import type { RequestWithCorrelationId } from '@common/middleware/correlation-id
 import { CurrentUser, type CurrentUserInfo, Roles } from '@modules/identity';
 import {
   GraphAlertDetailDto,
+  GraphAlertLockPreviewDto,
   GraphAlertListDto,
   ReviewGraphAlertDto,
+  ReopenGraphAlertResultDto,
   ReviewGraphAlertResultDto,
 } from './graph-alerts-http.dto';
 import {
@@ -82,6 +84,23 @@ export class GraphAlertsHttpController {
     return this.alerts.detail(parseGraphAlertId(alertId), user.userId, request.correlationId);
   }
 
+  @Get(':alertId/lock-preview')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary:
+      'Preview a ring lock: each customer account of the alert with its status, donation-fund flag and the OPEN flags a CONFIRMED_FRAUD lock would close (BL-469)',
+  })
+  @ApiOkResponse({ type: GraphAlertLockPreviewDto })
+  @ApiNotFoundResponse({ description: 'Graph alert not found' })
+  lockPreview(
+    @Param('alertId') alertId: string,
+    @CurrentUser() user: CurrentUserInfo,
+    @Req() request: RequestWithCorrelationId,
+  ): Promise<GraphAlertLockPreviewDto> {
+    if (!request.correlationId) throw new Error('Missing server correlation context');
+    return this.alerts.lockPreview(parseGraphAlertId(alertId), user.userId, request.correlationId);
+  }
+
   @Post(':alertId/review')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
@@ -100,5 +119,24 @@ export class GraphAlertsHttpController {
   ): Promise<ReviewGraphAlertResultDto> {
     if (!request.correlationId) throw new Error('Missing server correlation context');
     return this.alerts.review(parseGraphAlertId(alertId), body, user.userId, request.correlationId);
+  }
+
+  @Post(':alertId/reopen')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary:
+      'Reopen a REVIEWED graph alert after its ring was unlocked, and reopen the flags its fraud locks closed (BL-474)',
+  })
+  @ApiOkResponse({ type: ReopenGraphAlertResultDto })
+  @ApiNotFoundResponse({ description: 'Graph alert not found' })
+  @ApiConflictResponse({ description: 'Graph alert is not REVIEWED' })
+  reopen(
+    @Param('alertId') alertId: string,
+    @CurrentUser() user: CurrentUserInfo,
+    @Req() request: RequestWithCorrelationId,
+  ): Promise<ReopenGraphAlertResultDto> {
+    if (!request.correlationId) throw new Error('Missing server correlation context');
+    return this.alerts.reopen(parseGraphAlertId(alertId), user.userId, request.correlationId);
   }
 }
