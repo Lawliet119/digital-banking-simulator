@@ -22,6 +22,19 @@ SELECT EXISTS (
     AND (a.lock_reason IS NULL OR a.lock_reason IN ('CONFIRMED_FRAUD', 'SUSPICIOUS_ACTIVITY', 'COMPLIANCE_HOLD'))
 ) AS suspended`;
 
+/**
+ * BL-473: what a suspended customer may still read, as `<METHOD> <route template>`: their accounts and
+ * balances, the history of an account, their notifications. An allowlist: a route added later is blocked
+ * until it is named here. Every write stays blocked. `GET /v1/customers/me` stays blocked on purpose: every
+ * customer page asks for it first, so the app still shows the suspension screen everywhere.
+ */
+export const SUSPENDED_READ_ROUTES: ReadonlySet<string> = new Set([
+  'GET /v1/accounts',
+  'GET /v1/accounts/:id',
+  'GET /v1/accounts/:id/transactions',
+  'GET /v1/notifications',
+]);
+
 /** Methods that change something: a blocked one is an attempt worth keeping (BL-468). */
 const WRITE_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -43,7 +56,8 @@ SELECT EXISTS (
  * customer endpoint at all: every route declared `@Roles('customer')` answers 403 `ACCOUNT_SUSPENDED`,
  * and the app shows the suspension screen. Staff routes, public routes and `GET /v1/identity/me` are not
  * customer routes, so they are untouched. Global guard, after `RolesGuard` (it reads `request.user`).
- * One indexed `EXISTS` per customer request; the lock is never cached, so an unlock takes effect at once.
+ * BL-473: the reads in `SUSPENDED_READ_ROUTES` pass without the query (a suspended customer still sees
+ * their money). One indexed `EXISTS` per other customer request; the lock is never cached, so an unlock takes effect at once.
  * A lock for `CUSTOMER_REQUEST` or `OPERATOR_LOCK` freezes that account only (the account checks of each
  * route), the rest of the app stays usable. The 403 never says which reason (BR-13).
  *
@@ -53,6 +67,13 @@ SELECT EXISTS (
  * and one index lookup on `audit_log (actor_user_id, occurred_at)`. Fail-closed like the role denial (BL-132):
  * if the line cannot be written the error propagates and the customer gets a 500, never a silent 403.
  */
+/** The route template Express matched. Only the template is read, never `url`/`originalUrl`. */
+function routeTemplateOf(request: { route?: unknown }): string {
+  // Express types `route` as any.
+  const route = request.route as { path?: unknown } | undefined;
+  return typeof route?.path === 'string' ? route.path : UNKNOWN_ROUTE;
+}
+
 @Injectable()
 export class SuspendedCustomerGuard implements CanActivate {
   constructor(
@@ -71,6 +92,7 @@ export class SuspendedCustomerGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<RequestWithUser & RequestWithCorrelationId>();
     const user = request.user;
     if (!user || !rolesFromGroups(user.groups).includes('customer')) return true;
+    if (SUSPENDED_READ_ROUTES.has(`${request.method} ${routeTemplateOf(request)}`)) return true;
     const rows = await this.source.query<{ suspended: boolean }[]>(HAS_LOCKED_ACCOUNT_SQL, [
       user.userId,
     ]);
@@ -88,9 +110,7 @@ export class SuspendedCustomerGuard implements CanActivate {
     request: RequestWithUser & RequestWithCorrelationId,
     user: NonNullable<RequestWithUser['user']>,
   ): Promise<void> {
-    // Express types `route` as any. Only the path template is read, never `url`/`originalUrl`.
-    const route = request.route as { path?: unknown } | undefined;
-    const routeTemplate = typeof route?.path === 'string' ? route.path : UNKNOWN_ROUTE;
+    const routeTemplate = routeTemplateOf(request);
     if (!request.correlationId) {
       throw new Error('SuspendedCustomerGuard needs request.correlationId');
     }

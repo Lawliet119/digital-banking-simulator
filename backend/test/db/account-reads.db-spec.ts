@@ -101,7 +101,7 @@ describe('DBS-64 own account reads over real HTTP/JWT/PostgreSQL', () => {
     }
   });
 
-  it('TC-64-02 detail matches list, accepts uppercase UUID and is 403 ACCOUNT_SUSPENDED once the account is LOCKED (ML M10)', async () => {
+  it('TC-64-02 detail matches list, accepts uppercase UUID and still reads LOCKED once the account is locked (BL-473)', async () => {
     const user = await customer(1),
       account = user.accounts[0];
     const res = await get(user.token, '/' + account.id.toUpperCase()).expect(200);
@@ -123,14 +123,16 @@ describe('DBS-64 own account reads over real HTTP/JWT/PostgreSQL', () => {
       },
     ]);
     // Status-only input fixture; no balance or ledger seed and no future lock API stub.
-    // ML M10: once the account is LOCKED its holder reads nothing (403 ACCOUNT_SUSPENDED, no status);
-    // the next read after an unlock sees the committed status again.
+    // ML M10 suspends the holder of a LOCKED account, but the account reads stay open to them (BL-473):
+    // they see the committed status; the next read after an unlock sees it again.
     await q("UPDATE accounts SET status='LOCKED' WHERE id=$1", [account.id]);
-    for (const path of ['/' + account.id, '']) {
-      const res = await get(user.token, path).expect(403);
-      expect(res.body.errorCode).toBe('ACCOUNT_SUSPENDED');
-      expect(JSON.stringify(res.body)).not.toContain('LOCKED');
-    }
+    expect((await get(user.token, '/' + account.id).expect(200)).body).toEqual({
+      ...account,
+      status: 'LOCKED',
+    });
+    expect((await get(user.token, '').expect(200)).body).toEqual([
+      { ...account, status: 'LOCKED' },
+    ]);
     await q("UPDATE accounts SET status='ACTIVE' WHERE id=$1", [account.id]);
     expect((await get(user.token, '/' + account.id).expect(200)).body).toEqual(account);
   });

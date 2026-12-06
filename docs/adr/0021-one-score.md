@@ -77,6 +77,13 @@ SELECT f.transfer_id, f.review_status = 'CONFIRMED_FRAUD' AS label
 - Mã lưu ở `accounts.lock_reason` (migration `1795000039000`). `SuspendedCustomerGuard` chỉ chặn cả app khi tài khoản `LOCKED` có mã điều tra (`CONFIRMED_FRAUD`, `SUSPICIOUS_ACTIVITY`, `COMPLIANCE_HOLD`) hoặc chưa có mã (khóa cũ). Vẫn một câu `EXISTS`, không cache.
 - Đổi hành vi so với M10: khóa vì `CUSTOMER_REQUEST` hoặc `OPERATOR_LOCK` (kể cả chữ tự do cũ) không còn đưa khách vào màn tạm khóa; tài khoản đó vẫn `LOCKED`, các route tiền vẫn từ chối nó. 403 vẫn là `ACCOUNT_SUSPENDED`, không nêu mã (BR-13).
 
+### Khách bị khóa vẫn xem được tiền của mình, chỉ đọc (BL-473)
+
+- `SuspendedCustomerGuard` cho qua bốn route đọc theo danh sách cho phép `SUSPENDED_READ_ROUTES` (method + mẫu route): `GET /v1/accounts`, `GET /v1/accounts/{id}`, `GET /v1/accounts/{id}/transactions`, `GET /v1/notifications`. Route mới thêm sau mặc định bị chặn. Mọi lệnh ghi vẫn 403.
+- `GET /v1/customers/me` cố ý vẫn bị chặn: mọi trang khách hỏi nó trước (`CustomerGate`), nên app vẫn hiện màn tạm khóa ở mọi URL.
+- Màn tạm khóa giữ hộp thoại, thêm danh sách tài khoản và số dư chỉ đọc (không link, không nút chuyển).
+- db-spec TC-M10-P4-01 duyệt mọi thao tác khách trong `openapi.json`: route mở trả 200, route khác 403 `ACCOUNT_SUSPENDED`.
+
 ## Rủi ro và điều chưa đo
 
 - **Hạt giống được chọn sau khi đã thấy kết quả** validation và kiểm khái quát (HN_FAMILY_LOOP trung bình thấp nhất trong ba hạt; hạt gốc 20261205 trượt G-24 ở 97 so với trần 95). Hai bộ này không còn là phép đo khách quan cho riêng model này. **Holdout `dbs-ml-v5` chưa sinh và chưa đọc**: nếu chạy, nó là phép đo duy nhất còn khách quan. Mọi con số "cờ trên 1.000 giao dịch" và recall của model này là số trên dữ liệu tổng hợp, không chứng minh giá trị ngoài đời thật.

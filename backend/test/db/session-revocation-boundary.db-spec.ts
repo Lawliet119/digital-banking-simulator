@@ -90,10 +90,10 @@ describe('DBS-115 same-second revocation through real JWT, HTTP and PostgreSQL',
         [user.a],
       ),
     ).toEqual([{ event_type: 'AccountStatusChanged' }]);
-    // ML M10: while `a` is LOCKED a fresh token passes the session check but the owner is suspended.
+    // While `a` is LOCKED a fresh token passes the session check; the owner is suspended (ML M10) but an
+    // account read stays open to them (BL-473).
     const fresh = await app.issuer.token('customer', { sub: user.sub, iat: Number(seconds) + 1 });
-    const suspended = await get(user.b, fresh).expect(403);
-    expect(suspended.body.errorCode).toBe('ACCOUNT_SUSPENDED');
+    await get(user.b, fresh).expect(200);
     // The unlock keeps sessions_revoked_at (asserted below), so the same-second rule is still what is tested.
     await request(app.url)
       .post(`/v1/operator/accounts/${user.a}/unlock`)

@@ -113,10 +113,10 @@ describe('DBS-186 committed lock survives Redis data loss and outage', () => {
           expect(response.body.correlationId).toBe(response.headers['x-correlation-id']);
           expect(response.headers['x-correlation-id']).toMatch(/^[0-9a-f-]{36}$/);
         } else {
-          // ML M10: the next-second token passes the session check, but the owner still has a LOCKED
-          // account, so every customer route answers 403 ACCOUNT_SUSPENDED (not 401 SESSION_REVOKED).
-          expect(response.status).toBe(403);
-          expect(response.body.errorCode).toBe('ACCOUNT_SUSPENDED');
+          // The next-second token passes the session check. The owner still has a LOCKED account, but an
+          // account read is one of the routes a suspended customer keeps (BL-473): 200, not 401.
+          expect(response.status).toBe(200);
+          expect(response.body).toMatchObject({ id: opened.body.id, status: 'ACTIVE' });
         }
         expect(reads() - count).toBe(mode === 'hit' && delta === 0 ? 0 : 1);
         expect(await stamp()).toBe(before);

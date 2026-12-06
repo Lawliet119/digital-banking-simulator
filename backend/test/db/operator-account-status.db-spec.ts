@@ -8,6 +8,7 @@ import { validateEvent } from '@common/events';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
+import { SUSPENDED_READ_ROUTES } from '../../src/modules/accounts/suspended-customer.guard';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 
@@ -357,7 +358,7 @@ describe('DBS-113 operator account lock and unlock', () => {
     expect(afterBalB[0].balance).toBe('400000');
   });
 
-  it('TC-M10-SUSP-01 a customer with one LOCKED account (of two) gets 403 ACCOUNT_SUSPENDED on every customer route, staff and /v1/identity/me are untouched, and an unlock restores access', async () => {
+  it('TC-M10-SUSP-01 a customer with one LOCKED account (of two) gets 403 ACCOUNT_SUSPENDED on every customer route but the BL-473 reads, staff and /v1/identity/me are untouched, and an unlock restores access', async () => {
     const a = await customer('Lương Văn Khải');
     const b = await customer('Tạ Thu Hà');
     const second = randomUUID();
@@ -377,10 +378,9 @@ describe('DBS-113 operator account lock and unlock', () => {
     const asA = (method: 'get' | 'post', path: string) =>
       request(app.url)[method](path).auth(tokenA, { type: 'bearer' });
     const blocked = {
-      list: await asA('get', '/v1/accounts'),
-      detail: await asA('get', `/v1/accounts/${second}`),
-      history: await asA('get', `/v1/accounts/${second}/transactions`),
       profile: await asA('get', '/v1/customers/me'),
+      limits: await asA('get', `/v1/accounts/${second}/limits`),
+      insights: await asA('get', '/v1/insights/summary'),
       transfer: await transfer(second, b.accountId, '10000', tokenA),
     };
     for (const [route, res] of Object.entries(blocked)) {
@@ -399,6 +399,12 @@ describe('DBS-113 operator account lock and unlock', () => {
     ]);
     expect(n).toBe(0);
 
+    // BL-473: the customer still reads their accounts, balances and history.
+    const list = await asA('get', '/v1/accounts').expect(200);
+    expect(list.body).toHaveLength(2);
+    await asA('get', `/v1/accounts/${second}`).expect(200);
+    await asA('get', `/v1/accounts/${second}/transactions`).expect(200);
+
     // Not a customer route: the app still knows who signed in, so it can show the suspension screen.
     await asA('get', '/v1/identity/me').expect(200);
     // Other customers and staff are untouched; a transfer to the customer's ACTIVE account still works.
@@ -407,7 +413,7 @@ describe('DBS-113 operator account lock and unlock', () => {
     await deposit(second, '10000').expect(201);
 
     await unlockReq(a.accountId, { reason: 'CUSTOMER_REQUEST' }).expect(200);
-    await asA('get', '/v1/accounts').expect(200);
+    await asA('get', '/v1/customers/me').expect(200);
   });
 
   it('TC-M10-P1-01 (BL-468) a blocked write leaves one customer.suspended_attempt line per user and minute, a blocked read none', async () => {
@@ -428,7 +434,7 @@ describe('DBS-113 operator account lock and unlock', () => {
     const [{ s }] = await q('SELECT extract(second FROM clock_timestamp())::float8 AS s');
     if ((s as number) > 45) await new Promise(r => setTimeout(r, (61 - (s as number)) * 1000));
 
-    await request(app.url).get('/v1/accounts').auth(tokenA, { type: 'bearer' }).expect(403);
+    await request(app.url).get('/v1/customers/me').auth(tokenA, { type: 'bearer' }).expect(403);
     expect(await lines()).toEqual([]);
 
     const blocked = await transfer(a.accountId, b.accountId, '10000', tokenA).expect(403);
@@ -478,19 +484,24 @@ describe('DBS-113 operator account lock and unlock', () => {
       expect([reason, row.lock_reason]).toEqual([reason, stored]);
       const iat = Math.floor((row.sessions_revoked_at as Date).getTime() / 1000) + 1;
       const token = await app.issuer.token('customer', { sub: a.sub, iat });
-      const list = await request(app.url).get('/v1/accounts').auth(token, { type: 'bearer' });
-      expect([reason, list.status]).toEqual([reason, blocks ? 403 : 200]);
-      if (blocks) {
-        expect(list.body.errorCode).toBe(ErrorCode.ACCOUNT_SUSPENDED);
-      } else {
-        // The app stays open; the locked account shows LOCKED, never why, and still cannot send.
-        expect(list.body).toEqual([expect.objectContaining({ id: a.accountId, status: 'LOCKED' })]);
-        expect(JSON.stringify(list.body)).not.toMatch(
-          /REQUEST|OPERATOR_LOCK|lock_reason|lockReason/,
-        );
-        const sent = await transfer(a.accountId, b.accountId, '10000', token);
-        expect([reason, sent.status]).toEqual([reason, 422]);
-      }
+      // GET /v1/customers/me is the probe: every customer page asks for it first (BL-473 keeps it blocked).
+      const profile = await request(app.url)
+        .get('/v1/customers/me')
+        .auth(token, { type: 'bearer' });
+      expect([reason, profile.status]).toEqual([reason, blocks ? 403 : 200]);
+      if (blocks) expect(profile.body.errorCode).toBe(ErrorCode.ACCOUNT_SUSPENDED);
+      // Either way the account list shows the account LOCKED, never why (BL-473 for a suspended customer).
+      const list = await request(app.url)
+        .get('/v1/accounts')
+        .auth(token, { type: 'bearer' })
+        .expect(200);
+      expect(list.body).toEqual([expect.objectContaining({ id: a.accountId, status: 'LOCKED' })]);
+      expect(JSON.stringify(list.body)).not.toMatch(
+        /FRAUD|SUSPICIOUS|COMPLIANCE|REQUEST|OPERATOR_LOCK|lock_reason|lockReason/,
+      );
+      // The locked account cannot send: 403 for a suspended customer, 422 ACCOUNT_LOCKED otherwise.
+      const sent = await transfer(a.accountId, b.accountId, '10000', token);
+      expect([reason, sent.status]).toEqual([reason, blocks ? 403 : 422]);
     }
 
     // A relock replaces the reason: CUSTOMER_REQUEST (open) becomes CONFIRMED_FRAUD (blocked), and back.
@@ -503,12 +514,12 @@ describe('DBS-113 operator account lock and unlock', () => {
       return app.issuer.token('customer', { sub: c.sub, iat });
     };
     await request(app.url)
-      .get('/v1/accounts')
+      .get('/v1/customers/me')
       .auth(await tokenC(), { type: 'bearer' })
       .expect(403);
     await lockReq(c.accountId, { reason: 'OPERATOR_LOCK' }).expect(200);
     await request(app.url)
-      .get('/v1/accounts')
+      .get('/v1/customers/me')
       .auth(await tokenC(), { type: 'bearer' })
       .expect(200);
     // The unlock clears the reason (the CHECK forbids a reason on an ACTIVE account).
@@ -523,7 +534,10 @@ describe('DBS-113 operator account lock and unlock', () => {
     // A LOCKED account with no recorded reason (locked before the column) keeps blocking.
     const legacy = await customer('Hồ Văn Cũ', 'LOCKED');
     const legacyToken = await app.issuer.token('customer', { sub: legacy.sub });
-    await request(app.url).get('/v1/accounts').auth(legacyToken, { type: 'bearer' }).expect(403);
+    await request(app.url)
+      .get('/v1/customers/me')
+      .auth(legacyToken, { type: 'bearer' })
+      .expect(403);
 
     // The note follows the reason rules; nothing else is accepted.
     for (const body of [
@@ -535,6 +549,78 @@ describe('DBS-113 operator account lock and unlock', () => {
       await lockReq(b.accountId, body).expect(400);
     }
     await unlockReq(b.accountId, { reason: 'CUSTOMER_REQUEST', note: 'x' }).expect(400);
+  });
+
+  it('TC-M10-P4-01 (BL-473) a suspended customer reads exactly the allowlisted routes; every other customer route of the OpenAPI document answers 403 ACCOUNT_SUSPENDED', async () => {
+    const a = await customer('Kiều Chỉ Đọc');
+    await deposit(a.accountId, '250000').expect(201);
+    await lockReq(a.accountId, { reason: 'CONFIRMED_FRAUD' }).expect(200);
+    const [{ id: transferId }] = await q(
+      "SELECT id::text AS id FROM transfers WHERE to_account_id = $1 AND type = 'DEPOSIT'",
+      [a.accountId],
+    );
+    const [u] = await q('SELECT sessions_revoked_at FROM users WHERE id = $1', [a.userId]);
+    const iat = Math.floor((u.sessions_revoked_at as Date).getTime() / 1000) + 1;
+    const token = await app.issuer.token('customer', { sub: a.sub, iat });
+
+    const document = JSON.parse(
+      readFileSync(resolve(__dirname, '../../../docs/deliverables/openapi.json'), 'utf8'),
+    ) as { paths: Record<string, Record<string, unknown>> };
+    const customerPath = /^\/v1\/(accounts|customers|insights|funds|transfers|notifications)(\/|$)/;
+    const operations = Object.entries(document.paths)
+      .filter(([path]) => customerPath.test(path))
+      .flatMap(([path, ops]) =>
+        Object.keys(ops).map(
+          method => `${method.toUpperCase()} ${path.replace(/\{(\w+)\}/g, ':$1')}`,
+        ),
+      );
+    expect(operations.length).toBeGreaterThanOrEqual(16);
+    // The allowlist names only routes that exist, and every one is a read.
+    expect([...SUSPENDED_READ_ROUTES].sort()).toEqual([
+      'GET /v1/accounts',
+      'GET /v1/accounts/:id',
+      'GET /v1/accounts/:id/transactions',
+      'GET /v1/notifications',
+    ]);
+    for (const route of SUSPENDED_READ_ROUTES) expect(operations).toContain(route);
+
+    const seen: [string, number, string | undefined][] = [];
+    const unmounted: string[] = [];
+    for (const operation of operations) {
+      const [method, template] = operation.split(' ') as [string, string];
+      const id = template.startsWith('/v1/transfers') ? transferId : a.accountId;
+      const path = template.replace(':id', id as string);
+      const call = request(app.url)
+        [method.toLowerCase() as 'get' | 'post'](path)
+        .auth(token, { type: 'bearer' });
+      const res = method === 'GET' ? await call : await call.send({});
+      const body = res.body as { errorCode?: string; detail?: unknown } | undefined;
+      // Nest's own 404: the route is not mounted in this app, so no guard ran.
+      if (res.status === 404 && /^Cannot (GET|POST)/.test(String(body?.detail))) {
+        unmounted.push(operation);
+      } else {
+        seen.push([operation, res.status, body?.errorCode]);
+      }
+    }
+    // The notification module is not in this app: notification-detail.db-spec checks its two routes.
+    expect(unmounted).toEqual(['GET /v1/notifications', 'POST /v1/notifications/read']);
+    for (const [operation, status, errorCode] of seen) {
+      if (SUSPENDED_READ_ROUTES.has(operation)) {
+        expect([operation, status]).toEqual([operation, 200]);
+      } else {
+        expect([operation, status, errorCode]).toEqual([
+          operation,
+          403,
+          ErrorCode.ACCOUNT_SUSPENDED,
+        ]);
+      }
+    }
+    // The open reads write no attempt line; the blocked writes write one (BL-468, one per minute).
+    const attempts = await q(
+      "SELECT count(*)::int AS n FROM audit_log WHERE action = 'customer.suspended_attempt' AND actor_user_id = $1",
+      [a.userId],
+    );
+    expect(attempts[0].n).toBeGreaterThanOrEqual(1);
   });
 
   it('TC-113-05 never leaks the lock reason or its fingerprint in outbox events or any customer response (BR-13, T14)', async () => {
@@ -559,7 +645,7 @@ describe('DBS-113 operator account lock and unlock', () => {
     const revokedSec = Math.floor((userRow.sessions_revoked_at as Date).getTime() / 1000);
     const freshTokenA = await app.issuer.token('customer', { sub: a.sub, iat: revokedSec + 1 });
 
-    // ML M10: while LOCKED every customer route answers 403 ACCOUNT_SUSPENDED; that answer leaks nothing.
+    // ML M10: while LOCKED the customer routes answer 403 ACCOUNT_SUSPENDED, but the BL-473 reads; none leaks.
     const rejectedTx = await transfer(a.accountId, b.accountId, '100000', freshTokenA).expect(403);
     const [{ id: transferId }] = await q(
       "SELECT id FROM transfers WHERE to_account_id = $1 AND type = 'DEPOSIT'",
@@ -569,22 +655,23 @@ describe('DBS-113 operator account lock and unlock', () => {
     const listAccounts = await request(app.url)
       .get('/v1/accounts')
       .auth(freshTokenA, { type: 'bearer' })
-      .expect(403);
+      .expect(200);
     const getAccount = await request(app.url)
       .get(`/v1/accounts/${a.accountId}`)
       .auth(freshTokenA, { type: 'bearer' })
-      .expect(403);
+      .expect(200);
     const getTransactions = await request(app.url)
       .get(`/v1/accounts/${a.accountId}/transactions`)
       .auth(freshTokenA, { type: 'bearer' })
-      .expect(403);
+      .expect(200);
     const getTransfer = await request(app.url)
       .get(`/v1/transfers/${transferId as string}`)
       .auth(freshTokenA, { type: 'bearer' })
       .expect(403);
-    for (const res of [rejectedTx, listAccounts, getAccount, getTransactions, getTransfer]) {
+    for (const res of [rejectedTx, getTransfer]) {
       expect(res.body.errorCode).toBe(ErrorCode.ACCOUNT_SUSPENDED);
     }
+    expect(getAccount.body).toMatchObject({ id: a.accountId, status: 'LOCKED' });
     const outboxRows = await q(
       "SELECT payload FROM outbox_events WHERE aggregate_id = $1 AND event_type = 'AccountStatusChanged'",
       [a.accountId],
