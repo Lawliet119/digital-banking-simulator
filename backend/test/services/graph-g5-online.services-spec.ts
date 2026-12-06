@@ -363,6 +363,8 @@ describe('graph layer G5: online graph features and 24h delayed scoring (Postgre
     await syncPgToNeo4j();
 
     // One tree on `cycle_length` (graph column 15): a closed cycle scores far above the open threshold, no cycle far below.
+    // BL-466: the left leaf must stay clearly under T. sigmoid(-4.5) = 0.011 >= 0.01 opened a flag on the family loop;
+    // sigmoid(-6.5) = 0.0015.
     const T = 0.01;
     const v5Model = TreeModel.fromDump({
       objective: 'binary sigmoid:1',
@@ -379,7 +381,7 @@ describe('graph layer G5: online graph features and 24h delayed scoring (Postgre
             decision_type: '<=',
             missing_type: 'None',
             default_left: true,
-            left_child: { leaf_value: -4.5, leaf_count: 90 },
+            left_child: { leaf_value: -6.5, leaf_count: 90 },
             right_child: { leaf_value: 6, leaf_count: 10 },
           },
         },
