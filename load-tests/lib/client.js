@@ -377,3 +377,32 @@ export function hotMerchant() {
     }),
   );
 }
+
+/** P0-D (KB-12 §4): staff polls OPEN fraud flags and opens 1 detail; NO review during KB-02. */
+export function staffPollFlags() {
+  const staff = fixture.staff || [];
+  if (!staff.length) return;
+  const token = staff[exec.scenario.iterationInTest % staff.length];
+  const r1 = stepGet(token, "/v1/operator/fraud-flags?limit=50", "GET /v1/operator/fraud-flags", "OPS", "ops_flags");
+  const body = json(r1);
+  check(r1, { "OPS flags 200": (r) => r.status === 200 && Array.isArray(body.items) });
+  if (r1.status === 200 && Array.isArray(body.items) && body.items.length > 0 && body.items[0].transferId) {
+    const r2 = stepGet(
+      token,
+      `/v1/operator/fraud-flags/${body.items[0].transferId}`,
+      "GET /v1/operator/fraud-flags/{id}",
+      "OPS",
+      "ops_flag_detail",
+    );
+    check(r2, { "OPS flag detail 200": (r) => r.status === 200 });
+  }
+}
+
+/** P0-D (KB-12 §4): staff polls graph alerts every 30 s. */
+export function staffPollGraphAlerts() {
+  const staff = fixture.staff || [];
+  if (!staff.length) return;
+  const token = staff[exec.scenario.iterationInTest % staff.length];
+  const r = stepGet(token, "/v1/operator/graph-alerts", "GET /v1/operator/graph-alerts", "OPS", "ops_graph_alerts");
+  check(r, { "OPS graph alerts 200": (res) => res.status === 200 && Array.isArray(json(res).items) });
+}

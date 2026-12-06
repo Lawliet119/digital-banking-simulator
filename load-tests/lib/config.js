@@ -6,6 +6,8 @@ export const V2_SCENARIOS = [
   "v2-baseline",
   "v2-write-heavy",
   "v2-hot-account",
+  "v2-ramp",
+  "v2-spike",
 ];
 export const SCENARIOS = [
   "baseline",
@@ -104,7 +106,7 @@ export function fanInTransfers(smoke = false) {
   return phases.reduce((n, p) => n + p.rate * p.seconds + 1, 0);
 }
 
-export function workload(kind, smoke = false) {
+export function workload(kind, smoke = false, opts = {}) {
   if (!SCENARIOS.includes(kind)) throw new Error("Unknown load scenario");
   const thresholds = { checks: ["rate==1"], system_errors: ["rate<0.001"] };
   const options = {
@@ -289,6 +291,109 @@ export function workload(kind, smoke = false) {
       if (kind === "v2-smoke") {
         thresholds.system_errors = ["rate==0"];
       }
+      if (kind === "v2-baseline" && opts.staff) {
+        // P0-D (§4 KB-12): 3 staff polling fraud-flags every 15 s and graph-alerts every 30 s in parallel with KB-02 (no review).
+        const totalSec = rates.length * seconds + (rates.length - 1) * 10;
+        options.scenarios.ops_flags = {
+          executor: "constant-arrival-rate",
+          rate: 3,
+          timeUnit: "15s",
+          duration: `${totalSec}s`,
+          exec: "staffPollFlags",
+          preAllocatedVUs: 2,
+          maxVUs: 6,
+          gracefulStop: "15s",
+          tags: { journey: "OPS", plateau: "ops", profile },
+        };
+        options.scenarios.ops_graph_alerts = {
+          executor: "constant-arrival-rate",
+          rate: 3,
+          timeUnit: "30s",
+          duration: `${totalSec}s`,
+          exec: "staffPollGraphAlerts",
+          preAllocatedVUs: 2,
+          maxVUs: 6,
+          gracefulStop: "15s",
+          tags: { journey: "OPS", plateau: "ops", profile },
+        };
+        thresholds["read_latency{operation:ops_flags}"] = ["p(95)<500"];
+        thresholds["read_latency{operation:ops_flag_detail}"] = ["p(95)<500"];
+        thresholds["read_latency{operation:ops_graph_alerts}"] = ["p(95)<500"];
+      }
+    } else if (kind === "v2-ramp") {
+      // P0-E (§4 KB-08): breakpoint ramp 120 -> 360 RPS (+30 RPS every 3 min) with abortOnFail.
+      const stepList = smoke ? [5, 10] : [120, 150, 180, 210, 240, 270, 300, 330, 360];
+      const stepSec = smoke ? 10 : 180;
+      const makeStages = (leg) =>
+        stepList.flatMap((rps, idx) => {
+          const target = journeyRates(rps)[leg];
+          return idx === 0
+            ? [{ target, duration: `${stepSec}s` }]
+            : [
+                { target, duration: "1s" },
+                { target, duration: `${stepSec - 1}s` },
+              ];
+        });
+      const start = journeyRates(stepList[0]);
+      for (const [name, leg, exec, journey, vusMax] of [
+        ["j1_ramp", "j1", "journey1", "J1", smoke ? 15 : 120],
+        ["j2_ramp", "j2", "journey2", "J2", smoke ? 25 : 240],
+        ["j3_ramp", "j3", "journey3", "J3", smoke ? 10 : 60],
+      ]) {
+        options.scenarios[name] = {
+          executor: "ramping-arrival-rate",
+          startRate: start[leg],
+          timeUnit: "1000s",
+          stages: makeStages(leg),
+          exec,
+          preAllocatedVUs: Math.max(4, Math.ceil(vusMax / 4)),
+          maxVUs: vusMax,
+          gracefulStop: "15s",
+          tags: { journey, plateau: "ramp", profile },
+        };
+      }
+      thresholds.system_errors = [
+        { threshold: "rate<0.01", abortOnFail: true, delayAbortEval: smoke ? "10s" : "60s" },
+      ];
+      thresholds.transfer_latency = [
+        { threshold: "p(95)<1000", abortOnFail: true, delayAbortEval: smoke ? "15s" : "120s" },
+      ];
+    } else if (kind === "v2-spike") {
+      // P0-E (§4 KB-09): 12 RPS (3 min) -> 240 RPS in 10 s -> hold 3 min -> 12 RPS (10 min recovery).
+      const rawStages = smoke
+        ? [
+            { rps: 2, duration: "5s" },
+            { rps: 10, duration: "2s" },
+            { rps: 10, duration: "5s" },
+            { rps: 2, duration: "2s" },
+            { rps: 2, duration: "10s" },
+          ]
+        : [
+            { rps: 12, duration: "180s" },
+            { rps: 240, duration: "10s" },
+            { rps: 240, duration: "180s" },
+            { rps: 12, duration: "10s" },
+            { rps: 12, duration: "600s" },
+          ];
+      const start = journeyRates(rawStages[0].rps);
+      for (const [name, leg, exec, journey, vusMax] of [
+        ["j1_spike", "j1", "journey1", "J1", smoke ? 15 : 100],
+        ["j2_spike", "j2", "journey2", "J2", smoke ? 25 : 200],
+        ["j3_spike", "j3", "journey3", "J3", smoke ? 10 : 50],
+      ]) {
+        options.scenarios[name] = {
+          executor: "ramping-arrival-rate",
+          startRate: start[leg],
+          timeUnit: "1000s",
+          stages: rawStages.map((s) => ({ target: journeyRates(s.rps)[leg], duration: s.duration })),
+          exec,
+          preAllocatedVUs: Math.max(4, Math.ceil(vusMax / 4)),
+          maxVUs: vusMax,
+          gracefulStop: "15s",
+          tags: { journey, plateau: "spike", profile },
+        };
+      }
+      thresholds.system_errors = ["rate<0.01"];
     } else if (kind === "v2-write-heavy") {
       // P0-B (§1.2, §4 KB-03): variant W — 120 RPS, 80 % reads / 20 % transfers on population (8.000 customers).
       const rate = smoke ? 5 : 120;
@@ -370,6 +475,8 @@ export function durationSeconds(kind, smoke = false) {
   if (kind === "v2-smoke") return smoke ? 30 : 150;
   if (kind === "v2-warmup") return smoke ? 30 : 1830;
   if (kind === "v2-baseline") return smoke ? 30 : 2750;
+  if (kind === "v2-ramp") return smoke ? 40 : 1680;
+  if (kind === "v2-spike") return smoke ? 40 : 1020;
   if (kind === "v2-write-heavy" || kind === "v2-hot-account") return smoke ? 30 : 930;
   if (smoke) return 30;
   return kind === "baseline"
@@ -389,6 +496,14 @@ export function maxTransfers(kind, smoke = false) {
     return smoke
       ? Math.ceil((5 * 15 * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 2
       : Math.ceil(((12 + 60 + 120) * 900 * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 10;
+  if (kind === "v2-ramp")
+    return smoke
+      ? 20
+      : Math.ceil(((120 + 150 + 180 + 210 + 240 + 270 + 300 + 330 + 360) * 180 * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 20;
+  if (kind === "v2-spike")
+    return smoke
+      ? 20
+      : Math.ceil(((12 * 780 + 240 * 200) * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 20;
   if (kind === "v2-write-heavy") return smoke ? 16 : 120 * 900 / 5 + 5;
   if (kind === "v2-hot-account")
     return smoke
