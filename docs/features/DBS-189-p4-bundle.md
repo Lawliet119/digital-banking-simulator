@@ -59,7 +59,7 @@ Không đổi code, Terraform hay ADR. File mới: `docs/deliverables/P4-product
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent general-purpose, model opus, effort high, 2026-11-22 · **Vòng 1:** 17 phát hiện (should-fix 9, minor 8), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-189/domain-review.md) · **Vòng 2 (diff review cuối, opus high):** 10 phát hiện (should-fix 4, minor 6), verdict REVISE, đã sửa hết: defense-q7 §1 và §4 còn câu «local», script chưa phủ §1 và một số số ở §3 và §6.2, «0 và 5,8 giây» (reviewer đúng), «không do event loop/GC» gán nhầm cho BL-418, `meetsDoD3` ở §1, 3/4 lượt gồm lượt tắt, 0,3439, header ngày, M-189-01 kỳ vọng và TC-189-06
+**Reviewer:** subagent general-purpose, model opus, effort high, 2026-11-22 · **Vòng 1:** 17 phát hiện (should-fix 9, minor 8), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)* · **Vòng 2 (diff review cuối, opus high):** 10 phát hiện (should-fix 4, minor 6), verdict REVISE, đã sửa hết: defense-q7 §1 và §4 còn câu «local», script chưa phủ §1 và một số số ở §3 và §6.2, «0 và 5,8 giây» (reviewer đúng), «không do event loop/GC» gán nhầm cho BL-418, `meetsDoD3` ở §1, 3/4 lượt gồm lượt tắt, 0,3439, header ngày, M-189-01 kỳ vọng và TC-189-06
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -95,7 +95,7 @@ Rủi ro: nguồn đổi sau khi ghép (PR của DBS-179 và DBS-182 đã merge,
 
 ## 8. Kết quả
 
-- **Lệnh kiểm tra** (2026-11-22, nền `origin/main` `4320a550`, sau #235 và #236): `verify-numbers.py` mọi cặp PASS, thoát 0; ca trượt (M-189-02) 5 FAIL, thoát 1; `check-doc-links.mjs` 520 tệp, 0 link và anchor hỏng; `check-backlog.mjs` 107 dòng, 0 lỗi. Không đổi code nên không chạy baseline backend. Output thô: [verify-output.txt](screenshots/DBS-189/verify-output.txt).
+- **Lệnh kiểm tra** (2026-11-22, nền `origin/main` `4320a550`, sau #235 và #236): `verify-numbers.py` mọi cặp PASS, thoát 0; ca trượt (M-189-02) 5 FAIL, thoát 1; `check-doc-links.mjs` 520 tệp, 0 link và anchor hỏng; `check-backlog.mjs` 107 dòng, 0 lỗi. Không đổi code nên không chạy baseline backend. Output thô: `verify-output.txt` *(đã lưu lịch sử git)*.
 - **Đối chiếu test case:**
 
 | ID | Cách kiểm | Đạt? |

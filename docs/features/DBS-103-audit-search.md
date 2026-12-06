@@ -371,7 +371,7 @@ Nếu dependency/manual endpoint thật còn thiếu khi bàn giao, ghi đúng b
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent độc lập `gpt-6-astra`, ngày 2026-11-04, không có lịch sử task khi bắt đầu review. **Vòng 1:** 3 phát hiện (blocking 1, should-fix 2, minor 0), **Verdict: REVISE** · [trả lời nguyên văn vòng 1](screenshots/DBS-103/domain-review.md). Sau khi sửa §1–§5, reviewer kiểm lại toàn bộ phần thay đổi và kết luận **0 phát hiện còn mở, Verdict: APPROVE** · [trả lời nguyên văn vòng 2](screenshots/DBS-103/domain-review-round2.md). Đây là phê duyệt thiết kế, chưa phải bằng chứng implementation/test đã đạt.
+**Reviewer:** subagent độc lập `gpt-6-astra`, ngày 2026-11-04, không có lịch sử task khi bắt đầu review. **Vòng 1:** 3 phát hiện (blocking 1, should-fix 2, minor 0), **Verdict: REVISE** · `trả lời nguyên văn vòng 1` *(đã lưu lịch sử git)*. Sau khi sửa §1–§5, reviewer kiểm lại toàn bộ phần thay đổi và kết luận **0 phát hiện còn mở, Verdict: APPROVE** · `trả lời nguyên văn vòng 2` *(đã lưu lịch sử git)*. Đây là phê duyệt thiết kế, chưa phải bằng chứng implementation/test đã đạt.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -468,7 +468,7 @@ Sweep đã thực hiện ở Phase3; chưa phải kết quả triển khai. **5/
 
 ### Source và kiểm tra tự động
 
-**Final source/test SHA:** `8894117dfff7ee8ce05bcbeec1a3920cc3bfa6a4`, nhánh `codex/DBS-103-audit-search`. Commit source/test đã có cục bộ; chưa push, PR, Dev review, CI hoặc merge. G1/G2/G3 đã duyệt, status giữ **Plan approved** đến G4. [Verification](screenshots/DBS-103/verification.txt) chứa các lượt TDD và targeted thật; điều phối viên bổ sung raw full checks/final manual trước G4.
+**Final source/test SHA:** `8894117dfff7ee8ce05bcbeec1a3920cc3bfa6a4`, nhánh `codex/DBS-103-audit-search`. Commit source/test đã có cục bộ; chưa push, PR, Dev review, CI hoặc merge. G1/G2/G3 đã duyệt, status giữ **Plan approved** đến G4. `Verification` *(đã lưu lịch sử git)* chứa các lượt TDD và targeted thật; điều phối viên bổ sung raw full checks/final manual trước G4.
 
 | Lệnh từ `backend/`, trên final SHA | Kết quả local |
 |---|---|
@@ -519,7 +519,7 @@ Tổng21TC chính:20đạt trong độ sâu đã duyệt,TC17chưa hoàn tất p
 
 ### Manual và ảnh
 
-Manual chạy trên **`8894117dfff7ee8ce05bcbeec1a3920cc3bfa6a4`**, giữ nguyên ở dòng1 của [manual-test.txt](screenshots/DBS-103/manual-test.txt). Dùng AppModule thật, local JWT, Git Bash/curl và psql trên DB tạm `dbs_test_efa986e78efa`. **Seed SQL** chỉ users/audit_log với50012dòng fixture; không phải dữ liệu của flow chuyển tiền thật. Kết quả: **9/11bước đạt, M05 một phần, M09 chưa chạy**. M10 đạt mục tiêu dọn DB nhưng PTY wrapper exit1 do Ctrl+C; không suy ra helper đã thoát bình thường với0.
+Manual chạy trên **`8894117dfff7ee8ce05bcbeec1a3920cc3bfa6a4`**, giữ nguyên ở dòng1 của `manual-test.txt` *(đã lưu lịch sử git)*. Dùng AppModule thật, local JWT, Git Bash/curl và psql trên DB tạm `dbs_test_efa986e78efa`. **Seed SQL** chỉ users/audit_log với50012dòng fixture; không phải dữ liệu của flow chuyển tiền thật. Kết quả: **9/11bước đạt, M05 một phần, M09 chưa chạy**. M10 đạt mục tiêu dọn DB nhưng PTY wrapper exit1 do Ctrl+C; không suy ra helper đã thoát bình thường với0.
 
 | Bước | Lệnh / thao tác thực và phản hồi rút gọn | Kết quả |
 |---|---|---|

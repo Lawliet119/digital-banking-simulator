@@ -261,7 +261,7 @@ Trần **3 vòng** (quy tắc của người dùng; file skill chưa sửa). Vò
 
 ### Vòng 1
 
-**Reviewer:** subagent, model `opus`, 2026-11-02 · **Kết quả:** 10 phát hiện (blocking 0, should-fix 5, minor 5), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-51/domain-review.md)
+**Reviewer:** subagent, model `opus`, 2026-11-02 · **Kết quả:** 10 phát hiện (blocking 0, should-fix 5, minor 5), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -278,7 +278,7 @@ Trần **3 vòng** (quy tắc của người dùng; file skill chưa sửa). Vò
 
 ### Vòng 2
 
-**Reviewer:** subagent, model `opus`, 2026-11-02, bị cấm đọc §6 và `screenshots/DBS-51/` · **Kết quả:** 11 phát hiện (blocking 0, should-fix 6, minor 5), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-51/domain-review-round2.md)
+**Reviewer:** subagent, model `opus`, 2026-11-02, bị cấm đọc §6 và `screenshots/DBS-51/` · **Kết quả:** 11 phát hiện (blocking 0, should-fix 6, minor 5), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -296,7 +296,7 @@ Trần **3 vòng** (quy tắc của người dùng; file skill chưa sửa). Vò
 
 ### Vòng 3 (vòng cuối, trần 3 vòng)
 
-**Reviewer:** subagent, model `opus`, 2026-11-02, bị cấm đọc §6 và `screenshots/DBS-51/` · **Kết quả:** 11 phát hiện (blocking 0, should-fix 5, minor 6), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-51/domain-review-round3.md)
+**Reviewer:** subagent, model `opus`, 2026-11-02, bị cấm đọc §6 và `screenshots/DBS-51/` · **Kết quả:** 11 phát hiện (blocking 0, should-fix 5, minor 6), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -450,7 +450,7 @@ skip / only / todo trong test của task: 0
 | Xóa `identity/me` khỏi allowlist | TC-51-27 2 đỏ |
 | Bỏ export kiểu `Role` | `index.spec` và `typecheck` (exit 2) đỏ |
 
-- **Test thủ công** (SHA đầu `manual-test.txt` = `1fe0cec`, commit cuối đổi code; DB dùng một lần `dbs51_manual`; output thô ở [manual-test.txt](screenshots/DBS-51/manual-test.txt); chạy bằng script tạm ngoài repo để tự dừng và bật Postgres; không dùng seed SQL). Đã quét: không còn token, `Authorization`, `Bearer`, mật khẩu, ARN; còn một dòng `ls -l` có tên người dùng Windows.
+- **Test thủ công** (SHA đầu `manual-test.txt` = `1fe0cec`, commit cuối đổi code; DB dùng một lần `dbs51_manual`; output thô ở `manual-test.txt` *(đã lưu lịch sử git)*; chạy bằng script tạm ngoài repo để tự dừng và bật Postgres; không dùng seed SQL). Đã quét: không còn token, `Authorization`, `Bearer`, mật khẩu, ARN; còn một dòng `ls -l` có tên người dùng Windows.
 
 | Bước | Việc làm và kết quả (rút gọn) | Kết quả |
 |---|---|---|

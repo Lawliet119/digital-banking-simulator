@@ -53,7 +53,7 @@ Implement backend/scripts/manual-dbs78.cjs only after DBS-76 is available. Comma
 
 ## 6. Review
 
-Independent design review identified two should-fix gaps: explicitly wire services suite into CI and test non-PONG/unexpected-error response rules. Both added to §4/§7. [Final review APPROVE](screenshots/DBS-78/domain-review.md). User approved the temporary dependency branch strategy before implementation.
+Independent design review identified two should-fix gaps: explicitly wire services suite into CI and test non-PONG/unexpected-error response rules. Both added to §4/§7. `Final review APPROVE` *(đã lưu lịch sử git)*. User approved the temporary dependency branch strategy before implementation.
 
 ## 7. Plan
 
@@ -68,7 +68,7 @@ Implemented on temporary dependency base eb4ec89 as explicitly authorized; separ
 
 Real services readiness4/4 plus Redis regression3/3 passed with --detectOpenHandles, no handle warnings. Final lint/typecheck/build passed. Full unit777/777 and E2E141/141 passed after lifecycle fix, zero skipped. Initial full E2E was139/141 because two real-process startup tests timed out with eager Redis sockets; corrected lifecycle and reran complete suites, without weakening timeouts/assertions. Docker was initially stopped, so the first real-services attempt failed at runtime discovery (not skipped); started installed Docker Desktop and reran against actual containers.
 
-Manual M-78-01..06 passed on codeSHA f056393: healthy200/up, proxy delay250ms200/degraded, recovery200/up, stopped Valkey200/degraded with live200, stopped PostgreSQL503/down with live200, complete app/proxy/container cleanup. No shared Compose service was stopped. [Transcript](screenshots/DBS-78/manual-test.txt), [actual-output image](screenshots/DBS-78/01-manual-output.png).
+Manual M-78-01..06 passed on codeSHA f056393: healthy200/up, proxy delay250ms200/degraded, recovery200/up, stopped Valkey200/degraded with live200, stopped PostgreSQL503/down with live200, complete app/proxy/container cleanup. No shared Compose service was stopped. `Transcript` *(đã lưu lịch sử git)*, [actual-output image](screenshots/DBS-78/01-manual-output.png).
 
 | DoD | Evidence | Result |
 |---|---|---|
@@ -115,7 +115,7 @@ Manual chạy trên tested HEAD **b1341c8e9ffd4768c72da0ed6e729673f8cd3410**, so
 | M05 | Dừng đúng PostgreSQL fixture: ready503/database down; live200 |
 | M06 | Dọn app/proxy/socket và container fixture thành công, exit0 |
 
-[Raw output mới](screenshots/DBS-78/manual-test.txt), [ảnh output thật](screenshots/DBS-78/01-manual-output.png), [verification](screenshots/DBS-78/verification.txt), [PR description/mapping](screenshots/DBS-78/pr-description.md). Đã kiểm tra ảnh trực quan và kiểm transcript không có Bearer/JWT/Redis URI/DB URI/AWS ARN. Không dừng các service Compose dùng chung, không chạy outage trên AWS/ALB. Full database suite chưa chạy local cho task này; final CI phải chứng minh riêng.
+`Raw output mới` *(đã lưu lịch sử git)*, [ảnh output thật](screenshots/DBS-78/01-manual-output.png), `verification` *(đã lưu lịch sử git)*, `PR description/mapping` *(đã lưu lịch sử git)*. Đã kiểm tra ảnh trực quan và kiểm transcript không có Bearer/JWT/Redis URI/DB URI/AWS ARN. Không dừng các service Compose dùng chung, không chạy outage trên AWS/ALB. Full database suite chưa chạy local cho task này; final CI phải chứng minh riêng.
 
 Đối chiếu DoD mới: TC01/02/02b/03/04 vẫn đủ độ sâu HTTP contract; TC05 được chứng minh lại bằng4 readiness services cases và M01..05 trên container thật;3 Redis services regression cùng passing. Không thay đổi tên required job; bước readiness-services được thêm vào job e2e có sẵn. BL-160 chỉ còn final CI, independent Dev review và merge sau khi Draft PR vào main được mở. Không tự sửa sheet hay merge PR.
 

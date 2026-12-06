@@ -50,7 +50,7 @@ Không đổi code, Terraform hay ADR. File mới: `docs/features/DBS-182-ha-cos
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent general-purpose, model opus, effort high, 2026-11-22 · **Vòng 1:** 10 phát hiện (blocking 1, should-fix 4, minor 5), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-182/domain-review.md) · **Vòng 2 (diff review cuối, opus high):** 9 phát hiện (should-fix 2, minor 7), verdict REVISE, đã sửa hết: còn chỗ gọi «RTO đo» ở dependency, `calc.py` và manual-test; thêm lý do mất dữ liệu (RPO) vào §8.4; giá HA có lý do SLO là 66,12 USD; «≤ 137 s»; 0,71–0,72 USD/ngày; BL-386 ở §1 và §7; thêm tiêu chí «AZ sau ≠ AZ trước» vào BL-386
+**Reviewer:** subagent general-purpose, model opus, effort high, 2026-11-22 · **Vòng 1:** 10 phát hiện (blocking 1, should-fix 4, minor 5), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)* · **Vòng 2 (diff review cuối, opus high):** 9 phát hiện (should-fix 2, minor 7), verdict REVISE, đã sửa hết: còn chỗ gọi «RTO đo» ở dependency, `calc.py` và manual-test; thêm lý do mất dữ liệu (RPO) vào §8.4; giá HA có lý do SLO là 66,12 USD; «≤ 137 s»; 0,71–0,72 USD/ngày; BL-386 ở §1 và §7; thêm tiêu chí «AZ sau ≠ AZ trước» vào BL-386
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -80,7 +80,7 @@ Rủi ro: số RTO chỉ trên `micro` và health probe; ghi rõ ở §8.4. Lùi
 ## 8. Kết quả
 
 - **Lệnh kiểm tra** (2026-11-22, trên `origin/main` `0f40b496` (đã gồm DBS-179, #235)): `check-doc-links.mjs` 0 link hỏng; `check-backlog.mjs` 0 lỗi (không đổi `BACKLOG.md`); `calc.py` khớp mọi số §8. Không đổi code nên không chạy baseline backend.
-- **Đối chiếu test case** (output thô: [manual-test.txt](screenshots/DBS-182/manual-test.txt)):
+- **Đối chiếu test case** (output thô: `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | ID | Cách kiểm | Đạt? |
 |---|---|---|

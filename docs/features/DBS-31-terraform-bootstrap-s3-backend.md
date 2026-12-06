@@ -157,7 +157,7 @@ Mỗi bước: viết test trước, chạy thấy đỏ đúng lý do, viết t
 
 - **Lệnh kiểm tra** (2026-10-25): `terraform fmt -check -recursive` sạch; `terraform validate` "configuration is valid"; `terraform test`: 9 passed, 0 failed, 0 skipped.
 - **Đối chiếu test case:** TC-31-01…08 đạt (9 run trong `tests/bootstrap.tftest.hcl`, mock provider); TC-31-09…12 đạt (grep tĩnh theo §4); TC-31-11 đạt cả phần `expect_failures`; TC-31-13 đạt (lệnh trên); TC-31-14 **một phần**: D2 chưa kiểm trên máy thứ hai (M-31-05), D5 chờ PR, CI và Dev review.
-- **Test thủ công** (output thô: [manual-test.txt](screenshots/DBS-31/manual-test.txt)):
+- **Test thủ công** (output thô: `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả |
 |---|---|

@@ -127,7 +127,7 @@ Rủi ro: cấu hình hỏng chặn scoring (lỗi được nêu rõ trường, 
 | TC-110-04 | `rule-set-repository.db-spec.ts` › TC-110-04 | đạt cho phần repository; việc **ghi** `rule_set_version` vào cờ thuộc DBS-111 |
 | TC-110-05 | `rule-set-repository.db-spec.ts` (seed v1 → điểm 30 LOW; v2 tắt R6 → 0) | đạt |
 
-- **Test thủ công** (commit `951d8de`, output ở [manual-test.txt](screenshots/DBS-110/manual-test.txt)): M-110-01, M-110-02, M-110-03 đạt (dùng Valkey của compose, `docker pause`/`unpause`).
+- **Test thủ công** (commit `951d8de`, output ở `manual-test.txt` *(đã lưu lịch sử git)*): M-110-01, M-110-02, M-110-03 đạt (dùng Valkey của compose, `docker pause`/`unpause`).
 - **Ảnh chụp:** không có PNG; bằng chứng là output text (Techlead waiver).
 - **Lệch so với kế hoạch:** thêm `test/db/rule-set-repository.db-spec.ts` và bước CI cho services-spec (đã nằm trong §7); không lệch khác.
 - **Bàn giao:** BL-188: API tạo phiên bản (UC-12) phải gọi `parseRuleSet` cùng kiểm giá trị từng luật (R2: `historyDays = 30`, bội số tối đa 2 chữ số thập phân; R3: `minAmountExclusive` là chuỗi) trước khi ghi, để phiên bản hỏng bị chặn từ đầu thay vì vào DLQ khi đọc. DBS-111 phải ghi `RuleSet.version` vào `fraud_flags.rule_set_version` và ánh xạ `aiConfigInvalid` thành `ai_status = CONFIG_INVALID`.
@@ -138,7 +138,7 @@ Rủi ro: cấu hình hỏng chặn scoring (lỗi được nêu rõ trường, 
 
 ### Domain review bằng subagent (bù sau merge, 2026-11-09)
 
-Reviewer: subagent `fable` (mô hình mạnh nhất có sẵn), prompt `prompts/domain-review.md` chỉnh cho code đã merge, đọc `main` ở `18f93dc`. [Phản hồi nguyên văn](screenshots/DBS-110/domain-review.md). Bước này lẽ ra chạy ở Phase 2; agent đã bỏ qua khi làm một mạch, vì suy diễn Techlead waiver rộng hơn lời dặn «không qua humangate» (chỉ miễn người duyệt gate). Chạy bù sau merge. Mục tự phản biện ở trên chưa thấy các điểm should-fix dưới đây.
+Reviewer: subagent `fable` (mô hình mạnh nhất có sẵn), prompt `prompts/domain-review.md` chỉnh cho code đã merge, đọc `main` ở `18f93dc`. `Phản hồi nguyên văn` *(đã lưu lịch sử git)*. Bước này lẽ ra chạy ở Phase 2; agent đã bỏ qua khi làm một mạch, vì suy diễn Techlead waiver rộng hơn lời dặn «không qua humangate» (chỉ miễn người duyệt gate). Chạy bù sau merge. Mục tự phản biện ở trên chưa thấy các điểm should-fix dưới đây.
 
 **Verdict: REVISE** (4 should-fix, 4 minor, 2 bàn giao).
 

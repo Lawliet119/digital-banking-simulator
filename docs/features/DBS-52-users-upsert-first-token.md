@@ -217,7 +217,7 @@ Bước M-52-08/09 là ca lỗi và phục hồi. Output thô lưu ở `docs/fea
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent mới mỗi vòng (không có ngữ cảnh task, vòng 2 không được đọc kết quả vòng 1), model `fable`, 2026-11-01 · **Vòng 1:** 9 phát hiện (blocking 2, should-fix 4, minor 3), verdict **REVISE** · [trả lời nguyên văn](screenshots/DBS-52/domain-review.md) · **Vòng 2:** 7 phát hiện (blocking 0, should-fix 4, minor 3), verdict **REVISE** · [trả lời nguyên văn](screenshots/DBS-52/domain-review-round2.md) · **Vòng 3:** 12 phát hiện (blocking 0, should-fix 7, minor 3, bàn giao 2), verdict **REVISE** · [trả lời nguyên văn](screenshots/DBS-52/domain-review-round3.md) · **Vòng 4:** 8 phát hiện (blocking 1, should-fix 2, minor 4, bàn giao 1), verdict **REVISE** · [trả lời nguyên văn](screenshots/DBS-52/domain-review-round4.md) · **Trần 3 vòng:** bạn đã chốt tối đa 3 vòng review nên **không chạy vòng 5**. Vòng 4 đã chạy trước khi có trần, mình vẫn xử lý hết phát hiện của nó. **Các chỗ sửa theo vòng 4 chưa được reviewer nào xem lại**, nên verdict cuối vẫn là **REVISE** (không phải APPROVE).
+**Reviewer:** subagent mới mỗi vòng (không có ngữ cảnh task, vòng 2 không được đọc kết quả vòng 1), model `fable`, 2026-11-01 · **Vòng 1:** 9 phát hiện (blocking 2, should-fix 4, minor 3), verdict **REVISE** · `trả lời nguyên văn` *(đã lưu lịch sử git)* · **Vòng 2:** 7 phát hiện (blocking 0, should-fix 4, minor 3), verdict **REVISE** · `trả lời nguyên văn` *(đã lưu lịch sử git)* · **Vòng 3:** 12 phát hiện (blocking 0, should-fix 7, minor 3, bàn giao 2), verdict **REVISE** · `trả lời nguyên văn` *(đã lưu lịch sử git)* · **Vòng 4:** 8 phát hiện (blocking 1, should-fix 2, minor 4, bàn giao 1), verdict **REVISE** · `trả lời nguyên văn` *(đã lưu lịch sử git)* · **Trần 3 vòng:** bạn đã chốt tối đa 3 vòng review nên **không chạy vòng 5**. Vòng 4 đã chạy trước khi có trần, mình vẫn xử lý hết phát hiện của nó. **Các chỗ sửa theo vòng 4 chưa được reviewer nào xem lại**, nên verdict cuối vẫn là **REVISE** (không phải APPROVE).
 
 Mình đã kiểm các phát hiện 1, 2, 6, 7 với nguồn trước khi sửa: #2 đúng (`ci.yml` job `e2e` có service Postgres nhưng không có bước migrate, `jest-e2e.js` không có globalSetup); #7 đúng (`idleTimeoutMillis: 30_000` ở `database.module.ts`).
 
@@ -352,7 +352,7 @@ Thứ tự bước 2: cùng một commit sửa guard **và** các người gọi
 
   **Tổng: 27 case (26 đánh số + 14b); 25 đạt, 2 đơn giản hóa (TC-52-10, TC-52-25), 0 chưa làm; riêng DoD #4 là quy trình, chưa kiểm được.**
 
-- **Test thủ công** (SHA đầu `manual-test.txt` = `52c6c1a`, commit cuối đổi code; DB dùng một lần `dbs52_manual`; output thô ở [manual-test.txt](screenshots/DBS-52/manual-test.txt); đã quét không còn token, `Authorization`, mật khẩu, ARN, id tài khoản AWS; không dùng seed SQL):
+- **Test thủ công** (SHA đầu `manual-test.txt` = `52c6c1a`, commit cuối đổi code; DB dùng một lần `dbs52_manual`; output thô ở `manual-test.txt` *(đã lưu lịch sử git)*; đã quét không còn token, `Authorization`, mật khẩu, ARN, id tài khoản AWS; không dùng seed SQL):
 
 | Bước | Kết quả thật | |
 |---|---|---|

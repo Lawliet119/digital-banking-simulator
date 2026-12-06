@@ -70,7 +70,7 @@ Kịch bản và kết quả ở [DBS-91 §5 và §8](../features/DBS-91-relay-f
 - Message đó ẩn hết visibility timeout 30 s rồi được giao lại cho worker mới.
 - Đây là hành vi at-least-once đúng thiết kế (ADR-03): message trễ chứ không mất.
 
-Lần chạy thật: [DBS-124 manual-test.txt](../features/screenshots/DBS-124/manual-test.txt), có dòng thời gian từ log worker. Dừng worker bằng SIGTERM (ECS) thì không có độ trễ này, vì vòng lặp kết thúc long poll trước khi thoát.
+Lần chạy thật: `DBS-124 manual-test.txt` *(đã lưu lịch sử git)*, có dòng thời gian từ log worker. Dừng worker bằng SIGTERM (ECS) thì không có độ trễ này, vì vòng lặp kết thúc long poll trước khi thoát.
 
 ## C. Consumer lỗi → DLQ (DBS-125)
 
@@ -120,7 +120,7 @@ Pha `kill` in `LẦN CHẠY HỢP LỆ` hoặc `KHÔNG HỢP LỆ` kèm lý do (
 | `recover` | sau kill: không có dòng `idempotency_keys` của `K`, số giao dịch, dòng sổ và số dư bằng trước khi kill; gửi lại `K`: 201 và `transferId`, gửi lần nữa: 201 cùng `transferId`; sau đó +1 giao dịch, +2 dòng sổ (1 DEBIT, 1 CREDIT), số dư đổi đúng 100 000 |
 | `verify` | `reconciliation_runs` dòng mới sau lần gửi lại: `OK`, 0 lệch; `invariants.js` PASS; audit theo mã của lần gửi lại có dòng `transfer`; log có mã đó |
 
-**Đã chạy** ngày 2026-11-15 trên phiên cloud (image `c0db04a`), raw ở [manual-test-cloud.txt](../features/screenshots/DBS-185/manual-test-cloud.txt):
+**Đã chạy** ngày 2026-11-15 trên phiên cloud (image `c0db04a`), raw ở `manual-test-cloud.txt` *(đã lưu lịch sử git)*:
 - Task api cũ dừng khi backend (`pid` 3174) còn ngủ trong `INSERT ledger_entries` (đã giữ khóa `idempotency_keys`, `transfers`, `ledger_entries`; thấy trong `pg_locks` từ 02:19:09 tới 02:21:03). `stop-task` lúc 02:19:12.7. ECS gỡ target sau 25 s (ALB cắt kết nối: client lần đầu nhận **502** không có `X-Correlation-Id`), container thoát sau 69 s (**exit 0**: ứng dụng tắt êm, request đang chạy lỗi `Unhandled exception`, không commit), task STOPPED sau 92 s.
 - **Thời gian task mới lên (kể từ `stop-task`):** task mới tạo +102 s, RUNNING +131 s, đăng ký vào target group +129 s, service «steady state» +137 s (desired 1, nên không có task nào chạy trong ≈ 2 phút).
 - Sau kill: `idempotency_keys` của `K` 0 dòng; `pg_locks` không còn backend đó; giao dịch 1, dòng sổ (3 CREDIT, 1 DEBIT), số dư 48.000.000 / 5.500.000 đúng bằng trước.

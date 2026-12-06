@@ -122,7 +122,7 @@ Lớp: `tf` = `terraform test` với `mock_provider` (không cần credential); 
 
 ## 6. Domain review (AI)
 
-Kết quả review độc lập tại [domain-review.md](screenshots/DBS-154/domain-review.md) (11 phát hiện: 1 blocking, 5 should-fix, 5 minor; Verdict `REVISE` → đã xử lý toàn bộ):
+Kết quả review độc lập tại `domain-review.md` *(đã lưu lịch sử git)* (11 phát hiện: 1 blocking, 5 should-fix, 5 minor; Verdict `REVISE` → đã xử lý toàn bộ):
 
 | # | Mức độ | Xử lý |
 |---|---|---|
@@ -174,11 +174,11 @@ Kết quả review độc lập tại [domain-review.md](screenshots/DBS-154/dom
   - **M-154-09:** Diễn tập thu hồi khóa tạm trên queue test (`manual-test-m09.txt`) → `KMS.DisabledException`, đã dọn sạch queue & khóa tạm.
   - **M-154-10:** `bash infra/scripts/verify-kms.sh` thoát 0: `OK cmk`, `OK rds: 1`, `OK elasticache: 1`, `OK sqs: 4`, `OK secrets: 3`.
   - **Phát hiện thực tế trên AWS (đã sửa):** ElastiCache `CreateReplicationGroup` gọi `kms:CreateGrant` với `invokedBy: ec.amazonaws.com` nhưng không truyền `kms:ViaService`; đã cập nhật `GrantsForAwsServices` dùng `kms:GrantIsForAWSResource = "true"` + `kms:CallerAccount` (giữ `kms:ViaService` trên `UseKeyOnlyThroughAwsServices`).
-- **Bằng chứng (đã redact account ID / key ID):** [manual-test.txt](screenshots/DBS-154/manual-test.txt), [manual-test-m09.txt](screenshots/DBS-154/manual-test-m09.txt).
+- **Bằng chứng (đã redact account ID / key ID):** `manual-test.txt` *(đã lưu lịch sử git)*, `manual-test-m09.txt` *(đã lưu lịch sử git)*.
 
 ## 9. Tài liệu đã cập nhật
 
 - [docs/features/DBS-154-kms-cmk.md](DBS-154-kms-cmk.md)
-- [docs/features/screenshots/DBS-154/manual-test.txt](screenshots/DBS-154/manual-test.txt)
-- [docs/features/screenshots/DBS-154/manual-test-m09.txt](screenshots/DBS-154/manual-test-m09.txt)
+- `docs/features/screenshots/DBS-154/manual-test.txt` *(đã lưu lịch sử git)*
+- `docs/features/screenshots/DBS-154/manual-test-m09.txt` *(đã lưu lịch sử git)*
 - [infra/terraform/README.md](../../infra/terraform/README.md), [docs/03_HIGH_LEVEL_ARCHITECTURE.md](../03_HIGH_LEVEL_ARCHITECTURE.md), [docs/runbooks/dlq-redrive.md](../runbooks/dlq-redrive.md), [docs/BACKLOG.md](../BACKLOG.md) (đã cập nhật ở các commit trước trên nhánh).

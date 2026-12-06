@@ -89,7 +89,7 @@ If p95 misses target, report and investigate PostgreSQL/audit/request overhead b
 
 ## 6. Review
 
-Independent read-only reviewer (inherited Codex model, no override): APPROVE with no verified findings. [Raw reply](screenshots/DBS-64/domain-review.md). No human gate approval claimed.
+Independent read-only reviewer (inherited Codex model, no override): APPROVE with no verified findings. `Raw reply` *(đã lưu lịch sử git)*. No human gate approval claimed.
 
 ## 7. Plan
 
@@ -112,7 +112,7 @@ Initial independent work: exact task/dependencies fetched; main a9e607b lacked o
 
 BL-160 tracks main-based PR, actual CI, Dev review and merge after dependency. BL-147 tracks real nonzero/above2^53 HTTP roundtrip with actual deposit flow; unit/projection evidence is explicitly shallower, not substituted for that flow. Existing gaps in section1 remain; no backlog row closed by64.
 
-Code commit `9660737906d2526759202269e8f2b2be362165bc`. Executed `node scripts/manual-dbs64.cjs` from backend after all heavy tests finished. [Raw output](screenshots/DBS-64/manual-test.txt), [verification](screenshots/DBS-64/verification.txt), [prepared PR mapping](screenshots/DBS-64/pr-description.md). Transcript first line matches code SHA; tokens/credentials markers checked absent. Six manual steps executed, no skipped manual step beyond the separately disclosed nonzero financial roundtrip.
+Code commit `9660737906d2526759202269e8f2b2be362165bc`. Executed `node scripts/manual-dbs64.cjs` from backend after all heavy tests finished. `Raw output` *(đã lưu lịch sử git)*, `verification` *(đã lưu lịch sử git)*, `prepared PR mapping` *(đã lưu lịch sử git)*. Transcript first line matches code SHA; tokens/credentials markers checked absent. Six manual steps executed, no skipped manual step beyond the separately disclosed nonzero financial roundtrip.
 
 | Case | Actual proof | Depth |
 |---|---|---|
@@ -159,7 +159,7 @@ Không đổi thiết kế sản phẩm, schema, event, env, ErrorCode hoặc pu
 
 ### Kết quả kiểm chứng mới
 
-Review độc lập phần tích hợp: **APPROVE**, không có lỗi đã xác minh; [phản hồi nguyên văn](screenshots/DBS-64/final-integration-review.md). Reviewer là subagent mới `/root/dbs64_final_review`, model kế thừa phiên hiện tại. Không nhận đã có human Dev review.
+Review độc lập phần tích hợp: **APPROVE**, không có lỗi đã xác minh; `phản hồi nguyên văn` *(đã lưu lịch sử git)*. Reviewer là subagent mới `/root/dbs64_final_review`, model kế thừa phiên hiện tại. Không nhận đã có human Dev review.
 
 | Kiểm tra sau rebase | Kết quả thực tế |
 |---|---|

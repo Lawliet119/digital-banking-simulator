@@ -73,7 +73,7 @@
 
 ## 6. Domain review (AI)
 
-**Reviewer vòng 1:** subagent (`pro`), 2026-11-16 · **Kết quả:** 7 phát hiện (1 blocking, 5 should-fix, 1 minor), verdict `REVISE` · [trả lời nguyên văn](screenshots/RSK-04/domain-review.md)
+**Reviewer vòng 1:** subagent (`pro`), 2026-11-16 · **Kết quả:** 7 phát hiện (1 blocking, 5 should-fix, 1 minor), verdict `REVISE` · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -116,7 +116,7 @@
 | TC-RSK04-03 | `scoring-rule-error.spec.ts`, `risk-scoring.metrics.spec.ts` | chưa chạy trên máy này (thiếu `prom-client` trong `backend/node_modules`) |
 | TC-RSK04-04 | `fmt -check -recursive`, `validate`, `terraform test` (`61/61` base, `85/85` session) | đạt (mock provider; `plan` thật chờ credential AWS ở `BL-398`) |
 
-- **Test thủ công:** đầu ra thô tại [manual-test.txt](screenshots/RSK-04/manual-test.txt) (SHA dòng đầu `ac0ded42d6ba0bd7946894d2f6a2064d1ae20c13e`).
+- **Test thủ công:** đầu ra thô tại `manual-test.txt` *(đã lưu lịch sử git)* (SHA dòng đầu `ac0ded42d6ba0bd7946894d2f6a2064d1ae20c13e`).
   - `M-RSK04-01`: **đạt** (`61 passed, 0 failed`)
   - `M-RSK04-02`: **đạt** (`85 passed, 0 failed`)
   - `M-RSK04-03`: **chưa chạy** (`backend/node_modules` thiếu `prom-client`)

@@ -27,5 +27,5 @@
 
 ## 4. Bằng chứng & Tài liệu liên quan
 
-- Bằng chứng đã redact: [manual-test.txt](screenshots/DBS-181/manual-test.txt)
+- Bằng chứng đã redact: `manual-test.txt` *(đã lưu lịch sử git)*
 - Bảng sự cố P4: [P4-incident-table.md](../deliverables/P4-incident-table.md)

@@ -1,7 +1,7 @@
 # P4 — Production Engineering: Digital Banking Simulator
 
 > **Status:** Bản ghép, **chưa nộp** (việc của người) · **Dẫn dắt:** #6 (ghép và nộp) · **Cập nhật:** 2026-11-29 (đợt đo lại sau giao diện v2 và ADR-16, [08](../components/load-tests/08-ket-qua-tai-giao-dien-v2-2026-11-29.md))
-> Bản này **trỏ về nguồn và chép số nguyên văn**, không viết lại báo cáo gốc: mỗi con số có link tới tài liệu sinh ra nó; khi nguồn đổi thì sửa nguồn trước rồi sửa ở đây. Số trong bản này được kiểm với nguồn bằng [`verify-numbers.py`](../features/screenshots/DBS-189/verify-numbers.py) (từng cặp «chuỗi trong bản ghép ↔ chuỗi trong nguồn»). Thực tế đo, giới hạn và việc chưa làm nằm ở [§7](#7-giới-hạn-nói-thẳng-và-việc-còn-lại).
+> Bản này **trỏ về nguồn và chép số nguyên văn**, không viết lại báo cáo gốc: mỗi con số có link tới tài liệu sinh ra nó; khi nguồn đổi thì sửa nguồn trước rồi sửa ở đây. Số trong bản này được kiểm với nguồn bằng `verify-numbers.py` *(đã lưu lịch sử git)* (từng cặp «chuỗi trong bản ghép ↔ chuỗi trong nguồn»). Thực tế đo, giới hạn và việc chưa làm nằm ở [§7](#7-giới-hạn-nói-thẳng-và-việc-còn-lại).
 
 ## 1. Tóm tắt
 

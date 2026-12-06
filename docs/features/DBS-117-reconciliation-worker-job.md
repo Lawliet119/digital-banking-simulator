@@ -275,7 +275,7 @@ Kịch bản chạy bằng script thực tế `node backend/scripts/manual-dbs11
 ## 6. Domain review (AI)
 
 - **Reviewer:** Subagent `research` độc lập (`conversationId: fbf5c256-884a-44c4-9b90-6d773743af46`, model `inherit` — mạnh nhất hiện có, không chia sẻ ngữ cảnh).
-- **Bản lưu nguyên văn:** [`docs/features/screenshots/DBS-117/domain-review.md`](screenshots/DBS-117/domain-review.md).
+- **Bản lưu nguyên văn:** `docs/features/screenshots/DBS-117/domain-review.md` *(đã lưu lịch sử git)*.
 - **Tóm tắt các vòng review:**
   - **Round 1 (`Verdict: REVISE` — 0 blocking, 2 should-fix, 2 minor):**
     1. `should-fix` (§2.1, §3, §4 `TC-117-07`): `reconcileOnce()` cố định `statementTimeoutMs: 60_000` trong khi `TransactionService` đặt `lock_timeout = 2000ms`, khiến `TC-117-07 (b)` không thể kích hoạt `57014 statement_timeout` nhanh trên PostgreSQL thật mà không đụng `55P03 lock_timeout` hoặc chờ 60 giây → **Đã sửa:** mở tham số tùy chọn `reconcileOnce(options?: { statementTimeoutMs?: number })` (mặc định `60_000`) để `TC-117-07 (b)` truyền `{ statementTimeoutMs: 100 }` (nhỏ hơn `lock_timeout = 2000` ms).
@@ -400,7 +400,7 @@ Kịch bản chạy bằng script thực tế `node backend/scripts/manual-dbs11
 | `TC-117-12` | [`reconciliation.types.spec.ts`](../../backend/src/modules/ledger/reconciliation.types.spec.ts) › `TC-117-12` | đạt trên commit `b994775` |
 | `Quy trình` | DoD #5: PR đã merge vào `main` (CI xanh); Dev review | Cập nhật 2026-11-14 (kiểm bằng `gh`): [PR #86](https://github.com/Lawliet119/digital-banking-simulator/pull/86) đã merge vào `main` ngày 2026-11-09, 6 job CI xanh; GitHub không có review của người khác tác giả. Dev khác review còn mở, theo dõi tại `BL-196`. (Ghi chú trước đó: chờ mở PR sau G4.) |
 
-- **Test thủ công:** chạy trên commit code cuối `6f0f95d7ddd2fbb6fdcc9665c8216e8b7b2576ca` qua [`backend/scripts/manual-dbs117.cjs`](../../backend/scripts/manual-dbs117.cjs), toàn bộ 7 bước thành công:
+- **Test thủ công:** chạy trên commit code cuối `6f0f95d7ddd2fbb6fdcc9665c8216e8b7b2576ca` qua `backend/scripts/manual-dbs117.cjs` *(đã lưu lịch sử git)*, toàn bộ 7 bước thành công:
 
 | Bước | Việc làm (lệnh hoặc thao tác) | Kết quả quan sát | Đánh giá |
 |---|---|---|---|
@@ -412,7 +412,7 @@ Kịch bản chạy bằng script thực tế `node backend/scripts/manual-dbs11
 | **M-117-06** | Seed 100.000 dòng `ledger_entries` (50.000 giao dịch `COMPLETED` cân bằng), `VACUUM ANALYZE`, gọi `reconcileOnce()` và đo benchmark | Trả `status: "OK"`, thời gian chạy thực tế `durationMs: 197 ms`, `explainExecutionTimeMs: 230.19 ms` (dưới xa `statement_timeout = 60_000 ms`) | **Đạt** |
 | **M-117-07** | Kiểm tra 8 bản ghi trong `reconciliation_runs` và chạy `checkLedgerInvariants` trên DB tạm | 8 dòng `reconciliation_runs` khớp đúng chuỗi trạng thái; `checkLedgerInvariants` trả `PASS`; cleanup hoàn tất sạch sẽ | **Đạt** |
 
-Output nguyên văn được lưu tại [`docs/features/screenshots/DBS-117/manual-test.txt`](screenshots/DBS-117/manual-test.txt) với SHA commit code cuối `6f0f95d7ddd2fbb6fdcc9665c8216e8b7b2576ca` ở dòng đầu tiên.
+Output nguyên văn được lưu tại `docs/features/screenshots/DBS-117/manual-test.txt` *(đã lưu lịch sử git)* với SHA commit code cuối `6f0f95d7ddd2fbb6fdcc9665c8216e8b7b2576ca` ở dòng đầu tiên.
 
 - **Ảnh chụp:**
 
