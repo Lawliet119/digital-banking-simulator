@@ -367,7 +367,7 @@ Dùng `lgbm-v5` hạt **20261206** làm model chính thức của một đầu �
 - Hai bảng `export-features --ml-graph --as-of-hours 24 | 168 --rule-columns --reciprocal-column` (`h5-g24.csv`, `h5-g168.csv`).
 - Hạt giống `dbs-ml-v5` chưa dùng ở lượt nào. Script từ chối nếu hash file vào trùng holdout M6, M7, M9 (`dbs-ml-v4`) hoặc tune của `dbs-ml-v1`, `v2`, `x1`..`x6`.
 
-**Cách chạy:** `ml/holdout-marks-v5.py` (sha256 `4deadc653c3c5afacc1e8e6454d7f73069417e9e7ff98297581808e49c7a6be4`). Script kiểm hash model và ngưỡng với file JSON đang triển khai, đo bằng `marks_common_v5.measure` và `gates` như ở validation. Kết quả và file khóa `holdout-m10-result.lock` được ghi trong cùng một lần chạy; chạy lần hai dừng ngay.
+**Cách chạy:** `ml/holdout-marks-v5.py` (sha256 `65a0f2b7e14ccb51e890dc33dd21f082f6d1ad8fbdfef0fe1bcf8008552fff12`). Script kiểm hash model và ngưỡng với file JSON đang triển khai, đo bằng `marks_common_v5.measure` và `gates` như ở validation. Kết quả và file khóa `holdout-m10-result.lock` được ghi trong cùng một lần chạy; chạy lần hai dừng ngay.
 
 **Báo cáo:**
 

@@ -9,7 +9,9 @@
 # Biến môi trường:
 #   DBS_M10_HOLDOUT   thư mục có h5/tune.csv (bản sao holdout.csv của split.mjs), h5-g24.csv, h5-g168.csv
 #                     (export-features --ml-graph --as-of-hours 24 | 168 --rule-columns --reciprocal-column)
-#   DBS_M9_MODELS     thư mục model của backend (lgbm-v1-20261202.json, lgbm-v2-20261203.json và file JSON triển khai)
+#   DBS_M9_MODELS     thư mục có hai mốc so sánh đóng băng lgbm-v1-20261202.json, lgbm-v2-20261203.json (gỡ khỏi backend ở
+#                     da2f2f58; lấy bằng git show da2f2f58^:backend/src/modules/risk/ml/models/<id>.json)
+#   DBS_M10_DEPLOYED  file JSON đang triển khai backend/src/modules/risk/ml/models/lgbm-v5-20261205-s20261206.json
 #   DBS_M10_MODEL     file .txt LightGBM của model đã chọn
 #   DBS_M10_OUT       thư mục ghi kết quả và file khóa
 import hashlib
@@ -33,6 +35,7 @@ HIGH = 0.9999798270803327
 HOLDOUT = Path(os.environ["DBS_M10_HOLDOUT"])
 MODELS_DIR = Path(os.environ["DBS_M9_MODELS"])
 MODEL = Path(os.environ["DBS_M10_MODEL"])
+DEPLOYED = Path(os.environ["DBS_M10_DEPLOYED"])
 OUT_DIR = Path(os.environ["DBS_M10_OUT"])
 LOCK = OUT_DIR / "holdout-m10-result.lock"
 
@@ -63,7 +66,8 @@ for name in ("h5-g24.csv", "h5-g168.csv"):
 
 if sha256_file(MODEL) != MODEL_TEXT_SHA256:
     sys.exit("The model text is not the frozen model.")
-deployed = json.loads((MODELS_DIR / f"{MODEL_ID}.json").read_text(encoding="utf-8"))["meta"]
+assert DEPLOYED.name == f"{MODEL_ID}.json"
+deployed = json.loads(DEPLOYED.read_text(encoding="utf-8"))["meta"]
 assert deployed["trainedTextSha256"] == MODEL_TEXT_SHA256, "the deployed JSON is not this model"
 assert {int(k): float(v) for k, v in deployed["thresholds"].items()} == {h: THRESHOLD for h in MARKS}, "thresholds changed"
 assert float(deployed["highThreshold"]) == HIGH, "HIGH threshold changed"
@@ -97,6 +101,7 @@ out = {
     "highThreshold": HIGH,
     "preRegistration": "ml/marks-experiment-v4.md#holdout-dbs-ml-v5-đăng-ký-chạy-bl-462",
     "scriptSha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+    "referenceSha256": {n: sha256_file(MODELS_DIR / f"{n}.json") for n in ("lgbm-v1-20261202", "lgbm-v2-20261203")},
     "holdoutSeed": "dbs-ml-v5",
     "holdoutInputSha256": input_sha,
     "tables": attrs,
