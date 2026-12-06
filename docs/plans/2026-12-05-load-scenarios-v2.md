@@ -82,7 +82,7 @@ Biến thể này cũng dùng dân số §1.4, **không** dùng 3 khách.
 | Số tiền chuyển | log-normal, trung vị 300.000 đ, σ = 1,0, cắt trong [10.000; 9.000.000] đ | Đa số chuyển nhỏ, vài lệnh lớn. Trần 9 triệu nằm dưới 10 triệu: mọi tài khoản của bài đo đều mới (dưới 24 giờ tuổi) và `account_age_hours` cùng `amount_to_balance` là cột của model, nên lệnh sạch không được giống mẫu «tài khoản mới chuyển số tiền lớn» một cách giả tạo. P(số tiền > 5 × trung vị) ≈ 5,4 %: lệnh lớn so với thói quen xuất hiện thỉnh thoảng (cột `amount_to_median_30d`); số cờ do nó là đại lượng cần đo, không giả định |
 | Người nhận | mỗi khách có **danh bạ cố định 4 người nhận**, bốc ngẫu nhiên (có seed) trong dân số khi chuẩn bị. Mỗi lệnh chọn đều một người trong danh bạ | Chuyển cho người quen là thói quen phổ biến. Danh bạ 4 người giữ `new_recipients_1h` thấp với khách sạch (luật R5 cũ cần từ 5 người nhận **mới** trong 60 phút) |
 | Khách thực hiện J2 | **xoay vòng tất định** trên dân số đã xáo trộn: phiên J2 thứ k dùng khách `perm[k mod P]` | Hai lệnh của cùng một khách cách nhau đúng P / (lệnh/giây) giây (§1.4) |
-| Khách thực hiện J1, J3 | Zipf (s = 1,1) trên dân số: 20 % khách chiếm khoảng 70 % lượt xem | Xem nhiều không đổi cột nào của model, nên mô phỏng được độ lệch của người dùng thật |
+| Khách thực hiện J1, J3 | Zipf (s = 1,1) trên dân số: 20 % khách chiếm khoảng 89 % lượt xem (trên 8.000 khách; đã chốt giữ s = 1,1 theo A1) | Xem nhiều không đổi cột nào của model, nên mô phỏng được độ lệch của người dùng thật |
 | Nhịp đến | `constant-arrival-rate` theo **phiên/giây**, không có thời gian nghĩ giữa các bước | k6 phát phiên đều, **không phải Poisson**. Thời gian nghĩ của người thật không đổi số request/giây tới server, chỉ đổi số kết nối đồng thời; điều này ghi ở §7 |
 | Thời điểm số dư | mỗi khách được nạp 50.000.000 đ khi chuẩn bị | Một khách chuyển tối đa khoảng 32 lệnh trong 3 giờ (trung bình khoảng 500.000 đ), nên `amount_to_balance` luôn thấp (luật R6 cũ từ 90 % số dư) và không chạm hạn mức ngày 200 triệu |
 
@@ -97,13 +97,13 @@ Biến thể này cũng dùng dân số §1.4, **không** dùng 3 khách.
 |---|---:|---:|---:|
 | Tải thiết kế 120 RPS (mix phiên) | 11,9 | 3.570 | 672 s |
 | Biến thể W và stress 240 RPS | 24 | 7.200 | **333 s** (vẫn tối đa 2 lệnh trong 600 s) |
-| Ramp trên 288 RPS (T > 26,7) | > 26,7 | > 8.000 | < 300 s: **`tx_count_10m` của giao dịch sạch bắt đầu vượt 2** |
+| Ramp trên 269 RPS (T > 26,7) | > 26,7 | > 8.000 | < 300 s: **`tx_count_10m` của giao dịch sạch bắt đầu vượt 2** |
 
 Vì vậy chọn **P = 8.000 khách sạch**:
 - gần với 5.000 khách hoạt động/ngày của A-1;
 - đủ cho mọi kịch bản tới 2 × tải thiết kế.
 
-Trên 288 RPS, cờ do mật độ lệnh trên giao dịch sạch là hệ quả có thể dự đoán, nên báo cáo tách riêng thành «cờ do mật độ tải» (§3.3), không gộp vào tỉ lệ cờ sai.
+Trên 269 RPS, cờ do mật độ lệnh trên giao dịch sạch là hệ quả có thể dự đoán, nên báo cáo tách riêng thành «cờ do mật độ tải» (§3.3), không gộp vào tỉ lệ cờ sai.
 
 Thêm vào dân số sạch:
 - **200 «tác nhân gian lận»** (§2), tách khỏi dân số sạch;
@@ -121,12 +121,12 @@ Mẫu dựng **từ mô tả hành vi** mà sáu luật cũ nhắm tới (nay l�
 
 | Mẫu | Dựng thế nào (tác nhân A, B, C… là tài khoản riêng của nhóm 200) | Ở t = 0 | Ở mốc 1 ngày / 7 ngày |
 |---|---|---|---|
-| `VELOCITY_BURST` | A chuyển 3 lệnh trong 60 giây cho danh bạ của mình | **chưa biết**: đo điểm và có cờ hay không (v6: cờ MEDIUM) | model chấm lại; ghi điểm từng mốc |
-| `MULE_FANOUT` | A chuyển cho 6 người nhận chưa từng nhận từ A, trong 5 phút | **chưa biết** (v6: cờ HIGH) | như trên |
-| `ATO_DRAIN` | A (tài khoản dưới 24 giờ tuổi, số dư 13 triệu) chuyển 12 triệu | **chưa biết** (v6: cờ MEDIUM, 65 điểm) | như trên |
-| `LAYERING_CYCLE` | A → B → C → A trong 10 phút, mỗi bước giữ ≥ 95 % số tiền (5,0 / 4,9 / 4,8 triệu) | đồ thị là NaN ở t=0, nên điểm phụ thuộc cột lịch sử | cảnh báo đồ thị `LAYERING_CYCLE`; điểm mốc 1 ngày và 7 ngày dùng đặc trưng đồ thị, cờ `MODEL` nếu ≥ 50 |
-| `SMURF_GATHER` | S chuyển cho 5 «la» M1..M5, mỗi la chuyển tiếp cho D trong 30 phút | **chưa biết** (v6: R5 trúng ở lệnh thứ 5 của S) | cảnh báo `SMURF_GATHER` |
-| `PASS_THROUGH` | A → R 3.000.000 đ, R → W 2.980.000 đ (± 1 %) trong 10 phút | đồ thị là NaN ở t=0 | cảnh báo `PASS_THROUGH` |
+| `VELOCITY_BURST` | A chuyển 3 lệnh trong 60 giây cho danh bạ của mình | **chưa biết**: đo điểm và có cờ hay không | model chấm lại; ghi điểm từng mốc |
+| `MULE_FANOUT` | A chuyển cho 6 người nhận chưa từng nhận từ A, trong 5 phút | **chưa biết**: đo điểm và có cờ hay không | như trên |
+| `ATO_DRAIN` | A (tài khoản dưới 24 giờ tuổi, số dư 13 triệu) chuyển 12 triệu | **chưa biết**: đo điểm và có cờ hay không | như trên |
+| `LAYERING_CYCLE` | A → B → C → A trong 10 phút, mỗi bước giữ ≥ 95 % số tiền (5,0 / 4,9 / 4,8 triệu) | đồ thị là NaN ở t=0; đo điểm và có cờ hay không | cảnh báo đồ thị `LAYERING_CYCLE`; điểm mốc 1 ngày và 7 ngày dùng đặc trưng đồ thị, cờ `MODEL` nếu ≥ 50 |
+| `SMURF_GATHER` | S chuyển cho 5 «la» M1..M5, mỗi la chuyển tiếp cho D trong 30 phút | **chưa biết**: đo điểm và có cờ hay không | cảnh báo `SMURF_GATHER` |
+| `PASS_THROUGH` | A → R 3.000.000 đ, R → W 2.980.000 đ (± 1 %) trong 10 phút | đồ thị là NaN ở t=0; đo điểm và có cờ hay không | cảnh báo `PASS_THROUGH` |
 
 **Tần suất** trong một plateau 15 phút ở 120 RPS:
 
@@ -142,7 +142,7 @@ Mẫu dựng **từ mô tả hành vi** mà sáu luật cũ nhắm tới (nay l�
 
 Mỗi lần chèn ghi vào **manifest đáp án** (`injected.jsonl`): mẫu, thời điểm, các `transferId` trả về từ API và **nhãn là giao dịch gian lận**. Dưới v7 không còn đáp án «luật nào trúng»; đáp án là nhãn, và điểm từng mốc là kết quả đo (đối chiếu với cờ trên 1.000 giao dịch ≤ 20 của NFR-FRD-02). Script đánh giá (§6, P0-C) nối manifest với `fraud_flags`, `delayed_risk_scores`, `graph_alerts` để ra:
 - **Phát hiện ở t = 0.** Số mẫu chèn có cờ, và thời gian từ giao dịch tới cờ (p50 / p95 / max). Đây là số **thật** cho NFR-FRD-01; báo cáo 08 phải dùng thời gian tới quyết định thay thế.
-- **Tỉ lệ cờ trên giao dịch sạch.** Số cờ trên 1.000 lệnh **không** nằm trong manifest, so với NFR-FRD-02 (≤ 20/1.000). Tách riêng «cờ do mật độ tải» (trên 288 RPS, §1.4).
+- **Tỉ lệ cờ trên giao dịch sạch.** Số cờ trên 1.000 lệnh **không** nằm trong manifest, so với NFR-FRD-02 (≤ 20/1.000). Tách riêng «cờ do mật độ tải» (trên 269 RPS, §1.4).
 - **Kết quả mốc 1 ngày / 7 ngày.** Với mỗi giao dịch, mỗi mốc có chấm hay không, độ trễ chấm so với mốc, kết quả mở cờ hoặc xác nhận cờ.
 - **Cảnh báo đồ thị.** Số cảnh báo khớp mẫu chèn, số cảnh báo ngoài manifest, và độ trễ từ lệnh cuối của mẫu tới cảnh báo.
 
@@ -231,7 +231,7 @@ Mỗi khối có cùng các trường: mục tiêu, NFR, tải, trạng thái DB
 | | |
 |---|---|
 | Mục tiêu | 20 lệnh/giây vào **một** tài khoản vẫn đúng, p95 < 1 s |
-| Tải | Thương nhân M nhận 20 lệnh/giây từ dân số sạch xoay vòng (khoảng cách 400 s, `tx_count_10m` không vượt 2) trong 15 phút, **cộng** nền mix phiên 60 RPS. **Đúng một** lệnh điều khiển (báo cáo 10 lỡ chạy chồng hai lượt) |
+| Tải | Thương nhân M nhận 20 lệnh/giây từ dân số sạch xoay vòng trong 15 phút, **cộng** nền mix phiên 60 RPS (tổng T = 25,95 lệnh/giây → khoảng cách thực 308 s với P = 8.000, biên 16 s theo A3; đo thêm `tx_count_10m` thực tế của lệnh sạch). **Đúng một** lệnh điều khiển (báo cáo 10 lỡ chạy chồng hai lượt) |
 | Biến thể KB-04b | Một nguồn → một đích 20/s, như các báo cáo cũ, để giữ số so sánh và đo BL-413 (lịch sử 30 ngày của nguồn nóng lên khoảng 18.000 dòng sau 15 phút) |
 | Đạt | p95 chuyển vào M < 1 s, lỗi < 0,1 %, 503 phân loại được (BL-459), bất biến PASS, số dư M khớp tổng lệnh 201 |
 
@@ -260,7 +260,7 @@ Theo [kế hoạch cũ](2026-12-02-load-test-plan.md) mục 7: các pha 50 → 1
 | Mục tiêu | Mức tải mà hệ thống bắt đầu vi phạm NFR, và **thành phần nào gãy trước** |
 | Tải | Mix phiên `ramping-arrival-rate` từ 120 RPS, cộng 30 RPS mỗi 3 phút tới 360 RPS hoặc tới điều kiện dừng; api **bật tự co giãn** (2–6 task) để đo cả phản ứng scale |
 | Dừng | Lỗi > 1 % trong 1 phút, hoặc p95 chuyển > 1 s trong 2 phút liên tiếp (k6 `abortOnFail`) |
-| Kết quả | Bậc cuối còn đạt NFR, bậc gãy, thành phần bão hòa (CPU 90 % trở lên, pool, khóa, hàng đợi) theo thời gian; từ 288 RPS tách «cờ do mật độ tải» (§1.4) |
+| Kết quả | Bậc cuối còn đạt NFR, bậc gãy, thành phần bão hòa (CPU 90 % trở lên, pool, khóa, hàng đợi) theo thời gian; từ 269 RPS (bốn bậc cuối: 270, 300, 330, 360 RPS) tách «cờ do mật độ tải» (§1.4) |
 
 ### KB-09 Đột biến (spike) và hồi phục
 
@@ -452,6 +452,11 @@ Phạm vi: đọc toàn bộ đặc tả, kiểm từng khẳng định kiểm c
 | X6 | Bộ `-var` của phiên đo, `SHOW max_connections`, đếm pool Cognito, bảng giá tier | runbook phiên AWS | A5, A6, A11 |
 
 Thứ tự đề xuất: X4 và X5 (rẻ, mở khóa KB-00), P0-A, P0-B, X1 cùng P0-F, KB-00 cục bộ, rồi P0-C, P0-H, P0-D, P0-E, X2 cùng P0-G, P0-I, X3, X6. Chi tiết ở bàn giao `F:\dbs-ml-d\handoff-load-v2-phien1.md`.
+
+**Quyết định techlead đã chốt (2026-12-06):**
+- **A1:** giữ s = 1,1 (89 % trên 8.000 khách), đã sửa số trong §1.3.
+- **A3:** giữ P = 8.000 cho KB-04 (khoảng cách thực 308 s, biên 16 s), đo thêm `tx_count_10m` thực tế.
+- **A8:** ghi lý do vào log có cấu trúc và thêm header `X-Busy-Reason` (giữ nguyên body Problem Details) để k6 đếm trực tiếp theo loại 503.
 
 ## 9. Nguyên tắc đo và thứ tự thực hiện (techlead chốt 2026-12-06)
 
