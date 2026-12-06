@@ -306,25 +306,65 @@ export function cleanUrl(raw) {
   return raw.replace(/\/+$/, "");
 }
 
+function checkTokenExpiry(token, expectedSub, minExp) {
+  const claims = JSON.parse(
+    Buffer.from(token.split(".")[1], "base64url").toString(),
+  );
+  if (
+    (expectedSub !== undefined && claims.sub !== expectedSub) ||
+    !Number.isFinite(claims.exp) ||
+    claims.exp < minExp
+  )
+    throw new Error("Token expires before run ends");
+}
+
 /**
  * Every fixture token must belong to its customer and stay valid until the run (and a minute more)
  * has ended; the claims are read from the payload only, the signature is the target's business.
  */
 export function assertTokensOutliveRun(fixture, runSeconds, nowMs = Date.now()) {
-  for (const c of fixture.customers) {
-    const claims = JSON.parse(
-      Buffer.from(c.token.split(".")[1], "base64url").toString(),
-    );
+  const minExp = nowMs / 1000 + runSeconds + 60;
+  for (const c of fixture.customers) checkTokenExpiry(c.token, c.sub, minExp);
+  for (const c of fixture.agents || []) checkTokenExpiry(c.token, c.sub, minExp);
+  for (const c of fixture.atoAgents || []) checkTokenExpiry(c.token, c.sub, minExp);
+  if (fixture.merchant) checkTokenExpiry(fixture.merchant.token, fixture.merchant.sub, minExp);
+  if (typeof fixture.operator === "string") checkTokenExpiry(fixture.operator, undefined, minExp);
+  for (const t of fixture.staff || []) checkTokenExpiry(t, undefined, minExp);
+}
+
+/**
+ * P0-A: a population fixture has `population` (the plan meta) and `customers`, the clean customers (a SharedArray in
+ * k6, so only the ends are decoded: checking 8.000 tokens on every VU start would cost more than it protects; prepare
+ * checked them all). The 3-customer fixture of the older scenarios still goes through the branch below.
+ */
+function validatePopulationFixture(fixture, baseUrl) {
+  const { customers, population } = fixture;
+  if (!customers || typeof customers.length !== "number" || customers.length !== population.clean || customers.length < 6)
+    throw new Error("Invalid population fixture customers");
+  if (cleanUrl(fixture.baseUrl) !== cleanUrl(baseUrl)) throw new Error("Fixture target mismatch");
+  for (const i of [0, 1, customers.length - 2, customers.length - 1]) {
+    const c = customers[i];
     if (
-      claims.sub !== c.sub ||
-      !Number.isFinite(claims.exp) ||
-      claims.exp < nowMs / 1000 + runSeconds + 60
+      !c ||
+      !/^[0-9a-f-]{36}$/i.test(c.accountId || "") ||
+      !c.sub ||
+      !c.accountNumber ||
+      !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(c.token || "")
     )
-      throw new Error("Token expires before run ends");
+      throw new Error("Invalid fixture account/token");
   }
+  if (
+    fixture.staff !== undefined &&
+    (!Array.isArray(fixture.staff) ||
+      fixture.staff.length !== 3 ||
+      fixture.staff.some((t) => typeof t !== "string" || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(t)))
+  )
+    throw new Error("Invalid fixture staff");
+  return fixture;
 }
 
 export function validateFixture(fixture, baseUrl) {
+  if (fixture && fixture.population) return validatePopulationFixture(fixture, baseUrl);
   if (
     !fixture ||
     !Array.isArray(fixture.customers) ||

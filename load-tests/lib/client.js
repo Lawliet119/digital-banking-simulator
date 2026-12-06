@@ -20,6 +20,14 @@ const fanInSenders = FANIN
   ? new SharedArray("fanin-senders", () => JSON.parse(open(__ENV.LOAD_FIXTURE)).fanIn.senders)
   : [];
 if (FANIN) raw.fanIn = { fund: raw.fanIn.fund, relief: raw.fanIn.relief };
+// P0-A: a population fixture keeps its 8.000 customers and the plan rows in two files read once into shared memory
+// (SharedArray), so a VU never parses them. `fixture.customers[i]` and `plan[i]` read one entry, and the 3-customer
+// code below (read, write) keeps working on the clean customers.
+export const plan = raw.population
+  ? new SharedArray("plan", () => JSON.parse(open(`${__ENV.LOAD_FIXTURE}.plan.json`)))
+  : [];
+if (raw.population)
+  raw.customers = new SharedArray("customers", () => JSON.parse(open(`${__ENV.LOAD_FIXTURE}.customers.json`)));
 export const fixture = validateFixture(raw, __ENV.BASE_URL);
 export const errors = new Rate("system_errors");
 export const readLatency = new Trend("read_latency", true);

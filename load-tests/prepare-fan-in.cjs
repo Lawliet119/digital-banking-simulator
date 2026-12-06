@@ -157,4 +157,4 @@ if (require.main === module)
     console.error(`Fan-in seed failed: ${error.message}`);
     process.exitCode = 1;
   });
-module.exports = { prepareFanIn, plannedParties, senderDeposit, person };
+module.exports = { prepareFanIn, plannedParties, senderDeposit, person, call, inBatches };
