@@ -83,7 +83,7 @@ M-59-03 chạy với Docker Compose PostgreSQL local trên database tạm riêng
 
 ## 6. Domain review
 
-[Review độc lập](screenshots/DBS-59/domain-review.md) vòng đầu có 1 blocking, 2 should-fix, 1 minor; đã sửa §1–§5 và nhận verdict **APPROVE cho phạm vi khung đã giới hạn rõ**. Còn phải nhờ #1/#6 xác nhận chữ ký và test consumer runtime khi có code thật.
+`Review độc lập` *(đã lưu lịch sử git)* vòng đầu có 1 blocking, 2 should-fix, 1 minor; đã sửa §1–§5 và nhận verdict **APPROVE cho phạm vi khung đã giới hạn rõ**. Còn phải nhờ #1/#6 xác nhận chữ ký và test consumer runtime khi có code thật.
 
 ## 7. Kế hoạch triển khai
 
@@ -103,7 +103,7 @@ Rủi ro: placeholder bị dùng như provider thật; giảm bằng lỗi rõ r
 | Test DBS-59 (`risk.contract.spec.ts`, `modules.spec.ts`) | 2 suite, 10 test đạt; test đầu đỏ vì các contract/module chưa tồn tại |
 | Unit toàn repo | Chạy lại `npm test -- --runInBand` 2026-10-31: 31/31 suite, 501/501 test đạt, gồm JWKS cooldown. Lần baseline trước từng đỏ vì timing; không có thay đổi Identity trong DBS-59 |
 | E2E toàn repo | Chạy lại `npm run test:e2e -- --runInBand` với Docker: 8/8 suite, 57/57 test đạt |
-| Manual | [Transcript](screenshots/DBS-59/manual-test.txt) trên commit code `f55b9a1` (nay `8b700fd` sau rebase, nội dung code không đổi): M-59-01/02 và RiskModule đạt; AppModule `api`, `worker`, `both` đều boot được trên database tạm đã migrate và xóa sau test. Lần đầu driver thiếu `env.bootstrap`, đã sửa cách chạy test tay; không đổi code sản phẩm. Chưa có consumer thật |
+| Manual | `Transcript` *(đã lưu lịch sử git)* trên commit code `f55b9a1` (nay `8b700fd` sau rebase, nội dung code không đổi): M-59-01/02 và RiskModule đạt; AppModule `api`, `worker`, `both` đều boot được trên database tạm đã migrate và xóa sau test. Lần đầu driver thiếu `env.bootstrap`, đã sửa cách chạy test tay; không đổi code sản phẩm. Chưa có consumer thật |
 | Rebase 2026-11-04 | `feat/DBS-59-risk-module-skeleton` đi sau `main` 14 commit; `backend/src/modules/index.ts` và `modules.spec.ts` xung đột với `OutboxModule` (DBS-57), `AccountsModule` (DBS-55), `AuditModule` (DBS-56) đã merge sau khi PR mở. Resolve giữ cả 4 module/test; rerun lint/typecheck/build/unit/M-59-03 — xem M-59-03c trong transcript. `docs/BACKLOG.md` cũng xung đột số: hai dòng DBS-59 từng ghi `BL-053`/`BL-054` trùng với hai dòng khác (DBS-40/41) đã merge sau; đổi thành `BL-138`/`BL-139` |
 
 ![Kết quả driver và bootstrap dựng từ transcript thật](screenshots/DBS-59/01-manual-output.png)

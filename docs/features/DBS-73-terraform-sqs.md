@@ -150,7 +150,7 @@ Role api thật có trust chỉ `ecs-tasks.amazonaws.com` nên không assume đ�
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent `general-purpose`, model Opus 5.5, ngày 2026-10-29 · **Kết quả vòng 1:** 9 phát hiện (blocking 1, should-fix 4, minor 4), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-73/domain-review.md)
+**Reviewer:** subagent `general-purpose`, model Opus 5.5, ngày 2026-10-29 · **Kết quả vòng 1:** 9 phát hiện (blocking 1, should-fix 4, minor 4), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -164,7 +164,7 @@ Role api thật có trust chỉ `ecs-tasks.amazonaws.com` nên không assume đ�
 | 8 | minor | Message mẫu dùng tên người | đã đổi sang body đúng hợp đồng event |
 | 9 | minor | Comment `session/iam.tf` hứa SQS cho role api | đã đưa vào phạm vi (§3, chỉ sửa comment) |
 
-**Vòng 2** (cùng reviewer, model Opus 5.5, trên commit `2b2a3b0`): 6 phát hiện (blocking 1, should-fix 2, minor 3), verdict REVISE · [nguyên văn](screenshots/DBS-73/domain-review.md#vòng-2)
+**Vòng 2** (cùng reviewer, model Opus 5.5, trên commit `2b2a3b0`): 6 phát hiện (blocking 1, should-fix 2, minor 3), verdict REVISE · `nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -175,14 +175,14 @@ Role api thật có trust chỉ `ecs-tasks.amazonaws.com` nên không assume đ�
 | V2-5 | minor | Thiếu biến và điều kiện cho `-target` | không còn áp dụng (M-73-11 không dùng `-target`); điều kiện `session` chưa dựng đã ghi |
 | V2-6 | minor | `sqs_queue_arns` chưa được test | đã thêm vào TC-73-08 |
 
-**Vòng 3** (cùng reviewer, Opus 5.5, trên commit `6c94585`): 2 phát hiện (should-fix 1, minor 1), verdict REVISE; xác nhận V2-1…V2-6 đã xử lý (`aws:PrincipalArn` của phiên assume-role là ARN role; Deny trong queue policy thắng Allow của identity policy) · [nguyên văn](screenshots/DBS-73/domain-review.md#vòng-3)
+**Vòng 3** (cùng reviewer, Opus 5.5, trên commit `6c94585`): 2 phát hiện (should-fix 1, minor 1), verdict REVISE; xác nhận V2-1…V2-6 đã xử lý (`aws:PrincipalArn` của phiên assume-role là ARN role; Deny trong queue policy thắng Allow của identity policy) · `nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
 | V3-1 | should-fix | M-73-11 có thể đạt sai lý do (IAM chưa lan, từ chối ngầm) | đã thêm đối chứng dương `sqs:ListQueues`, lặp `assume-role`, ghi nguyên văn lỗi, dọn bằng `trap` |
 | V3-2 | minor | Quy tắc 24 giờ không đúng cho redrive lần hai; "về 0" chưa chứng minh đã tiêu thụ | đã thêm: một lần redrive mỗi message, kiểm số DLQ sau move task |
 
-**Vòng 4** (cùng reviewer, Opus 5.5, trên commit `7a422f8`): 2 phát hiện (should-fix 1, minor 1), verdict REVISE; xác nhận `sqs:ListQueues` không chịu queue policy nên là đối chứng dương đúng · [nguyên văn](screenshots/DBS-73/domain-review.md#vòng-4)
+**Vòng 4** (cùng reviewer, Opus 5.5, trên commit `7a422f8`): 2 phát hiện (should-fix 1, minor 1), verdict REVISE; xác nhận `sqs:ListQueues` không chịu queue policy nên là đối chứng dương đúng · `nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -249,7 +249,7 @@ Mọi lệnh chạy từ `infra/terraform/envs/dev/base` trừ khi ghi khác; `t
 | TC-73-08 | › `exports_for_worker` | đạt (DoD 3 một phần: chưa vào task worker, DBS-121) |
 | TC-73-09 | › `standard_queues_sse_sqs` | đạt (mock để `fifo_queue` null, nên assert `!= true`) |
 
-- **Test thủ công** (2026-10-29, `AWS_PROFILE=dbs-admin`, `ap-southeast-1`; output thô ở [manual-test.txt](screenshots/DBS-73/manual-test.txt), message mẫu ở [transfer-completed-sample.json](screenshots/DBS-73/transfer-completed-sample.json)). Code chạy là `142ae3a` (commit cuối đổi code), từ worktree tích hợp DBS-68 + DBS-75 + nhánh này (xem "Lệch so với kế hoạch").
+- **Test thủ công** (2026-10-29, `AWS_PROFILE=dbs-admin`, `ap-southeast-1`; output thô ở `manual-test.txt` *(đã lưu lịch sử git)*, message mẫu ở `transfer-completed-sample.json` *(đã lưu lịch sử git)*). Code chạy là `142ae3a` (commit cuối đổi code), từ worktree tích hợp DBS-68 + DBS-75 + nhánh này (xem "Lệch so với kế hoạch").
 
 | Bước | Lệnh | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|---|

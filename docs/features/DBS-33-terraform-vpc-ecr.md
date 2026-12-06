@@ -107,7 +107,7 @@ Ghi id tài nguyên trong `manual-test.txt` đã ẩn account id và ARN. Chi ph
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent general-purpose, model opus, 2026-10-25 · **Kết quả:** 13 phát hiện (blocking 0, should-fix 8, minor 5), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-33/domain-review.md)
+**Reviewer:** subagent general-purpose, model opus, 2026-10-25 · **Kết quả:** 13 phát hiện (blocking 0, should-fix 8, minor 5), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -180,7 +180,7 @@ Mỗi bước: viết test trước, chạy thấy đỏ đúng lý do, viết t
 | TC-33-13 | `fmt -check`, `validate` | đạt |
 | TC-33-14 | M-33-02, 06, 08 đạt; PR, CI, Dev review chờ sau G4; Cost Explorer ngày hôm sau chưa kiểm được | một phần (xem BL-031) |
 
-- **Test thủ công** (output thô: [manual-test.txt](screenshots/DBS-33/manual-test.txt)):
+- **Test thủ công** (output thô: `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả |
 |---|---|
@@ -210,4 +210,4 @@ Mỗi bước: viết test trước, chạy thấy đỏ đúng lý do, viết t
 
 ## Bổ sung sau bàn giao: ngưỡng cảnh báo 150 USD (BL-033, 2026-11-21)
 
-Đã thêm ngưỡng ACTUAL > 150 USD (ABSOLUTE_VALUE) cho budget «My Monthly Cost Budget» bằng `aws budgets create-notification` (profile `dbs`, ap-southeast-1), dùng lại người nhận (EMAIL) của ngưỡng 100. `describe-notifications-for-budget` nay có ACTUAL 50, 100, 150 và FORECASTED > 100 (ThresholdType không đặt; AWS Budgets mặc định là phần trăm, tức dự báo vượt 100% của 150 USD, kiểm lại trên console). Raw đã che account ID và email: [bl033-budget-150.txt](screenshots/DBS-33/bl033-budget-150.txt). Thay đổi nằm ngoài Terraform (budget tạo tay ở DBS-4); thu hồi bằng `aws budgets delete-notification` với cùng tham số. Dòng BL-033 đã đóng và xóa khỏi BACKLOG.
+Đã thêm ngưỡng ACTUAL > 150 USD (ABSOLUTE_VALUE) cho budget «My Monthly Cost Budget» bằng `aws budgets create-notification` (profile `dbs`, ap-southeast-1), dùng lại người nhận (EMAIL) của ngưỡng 100. `describe-notifications-for-budget` nay có ACTUAL 50, 100, 150 và FORECASTED > 100 (ThresholdType không đặt; AWS Budgets mặc định là phần trăm, tức dự báo vượt 100% của 150 USD, kiểm lại trên console). Raw đã che account ID và email: `bl033-budget-150.txt` *(đã lưu lịch sử git)*. Thay đổi nằm ngoài Terraform (budget tạo tay ở DBS-4); thu hồi bằng `aws budgets delete-notification` với cùng tham số. Dòng BL-033 đã đóng và xóa khỏi BACKLOG.

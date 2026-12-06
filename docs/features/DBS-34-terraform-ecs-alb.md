@@ -146,7 +146,7 @@ Thời gian dựng ALB khoảng 2–3 phút; tổng thời gian tính tiền dư
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model opus, 2026-10-26 · [trả lời nguyên văn của ba vòng](screenshots/DBS-34/domain-review.md)
+**Reviewer:** subagent, model opus, 2026-10-26 · `trả lời nguyên văn của ba vòng` *(đã lưu lịch sử git)*
 
 | Vòng | Phát hiện | Verdict |
 |---|---|---|
@@ -213,7 +213,7 @@ Rủi ro và cách lùi: `terraform destroy` session xóa ALB và mọi thứ t�
 
 14 test case: 12 đạt đủ độ sâu, 1 đạt có ghi chú (TC-34-03), 1 quy trình.
 
-- **Test thủ công** (SHA `a4c645486c74b3ac097793cf2d6fb80e92436e5d` ở dòng đầu [manual-test.txt](screenshots/DBS-34/manual-test.txt); đã thay id tài khoản, DNS ALB và id SG; `apply` và `destroy` theo đồng ý của người dùng ngày 2026-10-26):
+- **Test thủ công** (SHA `a4c645486c74b3ac097793cf2d6fb80e92436e5d` ở dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*; đã thay id tài khoản, DNS ALB và id SG; `apply` và `destroy` theo đồng ý của người dùng ngày 2026-10-26):
 
 | Bước | Kết quả |
 |---|---|

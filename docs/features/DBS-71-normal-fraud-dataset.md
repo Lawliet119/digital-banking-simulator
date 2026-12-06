@@ -56,7 +56,7 @@ Không cần Docker hoặc thông tin AWS. Không gửi source generator/holdout
 
 ## 6. Domain review
 
-[Review độc lập](screenshots/DBS-71/domain-review.md): lượt đầu REVISE với 5 finding; đã sửa đủ 5 mục trong §2/§4/§5. Lượt hai APPROVE, không còn finding. Reviewer không đọc generator source.
+`Review độc lập` *(đã lưu lịch sử git)*: lượt đầu REVISE với 5 finding; đã sửa đủ 5 mục trong §2/§4/§5. Lượt hai APPROVE, không còn finding. Reviewer không đọc generator source.
 
 ## 7. Kế hoạch triển khai
 
@@ -75,7 +75,7 @@ Code commit `263d08baae91b0d3537b2a261cb9065579a96628`. `node --test load-tests/
 
 | Case / DoD | Test / bằng chứng | Kết quả |
 |---|---|---|
-| TC-71-01 / seed | Test byte/sha256 và [manual M-71-01/02](screenshots/DBS-71/manual-test.txt) | Đạt; cùng seed hash `60e10c49…`, seed khác `ca224bc7…` |
+| TC-71-01 / seed | Test byte/sha256 và `manual M-71-01/02` *(đã lưu lịch sử git)* | Đạt; cùng seed hash `60e10c49…`, seed khác `ca224bc7…` |
 | TC-71-02 / thói quen | Node test thống kê: 3–8 người quen, λ 0,3–3, familiar 80,05%, giờ hoạt động 93,79%, payday ratio 1,69, p90/p50 > 5 | Đạt |
 | TC-71-03 / schema | Node test toàn bộ 96.200 rows và manual header | Đạt; 12 cột, `0,NORMAL` |
 | TC-71-04 / bất biến | Node test toàn bộ rows; min balance 0, debit=credit 96.043.641.000, ending+funding=0 | Đạt |
@@ -83,7 +83,7 @@ Code commit `263d08baae91b0d3537b2a261cb9065579a96628`. `node --test load-tests/
 | DoD 5 / README, wall | [README generator](../../load-tests/fraud-dataset/README.md) | Đạt; chỉ giao CSV cho #4 |
 | DoD 6 / CI, review, merge | [Draft PR #43](https://github.com/Lawliet119/digital-banking-simulator/pull/43); [CI 6/6 xanh](https://github.com/Lawliet119/digital-banking-simulator/actions/runs/41037306313); Dev khác review và merge | CI đạt; review/merge chưa đạt; [BL-142](../BACKLOG.md) |
 
-Manual test [transcript](screenshots/DBS-71/manual-test.txt), [ảnh kết quả CLI được dựng từ output đã đo](screenshots/DBS-71/01-cli-evidence.png): M-71-01 đến M-71-04 đều đạt. Ba CSV nằm trong `load-tests/results/`, không commit. Không gửi source generator hoặc nhãn holdout cho #4.
+Manual test `transcript` *(đã lưu lịch sử git)*, [ảnh kết quả CLI được dựng từ output đã đo](screenshots/DBS-71/01-cli-evidence.png): M-71-01 đến M-71-04 đều đạt. Ba CSV nằm trong `load-tests/results/`, không commit. Không gửi source generator hoặc nhãn holdout cho #4.
 
 Không đổi dependency, biến môi trường, DB, hợp đồng sự kiện hay ADR. Giới hạn: bộ này chỉ sinh dữ liệu bình thường; fraud injection, tune và holdout thuộc task khác. Bàn giao: Dev khác review [PR #43](https://github.com/Lawliet119/digital-banking-simulator/pull/43); người quản lý repo merge. Theo BL-142, không tự nhận hoàn tất DoD 6.
 

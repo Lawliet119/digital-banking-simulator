@@ -1,6 +1,6 @@
 # Digital Banking Simulator
 
-Ngân hàng số mô phỏng: sổ cái bút toán kép, chuyển tiền idempotent, phát hiện gian lận theo luật, nhật ký kiểm toán chỉ cho ghi thêm và giao diện web cho bốn vai trò (khách đăng ký bằng QR trên CCCD gắn chip). Công nghệ: NestJS, PostgreSQL, Redis (Valkey), React + Vite, AWS (ECS Fargate, SQS, Cognito, S3 + CloudFront), Terraform.
+Ngân hàng số mô phỏng: sổ cái bút toán kép, chuyển tiền idempotent có PIN giao dịch, phát hiện gian lận bằng mô hình ML một điểm kết hợp đồ thị Neo4j (chấm lại 3 mốc t=0 / 24h / 168h), nhật ký kiểm toán chỉ cho ghi thêm và giao diện web cho bốn vai trò (khách đăng ký bằng QR trên CCCD gắn chip). Công nghệ: NestJS, PostgreSQL 17, Redis (Valkey), Neo4j, LightGBM (inference thuần TypeScript), React + Vite, AWS (ECS Fargate, SQS, Cognito, S3 + CloudFront), Terraform.
 
 > **Mô phỏng phục vụ học tập.** Đồ án môn *Cloud Application Development* (đề tài #4). Không xử lý tiền thật, không dùng dữ liệu cá nhân thật.
 
@@ -13,7 +13,7 @@ Hệ thống tập trung vào bốn điều mà một ngân hàng không đượ
 | **Tiền không bao giờ sai** | Sổ cái bút toán kép; mọi thay đổi số dư nằm trong một transaction PostgreSQL |
 | **Không trừ tiền hai lần** | Mã yêu cầu (`Idempotency-Key`) lưu cùng transaction với giao dịch |
 | **Truy vết được mọi thao tác** | Nhật ký kiểm toán chỉ cho ghi thêm, ghi cùng transaction với nghiệp vụ |
-| **Phát hiện gian lận trong vài giây** | Sáu luật (R1–R6) chạy bất đồng bộ sau mỗi giao dịch; nhân viên review và quyết định. Không gọi API bên ngoài: dữ liệu giao dịch không rời hệ thống ([ADR-16](docs/adr/0016-rules-only-scoring.md)) |
+| **Phát hiện gian lận trong vài giây** | Chấm điểm bất đồng bộ một điểm duy nhất 0–100 (`lgbm-v5`, [ADR-21](docs/adr/0021-one-score.md)) kết hợp lớp đồ thị Neo4j và chấm lại ở mốc 24h / 168h; nhân viên review và quyết định. Không gọi API AI bên ngoài: dữ liệu giao dịch không rời hệ thống ([ADR-16](docs/adr/0016-rules-only-scoring.md)) |
 
 ## Kiến trúc
 
@@ -24,8 +24,10 @@ flowchart LR
     C[Client API] --> EDGE[ALB, WAF khi không bật web] --> API["API · APP_ROLE=api"]
     API -->|1 ACID transaction| PG[(PostgreSQL)]
     API --> RD[(Redis)]
-    WRK["Worker · APP_ROLE=worker<br/>(cùng image)"] -->|outbox| PG
-    WRK --> Q[[SQS]] --> WRK
+    WRK["Worker lõi · APP_ROLE=worker<br/>(cùng image)"] -->|outbox| PG
+    WRK --> Q[[SQS: risk / notif / graph]] --> WRK
+    Q --> WG["Worker-Graph + Neo4j"]
+    WG --> PG
     WRK --> RD
 ```
 
@@ -85,7 +87,7 @@ digital-banking-simulator/
 │   │   ├── modules/      # identity, accounts, ledger, risk, audit, outbox, notification, health
 │   │   └── scripts/      # công cụ chạy một lần: seed, token dev, kiểm bất biến sổ cái, xuất OpenAPI, kiểm tuổi DLQ
 │   ├── test/             # e2e, db (PostgreSQL thật), services (Testcontainers), manual, support
-│   ├── scripts/          # driver kiểm thử thủ công của từng task
+│   ├── scripts/          # script tiện ích (đo đồ thị Neo4j, seed mẫu chấm lại 3 mốc)
 │   ├── env/              # .env.example của ứng dụng
 │   └── Dockerfile        # một image cho cả api và worker
 ├── infra/
@@ -93,7 +95,8 @@ digital-banking-simulator/
 │   ├── scripts/          # script vận hành và kiểm tra hạ tầng
 │   └── local/            # cấu hình ElasticMQ cho môi trường local
 ├── frontend/             # giao diện web React + Vite cho bốn vai trò; xem frontend/README.md
-├── load-tests/           # kịch bản k6 và bộ dữ liệu fraud (fraud-dataset/)
+├── load-tests/           # kịch bản k6 v1/v2 và bộ dữ liệu fraud (fraud-dataset/)
+├── ml/                   # pipeline huấn luyện & thẩm định model LightGBM v5 (ADR-21); xem ml/README.md
 ├── docs/                 # tài liệu; xem bảng bên dưới
 ├── .github/              # CI/CD, script CI, PR template
 ├── .env.example          # biến cho docker-compose.yml
@@ -108,7 +111,8 @@ Bản đồ đầy đủ và quy tắc "một sự thật ở một chỗ": [doc
 |---|---|
 | [BRD](docs/BRD.md) | Bài toán, mục tiêu, stakeholder, quy tắc nghiệp vụ; use case, FR, NFR, tiêu chí chấp nhận; mô hình miền |
 | [Kiến trúc tổng thể](docs/03_HIGH_LEVEL_ARCHITECTURE.md) | Kiến trúc, luồng chuyển tiền, dữ liệu, Redis, sự kiện, bảo mật, triển khai |
-| [ADR](docs/adr/README.md) | 18 quyết định kiến trúc (ADR-01…18; ADR-14 đã bị ADR-16 thay thế), kèm lý do và phương án đã loại |
+| [ADR](docs/adr/README.md) | 21 quyết định kiến trúc (ADR-01…21; cập nhật tới ML M10 một điểm `lgbm-v5` và lớp đồ thị Neo4j), kèm lý do và phương án đã loại |
+| [Báo cáo đo tải AWS v2 (Báo cáo 11)](docs/components/load-tests/11-ket-qua-do-tai-v2-2026-12-06.md) | Đo tải 2 đợt trên AWS `ap-southeast-1`: đạt 100% NFR ở 250 RPS (~520 USD/tháng), chịu Sustained Stress tới 400 RPS & tự hồi phục tức thì, 0 lỗi sổ cái |
 | [Threat model](docs/security/threat-model.md) | Mối đe dọa STRIDE của luồng tiền và biện pháp |
 | [Components](docs/components/index.md) | Mục lục từng module và thành phần hạ tầng, kèm concept brief |
 | [Feature docs](docs/features/README.md) | Mỗi task một file: thiết kế, test case, kết quả |

@@ -106,14 +106,14 @@ Cả M-97-01/02/03 chạy trong Git Bash với `env -u DATABASE_URL npm run test
 
 ## 6. Domain review (AI)
 
-**Reviewer vòng 1:** subagent độc lập gpt-6-luna · 2 finding: 0 blocking, 1 should-fix, 1 minor · Verdict REVISE · [raw reply](screenshots/DBS-97/domain-review.md).
+**Reviewer vòng 1:** subagent độc lập gpt-6-luna · 2 finding: 0 blocking, 1 should-fix, 1 minor · Verdict REVISE · `raw reply` *(đã lưu lịch sử git)*.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
 | 1 | should-fix | DATABASE_URL external có thể làm Docker-down vẫn xanh | Đã chốt `env -u DATABASE_URL` cho cả ba bước manual để ép Testcontainers. |
 | 2 | minor | Amount/funding chưa xác định có thể vướng hạn mức hợp lệ | Đã chốt funding 1000000, amount 1000 và sai key amount 2000; tổng chuyển 10000. |
 
-**Reviewer vòng 2:** subagent độc lập gpt-6-astra · 0 finding (0 blocking, 0 should-fix, 0 minor) · **Verdict: APPROVE** · [raw reply vòng 2](screenshots/DBS-97/domain-review-round-2.md).
+**Reviewer vòng 2:** subagent độc lập gpt-6-astra · 0 finding (0 blocking, 0 should-fix, 0 minor) · **Verdict: APPROVE** · `raw reply vòng 2` *(đã lưu lịch sử git)*.
 
 ## 7. Kế hoạch triển khai
 
@@ -147,7 +147,7 @@ Cả M-97-01/02/03 chạy trong Git Bash với `env -u DATABASE_URL npm run test
 | TC-97-05 | load-tests/README.md | Demo2 có lệnh/data/result và scope CI/local |
 | DoD CI/review/merge | BL-192 | Lúc viết: chưa có CI run thật/PR. Cập nhật 2026-11-14 (kiểm bằng `gh`): [PR #84](https://github.com/Lawliet119/digital-banking-simulator/pull/84) đã merge ngày 2026-11-09, 6 job CI xanh; GitHub không có review của người khác tác giả. Dev khác review còn ở BL-192 |
 
-**Manual:** checkout sạch detached tại code cuối (D:/UET_PROJECT/dbs97-manual-final); dependency dùng junction tới node_modules cùng lockfile. M-97-01 bằng npm/Git Bash hai lần thoát127, không đủ báo cáo (một lượt đến round4); chưa đạt theo đúng lệnh gốc. Chạy diagnostic gọi node/Jest trực tiếp trên cùng checkout đạt36/36, 10round checkerPASS, exit0; không nhận là đã giải thích hoặc sửa exit127. M-97-02/03 đang chờ cửa sổ dừng Docker sau các run đang chạy. [Raw manual](screenshots/DBS-97/manual-test.txt), [mutation](screenshots/DBS-97/red-green.txt).
+**Manual:** checkout sạch detached tại code cuối (D:/UET_PROJECT/dbs97-manual-final); dependency dùng junction tới node_modules cùng lockfile. M-97-01 bằng npm/Git Bash hai lần thoát127, không đủ báo cáo (một lượt đến round4); chưa đạt theo đúng lệnh gốc. Chạy diagnostic gọi node/Jest trực tiếp trên cùng checkout đạt36/36, 10round checkerPASS, exit0; không nhận là đã giải thích hoặc sửa exit127. M-97-02/03 đang chờ cửa sổ dừng Docker sau các run đang chạy. `Raw manual` *(đã lưu lịch sử git)*, `mutation` *(đã lưu lịch sử git)*.
 
 **Ảnh manual:** đã chụp từ cửa sổ Notepad riêng đang mở raw `manual-test.txt` trên code cuối; không sửa nội dung transcript hoặc lấy dữ liệu cửa sổ khác. Đây là ảnh xem lại output thực đã lưu, không phải lượt chạy mới. Diagram chưa có visual-render QA.
 

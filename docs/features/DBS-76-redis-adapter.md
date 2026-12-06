@@ -83,7 +83,7 @@ Lệnh từ repo: `docker compose up -d valkey`; từ `backend`: `npm run build`
 
 ## 6. Domain review
 
-Review độc lập (subagent) phát hiện 1 blocking: thiếu kiểm biên TTL. Đã sửa §2/TC-76-02 với validate safe integer 1..604800 trước khi mutate, làm rõ Lua không rollback lỗi runtime. [Bản gốc](screenshots/DBS-76/domain-review.md). Verdict cuối: APPROVE.
+Review độc lập (subagent) phát hiện 1 blocking: thiếu kiểm biên TTL. Đã sửa §2/TC-76-02 với validate safe integer 1..604800 trước khi mutate, làm rõ Lua không rollback lỗi runtime. `Bản gốc` *(đã lưu lịch sử git)*. Verdict cuối: APPROVE.
 
 **Code-review kỹ thuật (techlead yêu cầu, sau khi duyệt G1-G3 retroactive):** chạy skill `code-review` mức `medium`, kết quả 8 phát hiện:
 
@@ -118,7 +118,7 @@ Code gốc `6fd02bc` (implementation), `eb4ec89` (docs). Test-first: thiếu mod
 | get/set/incr/zadd... và không import trực tiếp | TC-76-02 + chính sách ESLint | Khớp: TTL dương, TTL sai/quá lớn không ghi, counter chính xác >2^53; production chỉ dùng `ioredis` trong adapter (gap #5 đã sửa khoảng hở dynamic import) |
 | CI/review/merge | PR checks, BL-160 | PR #52 đã merge với CI xanh; chưa có Dev review (BL-160) |
 
-Test thủ công M-76-01..06 trên code cuối (sau khi sửa gap) đạt cả 6 bước, transcript tại [manual-test.txt](screenshots/DBS-76/manual-test.txt), ảnh output tại [01-manual-output.png](screenshots/DBS-76/01-manual-output.png). Driver dùng Compose local + proxy test, dọn sạch ở `finally`.
+Test thủ công M-76-01..06 trên code cuối (sau khi sửa gap) đạt cả 6 bước, transcript tại `manual-test.txt` *(đã lưu lịch sử git)*, ảnh output tại [01-manual-output.png](screenshots/DBS-76/01-manual-output.png). Driver dùng Compose local + proxy test, dọn sạch ở `finally`.
 
 ![Output test thủ công](screenshots/DBS-76/01-manual-output.png)
 

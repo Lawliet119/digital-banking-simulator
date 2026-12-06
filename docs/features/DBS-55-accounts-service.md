@@ -193,7 +193,7 @@ Checks inline đọc `ledger_entries.direction` DEBIT/CREDIT: (1) tổng DEBIT=t
 
 ## 6. Domain review (AI)
 
-Reviewer độc lập: **gpt-6-astra**, không có lịch sử task. [Phản hồi nguyên văn vòng 1](screenshots/DBS-55/domain-review-round-1.md): 0 blocking, 1 should-fix, 0 minor; `Verdict: REVISE`. [Review lại nguyên văn](screenshots/DBS-55/domain-review.md): `Verdict: APPROVE`, 0 phát hiện còn mở. Đây là review thiết kế, không phải kết quả runtime.
+Reviewer độc lập: **gpt-6-astra**, không có lịch sử task. `Phản hồi nguyên văn vòng 1` *(đã lưu lịch sử git)*: 0 blocking, 1 should-fix, 0 minor; `Verdict: REVISE`. `Review lại nguyên văn` *(đã lưu lịch sử git)*: `Verdict: APPROVE`, 0 phát hiện còn mở. Đây là review thiết kế, không phải kết quả runtime.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -205,7 +205,7 @@ Reviewer độc lập: **gpt-6-astra**, không có lịch sử task. [Phản h�
 
 ### Trình tự TDD và file được phép
 
-Các lệnh dưới chạy trong `backend/` của worktree DBS-55 trừ khi ghi rõ. G3 đã cho phép commit local sau bước xanh; P1–P5 đã commit, P6 đã có tài liệu và bằng chứng để commit local. Mỗi hành vi đi qua test trước → đỏ thật → code → xanh → dọn code; output nằm ở [tdd-red-green.txt](screenshots/DBS-55/tdd-red-green.txt). Commit code cuối là `f1d7a5f321d463231868c6ab2c8b450f675c8644`; kiểm tra cuối và manual trên SHA này được ghi ở §8.
+Các lệnh dưới chạy trong `backend/` của worktree DBS-55 trừ khi ghi rõ. G3 đã cho phép commit local sau bước xanh; P1–P5 đã commit, P6 đã có tài liệu và bằng chứng để commit local. Mỗi hành vi đi qua test trước → đỏ thật → code → xanh → dọn code; output nằm ở `tdd-red-green.txt` *(đã lưu lịch sử git)*. Commit code cuối là `f1d7a5f321d463231868c6ab2c8b450f675c8644`; kiểm tra cuối và manual trên SHA này được ghi ở §8.
 
 | Bước | File được phép thêm/sửa (từ root repo) | Test trước và đỏ/xanh quan sát | Lệnh chứng minh | Commit local / đề xuất |
 |---|---|---|---|---|
@@ -277,7 +277,7 @@ Sau P1–P5, chạy lần lượt tại `backend/`: `npm run lint:check`; `npm r
 
 ### Implementation và mức bằng chứng
 
-Code/driver đã có tại `f1d7a5f321d463231868c6ab2c8b450f675c8644`, đã được push trên nhánh của Draft PR #33; chưa merge hoặc sửa board. Public service dùng DataSource/EntityManager thật; không dependency, migration, event hoặc ErrorCode mới. TC task và manual primitive đạt; full E2E local còn một lỗi timeout trong test logging có sẵn, nên chưa nhận baseline local cuối xanh. [Verification](screenshots/DBS-55/verification.txt) giữ cả các lượt lỗi và kết quả cuối.
+Code/driver đã có tại `f1d7a5f321d463231868c6ab2c8b450f675c8644`, đã được push trên nhánh của Draft PR #33; chưa merge hoặc sửa board. Public service dùng DataSource/EntityManager thật; không dependency, migration, event hoặc ErrorCode mới. TC task và manual primitive đạt; full E2E local còn một lỗi timeout trong test logging có sẵn, nên chưa nhận baseline local cuối xanh. `Verification` *(đã lưu lịch sử git)* giữ cả các lượt lỗi và kết quả cuối.
 
 | Bước | Đỏ thật → xanh thật | Commit |
 |---|---|---|
@@ -314,7 +314,7 @@ Review cuối còn xác minh Nest mặc định `abortOnError=true`; installed `
 
 ### Kiểm tra cuối và lỗi ngoài phạm vi
 
-Các lệnh dưới chạy tại `backend/`, trên code SHA `f1d7a5f321d463231868c6ab2c8b450f675c8644`; số đếm/output thô ở [verification.txt](screenshots/DBS-55/verification.txt).
+Các lệnh dưới chạy tại `backend/`, trên code SHA `f1d7a5f321d463231868c6ab2c8b450f675c8644`; số đếm/output thô ở `verification.txt` *(đã lưu lịch sử git)*.
 
 | Lệnh | Kết quả |
 |---|---|
@@ -333,7 +333,7 @@ Hai test JWKS tạo/sign RSA sau lần fetch nhưng giả định còn trong coo
 
 ### Test thủ công và ảnh
 
-Dòng đầu [manual-test.txt](screenshots/DBS-55/manual-test.txt) là SHA `f1d7a5f321d463231868c6ab2c8b450f675c8644`. Chạy Git Bash tại `backend/` với DATABASE_URL cấp ngoài transcript, `set -euo pipefail`, rồi `npx cross-env NODE_ENV=test ts-node -r tsconfig-paths/register test/manual/accounts-service.manual.ts all 2>&1 | tee -a ../docs/features/screenshots/DBS-55/manual-test.txt`. Driver đã await đóng fixture của lượt chạy và exit 0; SQL seed chỉ metadata và accounts balance mặc định 0. Kiểm server Compose sau manual thấy 6 DB tạm chưa xác định nguồn, có thể từ lượt trước; đã ghi truy vấn và giới hạn trong verification, giữ nguyên chúng. Không nhận toàn server đã sạch hoặc quy các DB đó cho fixture cuối.
+Dòng đầu `manual-test.txt` *(đã lưu lịch sử git)* là SHA `f1d7a5f321d463231868c6ab2c8b450f675c8644`. Chạy Git Bash tại `backend/` với DATABASE_URL cấp ngoài transcript, `set -euo pipefail`, rồi `npx cross-env NODE_ENV=test ts-node -r tsconfig-paths/register test/manual/accounts-service.manual.ts all 2>&1 | tee -a ../docs/features/screenshots/DBS-55/manual-test.txt`. Driver đã await đóng fixture của lượt chạy và exit 0; SQL seed chỉ metadata và accounts balance mặc định 0. Kiểm server Compose sau manual thấy 6 DB tạm chưa xác định nguồn, có thể từ lượt trước; đã ghi truy vấn và giới hạn trong verification, giữ nguyên chúng. Không nhận toàn server đã sạch hoặc quy các DB đó cho fixture cuối.
 
 | Bước | Lệnh/nguồn và phản hồi thật rút gọn | Kết quả |
 |---|---|---|
@@ -528,7 +528,7 @@ Driver tự tạo DB tạm từ `DATABASE_URL`, migrate rồi xóa trong `finall
 
 ### R6. Domain review (AI)
 
-**Reviewer:** subagent mới, model Opus 5.5 (`claude-opus-5-5`), ngày 2026-10-31 · **Lượt 1:** 12 phát hiện (blocking 0, should-fix 5, minor 7), verdict REVISE · [nguyên văn lượt 1](screenshots/DBS-55/domain-review-v2-round-1.md)
+**Reviewer:** subagent mới, model Opus 5.5 (`claude-opus-5-5`), ngày 2026-10-31 · **Lượt 1:** 12 phát hiện (blocking 0, should-fix 5, minor 7), verdict REVISE · `nguyên văn lượt 1` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -545,7 +545,7 @@ Driver tự tạo DB tạm từ `DATABASE_URL`, migrate rồi xóa trong `finall
 | 11 | minor | Ngưỡng 16 kiểm sau khi chuẩn hóa cả mảng | đã sửa R2 (R-4), TC-55-18 |
 | 12 | minor (bàn giao) | Ledger dùng cùng manager, không lồng transaction, ra 500 | chuyển sang R7, README accounts và dòng BL mới |
 
-**Lượt 2 (re-review):** 7 phát hiện (blocking 0, should-fix 4, minor 3), verdict REVISE · [nguyên văn lượt 2](screenshots/DBS-55/domain-review-v2-round-2.md). Reviewer xác nhận đúng: caller thường ở depth 1, `AccountNotLockedError` ra 500, SQLSTATE vẫn đọc được qua `cause`, TC-55-16 đỏ với `now()`.
+**Lượt 2 (re-review):** 7 phát hiện (blocking 0, should-fix 4, minor 3), verdict REVISE · `nguyên văn lượt 2` *(đã lưu lịch sử git)*. Reviewer xác nhận đúng: caller thường ở depth 1, `AccountNotLockedError` ra 500, SQLSTATE vẫn đọc được qua `cause`, TC-55-16 đỏ với `now()`.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -557,7 +557,7 @@ Driver tự tạo DB tạm từ `DATABASE_URL`, migrate rồi xóa trong `finall
 | v2-2 #6 | minor | Chưa có test chứng minh khóa ngoài cùng còn giữ sau khi savepoint rollback | đã sửa: TC-55-20(d) |
 | v2-2 #7 | minor | Mảng trùng rất dài vẫn chạy regex N lần | đã sửa R-4: chặn mảng thô > 256, thêm ca vào TC-55-18 |
 
-**Lượt 3:** 4 phát hiện (blocking 0, should-fix 2, minor 2), verdict REVISE · [nguyên văn lượt 3](screenshots/DBS-55/domain-review-v2-round-3.md). Reviewer đã chạy thật script R5 trên máy này: PG 17.11, exit 0, container được dọn.
+**Lượt 3:** 4 phát hiện (blocking 0, should-fix 2, minor 2), verdict REVISE · `nguyên văn lượt 3` *(đã lưu lịch sử git)*. Reviewer đã chạy thật script R5 trên máy này: PG 17.11, exit 0, container được dọn.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -566,7 +566,7 @@ Driver tự tạo DB tạm từ `DATABASE_URL`, migrate rồi xóa trong `finall
 | v2-3 #3 | minor | Spy `process.cwd` không chứng minh `cwd` lấy từ `__dirname` | đã sửa TC-55-14: dùng `process.chdir` thật, trả lại trong `finally` |
 | v2-3 #4 | minor | Bàn giao savepoint bỏ sót thứ tự nguy hiểm | đã sửa R7 dòng 1 |
 
-**Lượt 4:** 3 phát hiện (blocking 0, should-fix 1, minor 2), verdict REVISE · [nguyên văn lượt 4](screenshots/DBS-55/domain-review-v2-round-4.md). Xác nhận v2-3 #1 và #4 đã sửa đúng.
+**Lượt 4:** 3 phát hiện (blocking 0, should-fix 1, minor 2), verdict REVISE · `nguyên văn lượt 4` *(đã lưu lịch sử git)*. Xác nhận v2-3 #1 và #4 đã sửa đúng.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -574,13 +574,13 @@ Driver tự tạo DB tạm từ `DATABASE_URL`, migrate rồi xóa trong `finall
 | v2-4 #2 | minor | Chưa ghi cách spy `normalizeId` private, và chưa ghi thứ tự chuẩn hóa trước khi so trùng | đã sửa R-4 và TC-55-18 |
 | v2-4 #3 | minor | Lý do test đỏ ở TC-55-14 ghi sai; thiếu ràng buộc timeout và concurrent | đã sửa TC-55-14 |
 
-**Lượt 5:** 1 phát hiện (should-fix), verdict REVISE · [nguyên văn lượt 5](screenshots/DBS-55/domain-review-v2-round-5.md). Xác nhận v2-4 #1 (luồng chuyển tiền), #2, #3 đã sửa đúng.
+**Lượt 5:** 1 phát hiện (should-fix), verdict REVISE · `nguyên văn lượt 5` *(đã lưu lịch sử git)*. Xác nhận v2-4 #1 (luồng chuyển tiền), #2, #3 đã sửa đúng.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
 | v2-5 #1 | should-fix | Bàn giao chưa nói luồng nạp tiền (không có kiểm sở hữu; đích thiếu → 422; thiếu funding → 500) | đã sửa R7 dòng 2 và điều kiện đóng |
 
-**Lượt 6:** 0 phát hiện, **verdict APPROVE** · [nguyên văn lượt 6](screenshots/DBS-55/domain-review-v2-round-6.md).
+**Lượt 6:** 0 phát hiện, **verdict APPROVE** · `nguyên văn lượt 6` *(đã lưu lịch sử git)*.
 
 ### R7. Bàn giao
 
@@ -638,7 +638,7 @@ Thứ tự migration → service → controller không áp dụng: không có mi
 
 ### R9. Kết quả vòng 2
 
-**Lệnh kiểm tra** trên HEAD `0d7827a` (sau merge `origin/main` `7238cec`), tại `backend/`. Output thô ở [verification.txt](screenshots/DBS-55/verification.txt), phần "Vòng 2".
+**Lệnh kiểm tra** trên HEAD `0d7827a` (sau merge `origin/main` `7238cec`), tại `backend/`. Output thô ở `verification.txt` *(đã lưu lịch sử git)*, phần "Vòng 2".
 
 | Lệnh | Kết quả |
 |---|---|
@@ -652,7 +652,7 @@ Thứ tự migration → service → controller không áp dụng: không có mi
 
 Không có `.skip`, `.only` hay `.todo` trong test của task.
 
-**Đối chiếu test case vòng 2** (`test/db/accounts-service.db-spec.ts`, trừ TC-55-14). Đỏ/xanh từng bước ở [tdd-red-green.txt](screenshots/DBS-55/tdd-red-green.txt), phần "Vòng 2".
+**Đối chiếu test case vòng 2** (`test/db/accounts-service.db-spec.ts`, trừ TC-55-14). Đỏ/xanh từng bước ở `tdd-red-green.txt` *(đã lưu lịch sử git)*, phần "Vòng 2".
 
 | ID | Test | Đạt? |
 |---|---|---|
@@ -671,7 +671,7 @@ Không có `.skip`, `.only` hay `.todo` trong test của task.
 
 24/24 ca vòng 2 đạt đủ độ sâu, 0 đơn giản hóa.
 
-**Test thủ công** trên commit `0d7827a` (commit cuối có đổi code, SHA ở dòng đầu [manual-test.txt](screenshots/DBS-55/manual-test.txt)), chạy đúng script R5, exit 0, container đã dọn:
+**Test thủ công** trên commit `0d7827a` (commit cuối có đổi code, SHA ở dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*), chạy đúng script R5, exit 0, container đã dọn:
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|

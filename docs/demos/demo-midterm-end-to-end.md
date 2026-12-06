@@ -206,7 +206,7 @@ Cùng chín bước, làm bằng [giao diện web](../../frontend/README.md) tha
 
 ## Nhánh cloud
 
-Cùng bước 1–9 trên môi trường AWS dev. Đã chạy thật ngày 2026-11-14 (ảnh chụp lệnh và kết quả thô: [manual-test-cloud.txt](../features/screenshots/DBS-138/manual-test-cloud.txt)); mỗi lần quay thì chạy thử lại một lượt trước ngày quay (DBS-140).
+Cùng bước 1–9 trên môi trường AWS dev. Đã chạy thật ngày 2026-11-14 (ảnh chụp lệnh và kết quả thô: `manual-test-cloud.txt` *(đã lưu lịch sử git)*); mỗi lần quay thì chạy thử lại một lượt trước ngày quay (DBS-140).
 
 **Chi phí và dọn dẹp.** Phiên ≈ 0,14 USD/giờ khi api và worker chạy (lần chạy 2026-11-14 kéo dài khoảng 25 phút, ≈ 0,06 USD), quên tắt ≈ 3,4 USD/ngày. **Xong là `destroy` ngay** và chứng minh sạch (mục "Đóng phiên").
 

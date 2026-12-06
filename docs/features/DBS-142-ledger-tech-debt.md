@@ -11,7 +11,7 @@
   3. docs/components/ledger/02-architecture.md khớp code; dòng «Verified against code» chỉ ghi ngày cho phần đã đối chiếu thật
   4. PR đã merge vào main (CI xanh); Dev review; bảng «Đối chiếu test case» trong PR điền đủ
   - Ghi chú trên board [Cập nhật 11/10]: không còn file 02-architecture, 03-feature, 04-test-cases, 05-backlog theo component. Nên «05-backlog» là [`docs/BACKLOG.md`](../BACKLOG.md) và «02-architecture» là phần ledger của [docs/03](../03_HIGH_LEVEL_ARCHITECTURE.md), [`01-concept-brief.md`](../components/ledger/01-concept-brief.md) và [README module](../../backend/src/modules/ledger/README.md).
-- **Phụ thuộc:** DBS-141 (Done trên board; trong repo: `docs/BACKLOG.md` đã có ba cột ưu tiên, xử lý, hạn và `check-backlog.mjs`). **DBS-141 không lập một danh sách «nợ ledger» riêng**: nó phân loại cả bảng. Vì vậy «mọi mục nợ của ledger» được xác định ở §2.1 từ ba nguồn: dòng BACKLOG có nguồn là tài liệu của task ledger; báo cáo đối chiếu tài liệu với code của subagent opus high (2026-11-22, [bằng chứng](screenshots/DBS-142/doc-vs-code-audit.md)); BL-421 (dòng mà TonightWorks.md ghép vào task này).
+- **Phụ thuộc:** DBS-141 (Done trên board; trong repo: `docs/BACKLOG.md` đã có ba cột ưu tiên, xử lý, hạn và `check-backlog.mjs`). **DBS-141 không lập một danh sách «nợ ledger» riêng**: nó phân loại cả bảng. Vì vậy «mọi mục nợ của ledger» được xác định ở §2.1 từ ba nguồn: dòng BACKLOG có nguồn là tài liệu của task ledger; báo cáo đối chiếu tài liệu với code của subagent opus high (2026-11-22, `bằng chứng` *(đã lưu lịch sử git)*); BL-421 (dòng mà TonightWorks.md ghép vào task này).
 - **Baseline** (2026-11-22, worktree từ `origin/main` `3035f02f`, Node 24.22.2): `npm run typecheck` sạch; `jest` đơn vị `src/modules/ledger`: 7 suite, 41 test đạt. Không chạy toàn bộ `npm test`/`test:e2e` (máy chỉ còn 1,4 GB RAM trống, Docker Desktop bật lại sau khi khởi động; CI là bằng chứng cuối, xem §8).
 - **Ngoài phạm vi:** đổi cấu trúc code (BL-428..432 ghi lại); kiểm trên AWS (chu kỳ đối soát trên dữ liệu lớn là BL-277, đo SQL mới trên RDS là phần đo AWS của phiên sau); apply Terraform (chỉ đổi chữ mô tả alarm, có hiệu lực ở lần dựng sau); đổi migration hay quyền DB (BL-422, BL-431).
 - **Dòng BACKLOG cùng DoD:** BL-421 (lấy vào phạm vi, xóa dòng); BL-422, BL-416, BL-277, BL-240, BL-381, BL-125, BL-200, BL-231, BL-198 (giữ nguyên, §2.1); BL-428..432 (mới).
@@ -59,7 +59,7 @@ Dòng log `Ledger reconciliation detected mismatch` (cấp `warn`) thêm `failed
 
 **Không thêm metric, alarm hay cột:** `reconciliation_runs_total{Status=MISMATCH}` và alarm `dbs-dev-reconciliation-failed` đã bắt mọi `MISMATCH`; cột `details` bị `CHECK` chỉ cho `{accountId, balance, ledgerBalance}` nên không chứa được chi tiết bộ đếm nếu không đổi migration (xem §6, quyết định G2 1).
 
-**Chi phí** (kiểm thủ công, `EXPLAIN ANALYZE` ba lần, [output thô](screenshots/DBS-142/manual-test.txt)): một tài khoản chi, 100.010 dòng sổ (M-142-07, lần chạy cuối): 166 đến 177 ms trước, 182 đến 217 ms sau. **Dạng gần dữ liệu thật** (M-142-09): 10.000 tài khoản × 30 ngày, 720.010 dòng sổ, 300.031 nhóm (tài khoản, ngày): 1,81 đến 2,00 s trước, 2,25 đến 2,27 s sau (cộng ≈ 0,4 s); phần mới của kế hoạch đi `Index Only Scan` trên `ledger_entries_daily_debit_idx`, `Incremental Sort` (quicksort, 28 kB), `GroupAggregate`, `Unique`; **không tràn đĩa** (phần `HashAggregate` có `Batches: 1` trong output là `entry_by_account` có sẵn). Lần chạy đầu ở 1.000.010 dòng của một tài khoản, trước commit code cuối ([output thô](screenshots/DBS-142/manual-test-1m-first-run.txt)): 1,98 đến 2,20 s trước, 1,99 đến 2,15 s sau (số máy bận, chỉ để xem xu hướng). Vẫn chỉ `AccessShareLock` trên `accounts` (TC-117-09), `statement_timeout` 60 s còn dư xa. Số đo trên RDS thật thuộc BL-277 và BL-240.
+**Chi phí** (kiểm thủ công, `EXPLAIN ANALYZE` ba lần, `output thô` *(đã lưu lịch sử git)*): một tài khoản chi, 100.010 dòng sổ (M-142-07, lần chạy cuối): 166 đến 177 ms trước, 182 đến 217 ms sau. **Dạng gần dữ liệu thật** (M-142-09): 10.000 tài khoản × 30 ngày, 720.010 dòng sổ, 300.031 nhóm (tài khoản, ngày): 1,81 đến 2,00 s trước, 2,25 đến 2,27 s sau (cộng ≈ 0,4 s); phần mới của kế hoạch đi `Index Only Scan` trên `ledger_entries_daily_debit_idx`, `Incremental Sort` (quicksort, 28 kB), `GroupAggregate`, `Unique`; **không tràn đĩa** (phần `HashAggregate` có `Batches: 1` trong output là `entry_by_account` có sẵn). Lần chạy đầu ở 1.000.010 dòng của một tài khoản, trước commit code cuối (`output thô` *(đã lưu lịch sử git)*): 1,98 đến 2,20 s trước, 1,99 đến 2,15 s sau (số máy bận, chỉ để xem xu hướng). Vẫn chỉ `AccessShareLock` trên `accounts` (TC-117-09), `statement_timeout` 60 s còn dư xa. Số đo trên RDS thật thuộc BL-277 và BL-240.
 
 **Bộ đếm lệch kéo dài che alarm sau:** chừng nào bộ đếm chưa được sửa, mọi lượt là `MISMATCH`, alarm `dbs-dev-reconciliation-failed` ở trạng thái ALARM và một lệch số dư xảy ra sau đó không gửi thư mới. Vì vậy README có bước sửa bộ đếm (vai owner, dựng lại từ sổ cái) và nói phải sửa ngay.
 
@@ -109,7 +109,7 @@ Dòng log `Ledger reconciliation detected mismatch` (cấp `warn`) thêm `failed
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent `opus`, effort `high`, 2026-11-22 · **Lượt 1:** 14 mục (blocking 1, should-fix 6, minor 6, 1 mục «đã kiểm, không lỗi»), **Verdict: REVISE** · **Lượt 2:** xem «Lượt 2» dưới bảng, **Verdict: REVISE** (chỉ sửa tài liệu và runbook, code và SQL đúng) · [trả lời nguyên văn](screenshots/DBS-142/domain-review.md) · [báo cáo đối chiếu tài liệu–code](screenshots/DBS-142/doc-vs-code-audit.md)
+**Reviewer:** subagent `opus`, effort `high`, 2026-11-22 · **Lượt 1:** 14 mục (blocking 1, should-fix 6, minor 6, 1 mục «đã kiểm, không lỗi»), **Verdict: REVISE** · **Lượt 2:** xem «Lượt 2» dưới bảng, **Verdict: REVISE** (chỉ sửa tài liệu và runbook, code và SQL đúng) · `trả lời nguyên văn` *(đã lưu lịch sử git)* · `báo cáo đối chiếu tài liệu–code` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện (rút gọn) | Xử lý |
 |---|---|---|---|
@@ -180,7 +180,7 @@ Quét kế hoạch: DoD 1 (§2.1: mọi dòng có xử lý), DoD 2 (TC-142-01, 0
 | `npx jest --config ./test/jest-unit.js src/modules/ledger` | **7 suite, 44 test đạt** (baseline trước PR: 7 suite, 41 test; thêm TC-421-01/05/06) |
 | `npx jest --config ./test/jest-db.js test/db/reconciliation-daily-counter -i` | 3 suite con (TC-421-02, 03, 04) đạt; trước khi có code: 3/3 đỏ vì job báo `OK` dù bộ đếm sai (§7 bước 1) |
 | 29 suite DB của ledger `-i` (danh sách ở TC-142-02) | **29 suite, 478 test đạt**, 3 lượt liên tiếp (xem 8.3) |
-| `node scripts/manual-dbs142.cjs` | M-142-01..09 PASS, dọn dẹp PASS ([output thô](screenshots/DBS-142/manual-test.txt)) |
+| `node scripts/manual-dbs142.cjs` | M-142-01..09 PASS, dọn dẹp PASS (`output thô` *(đã lưu lịch sử git)*) |
 | `cd infra/terraform/envs/dev/session && terraform fmt -check -recursive ../../../ && terraform init -backend=false && terraform validate && terraform test` | sạch, 111 test đạt |
 | `node .claude/skills/dbs-delivering-task/scripts/check-doc-links.mjs`, `check-backlog.mjs` | 0 liên kết hỏng, 0 lỗi BACKLOG (lệnh chạy lại trước khi mở PR, kết quả ở PR) |
 
@@ -204,7 +204,7 @@ CI (job `db`, `unit`, `e2e`, `terraform`…) là bằng chứng cho phần khôn
 
 ### 8.3 Về «chạy 10 lần liên tiếp» (DoD 2)
 
-Bằng chứng: [`flake10-summary.txt`](screenshots/DBS-142/flake10-summary.txt) (các log từng lượt nằm ở thư mục tạm của phiên, không đưa vào repo).
+Bằng chứng: `flake10-summary.txt` *(đã lưu lịch sử git)* (các log từng lượt nằm ở thư mục tạm của phiên, không đưa vào repo).
 
 - **Bộ đầy đủ của TC-142-02** (đơn vị ledger, rồi 29 suite DB `-i`) trên SHA `071d2ca4` (code không đổi từ `25849047`): **lượt 1, 2, 3 xanh** (478 test DB và 44 test đơn vị mỗi lượt; 1551 s, 955 s, 942 s). Lượt 1 chậm hơn vì chạy **song song** với vòng hẹp bên dưới. Ở lượt 4 hệ thống **dừng tiến trình vì hết RAM** (thông báo của Claude Code, không phải lỗi test); lượt 4 không có kết quả.
 - **Vòng hẹp trước đó** (17 suite DB, không có đơn vị ledger), bắt đầu trước commit `25849047` và chạy đến 14:09: còn log đầy đủ cho lượt 6 đến 9 (268 test đạt mỗi lượt); lượt 5 và 10 chỉ còn dòng `exit=0` trong summary (không có số test); các lượt 1 đến 4 không còn bản ghi. Dòng `run 10 exit=127` trong summary là do script bị sửa lúc bash đang chạy nó (`t-db.js: command not found`), **không phải lượt đỏ**. Vòng này chỉ là bằng chứng phụ.

@@ -135,7 +135,7 @@ Rủi ro: sai biên mili giây; Redis không đồng bộ SQL. Lùi: revert PR, 
 | TC-109-08 | `online-feature-provider.services-spec.ts` › TC-109-08 (breaker mở thật, trả lời < 500 ms) | đạt |
 | TC-109-09 | `online-feature-provider.services-spec.ts` › TC-109-09 | đạt |
 
-- **Test thủ công** (commit `b7ac6ef`, output ở [manual-test.txt](screenshots/DBS-109/manual-test.txt)): M-109-01, M-109-02, M-109-03 đạt (Valkey của compose bị `docker pause` rồi `unpause`).
+- **Test thủ công** (commit `b7ac6ef`, output ở `manual-test.txt` *(đã lưu lịch sử git)*): M-109-01, M-109-02, M-109-03 đạt (Valkey của compose bị `docker pause` rồi `unpause`).
 - **Ảnh chụp:** không có PNG; bằng chứng là output text (Techlead waiver).
 - **Lệch so với kế hoạch:** (1) db-spec và code SQL cùng được viết trong một bước nên không có bước đỏ riêng cho `transfer-facts.db-spec.ts`; các test khác (outage) được kiểm bằng mutation. (2) Thêm `test/support/transfer-facts-fixture.ts` ngoài kế hoạch §7 vì cả db-spec lẫn services-spec dùng chung. (3) `risk.contract.spec.ts` bỏ phần khẳng định provider online ném lỗi vì provider đã thật.
 - **Bàn giao:** BL-185 giữ phần nối scoring vào consumer (DBS-111); BL-186 và BL-184 H2–H9 vẫn mở (H1 đã đóng ở đây). Thêm BL-187: dọn zset theo giờ tường cần `ZREMRANGEBYSCORE` trong `libs/redis`, và thứ tự xử lý đảo khi bộ đếm đang ấm (DBS-112).
@@ -146,7 +146,7 @@ Rủi ro: sai biên mili giây; Redis không đồng bộ SQL. Lùi: revert PR, 
 
 ### Domain review bằng subagent (bù sau merge, 2026-11-09)
 
-Reviewer: subagent `fable` (mô hình mạnh nhất có sẵn), prompt `prompts/domain-review.md` chỉnh cho code đã merge, đọc `main` ở `18f93dc`. [Phản hồi nguyên văn](screenshots/DBS-109/domain-review.md). Bước này lẽ ra chạy ở Phase 2; agent đã bỏ qua khi làm một mạch, vì suy diễn Techlead waiver rộng hơn lời dặn «không qua humangate» (chỉ miễn người duyệt gate). Chạy bù sau merge. Mục tự phản biện ở trên không phát hiện hai lỗi blocking dưới đây.
+Reviewer: subagent `fable` (mô hình mạnh nhất có sẵn), prompt `prompts/domain-review.md` chỉnh cho code đã merge, đọc `main` ở `18f93dc`. `Phản hồi nguyên văn` *(đã lưu lịch sử git)*. Bước này lẽ ra chạy ở Phase 2; agent đã bỏ qua khi làm một mạch, vì suy diễn Techlead waiver rộng hơn lời dặn «không qua humangate» (chỉ miễn người duyệt gate). Chạy bù sau merge. Mục tự phản biện ở trên không phát hiện hai lỗi blocking dưới đây.
 
 **Verdict: REVISE** (2 blocking, 5 should-fix, 4 minor).
 

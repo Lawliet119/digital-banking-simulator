@@ -96,7 +96,7 @@ Chưa chạy queue redrive/AWS thật, giữ BL-051. Test marker dùng SQL INPUT
 
 ## 6. Domain review
 
-Reviewer độc lập `dbs136_design_review`, model gpt-6-astra,2026-11-09:0blocking,0should-fix,0minor. [Trả lời nguyên văn](screenshots/DBS-136/domain-review.md). **Verdict: APPROVE**.
+Reviewer độc lập `dbs136_design_review`, model gpt-6-astra,2026-11-09:0blocking,0should-fix,0minor. `Trả lời nguyên văn` *(đã lưu lịch sử git)*. **Verdict: APPROVE**.
 
 **G2 qua — agent tự quyết:** giữ thiết kế Clock cố định/mỗi bảng budget riêng/worker quyền tối thiểu; đã đối chiếu mọi DoD với TC01–10/M01–06 và docs/ADRs. Không có finding cần sửa hoặc câu hỏi mở. Status chuyển Design approved tại G2.
 
@@ -155,7 +155,7 @@ Mọi case đạt đủ độ sâu đã mô tả; không mock DB, không đơn g
 
 ### Manual và ảnh
 
-Lệnh Git Bash `node scripts/manual-dbs136.cjs 2>&1 | tee ../docs/features/screenshots/DBS-136/manual-test.txt` từ backend, pipefail bật; exit0. [Raw UTF8](screenshots/DBS-136/manual-test.txt) có sourceSHA dòng đầu. SQL seed chỉ INPUT metadata dedup, không balance/ledger/transfers.
+Lệnh Git Bash `node scripts/manual-dbs136.cjs 2>&1 | tee ../docs/features/screenshots/DBS-136/manual-test.txt` từ backend, pipefail bật; exit0. `Raw UTF8` *(đã lưu lịch sử git)* có sourceSHA dòng đầu. SQL seed chỉ INPUT metadata dedup, không balance/ledger/transfers.
 
 | Bước | Kết quả thật | Đạt? |
 |---|---|---|
@@ -176,7 +176,7 @@ Lệnh Git Bash `node scripts/manual-dbs136.cjs 2>&1 | tee ../docs/features/scre
 
 ### Checklist G4
 
-- [x] 10/10nhóm TC đủ độ sâu (10DBcase mới,8unit mới),0đơn giản hóa/skip; fullDB812/unit1660/e2e153 và services15 xanh. [Bản ghi kiểm tra](screenshots/DBS-136/verification.txt).
+- [x] 10/10nhóm TC đủ độ sâu (10DBcase mới,8unit mới),0đơn giản hóa/skip; fullDB812/unit1660/e2e153 và services15 xanh. `Bản ghi kiểm tra` *(đã lưu lịch sử git)*.
 - [x] Manual6/6 qua Git Bash trên commit cuối đổi codef5b5c94, SHA dòng đầu raw; đủ thành công/từ chối/phục hồi.
 - [x] Đủ2ảnh output và rawUTF8; không token/Authorization/password/AWSid/ARN; ảnh kiến trúc đã render và mở kiểm.
 - [x] Diff từmain và working tree khớp danh sách §7, không file lạ; mọi thay đổi env/interface đã quyết định trước production.
@@ -192,7 +192,7 @@ Lệnh Git Bash `node scripts/manual-dbs136.cjs 2>&1 | tee ../docs/features/scre
 
 ## 10. Bổ sung sau bàn giao: worker thật, kill và restart (BL-218, phần local, 2026-11-21)
 
-Đã chạy dọn dedup bằng **tiến trình worker thật**, không phải lifecycle service trong cùng process: `node dist/main` với `APP_ROLE=worker`, full `AppModule`, kết nối bằng role `dbs_worker` vào PostgreSQL 17 riêng, kèm ElasticMQ và Valkey riêng (`dbs-bl218-*`, xóa hết ở cuối và kiểm bằng `docker ps`). Script: `backend/scripts/manual-bl218.cjs`, chạy trên commit `f5a0fa7` (dòng đầu raw có hậu tố `-dirty` chỉ vì các file doc của PR chưa commit lúc đó; `file đổi chưa commit: 0` dưới `backend/`). Raw: [bl218-real-worker.txt](screenshots/DBS-136/bl218-real-worker.txt).
+Đã chạy dọn dedup bằng **tiến trình worker thật**, không phải lifecycle service trong cùng process: `node dist/main` với `APP_ROLE=worker`, full `AppModule`, kết nối bằng role `dbs_worker` vào PostgreSQL 17 riêng, kèm ElasticMQ và Valkey riêng (`dbs-bl218-*`, xóa hết ở cuối và kiểm bằng `docker ps`). Script: `backend/scripts/manual-bl218.cjs`, chạy trên commit `f5a0fa7` (dòng đầu raw có hậu tố `-dirty` chỉ vì các file doc của PR chưa commit lúc đó; `file đổi chưa commit: 0` dưới `backend/`). Raw: `bl218-real-worker.txt` *(đã lưu lịch sử git)*.
 
 | Bước | Kết quả |
 |---|---|

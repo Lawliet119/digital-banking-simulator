@@ -174,7 +174,7 @@ Mutation input inspector còn gồm: label không hợp lệ/sai cặp scenario,
 
 ## 5. Test thủ công
 
-CLI/inspector đã có; script chạy thật nằm ở [manual-test.sh](screenshots/DBS-126/manual-test.sh), kết quả từng bước ở §8. Cần Node 24 và Git Bash đã có tại `C:/Program Files/Git/bin/bash.exe`; đã chạy kiểm tra `node --version` (v24.15.0), `command -v sha256sum` và `command -v cmp` thành công trong Git Bash. Chạy từ gốc repo. Không cần Docker/AWS/token. Output nằm dưới thư mục results đã ignored.
+CLI/inspector đã có; script chạy thật nằm ở `manual-test.sh` *(đã lưu lịch sử git)*, kết quả từng bước ở §8. Cần Node 24 và Git Bash đã có tại `C:/Program Files/Git/bin/bash.exe`; đã chạy kiểm tra `node --version` (v24.15.0), `command -v sha256sum` và `command -v cmp` thành công trong Git Bash. Chạy từ gốc repo. Không cần Docker/AWS/token. Output nằm dưới thư mục results đã ignored.
 
 | Bước | Lệnh/thao tác | Kết quả mong đợi |
 |---|---|---|
@@ -190,7 +190,7 @@ Git Bash ghi UTF-8 transcript bằng `2>&1 | tee -a .../manual-test.txt` với `
 
 ## 6. Domain review (AI)
 
-**Reviewer:** agent độc lập `gpt-6-astra`, reasoning high, ngày 2026-11-06, read-only; không đọc generator hoặc nhãn holdout. Lượt 1: 2 should-fix, 0 blocking, 0 minor, verdict REVISE; [nguyên văn lượt 1](screenshots/DBS-126/domain-review-round-1.md). Đã sửa cả hai. Lượt 2 review lại §2–§4 và consistency §1/§5: 0 finding còn lại, **Verdict: APPROVE**; [nguyên văn lượt cuối](screenshots/DBS-126/domain-review.md).
+**Reviewer:** agent độc lập `gpt-6-astra`, reasoning high, ngày 2026-11-06, read-only; không đọc generator hoặc nhãn holdout. Lượt 1: 2 should-fix, 0 blocking, 0 minor, verdict REVISE; `nguyên văn lượt 1` *(đã lưu lịch sử git)*. Đã sửa cả hai. Lượt 2 review lại §2–§4 và consistency §1/§5: 0 finding còn lại, **Verdict: APPROVE**; `nguyên văn lượt cuối` *(đã lưu lịch sử git)*.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -203,7 +203,7 @@ Git Bash ghi UTF-8 transcript bằng `2>&1 | tee -a .../manual-test.txt` với `
 
 ### 7.1 Thứ tự thực hiện và test viết trước
 
-Bảng được lập trước code và thực hiện sau khi G3 được duyệt. G4 đã ủy quyền commit/xuất bản; code/test/CI/runner nằm trong commit `ff5798ac955ec177169eb39af237395bee6af160`, docs/evidence được commit riêng sau khi chạy lại manual. Cột đỏ ghi lỗi thực tế, output và kết quả xanh nằm trong [verification.txt](screenshots/DBS-126/verification.txt). Không có migration/service/controller/audit/outbox cần sắp thứ tự vì task không thay backend.
+Bảng được lập trước code và thực hiện sau khi G3 được duyệt. G4 đã ủy quyền commit/xuất bản; code/test/CI/runner nằm trong commit `ff5798ac955ec177169eb39af237395bee6af160`, docs/evidence được commit riêng sau khi chạy lại manual. Cột đỏ ghi lỗi thực tế, output và kết quả xanh nằm trong `verification.txt` *(đã lưu lịch sử git)*. Không có migration/service/controller/audit/outbox cần sắp thứ tự vì task không thay backend.
 
 | Bước | File | Test viết trước | Kết quả đỏ | Lệnh chứng minh (tại gốc repo trừ khi ghi khác) | Commit đề xuất, chỉ khi được phép |
 |---|---|---|---|---|---|
@@ -283,7 +283,7 @@ Tên file sau dấu phẩy trong cùng ô được hiểu tương đối theo th
 
 ### 8.1 Verification và final code commit
 
-[Output tự động đầy đủ](screenshots/DBS-126/verification.txt). Các kiểm tra tự động bên dưới chạy trên đúng nội dung source đã commit (đối chiếu SHA-256). Code/test/CI commit `ff5798ac955ec177169eb39af237395bee6af160`; toàn bộ manual chạy lại sau commit, SHA ở dòng đầu transcript. Docs/evidence commit riêng không thay code. G4 đã cho phép commit, push và Draft PR; không sửa board hoặc merge.
+`Output tự động đầy đủ` *(đã lưu lịch sử git)*. Các kiểm tra tự động bên dưới chạy trên đúng nội dung source đã commit (đối chiếu SHA-256). Code/test/CI commit `ff5798ac955ec177169eb39af237395bee6af160`; toàn bộ manual chạy lại sau commit, SHA ở dòng đầu transcript. Docs/evidence commit riêng không thay code. G4 đã cho phép commit, push và Draft PR; không sửa board hoặc merge.
 
 | Lệnh | Kết quả |
 |---|---|
@@ -318,7 +318,7 @@ DB suite phát `MaxListenersExceededWarning` cho `listening`, `error`, `close` t
 
 ### 8.3 Manual và thống kê đo được
 
-Đã chạy lại `bash docs/features/screenshots/DBS-126/manual-test.sh` sau commit; [transcript UTF-8](screenshots/DBS-126/manual-test.txt) giữ lệnh, response và exit từng bước. Dòng đầu là **`ff5798ac955ec177169eb39af237395bee6af160`**, tiếp theo SHA-256 bốn source file. **7/7 bước đạt trên commit code cuối**, đủ điều kiện đóng BL-153. Không có bước chưa chạy, không dùng SQL seed/DB để tạo dữ liệu.
+Đã chạy lại `bash docs/features/screenshots/DBS-126/manual-test.sh` sau commit; `transcript UTF-8` *(đã lưu lịch sử git)* giữ lệnh, response và exit từng bước. Dòng đầu là **`ff5798ac955ec177169eb39af237395bee6af160`**, tiếp theo SHA-256 bốn source file. **7/7 bước đạt trên commit code cuối**, đủ điều kiện đóng BL-153. Không có bước chưa chạy, không dùng SQL seed/DB để tạo dữ liệu.
 
 | Bước | Lệnh / phản hồi thật rút gọn | Kết quả |
 |---|---|---|

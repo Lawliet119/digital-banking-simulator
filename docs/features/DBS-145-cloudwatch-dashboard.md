@@ -109,7 +109,7 @@ flowchart LR
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent mới mỗi vòng, read-only, model opus, 2026-11-12 · **6 vòng**: vòng 1 (13 phát hiện: 0 blocking, 6 should-fix, 7 minor), vòng 2 (9: 0/2/7), vòng 3 (5: 0/1/4), vòng 4 (2: 0/1/1), vòng 5 (2: 0/1/1), **vòng 6: 3 minor, Verdict APPROVE** · [trả lời nguyên văn cả sáu vòng](screenshots/DBS-145/domain-review.md)
+**Reviewer:** subagent mới mỗi vòng, read-only, model opus, 2026-11-12 · **6 vòng**: vòng 1 (13 phát hiện: 0 blocking, 6 should-fix, 7 minor), vòng 2 (9: 0/2/7), vòng 3 (5: 0/1/4), vòng 4 (2: 0/1/1), vòng 5 (2: 0/1/1), **vòng 6: 3 minor, Verdict APPROVE** · `trả lời nguyên văn cả sáu vòng` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện (tóm tắt) | Xử lý |
 |---|---|---|---|
@@ -162,7 +162,7 @@ Rủi ro và cách lùi: dashboard là tài nguyên độc lập, lùi bằng `d
 | TC-145-10 | PR, CI, Dev review | chưa làm (chưa có PR; CI không có job Terraform, BL-028, BL-262) |
 | TC-145-11 | `session.tftest.hcl` (24 run) | đạt |
 
-- **Test thủ công** (AWS thật, profile `dbs-admin`, ap-southeast-1, SHA `89e244e`; lệnh và output thô ở [manual-test.txt](screenshots/DBS-145/manual-test.txt), đã thay id tài khoản và IP):
+- **Test thủ công** (AWS thật, profile `dbs-admin`, ap-southeast-1, SHA `89e244e`; lệnh và output thô ở `manual-test.txt` *(đã lưu lịch sử git)*, đã thay id tài khoản và IP):
 
 | Bước | Kết quả | |
 |---|---|---|
@@ -191,7 +191,7 @@ Rủi ro và cách lùi: dashboard là tài nguyên độc lập, lùi bằng `d
 
 Phiên AWS có api và worker trên ECS, vài chục request, tắt/bật worker và kích hoạt thử alarm: 24 widget metric của
 `dbs-dev-overview` (15) và `dbs-dev-infra` (9) render bằng `GetMetricWidgetImage`, cửa sổ 3 giờ, ở
-[`screenshots/DBS-145/real-2026-11-14/`](screenshots/DBS-145/real-2026-11-14/index.tsv) (tên file ↔ tiêu đề widget trong
+`screenshots/DBS-145/real-2026-11-14/` *(đã lưu lịch sử git)* (tên file ↔ tiêu đề widget trong
 `index.tsv`). Ảnh `00`..`12` cũ là số mô phỏng, giữ lại làm đối chứng. Các điểm tăng vọt trong `risk_decision_total
 {AiStatus=CONFIG_INVALID}`, `risk_rule_error_total`, `reconciliation_runs_total{Status=MISMATCH}` và
 `risk_config_*` lúc 21:40–21:52 là dòng EMF tổng hợp dùng kích hoạt thử alarm, không phải lỗi thật. Vẫn chưa có ảnh màn

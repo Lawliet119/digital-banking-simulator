@@ -63,7 +63,7 @@ PostgreSQL/Valkey riêng và API thực, token admin/operator/customer do helper
 
 ## 6. Domain review
 
-Reviewer độc lập (runtime không cung cấp tên model): vòng đầu **REVISE**, 0 blocking, 1 should-fix: parser bỏ qua `ai` ở baseline; đã sửa §3 và TC-160-02 để kiểm bản sao ép mode AI. [Review nguyên văn](screenshots/DBS-160/domain-review.md). Vòng hai **APPROVE**, 0 finding; [review lại](screenshots/DBS-160/domain-review-round2.md). Khóa advisory cùng manager và SQL `MAX` riêng được xác nhận; thiếu audit 403 là BL-132 đã có, không sửa guard chung ngoài phạm vi.
+Reviewer độc lập (runtime không cung cấp tên model): vòng đầu **REVISE**, 0 blocking, 1 should-fix: parser bỏ qua `ai` ở baseline; đã sửa §3 và TC-160-02 để kiểm bản sao ép mode AI. `Review nguyên văn` *(đã lưu lịch sử git)*. Vòng hai **APPROVE**, 0 finding; `review lại` *(đã lưu lịch sử git)*. Khóa advisory cùng manager và SQL `MAX` riêng được xác nhận; thiếu audit 403 là BL-132 đã có, không sửa guard chung ngoài phạm vi.
 
 **Quyết định G2 — agent tự quyết:** luôn validate block AI nếu có, không đổi fallback khi worker đọc dữ liệu cũ; không tăng quyền bảng hay dùng khóa phiên trên pool. Writer SQL thủ công phải dùng cùng cặp khóa.
 
@@ -103,7 +103,7 @@ Reviewer độc lập (runtime không cung cấp tên model): vòng đầu **REV
 
 - **Test thủ công:**
   Kịch bản chạy thật trên commit code cuối `11cd982705e9dcd5927cc0a72a48b0f5a0d8861c` qua script `test/manual/risk-config.manual.ts`.
-  Output thô ghi tại [manual-test.txt](screenshots/DBS-160/manual-test.txt).
+  Output thô ghi tại `manual-test.txt` *(đã lưu lịch sử git)*.
   - `M-160-01`: Đọc cấu hình hiện hành ban đầu v1 (HTTP 200, mode `rule_only`, `createdBy: null`): đạt
   - `M-160-02`: Tạo phiên bản mới v2 (HTTP 201, `version: 2`, `createdBy` là admin UUID) và đọc lại chi tiết v2: đạt
   - `M-160-03`: Phân quyền RBAC: operator cố truy cập bị từ chối HTTP 403 `FORBIDDEN`: đạt

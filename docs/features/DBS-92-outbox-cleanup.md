@@ -120,7 +120,7 @@ Lịch **mỗi giờ** và việc chia **nhiều lô** không quan sát được
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent general-purpose (model của phiên), 2026-11-08 · **Kết quả:** 16 phát hiện (blocking 0, should-fix 10, minor 6), verdict REVISE; đã sửa hoặc chuyển nơi nhận, không còn blocking · [trả lời nguyên văn](screenshots/DBS-92/domain-review.md)
+**Reviewer:** subagent general-purpose (model của phiên), 2026-11-08 · **Kết quả:** 16 phát hiện (blocking 0, should-fix 10, minor 6), verdict REVISE; đã sửa hoặc chuyển nơi nhận, không còn blocking · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -189,7 +189,7 @@ node .claude/skills/dbs-delivering-task/scripts/check-doc-links.mjs   -> 0 link 
 
   `TC-OBX-05` và `TC-ROLE-04` đã chuyển sang gọi service mới, vẫn đạt. 13/13 case đạt đủ độ sâu. **Giới hạn trung thực:** TC-92-12 chỉ kiểm hằng số độ trễ lỗi đưa vào vòng lặp, không chờ thật 60 s.
 
-- **Test thủ công** (api + worker là tiến trình `node dist/main.js` thật, PostgreSQL 17, ElasticMQ **riêng** cổng 9334; trên commit `4d057d5`, SHA ở dòng đầu [manual-test.txt](screenshots/DBS-92/manual-test.txt)):
+- **Test thủ công** (api + worker là tiến trình `node dist/main.js` thật, PostgreSQL 17, ElasticMQ **riêng** cổng 9334; trên commit `4d057d5`, SHA ở dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|

@@ -141,7 +141,7 @@ M-36-08 và M-36-09 cần workflow có trên `main` và biến `AWS_ROLE_ARN`, n
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model opus, 2026-10-25 · **Kết quả:** 13 phát hiện (blocking 1, should-fix 6, minor 6), verdict REVISE (vòng 1) · [trả lời nguyên văn](screenshots/DBS-36/domain-review.md)
+**Reviewer:** subagent, model opus, 2026-10-25 · **Kết quả:** 13 phát hiện (blocking 1, should-fix 6, minor 6), verdict REVISE (vòng 1) · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -202,7 +202,7 @@ Rủi ro và cách lùi: `terraform destroy -target` cho ba tài nguyên IAM (mi
 
 13 test Terraform và 1 script đạt đủ độ sâu; 0 đơn giản hóa; TC-36-11 là quy trình.
 
-- **Test thủ công** (SHA `7abb882bb2d168e56cea2c83d26c5ba1acd3bc2c` ở dòng đầu [manual-test.txt](screenshots/DBS-36/manual-test.txt); đã thay id tài khoản bằng `<account-id>`; `apply` do người dùng đồng ý trong hội thoại ngày 2026-10-26):
+- **Test thủ công** (SHA `7abb882bb2d168e56cea2c83d26c5ba1acd3bc2c` ở dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*; đã thay id tài khoản bằng `<account-id>`; `apply` do người dùng đồng ý trong hội thoại ngày 2026-10-26):
 
 | Bước | Kết quả |
 |---|---|

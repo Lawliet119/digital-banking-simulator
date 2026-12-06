@@ -74,9 +74,9 @@ Chưa chạy Cognito/AWS/Redis114, không cần bí mật AWS. Dòng đầu manu
 
 ## 6. Domain review
 
-Vòng1 review độc lập gpt-6-astra:0blocking,1should-fix,0minor, Verdict REVISE. [Raw vòng1](screenshots/DBS-115/domain-review-r1.md). Finding: DOCKER_HOST giả trên Windows không bảo đảm Docker unreachable vì Testcontainers fallback named pipe. Đã đọc source strategy và sửa TC06/M05 sang container Linux networknone, không mount socket/namedpipe, chỉ sourceclone read-only; assert rõ đúng lỗiDocker, không nhận lỗi runtime khác là đạt.
+Vòng1 review độc lập gpt-6-astra:0blocking,1should-fix,0minor, Verdict REVISE. `Raw vòng1` *(đã lưu lịch sử git)*. Finding: DOCKER_HOST giả trên Windows không bảo đảm Docker unreachable vì Testcontainers fallback named pipe. Đã đọc source strategy và sửa TC06/M05 sang container Linux networknone, không mount socket/namedpipe, chỉ sourceclone read-only; assert rõ đúng lỗiDocker, không nhận lỗi runtime khác là đạt.
 
-Vòng2 cùng reviewer kiểm lại phần thay đổi: **Verdict: APPROVE**, không còn finding mở. [Raw final](screenshots/DBS-115/domain-review.md). Quyết định ở G2 (agent tự quyết): giữ phạm vi SQL và công thức hiện có, thực hiện negativeDocker trong môi trường cô lập thực sự, không tắtdaemonchung. CácDoD cóTC/manual, phù hợpADR06/12/CONTRIBUTING. G2 qua.
+Vòng2 cùng reviewer kiểm lại phần thay đổi: **Verdict: APPROVE**, không còn finding mở. `Raw final` *(đã lưu lịch sử git)*. Quyết định ở G2 (agent tự quyết): giữ phạm vi SQL và công thức hiện có, thực hiện negativeDocker trong môi trường cô lập thực sự, không tắtdaemonchung. CácDoD cóTC/manual, phù hợpADR06/12/CONTRIBUTING. G2 qua.
 
 Review bổ sung sau khi chuẩn bị dependency Linux ở volume riêng (gate phụ §8): cùng reviewer gpt-6-astra kiểm lại TC06/M05 và thực thi, **Verdict: APPROVE**,0finding mở. Raw final vẫn đúng nguyên văn bảng rỗng và APPROVE đã lưu.
 
@@ -101,7 +101,7 @@ Characterization suite mới4/4 xanh trên main (7.506s), đúng dự kiến tas
 
 ### Kiểm chứng bàn giao
 
-Unit cuối **88 suites1652/1652(152.075s)**, e2e **15 suites153/153(156.225s)**; lint/typecheck/build exit0 ở green step trước sourcecommit, source không đổi sau đó. Full DB **53 suites806/806(848.752s), exit0**. [Lệnh và bằng chứng tổng kết](screenshots/DBS-115/verification.txt). Mọi output đã có đều được đọc; các WARN do fault injection trong suite cũ là dự kiến. Khôngskip/only/todo trong test mới.
+Unit cuối **88 suites1652/1652(152.075s)**, e2e **15 suites153/153(156.225s)**; lint/typecheck/build exit0 ở green step trước sourcecommit, source không đổi sau đó. Full DB **53 suites806/806(848.752s), exit0**. `Lệnh và bằng chứng tổng kết` *(đã lưu lịch sử git)*. Mọi output đã có đều được đọc; các WARN do fault injection trong suite cũ là dự kiến. Khôngskip/only/todo trong test mới.
 
 | ID | Bằng chứng | Kết quả |
 |---|---|---|
@@ -113,7 +113,7 @@ Unit cuối **88 suites1652/1652(152.075s)**, e2e **15 suites153/153(156.225s)**
 | TC-115-06 | Clone fd61a8b sạch, npmci,4/4; Linuxdeps riêng + networknone/noDocker socket, exit1 tại assertDockerAvailable | Đạt |
 | DoD4 quy trình | Chờ CIexactHEAD/Devreview/merge sauG4 | PR #117 (review và merge 2026-11-09; dòng BL-208 cũ đã xóa) |
 
-Manual trên **`fd61a8bcca0bcbdabf90c3550408cc4acac17cb1`**, chưa thay code sau manual: [raw manual-test.txt](screenshots/DBS-115/manual-test.txt). **M01–05 và cleanup đạt6/6**, không đơn giản hóa:
+Manual trên **`fd61a8bcca0bcbdabf90c3550408cc4acac17cb1`**, chưa thay code sau manual: `raw manual-test.txt` *(đã lưu lịch sử git)*. **M01–05 và cleanup đạt6/6**, không đơn giản hóa:
 
 - M01: SQLINPUT user/customer/A0 theo sharedharness, B mởHTTP; deposit1000000HTTP201; GETB200/ACTIVE/balancechuỗi1000000, invariantPASS.
 - M02: POSTlockA200, mốc SQL`2026-11-09 06:37:31.973555+00`,R1794206251; audit/event mỗi1. Token iatR còn hạn gọiGETB/identityme đều401 SESSION_REVOKED, CID B`15430ed7-9f01-4fbc-b19a-831dd900fc5e` trùngheader/body.

@@ -150,7 +150,7 @@ Rủi ro: không có (chỉ thêm test). Lùi: `git revert`.
 
   7 ca mới (1 + 4 + 1 + 1) đạt đủ độ sâu, 0 đơn giản hóa. Không có bước đỏ trước khi viết test vì hành vi đã đúng từ #61/#65; độ nhạy được chứng minh bằng đột biến (6/7 ca hỏng với (a), 1/7 với (b)).
 
-- **Test thủ công** (output thô [manual-test.txt](screenshots/DBS-83/manual-test.txt)):
+- **Test thủ công** (output thô `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả thật | Kết quả |
 |---|---|---|

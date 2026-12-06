@@ -102,7 +102,7 @@ Driver chỉ dùng dữ liệu tổng hợp trong bộ nhớ, không gọi OpenA
 
 ## 6. Domain review
 
-Reviewer độc lập `openai-codex/gpt-6.1-sol`: **0 blocking, 0 should-fix, 0 minor; Verdict: APPROVE** cho phạm vi R1 thuần. Reviewer xác nhận kiểm tra cửa sổ 10 phút khớp `txCount10m`, mapping key seed được ghi rõ và lỗi fail-closed theo ADR-14; test cửa sổ/dedup/DEPOSIT qua provider/consumer vẫn là phần chưa hoàn thành. [Phản hồi nguyên văn](screenshots/DBS-93/domain-review.md).
+Reviewer độc lập `openai-codex/gpt-6.1-sol`: **0 blocking, 0 should-fix, 0 minor; Verdict: APPROVE** cho phạm vi R1 thuần. Reviewer xác nhận kiểm tra cửa sổ 10 phút khớp `txCount10m`, mapping key seed được ghi rõ và lỗi fail-closed theo ADR-14; test cửa sổ/dedup/DEPOSIT qua provider/consumer vẫn là phần chưa hoàn thành. `Phản hồi nguyên văn` *(đã lưu lịch sử git)*.
 
 **Quyết định G2:** người dùng chọn “Duyệt G2” sau review độc lập và khi được thông báo các kiểm chứng provider/consumer còn thiếu.
 
@@ -131,7 +131,7 @@ Reviewer độc lập `openai-codex/gpt-6.1-sol`: **0 blocking, 0 should-fix, 0 
 
 - Rule được commit ở `4651c3d`; commit cuối đổi driver kiểm thủ công là `290dd4e9443e0dd042dfa3bccc807ac1ff76c2b6` (giữ kiểm nội dung bắt buộc, không ghim câu chữ); commit code mới nhất là `f97e849` (hàm đếm chuẩn, trên guard `DEPOSIT` ở `30328ce`). Test trước implementation đỏ `TS2307` thiếu rule; sau implementation suite R1 đạt **21/21**; sau hai bổ sung sau G4 (bên dưới) R1 đạt **23/23** và hàm đếm chuẩn **10/10**.
 - `lint:check`, `typecheck`, `build`: đạt. Unit toàn bộ: **70 suite, 1.150 test**; e2e: **15 suite, 153 test**; DB: **42 suite, 724 test** trên Docker project riêng; không có test bị skip trong output. E2e bắt đầu trước khi driver manual được chỉnh assertion, nhưng code rule không đổi; driver được chạy lại trên commit cuối.
-- M-93-01..05: đạt, chạy lại trên commit code cuối `f97e849`; [output thô](screenshots/DBS-93/manual-test.txt). Không có credential hoặc dữ liệu khách trong bằng chứng.
+- M-93-01..05: đạt, chạy lại trên commit code cuối `f97e849`; `output thô` *(đã lưu lịch sử git)*. Không có credential hoặc dữ liệu khách trong bằng chứng.
 - Tự review code: đối chiếu ranh giới 5/6, rule tắt, ngưỡng/trọng số từ params, miền số nguyên và từ chối cửa sổ khác 10 phút; không có I/O trong `evaluate`. Review thiết kế độc lập ở §6 không thay thế Dev review PR.
 - Link: checker repo chạy với danh sách giới hạn 4 Markdown đã sửa, **4 file, 0 link lỗi**; kiểm riêng 173 link và anchor trong bốn file này cũng không thấy lỗi. Đây không phải kiểm toàn repo; không truy cập dataset niêm phong.
 - Đối chiếu phạm vi: diff code từ `origin/main` gồm đúng rule, unit spec và driver manual; tài liệu/evidence gồm các file đã liệt kê ở §7, không có thay đổi ledger/event/schema.

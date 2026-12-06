@@ -110,13 +110,13 @@ Chưa kiểm AWS/Cognito thật/failover ElastiCache/cloudDBS-186; localhost kh�
 
 ## 6. Domain review
 
-Review độc lập gpt-6-astra vòng1:0blocking,1should-fix,0minor, **REVISE**. [Raw vòng1](screenshots/DBS-114/domain-review-r1.md).
+Review độc lập gpt-6-astra vòng1:0blocking,1should-fix,0minor, **REVISE**. `Raw vòng1` *(đã lưu lịch sử git)*.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
 | 1 |should-fix |Thiếu kiểm retry sau khi đã revoke rồi rollback attempt đầu |Đã bổ sung TC-114-11 và M05: sequence+trigger40001 PostgreSQL thật, chỉ1SET sau attempt2commit; chưa sửa production; gửi review lại phần thay đổi |
 
-Review vòng2 gpt-6-astra: finding1 đã xử lý, không còn finding cần sửa. [Raw final](screenshots/DBS-114/domain-review.md). **Verdict: APPROVE**. G2 qua — agent tự quyết giữ thiết kế an toàn đã duyệt và bổ sung testretry thật;0blocking mở,0should-fix mở,0minor. Tại G2 chuyển Design approved.
+Review vòng2 gpt-6-astra: finding1 đã xử lý, không còn finding cần sửa. `Raw final` *(đã lưu lịch sử git)*. **Verdict: APPROVE**. G2 qua — agent tự quyết giữ thiết kế an toàn đã duyệt và bổ sung testretry thật;0blocking mở,0should-fix mở,0minor. Tại G2 chuyển Design approved.
 
 ## 7. Kế hoạch
 
@@ -145,7 +145,7 @@ Chẩn đoán fixture recovery: run đầu5case đạt,4case chưa đạt do adm
 
 ### Kết quả thực thi cuối
 
-Lint, typecheck, build đều exit0. Full unit **89 suites, 1678/1678** (125.687s); full e2e **15 suites, 153/153** (138.435s); full DB **53 suites, 812/812** (744.98s). Không skip/only/todo trong test mới. Đã đọc toàn bộ output; WARN/ERROR trong các case fault injection là dự kiến, tất cả suite pass. Target mới 10/10 DB (21.807s); suite mới cùng SQL cũ 15/15 (27.396s); rate-limit services 9/9 (28.709s), đủ đóng BL-155. Bằng chứng lệnh và tổng kết: [verification.txt](screenshots/DBS-114/verification.txt).
+Lint, typecheck, build đều exit0. Full unit **89 suites, 1678/1678** (125.687s); full e2e **15 suites, 153/153** (138.435s); full DB **53 suites, 812/812** (744.98s). Không skip/only/todo trong test mới. Đã đọc toàn bộ output; WARN/ERROR trong các case fault injection là dự kiến, tất cả suite pass. Target mới 10/10 DB (21.807s); suite mới cùng SQL cũ 15/15 (27.396s); rate-limit services 9/9 (28.709s), đủ đóng BL-155. Bằng chứng lệnh và tổng kết: `verification.txt` *(đã lưu lịch sử git)*.
 
 | TC | Test chứng minh | Độ sâu |
 |---|---|---|
@@ -155,7 +155,7 @@ Lint, typecheck, build đều exit0. Full unit **89 suites, 1678/1678** (125.687
 | Regression | Full unit/e2e/DB, SQL revocation cũ giữ nguyên 5 test; rate-limit services 9/9 | Đạt |
 | DoD4 quy trình | PR/CI exact head sau push; Dev review và merge do nhóm thực hiện | Chưa hoàn tất trước G4; xong ở PR #116 (review và merge ngày 2026-11-09) |
 
-Manual `node scripts/manual-dbs114.cjs` qua Git Bash trên SHA trên: **6/6 đạt**, output thật tại [manual-test.txt](screenshots/DBS-114/manual-test.txt). M01 actual current_user/session_user=dbs_api; onboarding/open/deposit 1000000 qua HTTP, GET200, không negative cache. M02 lock200, marker epoch giây, TTL900, request tiếp401 SESSION_REVOKED có correlationId, unlock không hồi sinh token; user khác vẫn200. M03 flush/miss401 qua SQL, proxy delay250ms vẫn401 trong **114ms**, phục hồi client thành công. M04 stop Valkey thật: lock vẫn commit200, token cũ401, restart đọc lại mapped port rồi client mới phục hồi. M05 lỗi audit500 rollback cả SQL/cache/audit/event; retry SQLSTATE40001 chỉ SET một lần sau attempt2 commit (outside transaction, SQL visible); hai API với stale cache và ACL cấm SET vẫn từ chối401. M06 đóng app/pool/proxy/admin/container riêng, không động Compose chung. Invariant checker đạt sau các bước có tiền. SQL INPUT chỉ auth-state cũ hoặc trigger lỗi, không seed money.
+Manual `node scripts/manual-dbs114.cjs` qua Git Bash trên SHA trên: **6/6 đạt**, output thật tại `manual-test.txt` *(đã lưu lịch sử git)*. M01 actual current_user/session_user=dbs_api; onboarding/open/deposit 1000000 qua HTTP, GET200, không negative cache. M02 lock200, marker epoch giây, TTL900, request tiếp401 SESSION_REVOKED có correlationId, unlock không hồi sinh token; user khác vẫn200. M03 flush/miss401 qua SQL, proxy delay250ms vẫn401 trong **114ms**, phục hồi client thành công. M04 stop Valkey thật: lock vẫn commit200, token cũ401, restart đọc lại mapped port rồi client mới phục hồi. M05 lỗi audit500 rollback cả SQL/cache/audit/event; retry SQLSTATE40001 chỉ SET một lần sau attempt2 commit (outside transaction, SQL visible); hai API với stale cache và ACL cấm SET vẫn từ chối401. M06 đóng app/pool/proxy/admin/container riêng, không động Compose chung. Invariant checker đạt sau các bước có tiền. SQL INPUT chỉ auth-state cũ hoặc trigger lỗi, không seed money.
 
 Ảnh lấy từ output thật, không dựng lại giao diện; đã xem đủ bốn ảnh để kiểm chữ và luồng:
 

@@ -1,6 +1,6 @@
 # notification — Concept Brief
 
-> **Status:** Draft · **Owner:** Dev · **Verified against code:** n/a (chưa có code) · **Cập nhật:** 2026-10-03
+> **Status:** Implemented · **Owner:** Dev · **Verified against code:** n/a (chưa có code) · **Cập nhật:** 2026-10-03
 
 ## Component
 

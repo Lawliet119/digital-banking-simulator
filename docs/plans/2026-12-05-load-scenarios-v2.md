@@ -1,6 +1,6 @@
 # Kịch bản đo tải bản 2: mô hình tải theo phiên người dùng, dân số khách thật, kịch bản chuẩn
 
-> **Status:** Draft (đặc tả; harness chưa làm, xem §6; đã audit ở §8 và chốt thứ tự local trước, AWS sau ở §9, 2026-12-06) · **Owner:** Dev (phiên Techlead) · **Cập nhật:** 2026-12-05 (viết lại cho bộ luật v7, [ADR-21](../adr/0021-one-score.md): một điểm do model chấm, không còn sáu luật) · **Thay cho:** mô hình «80 % đọc / 20 % chuyển, 3 khách» của các báo cáo [02](../components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md)–[10](../components/load-tests/10-ket-qua-m9-2026-12-05.md) · **Dùng cho:** phiên đo AWS kế tiếp (báo cáo 11) và chương đánh giá hiệu năng của technical report
+> **Status:** Implemented (harness PR #322 đã merge, đã đo xong 2 đợt trên AWS `ap-southeast-1`; xem kết quả ở [Báo cáo 11](../components/load-tests/11-ket-qua-do-tai-v2-2026-12-06.md)) · **Owner:** Dev (phiên Techlead) · **Cập nhật:** 2026-12-06 (áp dụng cho bộ luật v7, [ADR-21](../adr/0021-one-score.md): một điểm do model chấm, không còn sáu luật) · **Thay cho:** mô hình «80 % đọc / 20 % chuyển, 3 khách» của các báo cáo [02](../components/load-tests/02-ket-qua-tai-cloud-2026-11-21.md)–[10](../components/load-tests/10-ket-qua-m9-2026-12-05.md)
 
 ## 0. Vì sao phải viết lại kịch bản
 

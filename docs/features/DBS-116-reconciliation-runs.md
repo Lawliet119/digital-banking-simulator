@@ -269,7 +269,7 @@ Giữ ảnh thật: `01-schema-cli.png` (M01–02), `02-valid-precision.png` (M0
 
 ## 6. Domain review (AI)
 
-Reviewer độc lập được khởi chạy bằng cấu hình model `gpt-6-astra`, reasoning `xhigh`, ngày 2026-11-03. Vòng 1 có 2 phát hiện: blocking0, should-fix1, minor1; `Verdict: REVISE`. Đã sửa cả hai; vòng 2 review lại các phần thay đổi có 0 phát hiện còn lại và `Verdict: APPROVE`. Phần bổ sung fixture baseline §2.4/§3/TC-116-27 được review riêng vòng3: 0 phát hiện, `Verdict: APPROVE`. [Phản hồi nguyên văn cả ba vòng](screenshots/DBS-116/domain-review.md), giữ nguyên văn trong code fence để bảo toàn các link có tọa độ dòng của reviewer mà không diễn giải chúng thành đường dẫn file khác.
+Reviewer độc lập được khởi chạy bằng cấu hình model `gpt-6-astra`, reasoning `xhigh`, ngày 2026-11-03. Vòng 1 có 2 phát hiện: blocking0, should-fix1, minor1; `Verdict: REVISE`. Đã sửa cả hai; vòng 2 review lại các phần thay đổi có 0 phát hiện còn lại và `Verdict: APPROVE`. Phần bổ sung fixture baseline §2.4/§3/TC-116-27 được review riêng vòng3: 0 phát hiện, `Verdict: APPROVE`. `Phản hồi nguyên văn cả ba vòng` *(đã lưu lịch sử git)*, giữ nguyên văn trong code fence để bảo toàn các link có tọa độ dòng của reviewer mà không diễn giải chúng thành đường dẫn file khác.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -334,7 +334,7 @@ Validation bổ sung: Mermaid CLI lần đầu báo lỗi ký tự `;` trong seq
 
 ## 8. Kết quả
 
-Đã triển khai và chốt commit code `09e3703b9fb099f45e91120485cb4cca7bb6c1da` trên base `991c13f`; docs/evidence được chốt bằng commit riêng, không đổi code sau manual. G4 đã duyệt; đã push và mở [Draft PR #53](https://github.com/Lawliet119/digital-banking-simulator/pull/53). Migration đã kiểm trên PostgreSQL17 thật. [Output xác minh](screenshots/DBS-116/verification.txt) giữ cả lượt đỏ, xanh và bằng chứng working tree trước commit; [manual-test.txt](screenshots/DBS-116/manual-test.txt) là lượt chạy lại trên commit code cuối.
+Đã triển khai và chốt commit code `09e3703b9fb099f45e91120485cb4cca7bb6c1da` trên base `991c13f`; docs/evidence được chốt bằng commit riêng, không đổi code sau manual. G4 đã duyệt; đã push và mở [Draft PR #53](https://github.com/Lawliet119/digital-banking-simulator/pull/53). Migration đã kiểm trên PostgreSQL17 thật. `Output xác minh` *(đã lưu lịch sử git)* giữ cả lượt đỏ, xanh và bằng chứng working tree trước commit; `manual-test.txt` *(đã lưu lịch sử git)* là lượt chạy lại trên commit code cuối.
 
 **TDD và automated:** trước code, hai file mới đỏ109/109 do bảng/migration chưa tồn tại (42P01, catalog rỗng hoặc thiếu migration TARGET). Sau migration,109/109 đạt. Bổ sung oracle HEAD27 làm TC-27-10/11/12 đỏ3/3 khi HEAD đang là116; sau sửa prefix và hoàn tác suffix đúng class, full file25/25 đạt. Lượt TDD lọc3 case có22 case không được chọn bởi CLI, không có `.skip` trong source. Lint/typecheck/build cuối đều đạt; unit50 suites/770 tests, E2E13 suites/135 tests và full DB18 suites/434 tests đều exit0, không skip. Một lượt qua pipeline PowerShell dừng mã0xC0000409 trước tổng kết unit; chưa xác định nguyên nhân cũ và không nhận lượt đó là suite xanh. Lượt ghi trực tiếp qua file handle giữ nguyên npm lifecycle đã hoàn tất; raw output/mã thoát/thời lượng nằm trong verification.txt. Cảnh báo MaxListenersExceededWarning của harness có từ baseline; không đổi listener limit hoặc test để che cảnh báo.
 
@@ -372,7 +372,7 @@ Validation bổ sung: Mermaid CLI lần đầu báo lỗi ký tự `;` trong seq
 | TC-116-26 | compat › TC-27-10/11/12 | đạt trên SHA09e3703: 25/25 test legacy đạt sau sửa prefix/CLI suffix |
 | TC-116-27 | bootstrap › 4 case DBS-53 | đạt trên SHA09e3703: Fixture đã sửa;4/4 và fullE2E135/135 đạt |
 
-**Manual/evidence:** đã chạy lại toàn bộ M-116-01…10 bằng driver và PostgreSQL riêng trên commit code cuối, không dùng Jest thay cho manual SQL/CLI. [Transcript đầy đủ](screenshots/DBS-116/manual-test.txt) có dòng đầu đúng `09e3703b9fb099f45e91120485cb4cca7bb6c1da`; cả10 bước thành công và code không đổi sau đó. Lượt chạy working tree trước commit, với SHA256 snapshot `c01adce648f5026d6261121ff709914f50e8e8c0d1db684b6ed08ee2c8e38937`, đã được chuyển nguyên nội dung sang verification.txt để giữ lịch sử, không dùng thay cho lượt final-SHA. Output lưu UTF-8; chỉ chuẩn hóa xuống dòng và bỏ khoảng trắng cuối dòng, không đổi lệnh, kết quả, mã lỗi hoặc số đếm. Bản output trước chuẩn hóa được giữ ngoài worktree; transcript không có connection URL/password, token, Authorization header, AWS account ID hoặc ARN.
+**Manual/evidence:** đã chạy lại toàn bộ M-116-01…10 bằng driver và PostgreSQL riêng trên commit code cuối, không dùng Jest thay cho manual SQL/CLI. `Transcript đầy đủ` *(đã lưu lịch sử git)* có dòng đầu đúng `09e3703b9fb099f45e91120485cb4cca7bb6c1da`; cả10 bước thành công và code không đổi sau đó. Lượt chạy working tree trước commit, với SHA256 snapshot `c01adce648f5026d6261121ff709914f50e8e8c0d1db684b6ed08ee2c8e38937`, đã được chuyển nguyên nội dung sang verification.txt để giữ lịch sử, không dùng thay cho lượt final-SHA. Output lưu UTF-8; chỉ chuẩn hóa xuống dòng và bỏ khoảng trắng cuối dòng, không đổi lệnh, kết quả, mã lỗi hoặc số đếm. Bản output trước chuẩn hóa được giữ ngoài worktree; transcript không có connection URL/password, token, Authorization header, AWS account ID hoặc ARN.
 
 | Bước | Lệnh/hành động đã thực hiện | Kết quả quan sát |
 |---|---|---|

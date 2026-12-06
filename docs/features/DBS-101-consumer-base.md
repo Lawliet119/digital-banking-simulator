@@ -135,7 +135,7 @@ Rủi ro: đổi `NotificationConsumer` làm vỡ `outbox-relay.services-spec` �
 | TC-101-11 | `consumer-base.spec.ts` › TC-101-11 | đạt |
 | TC-101-12 | `src/libs/sqs/sqs.client.spec.ts` › TC-101-12 (hai test) | đạt |
 
-- **Test thủ công** (`backend/test/manual/consumer-base.manual.ts`, ElasticMQ của compose + PostgreSQL tạm; output thô ở [manual-test.txt](screenshots/DBS-101/manual-test.txt)): M-101-01 đạt (3 message, 1 claim, 1 hiệu ứng); M-101-02 đạt (DLQ ở lần nhận đầu, nguồn rỗng); M-101-03 đạt (failed ×4 rồi dead-lettered, DLQ giữ event, không có `processed_events`).
+- **Test thủ công** (`backend/test/manual/consumer-base.manual.ts`, ElasticMQ của compose + PostgreSQL tạm; output thô ở `manual-test.txt` *(đã lưu lịch sử git)*): M-101-01 đạt (3 message, 1 claim, 1 hiệu ứng); M-101-02 đạt (DLQ ở lần nhận đầu, nguồn rỗng); M-101-03 đạt (failed ×4 rồi dead-lettered, DLQ giữ event, không có `processed_events`).
 - **Phạm vi so với §7:** thêm `test/services/outbox-relay*.services-spec.ts` (sửa constructor `NotificationConsumer`, TC-NTF-02 đổi sang dead-lettered) và `.github/workflows/ci.yml` (bước services-spec mới); không đổi schema, env hay dependency.
 - **Ảnh chụp:** không có ảnh PNG; bằng chứng là output text thô trong `manual-test.txt` (Techlead waiver).
 - **Lệch so với kế hoạch:** (1) `consumeOnce` nhận thêm tham số `visibilityTimeout` để test deterministic, agent tự quyết vì nhỏ nhất; (2) db-spec viết sau `consumer-base.ts` nên không có bước đỏ riêng cho TC-101-01..03 (bù bằng TC-101-03 chứng minh rollback thật).
@@ -154,7 +154,7 @@ Rủi ro: đổi `NotificationConsumer` làm vỡ `outbox-relay.services-spec` �
 
 ### Domain review bằng subagent (bù sau merge, 2026-11-09)
 
-Reviewer: subagent `fable` (mô hình mạnh nhất có sẵn), prompt `prompts/domain-review.md` chỉnh cho code đã merge, đọc `main` ở `18f93dc`. [Phản hồi nguyên văn](screenshots/DBS-101/domain-review.md). Bước này lẽ ra chạy ở Phase 2; agent đã bỏ qua khi làm một mạch, vì suy diễn Techlead waiver rộng hơn lời dặn «không qua humangate» (chỉ miễn người duyệt gate). Chạy bù sau merge.
+Reviewer: subagent `fable` (mô hình mạnh nhất có sẵn), prompt `prompts/domain-review.md` chỉnh cho code đã merge, đọc `main` ở `18f93dc`. `Phản hồi nguyên văn` *(đã lưu lịch sử git)*. Bước này lẽ ra chạy ở Phase 2; agent đã bỏ qua khi làm một mạch, vì suy diễn Techlead waiver rộng hơn lời dặn «không qua humangate» (chỉ miễn người duyệt gate). Chạy bù sau merge.
 
 **Verdict: REVISE** (1 blocking, 4 should-fix, 4 minor).
 

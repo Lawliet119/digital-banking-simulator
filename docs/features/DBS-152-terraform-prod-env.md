@@ -123,7 +123,7 @@ Tất cả là `terraform test` với `mock_provider` (không cần credential),
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent độc lập, read-only, 2026-11-14 · **1 vòng**: 14 phát hiện (1 blocking, 7 should-fix, 6 minor), **Verdict: REVISE** · [trả lời nguyên văn](screenshots/DBS-152/domain-review.md). Toàn bộ 14 phát hiện đã được xử lý trong §1–§5 và thiết kế stack:
+**Reviewer:** subagent độc lập, read-only, 2026-11-14 · **1 vòng**: 14 phát hiện (1 blocking, 7 should-fix, 6 minor), **Verdict: REVISE** · `trả lời nguyên văn` *(đã lưu lịch sử git)*. Toàn bộ 14 phát hiện đã được xử lý trong §1–§5 và thiết kế stack:
 
 | # | Mức | Phát hiện (tóm tắt) | Xử lý |
 |---|---|---|---|
@@ -171,7 +171,7 @@ Kế hoạch `terraform plan` dự kiến trên AWS thật: thêm toàn bộ tà
   - `backend` unit test (`src/config/validation.schema.spec.ts`): **63 passed, 63 total**.
   - `node infra/scripts/check-prod-config.mjs --self-test`: **PASS** (api/worker/migrate chấp nhận `NODE_ENV=production`, `isProduction=true`; 5 ca phủ định bị từ chối với đúng `invalidKeys`; ghi chú `NODE_ENV=staging` qua schema nhưng bật Swagger).
   - Ghi chú giới hạn: `aws` CLI chưa có trong sandbox nên `terraform plan -lock=false` đọc `dev/base.tfstate` thật trên AWS chưa chạy được trong môi trường này (xem `BL-280`). Chi phí dựng thử trong lần kiểm tra này: **0 USD** (chỉ kiểm tra ngoại tuyến, không `apply`).
-- **Bằng chứng thô:** [manual-test.txt](screenshots/DBS-152/manual-test.txt).
+- **Bằng chứng thô:** `manual-test.txt` *(đã lưu lịch sử git)*.
 - **Đối chiếu DoD:**
   - DoD 1 (TLS ở ALB, `TRUST_PROXY_HOPS=1`, `DATABASE_SSL=true`, `rediss://`, Swagger tắt): **đạt** (kiểm chứng qua `prod.tftest.hcl` 17/17 và `check-prod-config.mjs`).
   - DoD 2 (plan đầy đủ và chứng minh app khởi động; cấu hình sai từ chối): **đạt một phần** (đã chứng minh cấu hình prod được `validateEnv` chấp nhận và cấu hình sai bị từ chối qua `validation.schema.spec.ts` 63/63 + `check-prod-config.mjs`; phần `plan` thật với `dev/base.tfstate` và khởi động task prod thật qua `/health/ready` mở tại `BL-280`).

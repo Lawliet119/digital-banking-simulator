@@ -188,8 +188,8 @@ Dữ liệu `users`, `customers`, `accounts`, `transfers` dùng **seed SQL**.
 ## 6. Domain review (AI)
 
 **Reviewer:** subagent general-purpose, model Opus (effort medium), 2026-11-10.
-- **Vòng 1:** 16 phát hiện (blocking 2, should-fix 5, minor 9), verdict REVISE · [nguyên văn](screenshots/RSK-01/domain-review.md).
-- **Vòng 2:** 16/16 đã xử lý, 4 minor mới đã sửa, verdict **APPROVE** · [nguyên văn](screenshots/RSK-01/domain-review-r2.md).
+- **Vòng 1:** 16 phát hiện (blocking 2, should-fix 5, minor 9), verdict REVISE · `nguyên văn` *(đã lưu lịch sử git)*.
+- **Vòng 2:** 16/16 đã xử lý, 4 minor mới đã sửa, verdict **APPROVE** · `nguyên văn` *(đã lưu lịch sử git)*.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -264,7 +264,7 @@ Quét giới hạn và DoD: DoD #1 → bước 1–2; DoD #2 → bước 2, 4; D
 | TC-RSK01-12 | › TC-RSK01-12 | đạt; số đo ở dưới |
 | DoD #3 rolling | grep `INSERT INTO fraud_flags` trong `backend/src`: 0 kết quả | đạt: không có writer cũ nào gặp `23503` |
 
-- **Test thủ công** chạy trên container `dbs63-fix-pg`, DB `banking_rsk01`, dùng CLI migration thật và `psql`; dữ liệu nền là **seed SQL**. Output thô ở [manual-test.txt](screenshots/RSK-01/manual-test.txt), dòng đầu là SHA `e688e10`.
+- **Test thủ công** chạy trên container `dbs63-fix-pg`, DB `banking_rsk01`, dùng CLI migration thật và `psql`; dữ liệu nền là **seed SQL**. Output thô ở `manual-test.txt` *(đã lưu lịch sử git)*, dòng đầu là SHA `e688e10`.
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|

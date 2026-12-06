@@ -1,6 +1,6 @@
 # health — Concept Brief
 
-> **Status:** Draft · **Owner:** Dev · **Verified against code:** một phần: `/health/live` và `/health/ready` (ready chỉ ping PostgreSQL). Chưa có: báo Redis degraded (DBS-78) · **Cập nhật:** 2026-11-07
+> **Status:** Implemented · **Owner:** Dev · **Verified against code:** một phần: `/health/live` và `/health/ready` (ready chỉ ping PostgreSQL). Chưa có: báo Redis degraded (DBS-78) · **Cập nhật:** 2026-11-07
 
 ## Component
 

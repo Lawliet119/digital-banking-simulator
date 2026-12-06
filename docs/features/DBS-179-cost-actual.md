@@ -49,7 +49,7 @@ Không đổi code, Terraform hay ADR. File mới: `docs/components/platform-inf
 
 ## 5. Test thủ công (operations run)
 
-Điều kiện: `AWS_PROFILE=dbs`, `PYTHONUTF8=1`, bash; output thô ở [manual-test.txt](screenshots/DBS-179/manual-test.txt) (đã xóa account id).
+Điều kiện: `AWS_PROFILE=dbs`, `PYTHONUTF8=1`, bash; output thô ở `manual-test.txt` *(đã lưu lịch sử git)* (đã xóa account id).
 
 | Bước | Việc làm | Kết quả mong đợi |
 |---|---|---|
@@ -66,7 +66,7 @@ Không đổi code, Terraform hay ADR. File mới: `docs/components/platform-inf
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent general-purpose, model opus, effort high, 2026-11-22 · **Vòng 1:** 16 phát hiện (blocking 2, should-fix 8, minor 6), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-179/domain-review.md) · **Vòng 2:** 12 phát hiện (blocking 1, should-fix 2, minor 9), verdict REVISE, đã sửa hết bên dưới; vòng 3 không chạy (chỉ sửa số, đối chiếu và wording; `calc.py`, `check-doc-links`, `check-backlog` chạy lại)
+**Reviewer:** subagent general-purpose, model opus, effort high, 2026-11-22 · **Vòng 1:** 16 phát hiện (blocking 2, should-fix 8, minor 6), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)* · **Vòng 2:** 12 phát hiện (blocking 1, should-fix 2, minor 9), verdict REVISE, đã sửa hết bên dưới; vòng 3 không chạy (chỉ sửa số, đối chiếu và wording; `calc.py`, `check-doc-links`, `check-backlog` chạy lại)
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -115,7 +115,7 @@ Quét giới hạn và DoD: DoD 1 → bước 1; DoD 2 → bước 2; DoD 3 → 
 ## 8. Kết quả
 
 - **Lệnh kiểm tra** (2026-11-22, branch rebased trên `origin/main` `1d18d9ab`): `check-doc-links.mjs` 0 link hỏng; `check-backlog.mjs` 0 lỗi (BL-290 sửa; BL-426, BL-427 thêm); `calc.py` chạy lại khớp mọi số trong tài liệu. Không đổi code nên không chạy baseline backend, Terraform hay Python.
-- **Đối chiếu test case** (tái tính; output thô ở [manual-test.txt](screenshots/DBS-179/manual-test.txt)):
+- **Đối chiếu test case** (tái tính; output thô ở `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | ID | Cách kiểm | Đạt? |
 |---|---|---|

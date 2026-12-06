@@ -266,7 +266,7 @@ Script tự động hóa hoàn toàn việc khởi chạy PostgreSQL 17 thật t
 ## 6. Domain review (AI)
 
 - **Reviewer:** Subagent `research` độc lập (`conversationId: 9fffe5c2-b391-4498-a43b-b1cd09442b41`, model `inherit`).
-- **Bản lưu nguyên văn:** [`docs/features/screenshots/DBS-119/domain-review-round1.md`](screenshots/DBS-119/domain-review-round1.md).
+- **Bản lưu nguyên văn:** `docs/features/screenshots/DBS-119/domain-review-round1.md` *(đã lưu lịch sử git)*.
 - **Tóm tắt các phát hiện và xử lý (Round 1):**
   1. `blocking` (§1 DoD #1, §2.1): Về mặt kỹ thuật, Migration bước 7 không thể chạy bằng `dbs_migrator` vì role chưa tồn tại và không có quyền `CREATE ROLE` hay đổi owner bảng cũ. `database-design.md` §11 quy định bước 7 chạy bằng «tài khoản đủ quyền» (master/owner user).
      $\rightarrow$ **Đã sửa:** Làm rõ trong §1 và §2.1: Migration bước 7 được thực thi bởi user quản trị/master của pipeline migration; sau bước 7 thì pipeline mới có thể chạy bằng `dbs_migrator`.
@@ -282,17 +282,17 @@ Script tự động hóa hoàn toàn việc khởi chạy PostgreSQL 17 thật t
      $\rightarrow$ **Đã sửa:** Thống nhất dùng `assertNotMigratorUser`.
   7. `minor` (§5 `M-119-01`): Kịch bản manual thiếu bước kiểm tra idempotent (chạy 2 lần) và hoàn tác `down()` rồi chạy lại `up()`.
      $\rightarrow$ **Đã sửa:** Bổ sung chu trình chạy lại lần 2, revert `down()` và rerun `up()` vào bước `M-119-01`.
-- **Bản lưu Round 2 nguyên văn:** [`docs/features/screenshots/DBS-119/domain-review-round2.md`](screenshots/DBS-119/domain-review-round2.md).
+- **Bản lưu Round 2 nguyên văn:** `docs/features/screenshots/DBS-119/domain-review-round2.md` *(đã lưu lịch sử git)*.
 - **Tóm tắt các phát hiện và xử lý (Round 2):**
   1. `should-fix` (§3.1, §4, §7): Khi thêm Migration 7, test suite `reconciliation-migration-revert.db-spec.ts` sẽ bị gãy 4 test case do mặc định `CreateReconciliationRuns` luôn ở đỉnh history.
      $\rightarrow$ **Đã sửa:** Bổ sung `backend/test/db/reconciliation-migration-revert.db-spec.ts` vào danh sách file sửa đổi và bổ sung helper `revertSuccessors()` trong `beforeEach` (theo mẫu chuẩn `outbox-schema.db-spec.ts`) để hoàn tác các migration mới về trước mốc TARGET trước khi kiểm tra revert reconciliation.
   2. `minor` (§3.2): Guard `assertNotMigratorUser` chưa decode URL percent-encoding (`dbs%5Fmigrator`).
      $\rightarrow$ **Đã sửa:** Dùng `decodeURIComponent(parsed.username).toLowerCase() === 'dbs_migrator'`.
-- **Bản lưu Round 3 nguyên văn:** [`docs/features/screenshots/DBS-119/domain-review-round3.md`](screenshots/DBS-119/domain-review-round3.md).
+- **Bản lưu Round 3 nguyên văn:** `docs/features/screenshots/DBS-119/domain-review-round3.md` *(đã lưu lịch sử git)*.
 - **Tóm tắt các phát hiện và xử lý (Round 3):**
   1. `should-fix` (§3.1): Cần làm rõ phạm vi áp dụng `revertSuccessors()` và `migrateThrough()` trong `TC-116-18`, `TC-116-20`, `TC-116-21`, `TC-116-25` khi `cli('migration:run')` nạp lại Migration 7.
      $\rightarrow$ **Đã sửa:** Cập nhật chi tiết kỹ thuật tại §3.1: gọi `revertSuccessors()` sau mỗi lần `cli('migration:run')` ở `TC-116-18`, và dùng `migrateThrough(db.url, TARGET)` ở `TC-116-20/21/25` theo đúng mẫu chuẩn của `outbox-schema.db-spec.ts`.
-- **Bản lưu Round 4 (chung cuộc) nguyên văn:** [`docs/features/screenshots/DBS-119/domain-review.md`](screenshots/DBS-119/domain-review.md).
+- **Bản lưu Round 4 (chung cuộc) nguyên văn:** `docs/features/screenshots/DBS-119/domain-review.md` *(đã lưu lịch sử git)*.
 - **Kết luận Round 4:** 0 blocking, 0 should-fix, 0 minor (`Verdict: APPROVE`).
 
 ---
@@ -425,7 +425,7 @@ Script tự động hóa hoàn toàn việc khởi chạy PostgreSQL 17 thật t
 ### 8.3 Kết quả test thủ công (Phase 4c)
 
 - **Script thực thi:** `node backend/scripts/manual-dbs119.cjs`
-- **Output thô:** [`docs/features/screenshots/DBS-119/manual-test.txt`](screenshots/DBS-119/manual-test.txt)
+- **Output thô:** `docs/features/screenshots/DBS-119/manual-test.txt` *(đã lưu lịch sử git)*
 - **SHA commit code cuối (dòng 1 của manual-test.txt):** `0109155011d61db406cc06b2dc001371711aa975`
 
 | Bước | Mô tả và kết quả quan sát thật | Trạng thái |

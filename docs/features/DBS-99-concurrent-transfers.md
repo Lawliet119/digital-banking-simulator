@@ -11,7 +11,7 @@
   3. Kịch bản Demo 1 ghi ở `load-tests/README` hoặc `04-test-cases.md`; 10 lần liên tiếp không flaky.
   4. PR đã merge vào main (CI xanh); Dev review; bảng «Đối chiếu test case» trong PR điền đủ.
 - **Phụ thuộc:**
-  - DBS-80 — board Done; `main` có [test khóa/retry/timeout](../../backend/test/db/transfer-concurrency.db-spec.ts), [manual driver](../../backend/scripts/manual-dbs80.cjs) và [feature doc](DBS-80-lock-order-retry-timeouts.md). Đây là bằng chứng cho khóa theo thứ tự, retry deadlock và timeout, không thay cho tình huống nhiều khách → tài khoản nóng.
+  - DBS-80 — board Done; `main` có [test khóa/retry/timeout](../../backend/test/db/transfer-concurrency.db-spec.ts), `manual driver` *(đã lưu lịch sử git)* và [feature doc](DBS-80-lock-order-retry-timeouts.md). Đây là bằng chứng cho khóa theo thứ tự, retry deadlock và timeout, không thay cho tình huống nhiều khách → tài khoản nóng.
   - DBS-69 — board Done; [checker bất biến](../../backend/test/support/invariants.ts) đã có và phải chạy sau business money test.
   - DBS-39 — board Done; harness Testcontainers/Postgres thật tồn tại, nhưng Docker daemon hiện tắt nên chưa thể chạy suite.
 - **Đã có gì:**
@@ -101,9 +101,9 @@ Cả M-99-01/02/03 chạy trong Git Bash bằng `env -u DATABASE_URL npm run tes
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent độc lập gpt-6-luna · 0 finding (0 blocking, 0 should-fix, 0 minor) · **Verdict: APPROVE** · [raw reply](screenshots/DBS-99/domain-review.md). Đây là review thiết kế; test/manual chưa chạy.
+**Reviewer:** subagent độc lập gpt-6-luna · 0 finding (0 blocking, 0 should-fix, 0 minor) · **Verdict: APPROVE** · `raw reply` *(đã lưu lịch sử git)*. Đây là review thiết kế; test/manual chưa chạy.
 
-**Review vòng 2:** subagent độc lập gpt-6-astra, kiểm cả cập nhật ép Testcontainers ở §5 · 0 finding (0 blocking, 0 should-fix, 0 minor) · **Verdict: APPROVE** · [raw reply vòng 2](screenshots/DBS-99/domain-review-round-2.md).
+**Review vòng 2:** subagent độc lập gpt-6-astra, kiểm cả cập nhật ép Testcontainers ở §5 · 0 finding (0 blocking, 0 should-fix, 0 minor) · **Verdict: APPROVE** · `raw reply vòng 2` *(đã lưu lịch sử git)*.
 
 ## 7. Kế hoạch triển khai
 
@@ -139,7 +139,7 @@ Cả M-99-01/02/03 chạy trong Git Bash bằng `env -u DATABASE_URL npm run tes
 | TC-99-05 | load-tests/README.md / BACKLOG / threat modelT6 | Demo1 đầy đủ; BL-156 đã được giải quyết bởi PG thật; T6 chỉ nhận phầnAC5.9 |
 | DoD CI/review/merge | BL-193 | Lúc viết: chưa có run CI/PR/review thật. Cập nhật 2026-11-14 (kiểm bằng `gh`): [PR #85](https://github.com/Lawliet119/digital-banking-simulator/pull/85) đã merge ngày 2026-11-09, 6 job CI xanh; GitHub không có review của người khác tác giả. Dev khác review còn ở BL-193 |
 
-**Manual:** checkout sạch detached tại D:/UET_PROJECT/dbs99-manual-final trên code cuối, dependency junction cùng lockfile. M-99-01 chạy qua Git Bash/PG17 Testcontainers đạt11/11, 10×50/invariants trong transcript. M-99-02/03 chờ cửa sổ dừng Docker sau run đang chạy; người dùng đã cho phép thao tác dừng/bật. [Raw manual](screenshots/DBS-99/manual-test.txt), [mutation](screenshots/DBS-99/red-green.txt).
+**Manual:** checkout sạch detached tại D:/UET_PROJECT/dbs99-manual-final trên code cuối, dependency junction cùng lockfile. M-99-01 chạy qua Git Bash/PG17 Testcontainers đạt11/11, 10×50/invariants trong transcript. M-99-02/03 chờ cửa sổ dừng Docker sau run đang chạy; người dùng đã cho phép thao tác dừng/bật. `Raw manual` *(đã lưu lịch sử git)*, `mutation` *(đã lưu lịch sử git)*.
 
 **Sau rebase (techlead review PR #85, 2026-11-09):** rebase lên `main` `18f93dc`; `transfer-concurrency.db-spec` chạy lại trên PostgreSQL 17 thật: 11/11 test đạt (10 round × 50 transfer), lint, typecheck và link checker sạch. `BL-183` của PR bị đánh lại thành `BL-193` vì main đã dùng `BL-183`; dòng DBS-99 trong `docs/features/README.md` được gộp vào bảng chính; xung đột ở `BL-155` giải quyết bằng bản của main (đã nêu DBS-113) và vẫn xóa `BL-156`. Bằng chứng manual và ba ảnh là của lượt trước rebase (code test không đổi).
 
