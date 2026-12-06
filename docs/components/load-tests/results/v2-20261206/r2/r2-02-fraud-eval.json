@@ -1,0 +1,408 @@
+{
+  "manifest": {
+    "instances": 38,
+    "injectedTransfers": 145,
+    "patternsPresent": [
+      "ATO_DRAIN",
+      "LAYERING_CYCLE",
+      "MULE_FANOUT",
+      "PASS_THROUGH",
+      "SMURF_GATHER",
+      "VELOCITY_BURST"
+    ]
+  },
+  "injected": {
+    "total": 145,
+    "decided": 145,
+    "flagged": 112,
+    "decisionLagMs": {
+      "count": 145,
+      "p50": 441,
+      "p95": 687.2,
+      "p99": 728.12,
+      "max": 818
+    },
+    "flagLagMs": {
+      "count": 112,
+      "p50": 420.5,
+      "p95": 699.45,
+      "p99": 730.67,
+      "max": 819
+    },
+    "flagP95UnderSlo": true,
+    "byPattern": {
+      "PASS_THROUGH": {
+        "instances": 5,
+        "transfers": 10,
+        "decided": 10,
+        "flaggedAtT0": 10,
+        "flaggedAny": 10,
+        "t0Score": {
+          "count": 10,
+          "p50": 56.5,
+          "p95": 61,
+          "p99": 61,
+          "max": 61
+        },
+        "flagLagMs": {
+          "count": 10,
+          "p50": 530.5,
+          "p95": 689.3,
+          "p99": 720.26,
+          "max": 728
+        },
+        "delayed24": {
+          "scored": 10,
+          "score": {
+            "count": 10,
+            "p50": 56.5,
+            "p95": 63,
+            "p99": 63,
+            "max": 63
+          },
+          "outcomes": {
+            "CONFIRMED": 10
+          }
+        },
+        "delayed168": {
+          "scored": 10,
+          "score": {
+            "count": 10,
+            "p50": 59,
+            "p95": 66,
+            "p99": 66,
+            "max": 66
+          },
+          "outcomes": {
+            "CONFIRMED": 10
+          }
+        }
+      },
+      "SMURF_GATHER": {
+        "instances": 3,
+        "transfers": 30,
+        "decided": 30,
+        "flaggedAtT0": 12,
+        "flaggedAny": 12,
+        "t0Score": {
+          "count": 30,
+          "p50": 40.5,
+          "p95": 62,
+          "p99": 62,
+          "max": 62
+        },
+        "flagLagMs": {
+          "count": 12,
+          "p50": 329.5,
+          "p95": 525.05,
+          "p99": 564.21,
+          "max": 574
+        },
+        "delayed24": {
+          "scored": 30,
+          "score": {
+            "count": 30,
+            "p50": 38.5,
+            "p95": 62,
+            "p99": 62,
+            "max": 62
+          },
+          "outcomes": {
+            "CONFIRMED": 12,
+            "NONE": 18
+          }
+        },
+        "delayed168": {
+          "scored": 30,
+          "score": {
+            "count": 30,
+            "p50": 42,
+            "p95": 63,
+            "p99": 63,
+            "max": 63
+          },
+          "outcomes": {
+            "CONFIRMED": 12,
+            "NONE": 18
+          }
+        }
+      },
+      "MULE_FANOUT": {
+        "instances": 7,
+        "transfers": 42,
+        "decided": 42,
+        "flaggedAtT0": 42,
+        "flaggedAny": 42,
+        "t0Score": {
+          "count": 42,
+          "p50": 68.5,
+          "p95": 71,
+          "p99": 71,
+          "max": 71
+        },
+        "flagLagMs": {
+          "count": 42,
+          "p50": 475,
+          "p95": 652.5,
+          "p99": 700.59,
+          "max": 701
+        },
+        "delayed24": {
+          "scored": 42,
+          "score": {
+            "count": 42,
+            "p50": 68.5,
+            "p95": 71,
+            "p99": 71,
+            "max": 71
+          },
+          "outcomes": {
+            "CONFIRMED": 42
+          }
+        },
+        "delayed168": {
+          "scored": 42,
+          "score": {
+            "count": 42,
+            "p50": 69.5,
+            "p95": 71,
+            "p99": 71,
+            "max": 71
+          },
+          "outcomes": {
+            "CONFIRMED": 42
+          }
+        }
+      },
+      "ATO_DRAIN": {
+        "instances": 3,
+        "transfers": 3,
+        "decided": 3,
+        "flaggedAtT0": 3,
+        "flaggedAny": 3,
+        "t0Score": {
+          "count": 3,
+          "p50": 53,
+          "p95": 53,
+          "p99": 53,
+          "max": 53
+        },
+        "flagLagMs": {
+          "count": 3,
+          "p50": 442,
+          "p95": 536.5,
+          "p99": 544.9,
+          "max": 547
+        },
+        "delayed24": {
+          "scored": 3,
+          "score": {
+            "count": 3,
+            "p50": 50,
+            "p95": 50,
+            "p99": 50,
+            "max": 50
+          },
+          "outcomes": {
+            "CONFIRMED": 3
+          }
+        },
+        "delayed168": {
+          "scored": 3,
+          "score": {
+            "count": 3,
+            "p50": 53,
+            "p95": 53,
+            "p99": 53,
+            "max": 53
+          },
+          "outcomes": {
+            "CONFIRMED": 3
+          }
+        }
+      },
+      "LAYERING_CYCLE": {
+        "instances": 5,
+        "transfers": 15,
+        "decided": 15,
+        "flaggedAtT0": 15,
+        "flaggedAny": 15,
+        "t0Score": {
+          "count": 15,
+          "p50": 59,
+          "p95": 59,
+          "p99": 59,
+          "max": 59
+        },
+        "flagLagMs": {
+          "count": 15,
+          "p50": 413,
+          "p95": 700.2,
+          "p99": 702.44,
+          "max": 703
+        },
+        "delayed24": {
+          "scored": 15,
+          "score": {
+            "count": 15,
+            "p50": 58,
+            "p95": 58,
+            "p99": 58,
+            "max": 58
+          },
+          "outcomes": {
+            "CONFIRMED": 10,
+            "NONE": 5
+          }
+        },
+        "delayed168": {
+          "scored": 15,
+          "score": {
+            "count": 15,
+            "p50": 60,
+            "p95": 60,
+            "p99": 60,
+            "max": 60
+          },
+          "outcomes": {
+            "CONFIRMED": 10,
+            "NONE": 5
+          }
+        }
+      },
+      "VELOCITY_BURST": {
+        "instances": 15,
+        "transfers": 45,
+        "decided": 45,
+        "flaggedAtT0": 30,
+        "flaggedAny": 30,
+        "t0Score": {
+          "count": 45,
+          "p50": 55,
+          "p95": 63,
+          "p99": 63,
+          "max": 63
+        },
+        "flagLagMs": {
+          "count": 30,
+          "p50": 400.5,
+          "p95": 712.1,
+          "p99": 793.48,
+          "max": 819
+        },
+        "delayed24": {
+          "scored": 45,
+          "score": {
+            "count": 45,
+            "p50": 55,
+            "p95": 63,
+            "p99": 63,
+            "max": 63
+          },
+          "outcomes": {
+            "CONFIRMED": 30,
+            "NONE": 15
+          }
+        },
+        "delayed168": {
+          "scored": 45,
+          "score": {
+            "count": 45,
+            "p50": 57,
+            "p95": 64,
+            "p99": 64,
+            "max": 64
+          },
+          "outcomes": {
+            "CONFIRMED": 30,
+            "NONE": 15
+          }
+        }
+      }
+    }
+  },
+  "clean": {
+    "normal": {
+      "total": 33001,
+      "decided": 33001,
+      "flagged": 398,
+      "flagsPer1000": 12.06,
+      "meetsNfrFrd02": true,
+      "decisionLagMs": {
+        "count": 33001,
+        "p50": 451,
+        "p95": 677,
+        "p99": 802,
+        "max": 1719
+      },
+      "flagLagMs": {
+        "count": 336,
+        "p50": 466,
+        "p95": 705.5,
+        "p99": 802.3,
+        "max": 970
+      }
+    },
+    "densityInducedAbove269Rps": {
+      "total": 0,
+      "decided": 0,
+      "flagged": 0,
+      "flagsPer1000": null
+    }
+  },
+  "delayed": {
+    "mark24": {
+      "expected": 33146,
+      "scored": 33146,
+      "lagMs": {
+        "count": 33146,
+        "p50": 16467.5,
+        "p95": 29130,
+        "p99": 30329,
+        "max": 31024
+      },
+      "outcomes": {
+        "NONE": 32835,
+        "CONFIRMED": 305,
+        "OPENED": 6
+      }
+    },
+    "mark168": {
+      "expected": 33146,
+      "scored": 33146,
+      "lagMs": {
+        "count": 33146,
+        "p50": 14517,
+        "p95": 29120.75,
+        "p99": 30578.55,
+        "max": 31617
+      },
+      "outcomes": {
+        "NONE": 32917,
+        "CONFIRMED": 173,
+        "OPENED": 56
+      }
+    }
+  },
+  "graphAlerts": {
+    "matched": 12,
+    "outsideManifest": 223,
+    "byPattern": {
+      "LAYERING_CYCLE": 4,
+      "PASS_THROUGH": 5,
+      "SMURF_GATHER": 3
+    },
+    "lagMs": {
+      "count": 12,
+      "p50": 410,
+      "p95": 910.1,
+      "p99": 1023.62,
+      "max": 1052
+    }
+  },
+  "gates": {
+    "nfrFrd01FlagP95Under5s": true,
+    "nfrFrd02CleanFlagsLe20Per1000": true,
+    "densityRpsThreshold": 269
+  }
+}
