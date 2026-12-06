@@ -533,6 +533,7 @@ export class GraphAlertsHttpService {
           { transferIds: existing[0].transfer_ids },
           {
             decision: 'FALSE_POSITIVE',
+            closedBy: 'RING_DISMISS',
             actor,
             requestCorrelationId: correlationId,
             note: body.note ?? null,

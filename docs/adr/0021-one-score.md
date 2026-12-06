@@ -48,6 +48,23 @@ Techlead trả lời "xóa như đề xuất, không cần đọc cờ cũ" về
 - **Giao diện**: chi tiết cờ hiện một điểm, ba lý do và một dòng cho mỗi mốc; trang cấu hình hiện khối model (hai ngưỡng, ba mốc) và phiên bản mới bắt đầu không có sáu luật; trang model hiện model đang chấm và số lần chấm. Không thêm văn bản giải thích (quy ước giao diện).
 - **Số liệu vận hành**: `risk_decision_total`, `risk_flag_total{RiskLevel}` và `risk_ml_error_total{Reason}` giữ nguyên tên.
 
+## Việc kèm theo sau đánh giá (2026-12-06)
+
+Report đánh giá M10 giữ cả bảy feature và đề xuất các việc nhỏ (BL-467..478). Quyết định và đổi hành vi của các việc đó ghi ở đây.
+
+### Cờ đóng theo khóa: giữ đóng cả hai phía, đánh dấu để lọc (BL-467)
+
+- Khóa tài khoản vì `CONFIRMED_FRAUD` vẫn đóng **mọi** cờ OPEN mà tài khoản đó gửi **hoặc nhận**, mọi thời điểm. Techlead chốt 2026-12-06: giữ hành vi này, không đổi thành "chỉ phía gửi".
+- Lý do: cột `fraud_flags.closed_by_action` cho biết cờ nào đóng theo khóa (`ACCOUNT_LOCK`) hay theo bỏ qua đường dây (`RING_DISMISS`), tách khỏi cờ review tay (`REVIEW`). Nhãn phía nhận có thể sai (tài khoản nhận ủng hộ, người gửi lương thiện), nhưng lọc được khi huấn luyện lại.
+- Câu lọc nhãn cho lượt huấn luyện lại dùng nhãn review (chưa có script xuất nhãn từ DB, BL-465 và memory "huấn luyện lại tự động" còn hoãn):
+
+```sql
+SELECT f.transfer_id, f.review_status = 'CONFIRMED_FRAUD' AS label
+  FROM fraud_flags f
+ WHERE f.review_status <> 'OPEN'
+   AND f.closed_by_action = 'REVIEW';   -- bỏ ACCOUNT_LOCK, RING_DISMISS và NULL (đóng trước cột này)
+```
+
 ## Rủi ro và điều chưa đo
 
 - **Hạt giống được chọn sau khi đã thấy kết quả** validation và kiểm khái quát (HN_FAMILY_LOOP trung bình thấp nhất trong ba hạt; hạt gốc 20261205 trượt G-24 ở 97 so với trần 95). Hai bộ này không còn là phép đo khách quan cho riêng model này. **Holdout `dbs-ml-v5` chưa sinh và chưa đọc**: nếu chạy, nó là phép đo duy nhất còn khách quan. Mọi con số "cờ trên 1.000 giao dịch" và recall của model này là số trên dữ liệu tổng hợp, không chứng minh giá trị ngoài đời thật.

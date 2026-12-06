@@ -188,6 +188,16 @@ BEGIN
   END IF;
 END $$;
 
+-- ML M10 followups: columns the api writes with an existing column grant of the same table.
+-- BL-467 (migration 1795000038000): how a flag was closed, written with the review columns.
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+             AND table_name = 'fraud_flags' AND column_name = 'closed_by_action') THEN
+    GRANT UPDATE (closed_by_action) ON public.fraud_flags TO dbs_api;
+  END IF;
+END $$;
+
 -- RSK-02: gate functions only; no gate-table privileges and no API execution.
 DO $$
 BEGIN

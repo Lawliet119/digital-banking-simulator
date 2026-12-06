@@ -1931,6 +1931,12 @@ export interface components {
        * @example false
        */
       sameOwner: boolean;
+      /**
+       * @description Cờ đã đóng bằng cách nào (BL-467): REVIEW (review từ trang cờ), ACCOUNT_LOCK (khóa tài khoản vì CONFIRMED_FRAUD), RING_DISMISS (bỏ qua đường dây). null khi cờ còn OPEN hoặc đóng trước khi có cột này.
+       * @example null
+       * @enum {string|null}
+       */
+      closedByAction: 'REVIEW' | 'ACCOUNT_LOCK' | 'RING_DISMISS' | null;
       /** @description Tối đa ba lý do làm điểm tăng nhiều nhất, của mốc đã mở cờ; lớn nhất trước */
       topFeatures: components['schemas']['FraudMlFeatureDto'][];
       /** @description Điểm của cả ba mốc (0, 24, 168 giờ), theo thứ tự thời gian. Mốc chưa đến là PENDING, hồ sơ đã đóng là CLOSED. */

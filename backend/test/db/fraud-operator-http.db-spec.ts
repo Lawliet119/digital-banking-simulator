@@ -406,6 +406,14 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
     const byId = new Map(rows.map(row => [row.id, row.s]));
     return ids.map(id => byId.get(id) ?? '?');
   };
+  const closedBy = async (...ids: string[]): Promise<(string | null)[]> => {
+    const rows = (await q(
+      'SELECT transfer_id::text AS id, closed_by_action AS c FROM fraud_flags WHERE transfer_id = ANY($1::uuid[])',
+      [ids],
+    )) as { id: string; c: string | null }[];
+    const byId = new Map(rows.map(row => [row.id, row.c]));
+    return ids.map(id => (byId.has(id) ? byId.get(id)! : '?'));
+  };
   const lock = (accountId: string, reason: string) =>
     request(app.url)
       .post(`/v1/operator/accounts/${accountId}/lock`)
@@ -451,8 +459,18 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
       expect(row.metadata).toEqual({
         reason: 'CONFIRMED_FRAUD',
         id: res.headers['x-correlation-id'],
+        closedBy: 'ACCOUNT_LOCK',
       });
     }
+    // TC-M10-P6-01 (BL-467): the flags closed by the lock say so; the one reviewed before says REVIEW.
+    expect(await closedBy(ab, bc, ca, reviewedBefore)).toEqual([
+      'ACCOUNT_LOCK',
+      'ACCOUNT_LOCK',
+      null,
+      'REVIEW',
+    ]);
+    const detail = await get(`/${ab}`).expect(200);
+    expect(detail.body.closedByAction).toBe('ACCOUNT_LOCK');
 
     // A first lock for fraud closes too.
     await lock(c, 'CONFIRMED_FRAUD').expect(200);
@@ -479,11 +497,16 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
       .send({ status: 'DISMISSED' })
       .expect(200);
     expect(await states(de, ed, outside)).toEqual(['FALSE_POSITIVE', 'CONFIRMED_FRAUD', 'OPEN']);
+    // TC-M10-P6-02 (BL-467): the dismiss marks only the flag it closed.
+    expect(await closedBy(de, ed, outside)).toEqual(['RING_DISMISS', 'REVIEW', null]);
     const [line] = (await q(
       `SELECT metadata FROM audit_log WHERE action = 'fraud_flag.review' AND target_id = $1`,
       [de],
     )) as { metadata: Record<string, unknown> }[];
-    expect(line.metadata).toMatchObject({ reason: 'FRAUD_FALSE_POSITIVE' });
+    expect(line.metadata).toMatchObject({
+      reason: 'FRAUD_FALSE_POSITIVE',
+      closedBy: 'RING_DISMISS',
+    });
   });
 
   it('UI v2: summary counts flags per review state, audits, and is for the operator only', async () => {
@@ -545,12 +568,13 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
     expect(results.map(r => r.status).sort()).toEqual([200, 409]);
     expect(results.find(r => r.status === 409)!.body.errorCode).toBe('FLAG_ALREADY_REVIEWED');
     const [row] = await q(
-      'SELECT review_status,reviewed_by,reviewed_at,review_note FROM fraud_flags WHERE transfer_id=$1',
+      'SELECT review_status,reviewed_by,reviewed_at,review_note,closed_by_action FROM fraud_flags WHERE transfer_id=$1',
       [id],
     );
     expect(row.review_status).toBe(results.find(r => r.status === 200)!.body.reviewStatus);
     expect(row.reviewed_at).toBeTruthy();
     expect(row.review_note).toBe('operator private note');
+    expect(row.closed_by_action).toBe('REVIEW');
     const audit = await q(
       `SELECT actor_user_id,actor_role,metadata,correlation_id FROM audit_log WHERE action='fraud_flag.review' AND target_id=$1`,
       [id],
@@ -567,6 +591,7 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
           reason:
             row.review_status === 'CONFIRMED_FRAUD' ? 'CONFIRMED_FRAUD' : 'FRAUD_FALSE_POSITIVE',
           id: winner.headers['x-correlation-id'],
+          closedBy: 'REVIEW',
         },
       },
     ]);
@@ -606,7 +631,7 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
         reviewed_by: rows[0].reviewed_by,
         actor_role: 'operator',
         correlation_id: transfer.correlation_id,
-        metadata: { reason, id: res.headers['x-correlation-id'] },
+        metadata: { reason, id: res.headers['x-correlation-id'], closedBy: 'REVIEW' },
       });
       expect(rows[0].actor_user_id).toBeTruthy();
     },
@@ -760,6 +785,12 @@ describe('DBS-129/130 restricted dbs_api HTTP', () => {
       await expectAclDenied(fixture.api, 'UPDATE fraud_flags SET score=99 WHERE transfer_id=$1', [
         id,
       ]);
+      // BL-467: the review wrote closed_by_action with dbs_api's own column grant.
+      const [closed] = await fixture.owner.query(
+        'SELECT closed_by_action FROM fraud_flags WHERE transfer_id=$1',
+        [id],
+      );
+      expect(closed.closed_by_action).toBe('REVIEW');
       await expectAclDenied(fixture.api, 'DELETE FROM fraud_flags WHERE transfer_id=$1', [id]);
       await expectAclDenied(fixture.api, 'DELETE FROM risk_decisions WHERE transfer_id=$1', [id]);
       const audit = await fixture.owner.query(
@@ -782,6 +813,24 @@ describe('DBS-129/130 restricted dbs_api HTTP', () => {
       );
       expect(view.view_code).toBe(chain.transfer_code);
       expect(view.metadata).toEqual({ id: detail.headers['x-correlation-id'] });
+      // BL-467: a lock for CONFIRMED_FRAUD closes a flag as ACCOUNT_LOCK under dbs_api's grants too.
+      const locked = fixture.transfers[1];
+      const flag2 = flagInsert(locked.id);
+      const hit2 = hitInsert(locked.id);
+      await fixture.owner.query(`WITH f AS (${flag2.sql} RETURNING 1) ${hit2.sql}`, flag2.args);
+      await http()
+        .post(`/v1/operator/accounts/${locked.fromAccountId}/lock`)
+        .auth(token, { type: 'bearer' })
+        .send({ reason: 'CONFIRMED_FRAUD' })
+        .expect(200);
+      const [byLock] = await fixture.owner.query(
+        'SELECT review_status, closed_by_action FROM fraud_flags WHERE transfer_id=$1',
+        [locked.id],
+      );
+      expect(byLock).toEqual({
+        review_status: 'CONFIRMED_FRAUD',
+        closed_by_action: 'ACCOUNT_LOCK',
+      });
     } finally {
       await fixture.close();
     }

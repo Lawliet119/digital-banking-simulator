@@ -19,6 +19,12 @@ export const REVIEW_TONE: Record<'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE', 
   FALSE_POSITIVE: 'ok',
 };
 
+/** BL-467: how a closed flag was closed. A review from the flag page needs no label. */
+export const CLOSED_BY: Record<'ACCOUNT_LOCK' | 'RING_DISMISS', string> = {
+  ACCOUNT_LOCK: 'Theo khóa tài khoản',
+  RING_DISMISS: 'Theo bỏ qua đường dây',
+};
+
 export const AUDIT_OUTCOME: Record<'SUCCESS' | 'REJECTED' | 'DENIED', string> = {
   SUCCESS: 'Thành công',
   REJECTED: 'Bị từ chối',

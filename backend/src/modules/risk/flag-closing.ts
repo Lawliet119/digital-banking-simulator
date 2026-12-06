@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { AuditReason, type AuditService } from '@modules/audit';
+import { AuditReason, type AuditService, type FlagClosedBy } from '@modules/audit';
 import { transferCorrelationId } from '@modules/ledger';
 
 export type FlagDecision = 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
@@ -7,13 +7,15 @@ export type FlagDecision = 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
 /** Which open flags to close: those of one account (sender or receiver), or those of some transfers. */
 export type FlagScope = { accountId: string } | { transferIds: readonly string[] };
 
-const SET = `review_status = $1, reviewed_by = $2, reviewed_at = clock_timestamp(), review_note = $3`;
+const SET = `review_status = $1, reviewed_by = $2, reviewed_at = clock_timestamp(), review_note = $3,
+  closed_by_action = $5`;
 
 /**
  * Closes the OPEN flags of a scope with one decision, as a review by `actor` would (ML M10: a lock for a
  * confirmed fraud, or a graph alert dismissed). Each closed flag gets the same `fraud_flag.review` audit
  * line as a review from its page, filed under the transfer's own chain code. A flag already reviewed is
- * left as it is. Runs in the caller's transaction; returns the transfer ids closed, in order.
+ * left as it is. `closedBy` is stored on the flag and in the audit line (BL-467), so a retraining can tell
+ * these automatic conclusions from a review of the one flag. Runs in the caller's transaction; returns the transfer ids closed, in order.
  */
 export async function closeOpenFlags(
   manager: EntityManager,
@@ -21,12 +23,14 @@ export async function closeOpenFlags(
   scope: FlagScope,
   input: {
     decision: FlagDecision;
+    closedBy: Exclude<FlagClosedBy, 'REVIEW'>;
     actor: string;
     requestCorrelationId: string;
     note: string | null;
   },
 ): Promise<string[]> {
   const base = [input.decision, input.actor, input.note];
+  // $4 is the scope, $5 the closing action.
   // RETURNING is required: TypeORM PostgreSQL UPDATE returns [rows, affectedCount].
   const [rows] =
     'accountId' in scope
@@ -36,7 +40,7 @@ export async function closeOpenFlags(
             WHERE t.id = f.transfer_id AND f.review_status = 'OPEN'
               AND (t.from_account_id = $4::uuid OR t.to_account_id = $4::uuid)
             RETURNING f.transfer_id::text AS transfer_id`,
-          [...base, scope.accountId],
+          [...base, scope.accountId, input.closedBy],
         )
       : scope.transferIds.length === 0
         ? [[] as { transfer_id: string }[], 0]
@@ -44,7 +48,7 @@ export async function closeOpenFlags(
             `UPDATE fraud_flags SET ${SET}
               WHERE review_status = 'OPEN' AND transfer_id = ANY($4::uuid[])
               RETURNING transfer_id::text AS transfer_id`,
-            [...base, scope.transferIds],
+            [...base, scope.transferIds, input.closedBy],
           );
   const closed = rows.map(row => row.transfer_id).sort();
   for (const transferId of closed) {
@@ -63,6 +67,7 @@ export async function closeOpenFlags(
             ? AuditReason.CONFIRMED_FRAUD
             : AuditReason.FRAUD_FALSE_POSITIVE,
         id: input.requestCorrelationId,
+        closedBy: input.closedBy,
       },
     });
   }

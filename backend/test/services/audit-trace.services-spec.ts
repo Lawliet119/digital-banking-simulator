@@ -175,6 +175,7 @@ describe('DBS-135 an auditor traces one transfer end to end by its correlationId
     expect(by('fraud_flag.review').metadata).toEqual({
       reason: 'CONFIRMED_FRAUD',
       id: reviewRequestId,
+      closedBy: 'REVIEW',
     });
     const text = JSON.stringify(entries);
     expect(text).not.toMatch(/Đã gọi xác minh|riskLevel|score|"R[1-6]"/);
@@ -206,6 +207,7 @@ describe('DBS-135 an auditor traces one transfer end to end by its correlationId
     expect(entries[0].metadata).toEqual({
       reason: 'CONFIRMED_FRAUD',
       id: String(reviewed.headers['x-correlation-id']),
+      closedBy: 'REVIEW',
     });
     expect(JSON.stringify(entries)).not.toMatch(/riskLevel|score|"R[1-6]"|probability/);
     // The request's own code is not a chain code: nothing is filed under it.

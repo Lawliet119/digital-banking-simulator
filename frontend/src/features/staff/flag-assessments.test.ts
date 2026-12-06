@@ -33,6 +33,7 @@ const oneScore: Detail = {
   score: 78,
   riskLevel: 'MEDIUM',
   reviewStatus: 'OPEN',
+  closedByAction: null,
   ruleSetVersion: 7,
   source: 'MODEL',
   createdAt: '2026-12-04T10:00:00.000000Z',

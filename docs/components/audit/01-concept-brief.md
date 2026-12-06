@@ -24,6 +24,7 @@ Nhật ký thao tác rời rạc và có thể bị sửa nên không đáp ứn
 - Ghi cả truy cập dữ liệu nhạy cảm và các lần bị từ chối quyền: từ chối sở hữu (404, `NOT_OWNER`, action của thao tác bị thử) và từ chối vai trò (403 của `RolesGuard`, action `access.denied`, `NO_PERMISSION`; BL-132).
 - `action`, `actor_role` và `target_type` là registry đóng ở compile time (`backend/src/modules/audit/audit.registry.ts`, danh sách đầy đủ ở đó); cột DB vẫn là text mở.
 - `correlationId` xuyên suốt API → outbox → consumer → audit. Với hành động gắn vào một giao dịch, dòng audit mang mã của giao dịch (kể cả lượt operator xem `fraud_flag.view` và review `fraud_flag.review`; mã request nằm ở `metadata.id`), để auditor tra trọn chuỗi bằng một mã (DBS-135, BL-226).
+- `fraud_flag.review` có thêm `metadata.closedBy` (BL-467): `REVIEW`, `ACCOUNT_LOCK` hoặc `RING_DISMISS`, cùng giá trị với `fraud_flags.closed_by_action`. Đây là khóa metadata thứ tư sau `id`, `reason`, `count`; giá trị thuộc tập đóng và được guard metadata kiểm lúc chạy, như `reason`.
 
 ## Ngoài phạm vi (v1)
 

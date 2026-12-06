@@ -418,6 +418,7 @@ CREATE TABLE fraud_rule_hits (
   - `fraud_flags.score` là **điểm 0–100 của model** (không còn là tổng trọng số); `fraud_flags.source` nhận thêm `MODEL`; `fraud_flags.ml_mark_hours` (0, 24 hoặc 168, chỉ có ở cờ `MODEL`) cho biết mốc đã mở cờ. Cờ giữ điểm và mức của chính mốc đó; mức luôn khớp điểm theo ngưỡng 50/80 (bất biến BL-223 viết lại).
   - `delayed_risk_scores.score` (0–100, có thể rỗng ở dòng cũ) là điểm của mốc 24 và 168 giờ; điểm t=0 là `risk_decisions.rule_score` (tên cột giữ nguyên vì dashboard và test đọc).
   - `fraud_rule_hits` không còn được ghi; bảng và dữ liệu của cờ `RULES` cũ giữ nguyên, API không đọc nó nữa.
+- **Cờ đóng bằng cách nào (BL-467, `1795000038000-AddFlagClosedByAction`).** `fraud_flags.closed_by_action` (`text`, nullable, không mặc định nên không viết lại bảng): `REVIEW` (operator review từ trang cờ), `ACCOUNT_LOCK` (khóa tài khoản vì `CONFIRMED_FRAUD` đóng mọi cờ mở của tài khoản đó, cả phía gửi lẫn phía nhận), `RING_DISMISS` (bỏ qua đường dây đóng cờ của các giao dịch trong alert thành `FALSE_POSITIVE`). Cờ OPEN không có giá trị (`fraud_flags_closed_by_action_open_check`); cờ đóng trước migration giữ NULL, không suy ngược. `dbs_api` ghi cột này bằng quyền cột riêng (`GRANT UPDATE (closed_by_action)`, cả trong `infra/scripts/db-roles.sql`). Câu lọc nhãn khi huấn luyện lại: [ADR-21](../../adr/0021-one-score.md) mục "Việc kèm theo sau đánh giá".
 - Mỗi nhóm luật một dòng (khóa chính `(transfer_id, rule_id)`). Nếu sau này bật chế độ `v3` (ADR-08), điểm của mô hình được cộng vào dòng của nhóm được quy kết hoặc tạo dòng mới có `explanation` bắt đầu bằng `[AI-Rn]`. Không đổi cột. Theo ADR-14 (Accepted), bất biến là `risk_decisions.rule_score = sum(fraud_rule_hits.weight)` và `fraud_flags.score = rule_score + ai_applied_weight`: cờ do AI cộng điểm có thể có tổng `weight` nhỏ hơn `score`, và cờ AI-only có 0 hit. DB chưa ép bất biến liên bảng này (constraint trigger: BL-223).
 
 **`risk_decisions`** ([RSK-01](../../features/RSK-01-risk-decisions-migration.md), ADR-14): một dòng bất biến cho mỗi TRANSFER đã chấm, mọi mode, kể cả LOW. Schema đúng [FRAUD-API-01 §3.8](../../features/FRAUD-API-01-external-ai-decision.md#38-phụ-lục-schema-đề-xuất-bảng-quyết-định-risk-proposed-chưa-có-migration), mọi ràng buộc đặt tên `risk_decisions_<quy tắc>`.
@@ -660,7 +661,7 @@ Ma trận quyền (S = SELECT, I = INSERT, U = UPDATE, D = DELETE):
 | `outbox_events` | I | S, U (`published_at`, `attempts`, `last_attempt_at`, `last_error_code`, `quarantined_at`), D |
 | `processed_events` | — | S I D |
 | `audit_log` | S I | I |
-| `fraud_flags` | S U (cột `review_*`) | S I |
+| `fraud_flags` | S U (cột `review_*`, `closed_by_action`) | S I |
 | `fraud_rule_hits` | S | S I |
 | `risk_decisions` ([RSK-01](../../features/RSK-01-risk-decisions-migration.md)) | S | S I |
 | `risk_rule_sets` | S I | S |
