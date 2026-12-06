@@ -80,99 +80,45 @@ export class RiskConfigHttpService {
     });
   }
 
-  /** Read-only overview of shipped ML models, their metrics, active rule-set binding, and live shadow counts. */
+  /** Read-only overview of shipped ML models, their metrics, the model of the latest rule set and what it has scored. */
   async mlModels(): Promise<MlModelsOverviewDto> {
     const [latest] = await this.db.query<{ version: number; config: unknown }[]>(
       'SELECT version, config FROM risk_rule_sets ORDER BY version DESC LIMIT 1',
     );
     let active: MlActiveConfigDto | null = null;
-    let activeDelayed: MlActiveConfigDto | null = null;
     if (latest) {
       try {
-        const parsed = parseRuleSet(latest.version, latest.config);
-        if (parsed.ml) {
-          active = {
-            ruleSetVersion: latest.version,
-            enabled: true,
-            shadow: true,
-            modelId: parsed.ml.modelId,
-            threshold: parsed.ml.threshold,
-          };
-        }
-        if (parsed.model) {
-          // ML M9: ONE model; t = 0 is advisory (the shadow card), 24 h and 168 h flag (the delayed card).
-          active = {
-            ruleSetVersion: latest.version,
-            enabled: true,
-            shadow: true,
-            modelId: parsed.model.modelId,
-            threshold: parsed.model.marks[0].threshold,
-          };
-          activeDelayed = {
-            ruleSetVersion: latest.version,
-            enabled: true,
-            shadow: false,
-            modelId: parsed.model.modelId,
-            threshold: parsed.model.marks[1].threshold,
-          };
-        }
-        if (parsed.delayedMl) {
-          activeDelayed = {
-            ruleSetVersion: latest.version,
-            enabled: true,
-            shadow: !parsed.delayedMl.live,
-            modelId: parsed.delayedMl.modelId,
-            threshold: parsed.delayedMl.threshold,
-          };
-        }
+        // The one score (ML M10): ONE model, marks 0 / 24 / 168 with the same open threshold (score 50).
+        const { model } = parseRuleSet(latest.version, latest.config);
+        active = {
+          ruleSetVersion: latest.version,
+          modelId: model.modelId,
+          threshold: model.marks[0].threshold,
+          highThreshold: model.highThreshold,
+        };
       } catch {
-        // Legacy or unparsable rule set: treat as no active ML block rather than failing the read.
+        // A version written before the one score (history) or an unparsable one: no active model, rather than a failed read.
       }
     }
 
-    const activeThreshold = active?.threshold ?? null;
-    const [decisionStats] = await this.db.query<
-      { totalDecisions: number; scoredDecisions: number; wouldFlagCount: number }[]
+    const [stats] = await this.db.query<
+      { scoredDecisions: number; modelFlagCount: number; markScoreCount: number }[]
     >(
-      `SELECT count(*)::int AS "totalDecisions",
-              count(ml_model_id)::int AS "scoredDecisions",
-              count(*) FILTER (
-                WHERE ml_model_id IS NOT NULL
-                  AND $1::float8 IS NOT NULL
-                  AND ml_probability >= $1::float8
-              )::int AS "wouldFlagCount"
-         FROM risk_decisions`,
-      [activeThreshold],
-    );
-
-    const [delayedStats] = await this.db.query<
-      { delayedScoredCount: number; delayedWouldFlagCount: number }[]
-    >(
-      `SELECT count(*)::int AS "delayedScoredCount",
-              count(*) FILTER (WHERE would_flag)::int AS "delayedWouldFlagCount"
-         FROM delayed_risk_scores`,
+      `SELECT (SELECT count(*) FROM risk_decisions WHERE ml_model_id IS NOT NULL)::int AS "scoredDecisions",
+              (SELECT count(*) FROM fraud_flags WHERE source = 'MODEL')::int AS "modelFlagCount",
+              (SELECT count(*) FROM delayed_risk_scores WHERE score IS NOT NULL)::int AS "markScoreCount"`,
     );
 
     const catalog = loadMlModelCatalog();
     return {
       ruleSetVersion: latest?.version ?? null,
       active,
-      activeDelayed,
-      shadowStats: {
-        totalDecisions: decisionStats?.totalDecisions ?? 0,
-        scoredDecisions: decisionStats?.scoredDecisions ?? 0,
-        wouldFlagCount: decisionStats?.wouldFlagCount ?? 0,
-        delayedScoredCount: delayedStats?.delayedScoredCount ?? 0,
-        delayedWouldFlagCount: delayedStats?.delayedWouldFlagCount ?? 0,
+      stats: {
+        scoredDecisions: stats?.scoredDecisions ?? 0,
+        modelFlagCount: stats?.modelFlagCount ?? 0,
+        markScoreCount: stats?.markScoreCount ?? 0,
       },
-      models: catalog.map(item => ({
-        ...item,
-        active: active?.modelId === item.modelId,
-        activeDelayed: activeDelayed?.modelId === item.modelId,
-        shadow:
-          (active?.modelId === item.modelId && active.shadow) ||
-          (activeDelayed?.modelId === item.modelId && activeDelayed.shadow),
-      })),
+      models: catalog.map(item => ({ ...item, active: active?.modelId === item.modelId })),
     };
   }
 }

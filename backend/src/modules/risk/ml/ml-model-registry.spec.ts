@@ -5,7 +5,7 @@ import { listMlModelIds } from './model-files';
 import { MlModelRegistry } from './ml-model-registry';
 import { InvalidMlModelError } from './tree-model';
 
-const REAL = 'lgbm-v1-20261202';
+const REAL = 'lgbm-v5-20261205-s20261206';
 const realText = readFileSync(join(__dirname, 'models', `${REAL}.json`), 'utf8');
 
 describe('MlModelRegistry (ML M4): models are read once, at start, or the worker does not start', () => {
@@ -26,7 +26,8 @@ describe('MlModelRegistry (ML M4): models are read once, at start, or the worker
     const registry = MlModelRegistry.load();
     expect(registry.ids).toContain(REAL);
     expect(registry.ids).toEqual(listMlModelIds());
-    expect(registry.get(REAL)?.treeCount).toBe(178);
+    expect(registry.ids).toEqual([REAL]); // only the model of the one score ships
+    expect(registry.get(REAL)?.treeCount).toBe(211);
     expect(registry.get('nothing-here')).toBeUndefined();
   });
 
@@ -48,7 +49,7 @@ describe('MlModelRegistry (ML M4): models are read once, at start, or the worker
     expect(() => MlModelRegistry.load(dir)).toThrow(/broken-model\.json: unreadable or not JSON/);
   });
 
-  it('TC-ML4-44 a model whose feature list differs from ML_FEATURE_NAMES stops the load', () => {
+  it('TC-ML4-44 a model whose feature list differs from the one of its featureVersion stops the load', () => {
     put(
       `${REAL}.json`,
       mutated(dump => {
@@ -69,7 +70,7 @@ describe('MlModelRegistry (ML M4): models are read once, at start, or the worker
   it('TC-ML4-45 a file whose name differs from its meta.modelId stops the load', () => {
     put('another-name-1.json', realText);
     expect(() => MlModelRegistry.load(dir)).toThrow(
-      /another-name-1\.json: meta\.modelId is "lgbm-v1-20261202"/,
+      /another-name-1\.json: meta\.modelId is "lgbm-v5-20261205-s20261206"/,
     );
   });
 

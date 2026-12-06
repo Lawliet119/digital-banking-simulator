@@ -39,7 +39,8 @@ describe('graph_alerts keys (BL-457): one alert per transfers, one per accounts 
       `INSERT INTO graph_alerts(pattern, accounts, transfer_ids, score) VALUES ('PASS_THROUGH', $1::uuid[], $2::uuid[], 40)`,
       [legacy.accounts, legacy.transferIds],
     );
-    await migrate(db.url);
+    // Up to the keys only: TC-457-07 undoes the LAST migration, which must stay this one.
+    await migrateThrough(db.url, 'GraphAlertKeys1795000036000');
   });
   afterAll(async () => {
     await db?.drop();
@@ -181,6 +182,6 @@ describe('graph_alerts keys (BL-457): one alert per transfers, one per accounts 
         WHERE table_name = 'graph_alerts' AND column_name IN ('transfer_ids_key','accounts_key','window_day')`,
     )) as { n: number }[];
     expect(n).toBe(0);
-    await migrate(db.url);
+    await migrateThrough(db.url, 'GraphAlertKeys1795000036000');
   });
 });

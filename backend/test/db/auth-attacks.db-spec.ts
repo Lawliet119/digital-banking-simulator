@@ -495,7 +495,7 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
   });
 
   describe('DoD #2 a revoked session (T2, AC-11.1), run last because it locks an account', () => {
-    it('TC-159-07 after a lock, the old token is 401 SESSION_REVOKED on a transfer from the still ACTIVE account; a token issued the next second works', async () => {
+    it('TC-159-07 after a lock, the old token is 401 SESSION_REVOKED on a transfer from the still ACTIVE account; a token issued the next second passes the session check (403 ACCOUNT_SUSPENDED while the owner has a LOCKED account, ML M10) and works after the unlock', async () => {
       const oldToken = an.token;
       await request(app.url)
         .post(`/v1/operator/accounts/${an.accounts[1]}/lock`)
@@ -523,6 +523,14 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
         iat: mark + 1,
         exp: mark + 900,
       });
+      const suspended = await transfer(fresh, randomUUID(), move).expect(403);
+      expect(suspended.body.errorCode).toBe(ErrorCode.ACCOUNT_SUSPENDED);
+      expect(await snapshot()).toEqual(before);
+      await request(app.url)
+        .post(`/v1/operator/accounts/${an.accounts[1]}/unlock`)
+        .auth(chi, { type: 'bearer' })
+        .send({ reason: 'CUSTOMER_REQUEST' })
+        .expect(200);
       const ok = await transfer(fresh, randomUUID(), move).expect(201);
       expect(ok.body.status).toBe('COMPLETED');
     });

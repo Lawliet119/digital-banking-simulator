@@ -7,23 +7,16 @@ import { RiskMetrics } from '@modules/risk/risk.metrics';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { startValkeyContainer, type StartedValkey } from '../support/valkey.container';
 
-const rules = (r1Weight: number) => ({
-  R1: { enabled: true, weight: r1Weight, maxTransfers: 5, windowMinutes: 10 },
-  R2: { enabled: true, weight: 25, medianMultiplier: 5, historyDays: 30, minHistory: 5 },
-  R3: {
+/** The one score (ML M10); `weight / 100` is the HIGH threshold, which tells the versions apart in these tests. */
+const version = (weight: number) => ({
+  mode: 'model_only',
+  thresholds: { medium: 50, high: 80 },
+  model: {
     enabled: true,
-    weight: 35,
-    maxAccountAgeHoursExclusive: 24,
-    minAmountExclusive: '10000000',
+    modelId: 'lgbm-v5-20261205-s20261206',
+    highThreshold: weight / 100,
+    marks: [0, 24, 168].map(hours => ({ hours, threshold: 0.003, role: 'FLAG' })),
   },
-  R4: { enabled: true, weight: 20, reverseWindowMinutes: 60 },
-  R5: { enabled: true, weight: 40, minNewRecipients: 5, windowMinutes: 60, noveltyDays: 30 },
-  R6: { enabled: true, weight: 30, minBalancePercent: 90, minBalance: '1000000' },
-});
-const version = (r1Weight: number) => ({
-  mode: 'rule_only',
-  thresholds: { medium: 40, high: 70 },
-  rules: rules(r1Weight),
 });
 
 /** DBS-110: configuration reads keep working, and stay exact, with Redis fresh, expired or gone. */
@@ -86,7 +79,7 @@ describe('RuleSetRepository (real PostgreSQL + Valkey)', () => {
 
   it('TC-110-01 keys: latest lives at most 60 s and no rule-set content is written to Redis', async () => {
     const set = await repository.current();
-    expect(set.version).toBe(6); // migrations seed v1..v6 (v6 is the three-mark model of ML M9)
+    expect(set.version).toBe(7); // migrations seed v1..v7 (v7 is the one score of ML M10)
     const latestTtl = await admin.ttl(LATEST_KEY);
     expect(latestTtl).toBeGreaterThan(0);
     expect(latestTtl).toBeLessThanOrEqual(60);
@@ -95,38 +88,38 @@ describe('RuleSetRepository (real PostgreSQL + Valkey)', () => {
 
   it('TC-110-01 a new version is used once latest expires (at most 60 s), not sooner', async () => {
     await repository.current();
-    await addVersion(7, 55);
+    await addVersion(8, 55);
     // Within the minute the old version is still the one in use: that is the contract.
     expect(
       (await new RuleSetRepository({ redis: client, db: source, metrics }).current()).version,
-    ).toBe(6);
+    ).toBe(7);
     // "60 seconds later": the key expires. (Valkey drops it after the shortened TTL.)
     await admin.pExpire(LATEST_KEY, 1);
     await wait(30);
     const fresh = await new RuleSetRepository({ redis: client, db: source, metrics }).current();
-    expect(fresh.version).toBe(7);
-    expect(fresh.rules.R1.weight).toBe(55);
+    expect(fresh.version).toBe(8);
+    expect(fresh.model.highThreshold).toBe(0.55);
   });
 
   it('TC-110-02 with Redis paused the right version is read from PostgreSQL, immediately', async () => {
     await repository.current();
     await valkey.pause();
     try {
-      await addVersion(8, 61);
+      await addVersion(9, 61);
       const fresh = new RuleSetRepository({ redis: client, db: source, metrics });
       const set = await fresh.current();
-      expect(set.version).toBe(8); // no cache, so no 60 s wait either
-      expect(set.rules.R1.weight).toBe(61);
+      expect(set.version).toBe(9); // no cache, so no 60 s wait either
+      expect(set.model.highThreshold).toBe(0.61);
       expect(await metrics.configFallbackCount()).toBeGreaterThanOrEqual(1);
     } finally {
       await valkey.resume();
     }
     await healthy();
-    // Redis is back: the next cold read stores version 8 again.
+    // Redis is back: the next cold read stores version 9 again.
     await admin.flushAll();
     expect(
       (await new RuleSetRepository({ redis: client, db: source, metrics }).current()).version,
-    ).toBe(8);
+    ).toBe(9);
   });
 
   it('BL-208 a Redis entry that is valid but differs from PostgreSQL is never scored', async () => {
@@ -139,9 +132,9 @@ describe('RuleSetRepository (real PostgreSQL + Valkey)', () => {
     const reader = new RuleSetRepository({ redis: client, db: source, metrics });
     const set = await reader.current();
     expect(set.version).toBe(n);
-    expect(set.rules.R1.weight).toBe(77);
+    expect(set.model.highThreshold).toBe(0.77);
     // And it is not pinned in memory: the same reader keeps answering from the PostgreSQL row.
-    expect((await reader.current()).rules.R1.weight).toBe(77);
+    expect((await reader.current()).model.highThreshold).toBe(0.77);
   });
 
   it('BL-208 a latest outside int4 or junk falls back to PostgreSQL, is counted corrupt, and is repaired', async () => {

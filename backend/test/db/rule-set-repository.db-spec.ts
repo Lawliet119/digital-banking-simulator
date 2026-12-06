@@ -1,13 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { RuleSetRepository } from '@modules/risk/config/rule-set.repository';
-import { ScoringService } from '@modules/risk/scoring.service';
-import type { Features, TransferEvent } from '@modules/risk/features/feature-provider';
 import { RiskMetrics } from '@modules/risk/risk.metrics';
-import { TRANSFER_SAMPLE } from '../support/event-samples';
-import { TransferFixture } from '../support/transfer-facts-fixture';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
-import { insertFlaggedDecision } from '../support/risk-decisions';
 
 /** A cache that never holds anything: every read goes to PostgreSQL. */
 const noCache = {
@@ -18,19 +12,23 @@ const noCache = {
   setVersionBefore: () => Promise.resolve(false),
 };
 
-const features: Features = {
-  txCount10m: 1,
-  txCount1h: 1,
-  historyCount30d: 0,
-  medianAmount30dTimes2: null,
-  reverseTransferOccurredAt: null,
-  newRecipients1h: 0,
-  distinctRecipients24h: 1,
-  sumOut24h: '950000',
-  smallTxCount24h: 0,
-};
+const T = 0.0031014794324192227;
+const H = 0.9999798270803327;
+const oneScore = (highThreshold = H) => ({
+  mode: 'model_only',
+  thresholds: { medium: 50, high: 80 },
+  model: {
+    enabled: true,
+    modelId: 'lgbm-v5-20261205-s20261206',
+    highThreshold,
+    marks: [0, 24, 168].map(hours => ({ hours, threshold: T, role: 'FLAG' })),
+  },
+});
 
-/** DBS-110: the repository over the real `risk_rule_sets` table, seeded v1, v2 (the tuned v4 rules, ML M0) and v3 (v2 plus the shadow model, ML M4) included. */
+/**
+ * DBS-110 over the real `risk_rule_sets` table. A fresh database has versions 1 to 7; only version 7, the one score,
+ * is read by the worker (ADR-21). Versions 1 to 6 stay in the table as history and are refused when read.
+ */
 describe('RuleSetRepository (real PostgreSQL)', () => {
   let db: TempDatabase;
   let source: DataSource;
@@ -49,93 +47,42 @@ describe('RuleSetRepository (real PostgreSQL)', () => {
     await db?.drop();
   });
 
-  it('TC-110-01 reads the seeded current version 6 and scores a transfer with it (R6 only: 30, LOW)', async () => {
+  it('TC-110-01 reads the seeded current version 7: one model, three marks at one threshold, the HIGH threshold', async () => {
     const set = await repository().current();
-    expect(set.version).toBe(6);
-    // ML M9: version 6 carries ONE model of three marks (t=0 advisory, 24 h and 168 h flagging) and neither
-    // of the older blocks; none of it enters the score.
-    expect(set.ml).toBeUndefined();
-    expect(set.delayedMl).toBeUndefined();
-    expect(set.model).toEqual({
-      modelId: 'lgbm-v3-20261204',
-      marks: [
-        { hours: 0, threshold: 0.0016464291365832246, role: 'ADVISORY' },
-        { hours: 24, threshold: 0.014607583145735136, role: 'FLAG' },
-        { hours: 168, threshold: 0.014607583145735136, role: 'FLAG' },
-      ],
-    });
-    const event = {
-      ...TRANSFER_SAMPLE,
-      fromBalanceBefore: '1000000',
-      amount: '950000',
-      sameOwner: false,
-    } as TransferEvent;
-    const result = new ScoringService().score(event, features, set);
-    expect(result?.hits.map(h => [h.id, h.weight])).toEqual([['R6', 30]]);
-    expect(result?.level).toBe('LOW');
-    expect(result?.score).toBe(30);
-  });
-
-  it('TC-110-01 the highest version wins, and each version stays readable on its own', async () => {
-    const v3 = {
-      mode: 'rule_only',
-      thresholds: { medium: 25, high: 70 },
-      rules: {
-        R1: { enabled: true, weight: 30, maxTransfers: 5, windowMinutes: 10 },
-        R2: { enabled: true, weight: 25, medianMultiplier: 5, historyDays: 30, minHistory: 5 },
-        R3: {
-          enabled: true,
-          weight: 35,
-          maxAccountAgeHoursExclusive: 24,
-          minAmountExclusive: '10000000',
-        },
-        R4: { enabled: true, weight: 20, reverseWindowMinutes: 60 },
-        R5: { enabled: true, weight: 40, minNewRecipients: 5, windowMinutes: 60, noveltyDays: 30 },
-        R6: { enabled: false, weight: 30, minBalancePercent: 90, minBalance: '1000000' },
+    expect(set).toEqual({
+      version: 7,
+      model: {
+        modelId: 'lgbm-v5-20261205-s20261206',
+        highThreshold: H,
+        marks: [
+          { hours: 0, threshold: T, role: 'FLAG' },
+          { hours: 24, threshold: T, role: 'FLAG' },
+          { hours: 168, threshold: T, role: 'FLAG' },
+        ],
       },
-    };
-    await q('INSERT INTO risk_rule_sets(version,config) VALUES(7,$1::jsonb)', [JSON.stringify(v3)]);
-    const set = await repository().current();
-    expect(set.version).toBe(7);
-    expect(set.thresholds.medium).toBe(25);
-    expect(set.rules.R6.enabled).toBe(false);
-    // The emergency switch: R6 off in the new version, so the same transfer scores nothing.
-    const event = {
-      ...TRANSFER_SAMPLE,
-      fromBalanceBefore: '1000000',
-      amount: '950000',
-      sameOwner: false,
-    } as TransferEvent;
-    expect(new ScoringService().score(event, features, set)?.score).toBe(0);
+    });
   });
 
-  it('TC-110-04 the version the repository returns is accepted by fraud_flags.rule_set_version', async () => {
-    const set = await repository().current();
-    const fixture = new TransferFixture(db.runner);
-    const [a, b] = await fixture.accounts(2);
-    const transfer = await fixture.transfer({ from: a, to: b, at: new Date().toISOString() });
-    // RSK-01, BL-223: a flag needs a decision of the same version whose score and hits match it.
-    await insertFlaggedDecision(db.runner, transfer.id, {
-      version: set.version,
-      score: 45,
-      level: 'MEDIUM',
-    });
-    const [flag] = await q('SELECT rule_set_version FROM fraud_flags WHERE transfer_id=$1', [
-      transfer.id,
+  it('TC-110-01 the highest version wins, and it is read as the new version', async () => {
+    await q('INSERT INTO risk_rule_sets(version,config) VALUES(8,$1::jsonb)', [
+      JSON.stringify(oneScore(0.99)),
     ]);
-    expect(flag.rule_set_version).toBe(set.version);
-    await expect(
-      q(
-        `INSERT INTO fraud_flags(transfer_id,score,risk_level,rule_set_version) VALUES($1,45,'MEDIUM',999)`,
-        [randomUUID()],
-      ),
-    ).rejects.toThrow();
+    const set = await repository().current();
+    expect(set.version).toBe(8);
+    expect(set.model.highThreshold).toBe(0.99);
   });
 
   it('TC-110-03 a stored version that cannot be used is an error naming the field', async () => {
-    await q('INSERT INTO risk_rule_sets(version,config) VALUES(8,$1::jsonb)', [
+    await q('INSERT INTO risk_rule_sets(version,config) VALUES(9,$1::jsonb)', [
       JSON.stringify({ mode: 'rule_only', thresholds: { medium: 40, high: 70 }, rules: {} }),
     ]);
-    await expect(repository().current()).rejects.toThrow('Invalid risk rule set: rules.R1');
+    await expect(repository().current()).rejects.toThrow('Invalid risk rule set: mode');
+  });
+
+  it('TC-M10-65 a version written before the one score is history: the table keeps it, the worker refuses it', async () => {
+    const rows = await q('SELECT version FROM risk_rule_sets ORDER BY version');
+    expect(rows.slice(0, 7).map(r => r.version)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    const [v1] = await q('SELECT config FROM risk_rule_sets WHERE version = 1');
+    expect((v1.config as { mode: string }).mode).toBe('rule_only');
   });
 });

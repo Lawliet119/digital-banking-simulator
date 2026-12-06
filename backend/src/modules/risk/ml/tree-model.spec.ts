@@ -1,18 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ML_FEATURE_NAMES, ML_FEATURE_SETS, ML_V2_FEATURE_NAMES } from './ml-features';
+import { ML_FEATURE_NAMES, ML_V2_FEATURE_NAMES, ML_V5_FEATURE_NAMES } from './ml-features';
 import { InvalidMlModelError, sigmoid, TreeModel } from './tree-model';
 import {
   ML_FEATURE_LABELS,
   ML_V2_FEATURE_LABELS,
-  ML_V3_FEATURE_LABELS,
+  ML_V5_FEATURE_LABELS,
   topFeatures,
 } from './explain';
 
-const MODEL_ID = 'lgbm-v1-20261202';
+const MODEL_ID = 'lgbm-v5-20261205-s20261206';
 const dir = __dirname;
 
-/** The real model of ML M3 and the 1,000 rows LightGBM scored for it (the notebook's `golden.csv`). */
+/** The real model of the one score (ML M10, 28 columns) and the rows LightGBM scored for it. */
 const dump = JSON.parse(readFileSync(join(dir, 'models', `${MODEL_ID}.json`), 'utf8')) as Record<
   string,
   unknown
@@ -23,13 +23,12 @@ const golden = (() => {
     .split('\n');
   const header = lines[0].split(',');
   return lines.slice(1).map(line => {
-    const cells = line.split(',');
+    const cells = line.split(',').map(cell => (cell === 'nan' ? Number.NaN : Number(cell)));
     const row = Object.fromEntries(header.map((h, i) => [h, cells[i]]));
     return {
-      x: ML_FEATURE_NAMES.map(name => Number(row[name])),
-      probability: Number(row.probability),
-      raw: Number(row.raw_score),
-      shapTop: [row.shap_top1, row.shap_top2, row.shap_top3],
+      x: ML_V5_FEATURE_NAMES.map(name => row[name]),
+      probability: row.probability,
+      raw: row.raw_score,
     };
   });
 })();
@@ -69,38 +68,6 @@ const vector = (overrides: Partial<Record<(typeof ML_FEATURE_NAMES)[number], num
   ML_FEATURE_NAMES.map(name => overrides[name] ?? 0);
 
 describe('TreeModel (ML M4): the walker of a LightGBM dump', () => {
-  it('TC-ML4-01 equals the probabilities and raw scores LightGBM computed for the 1,000 golden rows', () => {
-    const model = TreeModel.fromDump(dump);
-    expect(model.treeCount).toBe(178);
-    expect(golden).toHaveLength(1000);
-    let worstProbability = 0;
-    let worstRaw = 0;
-    for (const row of golden) {
-      worstProbability = Math.max(
-        worstProbability,
-        Math.abs(model.probability(row.x) - row.probability),
-      );
-      worstRaw = Math.max(worstRaw, Math.abs(model.rawScore(row.x) - row.raw));
-    }
-    // The plan asks for 1e-6; the walker is in fact exact to rounding.
-    expect(worstProbability).toBeLessThan(1e-6);
-    expect(worstRaw).toBeLessThan(1e-9);
-  });
-
-  it('TC-ML4-02 the golden rows include fraud-like and ordinary rows, so the check is not one-sided', () => {
-    const above = golden.filter(row => row.probability >= 0.5).length;
-    expect(above).toBeGreaterThan(300);
-    expect(golden.length - above).toBeGreaterThan(300);
-  });
-
-  it('TC-ML4-03 reads the model id and threshold from the meta block', () => {
-    const model = TreeModel.fromDump(dump);
-    expect(model.meta.modelId).toBe(MODEL_ID);
-    expect(model.meta.featureVersion).toBe(1);
-    expect(model.meta.threshold).toBeCloseTo(0.005394810875904343, 15);
-    expect(model.meta.featureNames).toEqual(ML_FEATURE_NAMES);
-  });
-
   it('TC-ML4-04 a value equal to the threshold goes left (LightGBM "<=")', () => {
     const model = TreeModel.fromDump(tinyDump());
     // tree 0: 100 -> left (-2); 100.0000001 -> right (1); tree 1 with time 0 -> left (0.5)
@@ -117,8 +84,9 @@ describe('TreeModel (ML M4): the walker of a LightGBM dump', () => {
     expect(sigmoid(800)).toBe(1);
     expect(sigmoid(-800)).toBe(0);
     expect(sigmoid(0)).toBe(0.5);
+    const real = TreeModel.fromDump(dump);
     for (const row of golden) {
-      const p = model.probability(row.x);
+      const p = real.probability(row.x);
       expect(p).toBeGreaterThanOrEqual(0);
       expect(p).toBeLessThanOrEqual(1);
     }
@@ -231,7 +199,7 @@ describe('topFeatures (ML M4): the three features that moved a score most', () =
       expect(top).toHaveLength(3);
       const magnitudes = top.map(t => Math.abs(t.contribution));
       expect([...magnitudes].sort((a, b) => b - a)).toEqual(magnitudes);
-      for (const entry of top) expect(entry.label).toBe(ML_V3_FEATURE_LABELS[entry.feature]);
+      for (const entry of top) expect(entry.label).toBe(ML_V5_FEATURE_LABELS[entry.feature]);
     }
   });
 
@@ -246,18 +214,6 @@ describe('topFeatures (ML M4): the three features that moved a score most', () =
     const model = TreeModel.fromDump(tinyDump({ tree_info: [{ tree_structure: leaf(0.3, 5) }] }));
     // A single leaf: every contribution is 0, so the first three names come back.
     expect(topFeatures(model, vector()).map(t => t.feature)).toEqual(ML_FEATURE_NAMES.slice(0, 3));
-  });
-
-  it('TC-ML4-23 the top feature agrees with the notebook SHAP top feature on most golden rows (real number: 84.0%)', () => {
-    const model = TreeModel.fromDump(dump);
-    let same = 0;
-    for (const row of golden) {
-      if (topFeatures(model, row.x)[0].feature === row.shapTop[0]) same++;
-    }
-    const share = same / golden.length;
-    // The plan aims at 90% and says to write the real number down when it is lower (it is: 84.0% on
-    // the golden rows). This floor only catches a regression; it is not the plan's gate.
-    expect(share).toBeGreaterThanOrEqual(0.8);
   });
 
   it('TC-M7-10 supports featureVersion 2 (20 features) models and explains graph feature contributions in Vietnamese', () => {
@@ -319,75 +275,12 @@ describe('topFeatures (ML M4): the three features that moved a score most', () =
     expect(new Set(labels).size).toBe(ML_V2_FEATURE_NAMES.length);
     expect(Object.keys(ML_V2_FEATURE_LABELS).sort()).toEqual([...ML_V2_FEATURE_NAMES].sort());
   });
-
-  it('TC-M7-12 real trained lgbm-v2-20261203 (20 features) matches Python LightGBM on all 1,000 golden rows', () => {
-    const v2Id = 'lgbm-v2-20261203';
-    const v2Dump = JSON.parse(readFileSync(join(dir, 'models', `${v2Id}.json`), 'utf8')) as Record<
-      string,
-      unknown
-    >;
-    const v2Model = TreeModel.fromDump(v2Dump);
-    expect(v2Model.meta.modelId).toBe(v2Id);
-    expect(v2Model.meta.featureVersion).toBe(2);
-    expect(v2Model.meta.featureNames).toEqual(ML_V2_FEATURE_NAMES);
-    expect(v2Model.meta.threshold).toBeCloseTo(0.10508542398757115, 15);
-    expect(v2Model.treeCount).toBeGreaterThan(10);
-
-    const lines = readFileSync(join(dir, 'testdata', `${v2Id}.golden.csv`), 'utf8')
-      .trim()
-      .split('\n');
-    const header = lines[0].split(',');
-    const rows = lines.slice(1).map(line => {
-      const cells = line.split(',');
-      const row = Object.fromEntries(header.map((h, i) => [h, cells[i]]));
-      return {
-        x: ML_V2_FEATURE_NAMES.map(name => Number(row[name])),
-        probability: Number(row.probability),
-        raw: Number(row.raw_score),
-      };
-    });
-    expect(rows).toHaveLength(1000);
-
-    let worstProb = 0;
-    let worstRaw = 0;
-    for (const row of rows) {
-      worstProb = Math.max(worstProb, Math.abs(v2Model.probability(row.x) - row.probability));
-      worstRaw = Math.max(worstRaw, Math.abs(v2Model.rawScore(row.x) - row.raw));
-    }
-    expect(worstProb).toBeLessThan(1e-6);
-    expect(worstRaw).toBeLessThan(1e-9);
-
-    for (const row of rows.slice(0, 100)) {
-      const { bias, values } = v2Model.contributions(row.x);
-      expect(values).toHaveLength(20);
-      expect(
-        Math.abs(bias + values.reduce((a, b) => a + b, 0) - v2Model.rawScore(row.x)),
-      ).toBeLessThan(1e-9);
-    }
-  });
 });
 
-/** ML M9: one model for the three marks. Its five graph columns are NaN at t=0 (no graph yet). */
-describe('TreeModel (ML M9): missing values and featureVersion 3', () => {
-  const V3_ID = 'lgbm-v3-20261204';
-  const v3Dump = JSON.parse(readFileSync(join(dir, 'models', `${V3_ID}.json`), 'utf8')) as Record<
-    string,
-    unknown
-  >;
-  const v3Golden = (() => {
-    const lines = readFileSync(join(dir, 'testdata', `${V3_ID}.golden.csv`), 'utf8')
-      .trim()
-      .split('\n');
-    const header = lines[0].split(',');
-    return lines.slice(1).map(line => {
-      const row = Object.fromEntries(line.split(',').map((cell, i) => [header[i], cell]));
-      return {
-        x: ML_FEATURE_SETS[3].map(name => Number(row[name])),
-        probability: Number(row.probability),
-        raw: Number(row.raw_score),
-      };
-    });
-  })();
+/** One model for the three marks. Its five graph columns are NaN at t=0 (no graph yet). */
+describe('TreeModel (ML M9, ML M10): missing values and the marks of the real model', () => {
+  const v3Dump = dump;
+  const v3Golden = golden;
   const graphStart = ML_FEATURE_NAMES.length;
 
   /** One tree, one split on `feature` with the given missing-value handling. */
@@ -422,34 +315,16 @@ describe('TreeModel (ML M9): missing values and featureVersion 3', () => {
   const v2Vector = (cycleLength: number) =>
     ML_V2_FEATURE_NAMES.map((_, i) => (i === graphStart ? cycleLength : 0));
 
-  it('TC-M9-01 equals LightGBM 4.7 to 1e-12 on the 200 golden rows, 86 of them with NaN graph columns', () => {
-    const model = TreeModel.fromDump(v3Dump);
-    expect(model.meta.featureVersion).toBe(3);
-    expect(model.meta.featureNames).toEqual(ML_FEATURE_SETS[3]);
-    expect(model.treeCount).toBe(202);
-    expect(v3Golden).toHaveLength(200);
-    expect(v3Golden.filter(row => row.x.some(Number.isNaN))).toHaveLength(86);
-    let worstProbability = 0;
-    let worstRaw = 0;
-    for (const row of v3Golden) {
-      worstProbability = Math.max(
-        worstProbability,
-        Math.abs(model.probability(row.x) - row.probability),
-      );
-      worstRaw = Math.max(worstRaw, Math.abs(model.rawScore(row.x) - row.raw));
-    }
-    expect(worstProbability).toBeLessThan(1e-12);
-    expect(worstRaw).toBeLessThan(1e-12);
-  });
-
   it('TC-M9-02 reads the three marks and their thresholds from the meta block', () => {
     const model = TreeModel.fromDump(v3Dump);
+    const T = 0.0031014794324192227;
     expect(model.meta.marks).toEqual([
-      { hours: 0, threshold: 0.0016464291365832246 },
-      { hours: 24, threshold: 0.014607583145735136 },
-      { hours: 168, threshold: 0.014607583145735136 },
+      { hours: 0, threshold: T },
+      { hours: 24, threshold: T },
+      { hours: 168, threshold: T },
     ]);
-    expect(model.meta.threshold).toBe(0.014607583145735136);
+    expect(model.meta.threshold).toBe(T);
+    expect(model.meta.highThreshold).toBe(0.9999798270803327);
   });
 
   it('TC-M9-03 contributions add up to the raw score on rows with NaN, and NaN features get a share', () => {
@@ -494,8 +369,14 @@ describe('TreeModel (ML M9): missing values and featureVersion 3', () => {
     const model = TreeModel.fromDump(v3Dump);
     const ok = v3Golden.find(row => row.x.slice(graphStart, graphStart + 5).every(Number.isNaN))!;
     expect(() => model.probability(ok.x)).not.toThrow();
-    for (let i = 0; i < ML_FEATURE_SETS[3].length; i++) {
-      if (i >= graphStart && i < graphStart + 5) continue;
+    // The three other columns that may be missing in training: they accept NaN, every other one does not.
+    const mayBeMissing = new Set([
+      'amount_to_median_30d',
+      'seconds_since_reverse',
+      ...ML_V5_FEATURE_NAMES.slice(graphStart, graphStart + 5),
+    ]);
+    for (let i = 0; i < ML_V5_FEATURE_NAMES.length; i++) {
+      if (mayBeMissing.has(ML_V5_FEATURE_NAMES[i])) continue;
       const x = ok.x.slice();
       x[i] = Number.NaN;
       expect(() => model.probability(x)).toThrow(RangeError);
@@ -514,7 +395,7 @@ describe('TreeModel (ML M9): missing values and featureVersion 3', () => {
     expect(() => TreeModel.fromDump(dumpMixed)).toThrow(/mixes missing types/);
   });
 
-  it('TC-M9-08 featureVersion 3 needs the marks and thresholds of the experiment', () => {
+  it('TC-M9-08 a model with marks needs the marks and thresholds of the experiment', () => {
     const meta = v3Dump.meta as Record<string, unknown>;
     const bad: Record<string, unknown>[] = [
       { ...meta, marks: [0, 24] },

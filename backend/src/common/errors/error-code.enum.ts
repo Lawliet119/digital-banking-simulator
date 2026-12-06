@@ -63,6 +63,12 @@ export enum ErrorCode {
    * response never says which role was needed. Another user's resource is a 404, not this. DBS-51.
    */
   FORBIDDEN = 'FORBIDDEN',
+  /**
+   * The caller is a customer who has an account LOCKED by an operator (ML M10): every customer endpoint
+   * answers this (HTTP 403) until the lock is lifted. The client shows the suspension screen and signs
+   * out; it never says why the account was locked.
+   */
+  ACCOUNT_SUSPENDED = 'ACCOUNT_SUSPENDED',
 
   // ── Session ──
   /**

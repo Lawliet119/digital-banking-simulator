@@ -112,17 +112,17 @@ run "dashboard_shape" {
   }
 
   assert {
-    condition     = length(jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets) == 32
-    error_message = "32 widgets (DBS-178): 7 text (intro, 5 group headings, how to read) + 1 alarm + 25 metric"
+    condition     = length(jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets) == 31
+    error_message = "31 widgets (DBS-178, ML M10): 7 text (intro, 5 group headings, how to read) + 1 alarm + 23 metric"
   }
 
   assert {
     condition = (
-      length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "metric"]) == 24 &&
+      length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "metric"]) == 23 &&
       length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "text"]) == 7 &&
       length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "alarm"]) == 1
     )
-    error_message = "25 metric widgets, 7 text widgets and 1 alarm widget"
+    error_message = "23 metric widgets, 7 text widgets and 1 alarm widget"
   }
 
   # DBS-178 TC-178-01: no two widgets overlap (a layout that overlaps is silently moved by the console).
@@ -162,7 +162,7 @@ run "dashboard_has_every_metric" {
         "http_request_duration_ms", "http_requests_total", "http_5xx_total", "http_aborted_total",
         "redis_fallback_total", "rate_limited_total",
         "risk_config_redis_fallback_total", "outbox_oldest_unpublished_age_seconds",
-        "reconciliation_runs_total", "risk_decision_total", "risk_flag_total", "risk_rule_error_total", "risk_transfer_to_flag_ms",
+        "reconciliation_runs_total", "risk_decision_total", "risk_flag_total", "risk_transfer_to_flag_ms",
         "consumer_message_total", "ApproximateNumberOfMessagesNotVisible",
         "ApproximateNumberOfMessagesVisible", "ApproximateAgeOfOldestMessage",
       ] : strcontains(aws_cloudwatch_dashboard.overview.dashboard_body, "\"${name}\"") || strcontains(aws_cloudwatch_dashboard.overview.dashboard_body, "MetricName=\\\"${name}\\\"")
@@ -360,13 +360,6 @@ run "dashboard_reconciliation_and_risk_widgets" {
   }
 
   assert {
-    condition = (
-      strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Risk: lỗi luật"][0].properties.metrics), "risk_rule_error_total")
-    )
-    error_message = "risk health widget: risk_rule_error_total"
-  }
-
-  assert {
     condition     = [for a in [for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Thời gian giao dịch tới cờ: p95 (ms)"][0].properties.annotations.horizontal : a.value] == [5000]
     error_message = "time-to-flag widget: 5 s SLO line"
   }
@@ -553,8 +546,8 @@ run "dashboard_alarm_status_widget" {
   }
 
   assert {
-    condition     = length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "alarm"][0].properties.alarms) == 20
-    error_message = "20 alarms: 18 of the session + the two dlq-not-empty of base"
+    condition     = length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "alarm"][0].properties.alarms) == 19
+    error_message = "19 alarms: 17 of the session + the two dlq-not-empty of base"
   }
 
   assert {
@@ -566,7 +559,6 @@ run "dashboard_alarm_status_widget" {
           aws_cloudwatch_metric_alarm.graph_delayed_due_age.alarm_name,
           aws_cloudwatch_metric_alarm.outbox_age.alarm_name,
           aws_cloudwatch_metric_alarm.outbox_quarantined.alarm_name,
-          aws_cloudwatch_metric_alarm.risk_rule_error.alarm_name,
           aws_cloudwatch_metric_alarm.risk_flag_rate.alarm_name,
           aws_cloudwatch_metric_alarm.reconciliation.alarm_name,
           aws_cloudwatch_metric_alarm.redis_node_missing.alarm_name,
@@ -707,7 +699,7 @@ run "dashboard_risk_decisions_and_consumer_widgets" {
       for t in [
         "Cờ / 1.000 giao dịch, 1 giờ gần nhất", "Cờ / 1.000 giao dịch, 24 giờ gần nhất",
         "Cờ / 1.000 giao dịch: xu hướng (period 3600)", "Cờ theo risk_level",
-        "Thời gian giao dịch tới cờ: p95 (ms)", "Risk: lỗi luật",
+        "Thời gian giao dịch tới cờ: p95 (ms)",
       ] : length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == t]) == 1
     ])
     error_message = "the fraud widgets of DBS-145 and DBS-187 are kept"

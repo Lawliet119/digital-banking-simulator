@@ -150,7 +150,7 @@ test("slugify strips Vietnamese diacritics and symbols into a short file-name pa
 test("every real widget title of dashboard.tf gives a valid, unique-numbered file name", () => {
   const tf = readFileSync(join(SESSION, "dashboard.tf"), "utf8");
   const titles = [...tf.matchAll(/^\s+title\s+= "([^"]+)"/gm)].map((m) => m[1]);
-  assert.ok(titles.length >= 25, `đọc được ${titles.length} tiêu đề`);
+  assert.ok(titles.length >= 24, `đọc được ${titles.length} tiêu đề`);
   for (const title of titles) {
     const name = `01-${slugify(title)}.png`;
     assert.match(name, /^\d{2}-[a-z0-9]+(-[a-z0-9]+)*\.png$/, title);

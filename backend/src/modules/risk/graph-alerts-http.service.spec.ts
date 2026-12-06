@@ -120,6 +120,13 @@ describe('graph layer G4: GraphAlertsHttpService (unit)', () => {
         ]),
       ),
     } as unknown as AccountHolderReader;
+    (holders as unknown as { lockStateOf: jest.Mock }).lockStateOf = jest.fn().mockResolvedValue(
+      new Map([
+        ['acc-a', { status: 'ACTIVE', customerId: 'c-1' }],
+        ['acc-b', { status: 'LOCKED', customerId: 'c-2' }],
+        ['acc-c', { status: 'ACTIVE', customerId: null }],
+      ]),
+    );
     const svc = new GraphAlertsHttpService(tx, audit, holders);
 
     query
@@ -129,7 +136,6 @@ describe('graph layer G4: GraphAlertsHttpService (unit)', () => {
           pattern: 'LAYERING_CYCLE',
           accounts: ['acc-a', 'acc-b', 'acc-c'],
           transfer_ids: ['tx-1', 'tx-2', 'tx-3'],
-          score: 80,
           detected_at: '2026-12-03T07:00:00.000Z',
           effective_status: 'OPEN',
           reviewed_by: null,
@@ -179,9 +185,25 @@ describe('graph layer G4: GraphAlertsHttpService (unit)', () => {
           created_at: '2026-12-03T06:50:05.000Z',
         },
       ])
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce([
+        {
+          transfer_id: 'tx-1',
+          mark_hours: 24,
+          model_id: 'lgbm-v5-20261205-s20261206',
+          probability: 0.97,
+          threshold: 0.0031,
+          score: 83,
+          would_flag: true,
+          flag_outcome: 'OPENED',
+          top_features: [],
+          scored_at: '2026-12-04T06:50:05.000Z',
+        },
+      ]);
 
     const detail = await svc.detail('1', 'u1', 'corr-1');
+    // A graph alert carries no score of its own: the one score of the model is the only score (ADR-21).
+    expect(detail.alert).not.toHaveProperty('score');
+    expect(detail.delayedScores[0]).toMatchObject({ markHours: 24, score: 83 });
     expect(detail.nodes).toHaveLength(3);
     expect(detail.nodes[0]).toMatchObject({
       accountId: 'acc-a',
@@ -190,6 +212,12 @@ describe('graph layer G4: GraphAlertsHttpService (unit)', () => {
       role: 'CYCLE_MEMBER',
       hasOpenFlag: true,
     });
+    // The status the ring lock needs; an account with no customer (SYSTEM) cannot be locked: null.
+    expect(detail.nodes.map(n => [n.accountId, n.status])).toEqual([
+      ['acc-a', 'ACTIVE'],
+      ['acc-b', 'LOCKED'],
+      ['acc-c', null],
+    ]);
     expect(detail.edges.map(e => e.stepIndex)).toEqual([1, 2, 3]);
     expect(detail.edges[0].hasFraudFlag).toBe(true);
     expect(detail.linkedFlags).toHaveLength(1);

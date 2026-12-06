@@ -45,7 +45,7 @@ async function transferThroughUi(page: Page, toNumber: string, amount: string) {
   };
 }
 
-/** A transfer the default rules flag: a new account sends most of a large balance (R3 + R6). */
+/** A transfer the model flags: a new account sends most of a large balance to another owner. */
 async function flaggedTransfer(page: Page, request: Parameters<typeof deposit>[0]) {
   const sender = await customerWithAccount(request, 'Tân Mở Mới');
   const receiver = await customerWithAccount(request, 'Khác Chủ Nhận');
@@ -126,7 +126,7 @@ test('G4 G6 G7: a flagged transfer reaches the operator, is reviewed once, and t
   }).toPass(ASYNC);
 });
 
-test('ML M9: the operator sees the rules and the t=0 model side by side, and the model is not part of the score', async ({
+test('ML M10: the operator sees one score, three reasons and one row per mark, the later marks still to come', async ({
   page,
   browser,
   request,
@@ -137,21 +137,17 @@ test('ML M9: the operator sees the rules and the t=0 model side by side, and the
   await signIn(operator, 'operator', freshSub('operator'));
   await operator.goto(`/operator/fraud-flags/${transferId}`);
   await expect(operator.getByTestId('flag-score')).toHaveText(/^\d+$/, ASYNC);
-  const score = await operator.getByTestId('flag-score').textContent();
+  const score = Number(await operator.getByTestId('flag-score').textContent());
+  expect(score).toBeGreaterThanOrEqual(50);
 
-  // Rule set 6: the t=0 model is advisory, one row of the table next to the rules; 1 day and 7 days are still to come.
   const rows = operator.getByTestId('flag-assessments').getByTestId('flag-assessment');
-  await expect(rows).toHaveCount(4, ASYNC);
-  await expect(rows.nth(0)).toContainText('Quyết định');
-  await expect(rows.nth(1)).toContainText('Tham khảo');
-  await expect(rows.nth(1)).toContainText(' / ');
-  await expect(rows.nth(1)).toContainText(/Vượt ngưỡng|Dưới ngưỡng/);
+  await expect(rows).toHaveCount(3, ASYNC);
+  await expect(rows.nth(0)).toContainText(`${score} điểm`);
+  await expect(rows.nth(1)).toContainText('Chưa đến mốc');
   await expect(rows.nth(2)).toContainText('Chưa đến mốc');
-  await expect(rows.nth(3)).toContainText('Chưa đến mốc');
   await expect(operator.getByTestId('flag-case-state')).toHaveText('Hồ sơ đang theo dõi');
-  // It does not change what the rules decided.
-  await expect(operator.getByTestId('flag-score')).toHaveText(score ?? '');
-  await expect(operator.getByTestId('flag-hit').first()).toBeVisible();
+  await expect(operator.getByTestId('flag-model-feature')).toHaveCount(3);
+  await expect(operator.getByTestId('flag-hit')).toHaveCount(0);
   await expect(operator.getByTestId('flag-assessments')).not.toContainText('%');
 });
 

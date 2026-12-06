@@ -23,7 +23,7 @@ export interface OfflineTransferFact {
 }
 
 type Fact = Readonly<OfflineTransferFact & { ms: number; money: bigint }>;
-type Base = Omit<Features, 'reverseTransferOccurredAt'>;
+type Base = Omit<Features, 'reverseTransferOccurredAt' | 'reciprocalTransfers30d'>;
 const millis = (at: string): number => riskTimeMilliseconds(at);
 const pairKey = (from: string, to: string): string => JSON.stringify([from, to]);
 
@@ -212,6 +212,7 @@ export class OfflineFeatureProvider implements FeatureProvider {
     const previous = reverse[index];
     return {
       ...this.features.get(fact.id)!,
+      reciprocalTransfers30d: lower(reverse, at) - lower(reverse, at - HISTORY_DAYS * DAY),
       reverseTransferOccurredAt:
         previous && previous.ms >= at - HOUR ? new Date(previous.ms).toISOString() : null,
     };

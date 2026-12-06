@@ -113,7 +113,6 @@ run "all_alarms_notify_the_topic" {
           aws_cloudwatch_metric_alarm.outbox_age,
           aws_cloudwatch_metric_alarm.deferred_credit_age,
           aws_cloudwatch_metric_alarm.outbox_quarantined,
-          aws_cloudwatch_metric_alarm.risk_rule_error,
           aws_cloudwatch_metric_alarm.risk_flag_rate,
           aws_cloudwatch_metric_alarm.reconciliation,
           aws_cloudwatch_metric_alarm.redis_node_missing,
@@ -133,7 +132,7 @@ run "all_alarms_notify_the_topic" {
 
   assert {
     condition     = length(aws_cloudwatch_metric_alarm.queue_age) == 2
-    error_message = "19 session alarms: 2 queue age + 17 others (23 with the 4 DLQ alarms of base)"
+    error_message = "18 session alarms: 2 queue age + 16 others (22 with the 4 DLQ alarms of base)"
   }
 }
 
@@ -282,44 +281,6 @@ run "outbox_quarantined_alarm" {
   assert {
     condition     = aws_cloudwatch_metric_alarm.outbox_quarantined.treat_missing_data == "ignore"
     error_message = "outbox quarantined: missing data keeps the current state (ignore), neither breaching nor notBreaching"
-  }
-}
-
-# TC-ALM-05 (BL-051): lỗi luật R1..R6, một alarm gộp sáu metric tường minh bằng SUM(METRICS())
-run "risk_rule_error_alarm" {
-  command = plan
-
-  assert {
-    condition = (
-      aws_cloudwatch_metric_alarm.risk_rule_error.threshold == 0 &&
-      aws_cloudwatch_metric_alarm.risk_rule_error.comparison_operator == "GreaterThanThreshold" &&
-      aws_cloudwatch_metric_alarm.risk_rule_error.evaluation_periods == 1 &&
-      aws_cloudwatch_metric_alarm.risk_rule_error.treat_missing_data == "notBreaching"
-    )
-    error_message = "rule error: > 0, 1 period, notBreaching"
-  }
-
-  assert {
-    condition = (
-      length([for q in aws_cloudwatch_metric_alarm.risk_rule_error.metric_query : q if q.return_data]) == 1 &&
-      one([for q in aws_cloudwatch_metric_alarm.risk_rule_error.metric_query : q.expression if q.return_data]) == "SUM(METRICS())"
-    )
-    error_message = "rule error: exactly one returned series, SUM(METRICS())"
-  }
-
-  assert {
-    condition = (
-      toset([for q in aws_cloudwatch_metric_alarm.risk_rule_error.metric_query : q.metric[0].dimensions["Rule"] if !q.return_data]) == toset(["R1", "R2", "R3", "R4", "R5", "R6"]) &&
-      alltrue([for q in aws_cloudwatch_metric_alarm.risk_rule_error.metric_query : (
-        q.metric[0].namespace == "DBS/Backend" &&
-        q.metric[0].metric_name == "risk_rule_error_total" &&
-        q.metric[0].dimensions["Role"] == "worker" &&
-        length(q.metric[0].dimensions) == 2 &&
-        q.metric[0].stat == "Sum" &&
-        q.metric[0].period == 300
-      ) if !q.return_data])
-    )
-    error_message = "rule error: risk_rule_error_total {Role=worker, Rule=R1..R6} Sum, 300 s"
   }
 }
 
@@ -512,7 +473,6 @@ run "alarms_follow_metrics_namespace" {
       aws_cloudwatch_metric_alarm.risk_config_freshness.namespace == "DBS/Backend-alm" &&
       alltrue([for q in aws_cloudwatch_metric_alarm.redis_fallback.metric_query : q.metric[0].namespace == "DBS/Backend-alm" if !q.return_data]) &&
       alltrue([for q in aws_cloudwatch_metric_alarm.reconciliation.metric_query : q.metric[0].namespace == "DBS/Backend-alm" if !q.return_data]) &&
-      alltrue([for q in aws_cloudwatch_metric_alarm.risk_rule_error.metric_query : q.metric[0].namespace == "DBS/Backend-alm" if !q.return_data]) &&
       alltrue([for q in aws_cloudwatch_metric_alarm.risk_flag_rate.metric_query : q.metric[0].namespace == "DBS/Backend-alm" if !q.return_data]) &&
       alltrue([for q in aws_cloudwatch_metric_alarm.rate_limited.metric_query : q.metric[0].namespace == "DBS/Backend-alm" if !q.return_data]) &&
       alltrue([for q in aws_cloudwatch_metric_alarm.api_5xx_rate.metric_query : q.metric[0].namespace == "DBS/Backend-alm" if !q.return_data]) &&

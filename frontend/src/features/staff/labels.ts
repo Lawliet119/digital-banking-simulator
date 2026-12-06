@@ -41,19 +41,18 @@ export const RULE_NAME: Record<'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6', string> 
   R6: 'Chuyển gần hết số dư',
 };
 
-export type FlagSource = 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+export type FlagSource = 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
 
-/**
- * Where a flag came from: the six rules at t=0, the 24-hour model after the transfer (rule sets 4 and 5),
- * or the three-mark model (rule set 6), which opens a flag at 1 day or at 7 days.
- */
+/** Where a flag came from: the one score (rule set 7), or one of the older sources kept as history. */
 export const FLAG_SOURCE: Record<FlagSource, string> = {
+  MODEL: 'Model',
   RULES: 'Cờ tức thì (luật, t=0)',
   DELAYED_ML_V2: 'Cờ ML sau giao dịch (t+24h)',
   DELAYED_ML_V3: 'Cờ ML theo mốc (1 ngày hoặc 7 ngày)',
 };
 
 export const FLAG_SOURCE_TONE: Record<FlagSource, Tone> = {
+  MODEL: 'warn',
   RULES: 'warn',
   DELAYED_ML_V2: 'info',
   DELAYED_ML_V3: 'info',
@@ -93,7 +92,7 @@ export const DELAYED_OUTCOME: Record<DelayedOutcome, string> = {
   SHADOW: 'Chỉ ghi nhận',
   NONE: 'Dưới ngưỡng',
   OPENED: 'Mở cờ mới',
-  CONFIRMED: 'Xác nhận cờ luật',
+  CONFIRMED: 'Xác nhận cờ',
 };
 
 export const DELAYED_OUTCOME_TONE: Record<DelayedOutcome, Tone> = {

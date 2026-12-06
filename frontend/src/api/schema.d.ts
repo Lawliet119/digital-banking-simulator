@@ -157,13 +157,13 @@ export interface paths {
     };
     /**
      * Read own customer profile
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['CustomersController_get_v1'];
     put?: never;
     /**
      * Sign-up: create own profile from the ID card QR and the phone number, or return the existing profile unchanged
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID | TRANSACTION_PIN_WEAK; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID | TRANSACTION_PIN_WEAK; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['CustomersController_create_v1'];
     delete?: never;
@@ -181,13 +181,13 @@ export interface paths {
     };
     /**
      * Customer: list own accounts and committed PostgreSQL balances
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['AccountsController_list_v1'];
     put?: never;
     /**
      * Customer: open a CHECKING or SAVINGS account (maximum three)
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ACCOUNT_LIMIT_REACHED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 409 ACCOUNT_LIMIT_REACHED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['AccountsController_open_v1'];
     delete?: never;
@@ -205,7 +205,7 @@ export interface paths {
     };
     /**
      * Customer: find the owner of an account number (confirm step of a transfer)
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 404 ACCOUNT_NOT_FOUND; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 404 ACCOUNT_NOT_FOUND; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['AccountsController_lookup_v1'];
     put?: never;
@@ -225,7 +225,7 @@ export interface paths {
     };
     /**
      * Customer: read one owned account and its committed balance
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['AccountsController_get_v1'];
     put?: never;
@@ -381,7 +381,7 @@ export interface paths {
      * Customer: transfer between distinct customer accounts with atomic double entry
      * @description Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, the drive of a donation account (FUND_CLOSED into it once the drive has ended, FUND_NOT_AVAILABLE out of it before), per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.
      *
-     *     Vai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_CLOSED | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_CLOSED | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['TransfersController_transfer_v1'];
     delete?: never;
@@ -401,7 +401,7 @@ export interface paths {
      * Customer: status of a transfer the caller sent or received
      * @description The sender sees any status; the recipient only a COMPLETED transfer. Anyone else, a transfer that does not exist and a malformed id are the same 404. A REJECTED transfer shows its reason but never a destination account.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['TransfersController_status_v1'];
     put?: never;
@@ -423,7 +423,7 @@ export interface paths {
      * Customer: the donation accounts (funds) and what they received
      * @description The ACTIVE accounts an operator made donation accounts (ADR-17), at most 50, ordered by name: number, owner name, total and count of completed transfers received, and how many in the last minute. Served from a 5-second cache per task. Not audited: public figures only.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['FundsController_list_v1'];
     put?: never;
@@ -445,7 +445,7 @@ export interface paths {
      * Customer: one fund, with its recent donations and payments
      * @description The figures of the list plus the balance, donations per minute for 30 minutes, the 20 latest donations (donor name masked as "First ••• Last", amount, time) and the 10 latest payments of the fund. 404 for an account that is not an ACTIVE donation account. Served from a 5-second cache per task.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['FundsController_detail_v1'];
     put?: never;
@@ -467,7 +467,7 @@ export interface paths {
      * Customer: transaction history of an owned account, newest first, keyset pagination
      * @description Completed transfers and deposits that moved money in or out of the account (one ledger line each). Rejected transfers are not part of the history: read them by transferId. No OFFSET: pass nextCursor back as cursor. A cursor only works with the filters it was issued for.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['AccountTransactionsController_transactions_v1'];
     put?: never;
@@ -487,7 +487,7 @@ export interface paths {
     };
     /**
      * Customer: transfer limits of an owned account and what is left today
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['CustomerInsightsController_limits_v1'];
     put?: never;
@@ -509,7 +509,7 @@ export interface paths {
      * Customer: money in and out today or over 30 days, per own account
      * @description Calendar days in Vietnam time, today included. The totals leave out transfers between the customer’s own accounts.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['CustomerInsightsController_summary_v1'];
     put?: never;
@@ -529,7 +529,7 @@ export interface paths {
     };
     /**
      * Customer: the last accounts the customer sent money to
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['CustomerInsightsController_recipients_v1'];
     put?: never;
@@ -713,7 +713,7 @@ export interface paths {
      * Customer: own notifications, newest first, keyset pagination
      * @description Ordered by the time the event happened. Pass nextCursor back as cursor; there is no OFFSET.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['NotificationsController_list_v1'];
     put?: never;
@@ -735,7 +735,7 @@ export interface paths {
     put?: never;
     /**
      * Customer: mark own notifications read, from upToId down in list order
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['NotificationsController_markRead_v1'];
     delete?: never;
@@ -775,28 +775,37 @@ export interface components {
       createdAt: string;
     };
     MlActiveConfigDto: {
-      /** @example 3 */
+      /** @example 7 */
       ruleSetVersion: number;
-      /** @example true */
-      enabled: boolean;
-      /** @example true */
-      shadow: boolean;
-      /** @example lgbm-v1-20261202 */
+      /** @example lgbm-v5-20261205-s20261206 */
       modelId: string;
-      /** @example 0.005395 */
+      /**
+       * @description Xác suất ứng với điểm 50: từ đó mở cờ
+       * @example 0.0031
+       */
       threshold: number;
+      /**
+       * @description Xác suất ứng với điểm 80: từ đó là mức cao
+       * @example 0.99998
+       */
+      highThreshold: number;
     };
-    MlShadowStatsDto: {
-      /** @example 1200 */
-      totalDecisions: number;
-      /** @example 1200 */
+    MlScoreStatsDto: {
+      /**
+       * @description Giao dịch đã chấm tại mốc 0
+       * @example 1200
+       */
       scoredDecisions: number;
-      /** @example 18 */
-      wouldFlagCount: number;
-      /** @example 0 */
-      delayedScoredCount: number;
-      /** @example 0 */
-      delayedWouldFlagCount: number;
+      /**
+       * @description Cờ do model mở, ở mọi mốc
+       * @example 18
+       */
+      modelFlagCount: number;
+      /**
+       * @description Lần chấm ở mốc 24 và 168 giờ
+       * @example 40
+       */
+      markScoreCount: number;
     };
     MlModelMetricsSummaryDto: {
       /** @example 0.993979 */
@@ -850,10 +859,6 @@ export interface components {
       createdOn: string | null;
       /** @example true */
       active: boolean;
-      /** @example false */
-      activeDelayed: boolean;
-      /** @example true */
-      shadow: boolean;
       validation: components['schemas']['MlModelMetricsSummaryDto'] | null;
       holdout: components['schemas']['MlModelHoldoutDto'] | null;
     };
@@ -861,8 +866,7 @@ export interface components {
       /** @example 3 */
       ruleSetVersion: number | null;
       active: components['schemas']['MlActiveConfigDto'] | null;
-      activeDelayed: components['schemas']['MlActiveConfigDto'] | null;
-      shadowStats: components['schemas']['MlShadowStatsDto'];
+      stats: components['schemas']['MlScoreStatsDto'];
       models: components['schemas']['MlModelCatalogItemDto'][];
     };
     RiskConfigListDto: {
@@ -1739,8 +1743,8 @@ export interface components {
       /** @example Phạm Thanh Bình */
       toOwnerName: string | null;
       /**
-       * @description Tổng trọng số các luật trúng (R1-R6)
-       * @example 45
+       * @description Điểm rủi ro từ 0 đến 100 do model chấm; cờ mở từ 50, mức cao từ 80
+       * @example 78
        */
       score: number;
       /**
@@ -1756,11 +1760,11 @@ export interface components {
       /** @example 2 */
       ruleSetVersion: number;
       /**
-       * @description RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (bộ luật 4 và 5). DELAYED_ML_V3: cờ của model ba mốc, mở ở mốc 24 giờ hoặc 168 giờ (bộ luật 6).
-       * @example RULES
+       * @description MODEL: cờ của model một điểm (bộ luật 7), mở ở mốc 0, 24 hoặc 168 giờ. Các giá trị còn lại là cờ cũ giữ làm lịch sử.
+       * @example MODEL
        * @enum {string}
        */
-      source: 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+      source: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
       /**
        * Format: date-time
        * @example 2026-11-10T10:00:00.123456Z
@@ -1783,17 +1787,6 @@ export interface components {
       /** @example 2 */
       falsePositive: number;
     };
-    FraudHitDto: {
-      /**
-       * @example R1
-       * @enum {string}
-       */
-      ruleId: 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6';
-      /** @example 30 */
-      weight: number;
-      /** @example 6 giao dịch trong 10 phút */
-      explanation: string;
-    };
     FraudMlFeatureDto: {
       /**
        * @description Vietnamese label of the feature
@@ -1806,44 +1799,6 @@ export interface components {
        */
       contribution: number;
     };
-    FraudMlDto: {
-      /** @example lgbm-v1-20261202 */
-      modelId: string;
-      /**
-       * @description Model output in [0, 1]. Not a calibrated probability of fraud: only compare it with threshold
-       * @example 0.0213
-       */
-      probability: number;
-      /**
-       * @description The value at or above which the model would have flagged (from the rule set)
-       * @example 0.0054
-       */
-      threshold: number;
-      /** @description Up to three, largest effect first */
-      topFeatures: components['schemas']['FraudMlFeatureDto'][];
-    };
-    FraudDelayedMlDto: {
-      /** @example lgbm-v2-20261203 */
-      modelId: string;
-      /** @example 0.87 */
-      probability: number;
-      /** @example 0.4 */
-      threshold: number;
-      /** @example true */
-      wouldFlag: boolean;
-      /**
-       * @description SHADOW: chỉ ghi nhận. NONE: dưới ngưỡng. OPENED: model mở cờ mới. CONFIRMED: cờ của luật đã có, model xác nhận thêm.
-       * @example OPENED
-       * @enum {string}
-       */
-      flagOutcome: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
-      topFeatures: components['schemas']['FraudMlFeatureDto'][];
-      /**
-       * Format: date-time
-       * @example 2026-12-04T07:00:00.000Z
-       */
-      scoredAt: string;
-    };
     FraudMarkDto: {
       /**
        * @description Giờ kể từ giao dịch
@@ -1852,35 +1807,21 @@ export interface components {
        */
       hours: 0 | 24 | 168;
       /**
-       * @description ADVISORY: chỉ tham khảo, luật quyết định (t=0). FLAG: được mở cờ.
-       * @example FLAG
-       * @enum {string}
-       */
-      role: 'ADVISORY' | 'FLAG';
-      /**
-       * @description DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (operator đã review). MISSING: mốc đáng lẽ có điểm nhưng không có (ví dụ model t=0 lỗi lúc đó).
+       * @description DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (operator đã review). MISSING: mốc đáng lẽ có điểm nhưng không có.
        * @example DONE
        * @enum {string}
        */
       state: 'DONE' | 'PENDING' | 'CLOSED' | 'MISSING';
-      /** @example lgbm-v3-20261204 */
-      modelId: string | null;
-      /** @example 0.2057 */
-      probability: number | null;
       /**
-       * @description Ngưỡng của chính mốc này, đúng như lúc chấm
-       * @example 0.0146
+       * @description Điểm 0-100 của mốc
+       * @example 78
        */
-      threshold: number | null;
-      /** @example true */
-      wouldFlag: boolean | null;
+      score: number | null;
       /**
-       * @description SHADOW: chỉ ghi nhận (mốc tham khảo). NONE: dưới ngưỡng. OPENED: model mở cờ mới. CONFIRMED: cờ đã có, model xác nhận thêm.
-       * @example OPENED
+       * @example MEDIUM
        * @enum {string|null}
        */
-      flagOutcome: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED' | null;
-      topFeatures: components['schemas']['FraudMlFeatureDto'][];
+      level: 'LOW' | 'MEDIUM' | 'HIGH' | null;
       /**
        * Format: date-time
        * @example 2026-12-05T07:00:00.000Z
@@ -1895,8 +1836,6 @@ export interface components {
        * @enum {string}
        */
       pattern: 'LAYERING_CYCLE' | 'SMURF_GATHER' | 'PASS_THROUGH';
-      /** @example 80 */
-      score: number;
       /**
        * @example OPEN
        * @enum {string}
@@ -1942,8 +1881,8 @@ export interface components {
       /** @example Phạm Thanh Bình */
       toOwnerName: string | null;
       /**
-       * @description Tổng trọng số các luật trúng (R1-R6)
-       * @example 45
+       * @description Điểm rủi ro từ 0 đến 100 do model chấm; cờ mở từ 50, mức cao từ 80
+       * @example 78
        */
       score: number;
       /**
@@ -1959,11 +1898,11 @@ export interface components {
       /** @example 2 */
       ruleSetVersion: number;
       /**
-       * @description RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (bộ luật 4 và 5). DELAYED_ML_V3: cờ của model ba mốc, mở ở mốc 24 giờ hoặc 168 giờ (bộ luật 6).
-       * @example RULES
+       * @description MODEL: cờ của model một điểm (bộ luật 7), mở ở mốc 0, 24 hoặc 168 giờ. Các giá trị còn lại là cờ cũ giữ làm lịch sử.
+       * @example MODEL
        * @enum {string}
        */
-      source: 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+      source: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
       /**
        * Format: date-time
        * @example 2026-11-10T10:00:00.123456Z
@@ -1971,7 +1910,7 @@ export interface components {
       createdAt: string;
       /**
        * Format: date-time
-       * @description When the t = 0 assessment (rules, and the t = 0 model if any) was made. For a DELAYED_ML_V2 flag createdAt is later: the 24-hour assessment
+       * @description When the t = 0 assessment was made. For a flag opened at 24 or 168 hours createdAt is later
        * @example 2026-12-03T07:00:00.000000Z
        */
       decidedAt: string;
@@ -1992,19 +1931,16 @@ export interface components {
        * @example false
        */
       sameOwner: boolean;
-      hits: components['schemas']['FraudHitDto'][];
-      /** @description Shadow model result (ML M4); null when no model ran for this transfer. It is not part of score */
-      ml: components['schemas']['FraudMlDto'] | null;
-      /** @description 24-hour delayed shadow ML result with graph features (M7), or null if not scored */
-      delayedMl: components['schemas']['FraudDelayedMlDto'] | null;
-      /** @description Mọi mốc của model ba mốc (0, 24, 168 giờ), theo thứ tự thời gian; rỗng với cờ chấm bằng bộ luật cũ hơn 6. Mốc chưa đến là PENDING, hồ sơ đã đóng là CLOSED. */
+      /** @description Tối đa ba lý do làm điểm tăng nhiều nhất, của mốc đã mở cờ; lớn nhất trước */
+      topFeatures: components['schemas']['FraudMlFeatureDto'][];
+      /** @description Điểm của cả ba mốc (0, 24, 168 giờ), theo thứ tự thời gian. Mốc chưa đến là PENDING, hồ sơ đã đóng là CLOSED. */
       marks: components['schemas']['FraudMarkDto'][];
       /**
-       * @description Trạng thái hồ sơ theo dõi của model ba mốc, suy ra từ dữ liệu sẵn có: OPEN (còn mốc chưa chấm), CLOSED_REVIEWED (operator đã review cờ), CLOSED_AFTER_7_DAYS (đã chấm xong mốc 168 giờ). Điểm và cờ giữ nguyên sau khi đóng. null với cờ chấm bằng bộ luật cũ hơn 6.
+       * @description Trạng thái hồ sơ theo dõi, suy ra từ dữ liệu sẵn có: OPEN (còn mốc chưa chấm), CLOSED_REVIEWED (operator đã review cờ), CLOSED_AFTER_7_DAYS (đã chấm xong mốc 168 giờ). Điểm và cờ giữ nguyên sau khi đóng.
        * @example OPEN
-       * @enum {string|null}
+       * @enum {string}
        */
-      caseState: 'OPEN' | 'CLOSED_REVIEWED' | 'CLOSED_AFTER_7_DAYS' | null;
+      caseState: 'OPEN' | 'CLOSED_REVIEWED' | 'CLOSED_AFTER_7_DAYS';
       /** @description Neo4j graph alerts involving this transfer or either participating account (unified dossier) */
       relatedGraphAlerts: components['schemas']['RelatedGraphAlertDto'][];
       /** @description Latest 10 movements of the sender account */
@@ -2043,8 +1979,6 @@ export interface components {
        *     ]
        */
       transferIds: string[];
-      /** @example 80 */
-      score: number;
       /**
        * Format: date-time
        * @example 2026-12-03T07:00:00.000Z
@@ -2101,6 +2035,12 @@ export interface components {
       outDegree: number;
       /** @example true */
       hasOpenFlag: boolean;
+      /**
+       * @description Trạng thái hiện tại của tài khoản, để màn đồ thị biết khóa được tài khoản nào. null khi tài khoản không có chủ (tài khoản hệ thống, không khóa được).
+       * @example ACTIVE
+       * @enum {string|null}
+       */
+      status: 'ACTIVE' | 'LOCKED' | null;
     };
     GraphEdgeDto: {
       /**
@@ -2169,11 +2109,11 @@ export interface components {
        */
       reviewStatus: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
       /**
-       * @description RULES: cờ tức thì (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ. DELAYED_ML_V3: cờ của model ba mốc (24 hoặc 168 giờ).
-       * @example RULES
+       * @description MODEL: cờ của model một điểm (bộ luật 7). Các giá trị còn lại là cờ cũ giữ làm lịch sử.
+       * @example MODEL
        * @enum {string}
        */
-      source: 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+      source: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
       /**
        * Format: date-time
        * @example 2026-12-03T07:00:00.000Z
@@ -2198,6 +2138,11 @@ export interface components {
       probability: number;
       /** @example 0.4 */
       threshold: number;
+      /**
+       * @description Điểm 0-100 của mốc (một điểm, ADR-21); null với lần chấm trước bộ luật 7
+       * @example 83
+       */
+      score: number | null;
       /** @example true */
       wouldFlag: boolean;
       /**
@@ -2368,6 +2313,7 @@ export interface components {
         | 'UNAUTHENTICATED'
         | 'TOKEN_EXPIRED'
         | 'FORBIDDEN'
+        | 'ACCOUNT_SUSPENDED'
         | 'SESSION_REVOKED'
         | 'ID_CARD_UNREADABLE'
         | 'ID_CARD_INVALID'
@@ -4796,13 +4742,15 @@ export interface operations {
       query?: {
         cursor?: string;
         limit?: number;
+        /** @description Id of a graph alert: only flags on one of the transfers of that alert */
+        graph_alert?: string;
         /** @description Digits: part of (or the whole 12-digit) account number; otherwise part of the owner name, accent and case insensitive. Matches the sender or the recipient of the flagged transfer. */
         q?: string;
         /** @description Largest amount of the flagged transfer, whole VND; not below min_amount */
         max_amount?: string;
         /** @description Smallest amount of the flagged transfer, whole VND */
         min_amount?: string;
-        source?: 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+        source?: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
         /** @description Last day (YYYY-MM-DD, Vietnam time UTC+7), the whole day included; not before from */
         to?: string;
         /** @description First day (YYYY-MM-DD, Vietnam time UTC+7), the whole day included */

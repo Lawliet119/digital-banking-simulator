@@ -1626,6 +1626,16 @@
                       "errorCode": "FORBIDDEN",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
                   }
                 }
               }
@@ -1815,7 +1825,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "409": [
             "ID_CARD_ALREADY_USED"
@@ -1837,7 +1848,7 @@
         "x-roles": [
           "customer"
         ],
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID | TRANSACTION_PIN_WEAK; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID | TRANSACTION_PIN_WEAK; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       },
       "get": {
         "operationId": "CustomersController_get_v1",
@@ -1910,6 +1921,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -2041,7 +2062,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -2050,7 +2072,7 @@
             "SERVICE_TEMPORARILY_UNAVAILABLE"
           ]
         },
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
     },
     "/v1/accounts": {
@@ -2128,6 +2150,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -2238,7 +2270,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -2247,7 +2280,7 @@
             "SERVICE_TEMPORARILY_UNAVAILABLE"
           ]
         },
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       },
       "post": {
         "operationId": "AccountsController_open_v1",
@@ -2351,6 +2384,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -2496,7 +2539,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "409": [
             "ACCOUNT_LIMIT_REACHED"
@@ -2511,7 +2555,7 @@
         "x-roles": [
           "customer"
         ],
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ACCOUNT_LIMIT_REACHED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 409 ACCOUNT_LIMIT_REACHED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
     },
     "/v1/accounts/lookup": {
@@ -2618,6 +2662,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -2747,7 +2801,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "404": [
             "ACCOUNT_NOT_FOUND"
@@ -2762,7 +2817,7 @@
         "x-roles": [
           "customer"
         ],
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 404 ACCOUNT_NOT_FOUND; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 404 ACCOUNT_NOT_FOUND; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
     },
     "/v1/accounts/{id}": {
@@ -2848,6 +2903,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -2979,7 +3044,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -2988,7 +3054,7 @@
             "SERVICE_TEMPORARILY_UNAVAILABLE"
           ]
         },
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
     },
     "/v1/operator/accounts": {
@@ -4478,7 +4544,7 @@
     },
     "/v1/transfers": {
       "post": {
-        "description": "Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, the drive of a donation account (FUND_CLOSED into it once the drive has ended, FUND_NOT_AVAILABLE out of it before), per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.\n\nVai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_CLOSED | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, the drive of a donation account (FUND_CLOSED into it once the drive has ended, FUND_NOT_AVAILABLE out of it before), per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.\n\nVai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_CLOSED | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "TransfersController_transfer_v1",
         "parameters": [
           {
@@ -4592,6 +4658,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -4845,7 +4921,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "422": [
             "ACCOUNT_NOT_ACTIVE",
@@ -4874,7 +4951,7 @@
     },
     "/v1/transfers/{id}": {
       "get": {
-        "description": "The sender sees any status; the recipient only a COMPLETED transfer. Anyone else, a transfer that does not exist and a malformed id are the same 404. A REJECTED transfer shows its reason but never a destination account.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "The sender sees any status; the recipient only a COMPLETED transfer. Anyone else, a transfer that does not exist and a malformed id are the same 404. A REJECTED transfer shows its reason but never a destination account.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "TransfersController_status_v1",
         "parameters": [
           {
@@ -4956,6 +5033,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -5087,7 +5174,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -5100,7 +5188,7 @@
     },
     "/v1/funds": {
       "get": {
-        "description": "The ACTIVE accounts an operator made donation accounts (ADR-17), at most 50, ordered by name: number, owner name, total and count of completed transfers received, and how many in the last minute. Served from a 5-second cache per task. Not audited: public figures only.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "The ACTIVE accounts an operator made donation accounts (ADR-17), at most 50, ordered by name: number, owner name, total and count of completed transfers received, and how many in the last minute. Served from a 5-second cache per task. Not audited: public figures only.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "FundsController_list_v1",
         "parameters": [],
         "responses": {
@@ -5171,6 +5259,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -5260,7 +5358,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -5273,7 +5372,7 @@
     },
     "/v1/funds/{id}": {
       "get": {
-        "description": "The figures of the list plus the balance, donations per minute for 30 minutes, the 20 latest donations (donor name masked as \"First ••• Last\", amount, time) and the 10 latest payments of the fund. 404 for an account that is not an ACTIVE donation account. Served from a 5-second cache per task.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "The figures of the list plus the balance, donations per minute for 30 minutes, the 20 latest donations (donor name masked as \"First ••• Last\", amount, time) and the 10 latest payments of the fund. 404 for an account that is not an ACTIVE donation account. Served from a 5-second cache per task.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "FundsController_detail_v1",
         "parameters": [
           {
@@ -5375,6 +5474,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -5485,7 +5594,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -5498,7 +5608,7 @@
     },
     "/v1/accounts/{id}/transactions": {
       "get": {
-        "description": "Completed transfers and deposits that moved money in or out of the account (one ledger line each). Rejected transfers are not part of the history: read them by transferId. No OFFSET: pass nextCursor back as cursor. A cursor only works with the filters it was issued for.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "Completed transfers and deposits that moved money in or out of the account (one ledger line each). Rejected transfers are not part of the history: read them by transferId. No OFFSET: pass nextCursor back as cursor. A cursor only works with the filters it was issued for.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "AccountTransactionsController_transactions_v1",
         "parameters": [
           {
@@ -5657,6 +5767,16 @@
                       "errorCode": "FORBIDDEN",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
                   }
                 }
               }
@@ -5786,7 +5906,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -5880,6 +6001,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -6011,7 +6142,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -6020,12 +6152,12 @@
             "SERVICE_TEMPORARILY_UNAVAILABLE"
           ]
         },
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
     },
     "/v1/insights/summary": {
       "get": {
-        "description": "Calendar days in Vietnam time, today included. The totals leave out transfers between the customer’s own accounts.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "Calendar days in Vietnam time, today included. The totals leave out transfers between the customer’s own accounts.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "CustomerInsightsController_summary_v1",
         "parameters": [
           {
@@ -6131,6 +6263,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -6241,7 +6383,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -6324,6 +6467,16 @@
                       "status": 403,
                       "detail": "The caller's role is not allowed to use this endpoint",
                       "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -6434,7 +6587,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -6443,7 +6597,7 @@
             "SERVICE_TEMPORARILY_UNAVAILABLE"
           ]
         },
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
     },
     "/v1/audit/entries": {
@@ -6716,6 +6870,17 @@
             }
           },
           {
+            "name": "graph_alert",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,17}$",
+              "example": "2"
+            },
+            "description": "Id of a graph alert: only flags on one of the transfers of that alert"
+          },
+          {
             "name": "q",
             "required": false,
             "in": "query",
@@ -6754,6 +6919,7 @@
             "in": "query",
             "schema": {
               "enum": [
+                "MODEL",
                 "RULES",
                 "DELAYED_ML_V2",
                 "DELAYED_ML_V3"
@@ -8223,7 +8389,7 @@
     },
     "/v1/notifications": {
       "get": {
-        "description": "Ordered by the time the event happened. Pass nextCursor back as cursor; there is no OFFSET.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "Ordered by the time the event happened. Pass nextCursor back as cursor; there is no OFFSET.\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "NotificationsController_list_v1",
         "parameters": [
           {
@@ -8355,6 +8521,16 @@
                       "errorCode": "FORBIDDEN",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
                   }
                 }
               }
@@ -8463,7 +8639,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -8589,6 +8766,16 @@
                       "errorCode": "FORBIDDEN",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
+                  },
+                  "ACCOUNT_SUSPENDED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "ACCOUNT_SUSPENDED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
                   }
                 }
               }
@@ -8697,7 +8884,8 @@
             "SESSION_REVOKED"
           ],
           "403": [
-            "FORBIDDEN"
+            "FORBIDDEN",
+            "ACCOUNT_SUSPENDED"
           ],
           "429": [
             "RATE_LIMITED"
@@ -8706,7 +8894,7 @@
             "SERVICE_TEMPORARILY_UNAVAILABLE"
           ]
         },
-        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
+        "description": "\n\nVai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       }
     }
   },
@@ -8769,63 +8957,53 @@
         "properties": {
           "ruleSetVersion": {
             "type": "number",
-            "example": 3
-          },
-          "enabled": {
-            "type": "boolean",
-            "example": true
-          },
-          "shadow": {
-            "type": "boolean",
-            "example": true
+            "example": 7
           },
           "modelId": {
             "type": "string",
-            "example": "lgbm-v1-20261202"
+            "example": "lgbm-v5-20261205-s20261206"
           },
           "threshold": {
             "type": "number",
-            "example": 0.005395
+            "example": 0.0031,
+            "description": "Xác suất ứng với điểm 50: từ đó mở cờ"
+          },
+          "highThreshold": {
+            "type": "number",
+            "example": 0.99998,
+            "description": "Xác suất ứng với điểm 80: từ đó là mức cao"
           }
         },
         "required": [
           "ruleSetVersion",
-          "enabled",
-          "shadow",
           "modelId",
-          "threshold"
+          "threshold",
+          "highThreshold"
         ]
       },
-      "MlShadowStatsDto": {
+      "MlScoreStatsDto": {
         "type": "object",
         "properties": {
-          "totalDecisions": {
-            "type": "number",
-            "example": 1200
-          },
           "scoredDecisions": {
             "type": "number",
-            "example": 1200
+            "example": 1200,
+            "description": "Giao dịch đã chấm tại mốc 0"
           },
-          "wouldFlagCount": {
+          "modelFlagCount": {
             "type": "number",
-            "example": 18
+            "example": 18,
+            "description": "Cờ do model mở, ở mọi mốc"
           },
-          "delayedScoredCount": {
+          "markScoreCount": {
             "type": "number",
-            "example": 0
-          },
-          "delayedWouldFlagCount": {
-            "type": "number",
-            "example": 0
+            "example": 40,
+            "description": "Lần chấm ở mốc 24 và 168 giờ"
           }
         },
         "required": [
-          "totalDecisions",
           "scoredDecisions",
-          "wouldFlagCount",
-          "delayedScoredCount",
-          "delayedWouldFlagCount"
+          "modelFlagCount",
+          "markScoreCount"
         ]
       },
       "MlModelMetricsSummaryDto": {
@@ -8953,14 +9131,6 @@
             "type": "boolean",
             "example": true
           },
-          "activeDelayed": {
-            "type": "boolean",
-            "example": false
-          },
-          "shadow": {
-            "type": "boolean",
-            "example": true
-          },
           "validation": {
             "nullable": true,
             "type": "object",
@@ -8989,8 +9159,6 @@
           "sizeBytes",
           "createdOn",
           "active",
-          "activeDelayed",
-          "shadow",
           "validation",
           "holdout"
         ]
@@ -9012,17 +9180,8 @@
               }
             ]
           },
-          "activeDelayed": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MlActiveConfigDto"
-              }
-            ]
-          },
-          "shadowStats": {
-            "$ref": "#/components/schemas/MlShadowStatsDto"
+          "stats": {
+            "$ref": "#/components/schemas/MlScoreStatsDto"
           },
           "models": {
             "type": "array",
@@ -9034,8 +9193,7 @@
         "required": [
           "ruleSetVersion",
           "active",
-          "activeDelayed",
-          "shadowStats",
+          "stats",
           "models"
         ]
       },
@@ -10518,8 +10676,8 @@
           },
           "score": {
             "type": "number",
-            "example": 45,
-            "description": "Tổng trọng số các luật trúng (R1-R6)"
+            "example": 78,
+            "description": "Điểm rủi ro từ 0 đến 100 do model chấm; cờ mở từ 50, mức cao từ 80"
           },
           "riskLevel": {
             "type": "string",
@@ -10545,12 +10703,13 @@
           "source": {
             "type": "string",
             "enum": [
+              "MODEL",
               "RULES",
               "DELAYED_ML_V2",
               "DELAYED_ML_V3"
             ],
-            "example": "RULES",
-            "description": "RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (bộ luật 4 và 5). DELAYED_ML_V3: cờ của model ba mốc, mở ở mốc 24 giờ hoặc 168 giờ (bộ luật 6)."
+            "example": "MODEL",
+            "description": "MODEL: cờ của model một điểm (bộ luật 7), mở ở mốc 0, 24 hoặc 168 giờ. Các giá trị còn lại là cờ cũ giữ làm lịch sử."
           },
           "createdAt": {
             "type": "string",
@@ -10618,36 +10777,6 @@
           "falsePositive"
         ]
       },
-      "FraudHitDto": {
-        "type": "object",
-        "properties": {
-          "ruleId": {
-            "type": "string",
-            "enum": [
-              "R1",
-              "R2",
-              "R3",
-              "R4",
-              "R5",
-              "R6"
-            ],
-            "example": "R1"
-          },
-          "weight": {
-            "type": "number",
-            "example": 30
-          },
-          "explanation": {
-            "type": "string",
-            "example": "6 giao dịch trong 10 phút"
-          }
-        },
-        "required": [
-          "ruleId",
-          "weight",
-          "explanation"
-        ]
-      },
       "FraudMlFeatureDto": {
         "type": "object",
         "properties": {
@@ -10667,90 +10796,6 @@
           "contribution"
         ]
       },
-      "FraudMlDto": {
-        "type": "object",
-        "properties": {
-          "modelId": {
-            "type": "string",
-            "example": "lgbm-v1-20261202"
-          },
-          "probability": {
-            "type": "number",
-            "example": 0.0213,
-            "description": "Model output in [0, 1]. Not a calibrated probability of fraud: only compare it with threshold"
-          },
-          "threshold": {
-            "type": "number",
-            "example": 0.0054,
-            "description": "The value at or above which the model would have flagged (from the rule set)"
-          },
-          "topFeatures": {
-            "description": "Up to three, largest effect first",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FraudMlFeatureDto"
-            }
-          }
-        },
-        "required": [
-          "modelId",
-          "probability",
-          "threshold",
-          "topFeatures"
-        ]
-      },
-      "FraudDelayedMlDto": {
-        "type": "object",
-        "properties": {
-          "modelId": {
-            "type": "string",
-            "example": "lgbm-v2-20261203"
-          },
-          "probability": {
-            "type": "number",
-            "example": 0.87
-          },
-          "threshold": {
-            "type": "number",
-            "example": 0.4
-          },
-          "wouldFlag": {
-            "type": "boolean",
-            "example": true
-          },
-          "flagOutcome": {
-            "type": "string",
-            "enum": [
-              "SHADOW",
-              "NONE",
-              "OPENED",
-              "CONFIRMED"
-            ],
-            "example": "OPENED",
-            "description": "SHADOW: chỉ ghi nhận. NONE: dưới ngưỡng. OPENED: model mở cờ mới. CONFIRMED: cờ của luật đã có, model xác nhận thêm."
-          },
-          "topFeatures": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FraudMlFeatureDto"
-            }
-          },
-          "scoredAt": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-12-04T07:00:00.000Z"
-          }
-        },
-        "required": [
-          "modelId",
-          "probability",
-          "threshold",
-          "wouldFlag",
-          "flagOutcome",
-          "topFeatures",
-          "scoredAt"
-        ]
-      },
       "FraudMarkDto": {
         "type": "object",
         "properties": {
@@ -10764,15 +10809,6 @@
             "example": 24,
             "description": "Giờ kể từ giao dịch"
           },
-          "role": {
-            "type": "string",
-            "enum": [
-              "ADVISORY",
-              "FLAG"
-            ],
-            "example": "FLAG",
-            "description": "ADVISORY: chỉ tham khảo, luật quyết định (t=0). FLAG: được mở cờ."
-          },
           "state": {
             "type": "string",
             "enum": [
@@ -10782,46 +10818,23 @@
               "MISSING"
             ],
             "example": "DONE",
-            "description": "DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (operator đã review). MISSING: mốc đáng lẽ có điểm nhưng không có (ví dụ model t=0 lỗi lúc đó)."
+            "description": "DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (operator đã review). MISSING: mốc đáng lẽ có điểm nhưng không có."
           },
-          "modelId": {
-            "type": "string",
-            "example": "lgbm-v3-20261204",
-            "nullable": true
-          },
-          "probability": {
+          "score": {
             "type": "number",
-            "example": 0.2057,
-            "nullable": true
-          },
-          "threshold": {
-            "type": "number",
-            "example": 0.0146,
             "nullable": true,
-            "description": "Ngưỡng của chính mốc này, đúng như lúc chấm"
+            "example": 78,
+            "description": "Điểm 0-100 của mốc"
           },
-          "wouldFlag": {
-            "type": "boolean",
-            "example": true,
-            "nullable": true
-          },
-          "flagOutcome": {
+          "level": {
             "type": "string",
             "enum": [
-              "SHADOW",
-              "NONE",
-              "OPENED",
-              "CONFIRMED"
+              "LOW",
+              "MEDIUM",
+              "HIGH"
             ],
             "nullable": true,
-            "example": "OPENED",
-            "description": "SHADOW: chỉ ghi nhận (mốc tham khảo). NONE: dưới ngưỡng. OPENED: model mở cờ mới. CONFIRMED: cờ đã có, model xác nhận thêm."
-          },
-          "topFeatures": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FraudMlFeatureDto"
-            }
+            "example": "MEDIUM"
           },
           "scoredAt": {
             "type": "string",
@@ -10832,14 +10845,9 @@
         },
         "required": [
           "hours",
-          "role",
           "state",
-          "modelId",
-          "probability",
-          "threshold",
-          "wouldFlag",
-          "flagOutcome",
-          "topFeatures",
+          "score",
+          "level",
           "scoredAt"
         ]
       },
@@ -10858,10 +10866,6 @@
               "PASS_THROUGH"
             ],
             "example": "LAYERING_CYCLE"
-          },
-          "score": {
-            "type": "number",
-            "example": 80
           },
           "status": {
             "type": "string",
@@ -10889,7 +10893,6 @@
         "required": [
           "id",
           "pattern",
-          "score",
           "status",
           "detectedAt",
           "accountCount",
@@ -10941,8 +10944,8 @@
           },
           "score": {
             "type": "number",
-            "example": 45,
-            "description": "Tổng trọng số các luật trúng (R1-R6)"
+            "example": 78,
+            "description": "Điểm rủi ro từ 0 đến 100 do model chấm; cờ mở từ 50, mức cao từ 80"
           },
           "riskLevel": {
             "type": "string",
@@ -10968,12 +10971,13 @@
           "source": {
             "type": "string",
             "enum": [
+              "MODEL",
               "RULES",
               "DELAYED_ML_V2",
               "DELAYED_ML_V3"
             ],
-            "example": "RULES",
-            "description": "RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (bộ luật 4 và 5). DELAYED_ML_V3: cờ của model ba mốc, mở ở mốc 24 giờ hoặc 168 giờ (bộ luật 6)."
+            "example": "MODEL",
+            "description": "MODEL: cờ của model một điểm (bộ luật 7), mở ở mốc 0, 24 hoặc 168 giờ. Các giá trị còn lại là cờ cũ giữ làm lịch sử."
           },
           "createdAt": {
             "type": "string",
@@ -10984,7 +10988,7 @@
             "type": "string",
             "format": "date-time",
             "example": "2026-12-03T07:00:00.000000Z",
-            "description": "When the t = 0 assessment (rules, and the t = 0 model if any) was made. For a DELAYED_ML_V2 flag createdAt is later: the 24-hour assessment"
+            "description": "When the t = 0 assessment was made. For a flag opened at 24 or 168 hours createdAt is later"
           },
           "fromAccountStatus": {
             "type": "string",
@@ -11011,34 +11015,15 @@
             "example": false,
             "description": "true khi tài khoản gửi và nhận cùng một khách (so khóa khách hàng, không so tên): chuyển nội bộ, nhận không phải nạn nhân nào khác."
           },
-          "hits": {
+          "topFeatures": {
+            "description": "Tối đa ba lý do làm điểm tăng nhiều nhất, của mốc đã mở cờ; lớn nhất trước",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/FraudHitDto"
+              "$ref": "#/components/schemas/FraudMlFeatureDto"
             }
           },
-          "ml": {
-            "nullable": true,
-            "description": "Shadow model result (ML M4); null when no model ran for this transfer. It is not part of score",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FraudMlDto"
-              }
-            ]
-          },
-          "delayedMl": {
-            "nullable": true,
-            "description": "24-hour delayed shadow ML result with graph features (M7), or null if not scored",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FraudDelayedMlDto"
-              }
-            ]
-          },
           "marks": {
-            "description": "Mọi mốc của model ba mốc (0, 24, 168 giờ), theo thứ tự thời gian; rỗng với cờ chấm bằng bộ luật cũ hơn 6. Mốc chưa đến là PENDING, hồ sơ đã đóng là CLOSED.",
+            "description": "Điểm của cả ba mốc (0, 24, 168 giờ), theo thứ tự thời gian. Mốc chưa đến là PENDING, hồ sơ đã đóng là CLOSED.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FraudMarkDto"
@@ -11051,9 +11036,8 @@
               "CLOSED_REVIEWED",
               "CLOSED_AFTER_7_DAYS"
             ],
-            "nullable": true,
             "example": "OPEN",
-            "description": "Trạng thái hồ sơ theo dõi của model ba mốc, suy ra từ dữ liệu sẵn có: OPEN (còn mốc chưa chấm), CLOSED_REVIEWED (operator đã review cờ), CLOSED_AFTER_7_DAYS (đã chấm xong mốc 168 giờ). Điểm và cờ giữ nguyên sau khi đóng. null với cờ chấm bằng bộ luật cũ hơn 6."
+            "description": "Trạng thái hồ sơ theo dõi, suy ra từ dữ liệu sẵn có: OPEN (còn mốc chưa chấm), CLOSED_REVIEWED (operator đã review cờ), CLOSED_AFTER_7_DAYS (đã chấm xong mốc 168 giờ). Điểm và cờ giữ nguyên sau khi đóng."
           },
           "relatedGraphAlerts": {
             "description": "Neo4j graph alerts involving this transfer or either participating account (unified dossier)",
@@ -11089,9 +11073,7 @@
           "fromAccountStatus",
           "toAccountStatus",
           "sameOwner",
-          "hits",
-          "ml",
-          "delayedMl",
+          "topFeatures",
           "marks",
           "caseState",
           "relatedGraphAlerts",
@@ -11157,10 +11139,6 @@
               "type": "string"
             }
           },
-          "score": {
-            "type": "number",
-            "example": 80
-          },
           "detectedAt": {
             "type": "string",
             "format": "date-time",
@@ -11198,7 +11176,6 @@
           "pattern",
           "accounts",
           "transferIds",
-          "score",
           "detectedAt",
           "status",
           "reviewedBy",
@@ -11285,6 +11262,16 @@
           "hasOpenFlag": {
             "type": "boolean",
             "example": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "LOCKED"
+            ],
+            "nullable": true,
+            "example": "ACTIVE",
+            "description": "Trạng thái hiện tại của tài khoản, để màn đồ thị biết khóa được tài khoản nào. null khi tài khoản không có chủ (tài khoản hệ thống, không khóa được)."
           }
         },
         "required": [
@@ -11294,7 +11281,8 @@
           "role",
           "inDegree",
           "outDegree",
-          "hasOpenFlag"
+          "hasOpenFlag",
+          "status"
         ]
       },
       "GraphEdgeDto": {
@@ -11416,12 +11404,13 @@
           "source": {
             "type": "string",
             "enum": [
+              "MODEL",
               "RULES",
               "DELAYED_ML_V2",
               "DELAYED_ML_V3"
             ],
-            "example": "RULES",
-            "description": "RULES: cờ tức thì (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ. DELAYED_ML_V3: cờ của model ba mốc (24 hoặc 168 giờ)."
+            "example": "MODEL",
+            "description": "MODEL: cờ của model một điểm (bộ luật 7). Các giá trị còn lại là cờ cũ giữ làm lịch sử."
           },
           "createdAt": {
             "type": "string",
@@ -11472,6 +11461,12 @@
             "type": "number",
             "example": 0.4
           },
+          "score": {
+            "type": "number",
+            "nullable": true,
+            "example": 83,
+            "description": "Điểm 0-100 của mốc (một điểm, ADR-21); null với lần chấm trước bộ luật 7"
+          },
           "wouldFlag": {
             "type": "boolean",
             "example": true
@@ -11504,6 +11499,7 @@
           "modelId",
           "probability",
           "threshold",
+          "score",
           "wouldFlag",
           "flagOutcome",
           "topFeatures",
@@ -11826,6 +11822,7 @@
               "UNAUTHENTICATED",
               "TOKEN_EXPIRED",
               "FORBIDDEN",
+              "ACCOUNT_SUSPENDED",
               "SESSION_REVOKED",
               "ID_CARD_UNREADABLE",
               "ID_CARD_INVALID",

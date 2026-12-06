@@ -173,7 +173,7 @@ describe('notification detail and read marks', () => {
     expect(JSON.stringify(body)).not.toContain('100000000001');
   });
 
-  it('TC-N-03 a status change carries the account and no transfer', async () => {
+  it('TC-N-03 a status change carries the account and no transfer (read after the unlock: a LOCKED account suspends its owner, ML M10)', async () => {
     const owner = await customer('Bị Khóa');
     await request(app.url)
       .post(`/v1/operator/accounts/${owner.accountId}/lock`)
@@ -184,9 +184,22 @@ describe('notification detail and read marks', () => {
     // Locking cut the sessions: sign in again with a token issued afterwards.
     await new Promise(resolve => setTimeout(resolve, 1100));
     const token = await app.issuer.token('customer', { sub: owner.sub });
+    const suspended = await request(app.url)
+      .get('/v1/notifications')
+      .auth(token, { type: 'bearer' })
+      .expect(403);
+    expect(suspended.body.errorCode).toBe('ACCOUNT_SUSPENDED');
+    await request(app.url)
+      .post(`/v1/operator/accounts/${owner.accountId}/unlock`)
+      .auth(operator, { type: 'bearer' })
+      .send({ reason: 'Khách yêu cầu' })
+      .expect(200);
+    await deliver();
     const body = await list(token, '?filter=account');
-    expect(body.items).toHaveLength(1);
-    expect(body.items[0]).toMatchObject({ accountNumber: owner.number, transfer: null });
+    expect(body.items).toHaveLength(2);
+    for (const item of body.items) {
+      expect(item).toMatchObject({ accountNumber: owner.number, transfer: null });
+    }
     expect(JSON.stringify(body)).not.toContain('Khách yêu cầu');
   });
 

@@ -76,7 +76,7 @@ describe('DBS-186 committed lock survives Redis data loss and outage', () => {
   );
 
   it.each(['hit', 'flush', 'down'] as const)(
-    'TC-186-03 %s: equal-second token is revoked and next-second token reaches another ACTIVE account of the same owner',
+    'TC-186-03 %s: equal-second token is revoked; next-second token is suspended while locked and reaches another ACTIVE account of the same owner once unlocked',
     async mode => {
       const app = f.current();
       const oldToken = await f.token(f.actor().issuedAt);
@@ -113,13 +113,30 @@ describe('DBS-186 committed lock survives Redis data loss and outage', () => {
           expect(response.body.correlationId).toBe(response.headers['x-correlation-id']);
           expect(response.headers['x-correlation-id']).toMatch(/^[0-9a-f-]{36}$/);
         } else {
-          expect(response.status).toBe(200);
-          expect(response.body).toMatchObject({ id: opened.body.id, status: 'ACTIVE' });
+          // ML M10: the next-second token passes the session check, but the owner still has a LOCKED
+          // account, so every customer route answers 403 ACCOUNT_SUSPENDED (not 401 SESSION_REVOKED).
+          expect(response.status).toBe(403);
+          expect(response.body.errorCode).toBe('ACCOUNT_SUSPENDED');
         }
         expect(reads() - count).toBe(mode === 'hit' && delta === 0 ? 0 : 1);
         expect(await stamp()).toBe(before);
         expect(await f.accountStatus()).toBe('LOCKED');
       }
+
+      // Once unlocked, the same next-second token reaches the other ACTIVE account of the same owner.
+      if (mode === 'down') await f.startRedis();
+      expect((await f.unlock()).status).toBe(200);
+      const next = await app.issuer.token('customer', {
+        sub: f.actor().sub,
+        iat: mark + 1,
+        exp: Math.floor(Date.now() / 1000) + 900,
+      });
+      const reached = await request(app.url)
+        .get(`/v1/accounts/${opened.body.id as string}`)
+        .auth(next, { type: 'bearer' });
+      expect(reached.status).toBe(200);
+      expect(reached.body).toMatchObject({ id: opened.body.id, status: 'ACTIVE' });
+      expect(await stamp()).toBe(before);
     },
   );
 });

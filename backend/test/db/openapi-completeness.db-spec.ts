@@ -209,6 +209,9 @@ describe('DBS-137 the OpenAPI document is complete and agrees with docs/03', () 
         add('503', ['SERVICE_TEMPORARILY_UNAVAILABLE']);
       }
       if (Array.isArray(op['x-roles']) && op['x-roles'].length > 0) add('403', ['FORBIDDEN']);
+      // ML M10: SuspendedCustomerGuard on every customer route.
+      if (Array.isArray(op['x-roles']) && op['x-roles'].includes('customer'))
+        add('403', ['ACCOUNT_SUSPENDED']);
       if (!path.startsWith('/health')) add('429', ['RATE_LIMITED']);
       for (const [status, codes] of Object.entries(ROUTE_SPECIFIC[key] ?? {})) add(status, codes);
 

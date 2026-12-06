@@ -7,9 +7,8 @@ import { MetricsService } from '@common/metrics';
 import type { EmfDocument } from '@common/metrics/emf';
 import { LATENCY_BOUNDS_MS } from '@common/metrics/latency-histogram';
 import { PoisonMessageError, type SqsMessage } from '@libs/sqs';
-import { RiskRuleError } from '@modules/risk/risk-rule-error';
+import { MlModelRegistry } from '@modules/risk/ml/ml-model-registry';
 import { RiskScoringConsumer } from '@modules/risk/risk-scoring.consumer';
-import { failR3ForRealTransfers } from '../support/failing-rule';
 import { checkLedgerInvariants } from '../support/invariants';
 import { startDepositApp } from '../support/deposit-app';
 import { ACCOUNT_LOCKED_SAMPLE } from '../support/event-samples';
@@ -26,7 +25,9 @@ installSilentRootLogger();
 /**
  * DBS-111: the risk-events consumer on real PostgreSQL. Transfers are made through the real HTTP
  * app; the event handed to the consumer is the exact outbox payload the relay would send. Redis is
- * down here, so every rule set and every count comes from SQL (the Redis path: services spec).
+ * down here, so every rule set and every count comes from SQL (the Redis path: services spec). The score itself
+ * (what the model says, the flag at 50, a model fault stopping the decision) is `one-score-worker.db-spec`; here
+ * are the guarantees of the consumer: one decision per transfer, atomic writes, the metrics, the worker's rights.
  * Design: docs/features/DBS-111-risk-scoring-consumer.md.
  */
 const SNAPSHOT_KEYS = [
@@ -37,7 +38,9 @@ const SNAPSHOT_KEYS = [
   'historyCount30d',
   'medianAmount30d',
   'minutesSinceReverse',
+  'ml',
   'newRecipients1h',
+  'rule',
   'sameOwner',
   'txCount10m',
   'txCount1h',
@@ -53,13 +56,14 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
   let app: Awaited<ReturnType<typeof startDepositApp>>;
   let source: DataSource;
   let parts: RiskConsumerParts;
+  let registry: MlModelRegistry;
   let fx: ReturnType<typeof riskFixtures>;
   const q = <T = Record<string, unknown>>(sql: string, args: unknown[] = []) =>
     db.runner.query(sql, args) as Promise<T[]>;
   const count = async (sql: string, args: unknown[]) =>
     (await q<{ n: number }>(`SELECT count(*)::int AS n FROM ${sql}`, args))[0].n;
 
-  /** BRD AC-9.1: a new account with 21M sends 20M to another owner: R3 + R6 = 65, MEDIUM. */
+  /** BRD AC-9.1: a new account with 21M sends 20M to another owner: the model scores it 50 or more, a flag opens. */
   async function ac91() {
     const an = await fx.customer('Trần Văn An');
     const binh = await fx.customer('Nguyễn Thị Bình');
@@ -78,7 +82,8 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
       url: db.url,
       extra: { max: 10 },
     }).initialize();
-    parts = buildRiskConsumer(source);
+    registry = MlModelRegistry.load();
+    parts = buildRiskConsumer(source, { models: registry });
   });
   afterEach(async () => {
     jest.restoreAllMocks();
@@ -94,57 +99,39 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
     }
   });
 
-  it('TC-111-01 a HIGH transfer (R1 + R3 + R5 = 115, rule set v3) writes decision, flag, hits and audit in one go, with the event correlationId', async () => {
-    const giang = await fx.customer('Lê Thu Giang');
-    await fx.deposit(giang.accounts[0], '40000000');
-    for (const name of ['Phạm Văn Hải', 'Đỗ Thị Hoa', 'Vũ Minh Khang', 'Bùi Ngọc Lan']) {
-      const to = await fx.customer(name);
-      await fx.transfer(giang.token, giang.accounts[0], to.accounts[0], '100000');
-    }
-    const fifth = await fx.customer('Hoàng Văn Minh');
-    const transferId = await fx.transfer(
-      giang.token,
-      giang.accounts[0],
-      fifth.accounts[0],
-      '15000000',
-    );
-    const event = await eventFor(db.runner, transferId);
+  it('TC-111-01 AC-9.1: a flagged transfer writes decision, flag, audit and the dedup row in one go, with the event correlationId', async () => {
+    const { transferId, event } = await ac91();
 
     await parts.consumer.handle(event, message(1));
 
-    const [decision] = await q(
+    const [decision] = await q<{ rule_score: number; feature_snapshot: Record<string, unknown> }>(
       `SELECT event_id, rule_set_version, rule_score, feature_snapshot
          FROM risk_decisions WHERE transfer_id = $1`,
       [transferId],
     );
-    expect(decision).toMatchObject({
-      event_id: event.eventId,
-      rule_set_version: 6,
-      rule_score: 115,
-    });
-    const snapshot = decision.feature_snapshot as Record<string, unknown>;
+    expect(decision).toMatchObject({ event_id: event.eventId, rule_set_version: 7 });
+    expect(decision.rule_score).toBeGreaterThanOrEqual(50);
+    const snapshot = decision.feature_snapshot;
     expect(Object.keys(snapshot).sort()).toEqual(SNAPSHOT_KEYS);
     expect(JSON.stringify(snapshot)).not.toMatch(UUID);
-    expect(snapshot).toMatchObject({ amount: '15000000', newRecipients1h: 5, sameOwner: false });
+    expect(snapshot).toMatchObject({ amount: '20000000', sameOwner: false });
 
     expect(
       await q(
-        'SELECT score, risk_level, rule_set_version, review_status FROM fraud_flags WHERE transfer_id = $1',
+        'SELECT score, risk_level, rule_set_version, review_status, source FROM fraud_flags WHERE transfer_id = $1',
         [transferId],
       ),
-    ).toEqual([{ score: 115, risk_level: 'HIGH', rule_set_version: 6, review_status: 'OPEN' }]);
-    const hits = await q<{ rule_id: string; weight: number; explanation: string }>(
-      'SELECT rule_id, weight, explanation FROM fraud_rule_hits WHERE transfer_id = $1 ORDER BY rule_id',
-      [transferId],
-    );
-    // Rule set v2 (the tuned v4, ML M0): R1 fires from the third transfer in ten minutes (weight 40),
-    // so the fifth transfer of this sender adds R1 to the R3 + R5 that version 1 scored (75).
-    expect(hits.map(h => [h.rule_id, h.weight])).toEqual([
-      ['R1', 40],
-      ['R3', 35],
-      ['R5', 40],
+    ).toEqual([
+      {
+        score: decision.rule_score,
+        risk_level: decision.rule_score >= 80 ? 'HIGH' : 'MEDIUM',
+        rule_set_version: 7,
+        review_status: 'OPEN',
+        source: 'MODEL',
+      },
     ]);
-    for (const hit of hits) expect(hit.explanation.length).toBeGreaterThan(0);
+    // The six rules are gone: nothing is written to `fraud_rule_hits`.
+    expect(await count('fraud_rule_hits WHERE transfer_id = $1', [transferId])).toBe(0);
     expect(
       await q(
         `SELECT actor_user_id, actor_role, outcome, target_type, correlation_id, metadata
@@ -164,36 +151,6 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
     expect(
       await count("processed_events WHERE consumer = 'risk' AND event_id = $1", [event.eventId]),
     ).toBe(1);
-  });
-
-  it('TC-111-02 AC-9.1: 20M of 21M from a new account to another owner → exactly one MEDIUM flag of 65 naming R3 and R6', async () => {
-    const { transferId, event } = await ac91();
-    await parts.consumer.handle(event, message(1));
-    expect(
-      await q('SELECT score, risk_level FROM fraud_flags WHERE transfer_id = $1', [transferId]),
-    ).toEqual([{ score: 65, risk_level: 'MEDIUM' }]);
-    const hits = await q<{ rule_id: string; explanation: string }>(
-      'SELECT rule_id, explanation FROM fraud_rule_hits WHERE transfer_id = $1 ORDER BY rule_id',
-      [transferId],
-    );
-    expect(hits.map(h => h.rule_id)).toEqual(['R3', 'R6']);
-    expect(hits.find(h => h.rule_id === 'R6')!.explanation).toMatch(/95/);
-  });
-
-  it('TC-111-03 R6 alone (30 < 40) leaves a LOW decision and no flag, hit or audit', async () => {
-    const tuan = await fx.customer('Ngô Minh Tuấn');
-    const vy = await fx.customer('Trịnh Thảo Vy');
-    await fx.deposit(tuan.accounts[0], '5000000');
-    const transferId = await fx.transfer(tuan.token, tuan.accounts[0], vy.accounts[0], '4800000');
-    await parts.consumer.handle(await eventFor(db.runner, transferId), message(1));
-    expect(
-      await q('SELECT rule_score FROM risk_decisions WHERE transfer_id = $1', [transferId]),
-    ).toEqual([{ rule_score: 30 }]);
-    expect(await count('fraud_flags WHERE transfer_id = $1', [transferId])).toBe(0);
-    expect(await count('fraud_rule_hits WHERE transfer_id = $1', [transferId])).toBe(0);
-    expect(
-      await count("audit_log WHERE action = 'fraud.flagged' AND target_id = $1", [transferId]),
-    ).toBe(0);
   });
 
   it('TC-111-04 AC-9.2: the same event twice → one decision, one flag, one audit; the second never reads features', async () => {
@@ -223,7 +180,10 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
         return prepared;
       }
     }
-    const racing = buildRiskConsumer(source, { make: (...args) => new BarrierConsumer(...args) });
+    const racing = buildRiskConsumer(source, {
+      models: registry,
+      make: (...args) => new BarrierConsumer(...args),
+    });
     await Promise.all([
       racing.consumer.handle(event, message(1)),
       racing.consumer.handle(copy, message(1)),
@@ -253,7 +213,10 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
         return Promise.resolve(false);
       }
     }
-    const late = buildRiskConsumer(source, { make: (...args) => new NoEarlyCheck(...args) });
+    const late = buildRiskConsumer(source, {
+      models: registry,
+      make: (...args) => new NoEarlyCheck(...args),
+    });
     const copy = { ...event, eventId: randomUUID() };
     const extract = jest.spyOn(late.provider, 'extract');
     await late.consumer.handle(copy, message(1));
@@ -291,15 +254,13 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
     expect(await count('processed_events WHERE event_id = $1', [event.eventId])).toBe(0);
   });
 
-  it('TC-111-09 a rule that throws rolls everything back and is retried, then dead-lettered at the fifth receive (ADR-14)', async () => {
+  it('TC-111-09 a model that fails rolls everything back and is retried, then dead-lettered at the fifth receive (ADR-14)', async () => {
     const { transferId, event } = await ac91();
-    jest.spyOn(parts.scoring, 'score').mockImplementation(() => {
-      throw new Error('rule bug');
-    });
-    const first = parts.consumer.handle(event, message(1));
-    await expect(first).rejects.toThrow('rule bug');
+    const broken = buildRiskConsumer(source, { models: MlModelRegistry.load('does-not-exist') });
+    const first = broken.consumer.handle(event, message(1));
+    await expect(first).rejects.toThrow(/One-score/);
     await expect(first).rejects.not.toBeInstanceOf(PoisonMessageError);
-    await expect(parts.consumer.handle(event, message(5))).rejects.toBeInstanceOf(
+    await expect(broken.consumer.handle(event, message(5))).rejects.toBeInstanceOf(
       PoisonMessageError,
     );
     expect(
@@ -323,7 +284,7 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
 
   it('TC-204-07 a flagged transfer writes risk_decision_total and risk_transfer_to_flag_ms, equal to fraud_flags.created_at - transfers.created_at, with no personal data', async () => {
     const { metrics, docs } = await collectingMetrics();
-    const withMetrics = buildRiskConsumer(source, { metrics });
+    const withMetrics = buildRiskConsumer(source, { metrics, models: registry });
     const { transferId, event } = await ac91();
 
     await withMetrics.consumer.handle(event, message(1));
@@ -366,7 +327,7 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
 
   it('TC-204-07 a duplicate delivery and a LOW transfer add no flag-lag sample, and the duplicate no decision', async () => {
     const { metrics, docs } = await collectingMetrics();
-    const withMetrics = buildRiskConsumer(source, { metrics });
+    const withMetrics = buildRiskConsumer(source, { metrics, models: registry });
     const { event } = await ac91();
     await withMetrics.consumer.handle(event, message(1));
     await metrics.flush();
@@ -391,20 +352,20 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
     expect(docs.filter(d => metricNames(d).includes('risk_decision_total'))).toHaveLength(1);
   });
 
-  it('TC-187-06 a MEDIUM flag counts risk_flag_total once with RiskLevel; a LOW transfer and a duplicate count nothing', async () => {
+  it('TC-187-06 a flag counts risk_flag_total once with its RiskLevel; a LOW transfer and a duplicate count nothing', async () => {
     const { metrics, docs } = await collectingMetrics();
-    const withMetrics = buildRiskConsumer(source, { metrics });
+    const withMetrics = buildRiskConsumer(source, { metrics, models: registry });
     const { transferId, event } = await ac91();
     await withMetrics.consumer.handle(event, message(1));
     await metrics.flush();
 
     const flags = docs.filter(d => metricNames(d).includes('risk_flag_total'));
     expect(flags).toHaveLength(1);
-    expect(flags[0]).toMatchObject({
-      Role: 'worker',
-      RiskLevel: 'MEDIUM',
-      risk_flag_total: 1,
-    });
+    const [{ risk_level: level }] = await q<{ risk_level: string }>(
+      'SELECT risk_level FROM fraud_flags WHERE transfer_id = $1',
+      [transferId],
+    );
+    expect(flags[0]).toMatchObject({ Role: 'worker', RiskLevel: level, risk_flag_total: 1 });
     expect(flags[0]._aws.CloudWatchMetrics[0].Dimensions).toEqual([
       ['Role', 'RiskLevel'],
       ['Role'],
@@ -431,7 +392,7 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
 
   it('TC-187-08 a deadlock retry of the flag transaction still counts the flag once', async () => {
     const { metrics, docs } = await collectingMetrics();
-    const withMetrics = buildRiskConsumer(source, { metrics });
+    const withMetrics = buildRiskConsumer(source, { metrics, models: registry });
     const { event } = await ac91();
     const record = withMetrics.audit.record.bind(withMetrics.audit);
     const audit = jest
@@ -446,24 +407,25 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
     expect(flags[0]).toMatchObject({ risk_flag_total: 1 });
   });
 
-  it('TC-204-08 a rule that throws counts risk_rule_error_total{Rule} per attempt, is still thrown as a retry and goes to the DLQ at the fifth receive', async () => {
+  it('TC-204-08 a model that fails counts risk_ml_error_total{Reason} per attempt, is still thrown as a retry and goes to the DLQ at the fifth receive', async () => {
     const { metrics, docs } = await collectingMetrics();
-    const withMetrics = buildRiskConsumer(source, { metrics });
+    const withMetrics = buildRiskConsumer(source, {
+      metrics,
+      models: MlModelRegistry.load('does-not-exist'),
+    });
     const { transferId, event } = await ac91();
-    failR3ForRealTransfers();
 
     const first = withMetrics.consumer.handle(event, message(1));
-    await expect(first).rejects.toBeInstanceOf(RiskRuleError);
+    await expect(first).rejects.toThrow(/One-score/);
     await expect(first).rejects.not.toBeInstanceOf(PoisonMessageError);
-    await expect(first).rejects.toMatchObject({ ruleId: 'R3' });
     await expect(withMetrics.consumer.handle(event, message(5))).rejects.toBeInstanceOf(
       PoisonMessageError,
     );
     await metrics.flush();
 
-    const [line] = docs.filter(d => metricNames(d).includes('risk_rule_error_total'));
-    expect(line).toMatchObject({ Role: 'worker', Rule: 'R3', risk_rule_error_total: 2 });
-    expect(line._aws.CloudWatchMetrics[0].Dimensions).toEqual([['Role', 'Rule']]);
+    const lines = docs.filter(d => metricNames(d).includes('risk_ml_error_total'));
+    const withReason = lines.find(d => d.Reason === 'model_missing');
+    expect(withReason).toMatchObject({ Role: 'worker', risk_ml_error_total: 2 });
     // Nothing was written and no decision was counted.
     expect(await count('risk_decisions WHERE transfer_id = $1', [transferId])).toBe(0);
     expect(docs.filter(d => metricNames(d).includes('risk_decision_total'))).toEqual([]);
@@ -507,7 +469,7 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
     const worker = await new DataSource({ type: 'postgres', url: url.toString() }).initialize();
     try {
       const { transferId, event } = await ac91();
-      await buildRiskConsumer(worker).consumer.handle(event, message(1));
+      await buildRiskConsumer(worker, { models: registry }).consumer.handle(event, message(1));
       expect(await count('fraud_flags WHERE transfer_id = $1', [transferId])).toBe(1);
       expect(
         await count("audit_log WHERE action = 'fraud.flagged' AND target_id = $1", [transferId]),

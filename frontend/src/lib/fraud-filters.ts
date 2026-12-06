@@ -1,7 +1,7 @@
 import { vietnamDayStart } from './dates';
 import { parseVndInput } from './money';
 
-export type FlagSourceFilter = 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3' | '';
+export type FlagSourceFilter = 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3' | '';
 
 /** What the filter boxes hold: text, exactly as typed. */
 export interface FraudFilterForm {
@@ -11,6 +11,8 @@ export interface FraudFilterForm {
   minAmount: string;
   maxAmount: string;
   q: string;
+  /** A graph alert number, as on the graph screen (`2` or `#2`). */
+  graphAlert: string;
 }
 
 /** The filters as the API takes them; a key is there only when its box was filled. */
@@ -21,6 +23,7 @@ export interface FraudFilterQuery {
   min_amount?: string;
   max_amount?: string;
   q?: string;
+  graph_alert?: string;
 }
 
 export const EMPTY_FRAUD_FILTER: FraudFilterForm = {
@@ -30,6 +33,7 @@ export const EMPTY_FRAUD_FILTER: FraudFilterForm = {
   minAmount: '',
   maxAmount: '',
   q: '',
+  graphAlert: '',
 };
 
 export const MAX_Q_LENGTH = 100;
@@ -74,6 +78,11 @@ export function toFraudQuery(
   const term = form.q.normalize('NFC').trim();
   if ([...term].length > MAX_Q_LENGTH) return { ok: false, error: 'Từ khóa quá dài.' };
   if (term) query.q = /^[0-9 ]+$/.test(term) ? term.replace(/ /g, '') : term;
+  const alert = form.graphAlert.trim().replace(/^#/, '');
+  if (alert) {
+    if (!/^[1-9]\d{0,17}$/.test(alert)) return { ok: false, error: 'Mã đồ thị không hợp lệ.' };
+    query.graph_alert = alert;
+  }
   return { ok: true, query };
 }
 

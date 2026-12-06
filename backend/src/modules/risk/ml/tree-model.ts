@@ -53,8 +53,13 @@ export interface MlModelMeta {
   readonly featureVersion: number;
   /** Probability at or above which the model would flag; chosen on the train part (ML M3). For v3: the 24 h mark's. */
   readonly threshold: number;
-  /** `featureVersion: 3` only: the threshold of every mark, `ML_MARK_HOURS` order. */
+  /** `featureVersion: 3` and `5`: the threshold of every mark, `ML_MARK_HOURS` order. */
   readonly marks?: readonly MlMark[];
+  /**
+   * `featureVersion: 5` only (ML M10): the probability that maps to score 80 (HIGH). The open threshold
+   * (score 50) is `threshold`.
+   */
+  readonly highThreshold?: number;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -216,15 +221,42 @@ export class TreeModel {
     if (typeof modelId !== 'string' || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(modelId)) {
       return fail('meta.modelId');
     }
-    if (featureVersion !== 1 && featureVersion !== 2 && featureVersion !== 3) {
+    if (
+      featureVersion !== 1 &&
+      featureVersion !== 2 &&
+      featureVersion !== 3 &&
+      featureVersion !== 5
+    ) {
       return fail('meta.featureVersion');
     }
     const expectedFeatures = ML_FEATURE_SETS[featureVersion];
     if (JSON.stringify(featureNames) !== JSON.stringify(expectedFeatures)) {
       return fail('meta.featureNames differ from expected feature set');
     }
-    if (featureVersion === 3) {
+    // Version 3 (ML M9) and version 5 (ML M10, one score) both carry a threshold per mark.
+    if (featureVersion === 3 || featureVersion === 5) {
       const marks = TreeModel.readMarks(raw);
+      if (featureVersion === 5) {
+        const { highThreshold } = raw;
+        if (
+          typeof highThreshold !== 'number' ||
+          !(highThreshold > marks[1].threshold && highThreshold < 1)
+        ) {
+          return fail('meta.highThreshold');
+        }
+        // One score: every mark opens at the same probability, so the score map has one open point.
+        if (marks.some(mark => mark.threshold !== marks[0].threshold)) {
+          return fail('meta.thresholds differ between marks');
+        }
+        return {
+          modelId,
+          featureNames: expectedFeatures,
+          featureVersion,
+          threshold: marks[1].threshold,
+          marks,
+          highThreshold,
+        };
+      }
       // One model, three thresholds: the one a flag needs is the 24 h mark's (the 168 h mark is the same value).
       return {
         modelId,

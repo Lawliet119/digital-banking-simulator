@@ -35,6 +35,7 @@ describe('toFraudQuery', () => {
         minAmount: '1.000.000',
         maxAmount: '50000000',
         q: 'Nguyễn',
+        graphAlert: '#2',
       }),
     ).toEqual({
       from: '2026-12-01',
@@ -43,7 +44,15 @@ describe('toFraudQuery', () => {
       min_amount: '1000000',
       max_amount: '50000000',
       q: 'Nguyễn',
+      graph_alert: '2',
     });
+  });
+
+  it('takes a graph alert number with or without #, refuses anything else', () => {
+    expect(query({ graphAlert: ' 12 ' })).toEqual({ graph_alert: '12' });
+    expect(query({ source: 'MODEL' })).toEqual({ source: 'MODEL' });
+    for (const bad of ['0', '#0', '02', 'abc', '1.5', '-3'])
+      expect(error({ graphAlert: bad })).toBe('Mã đồ thị không hợp lệ.');
   });
 
   it('allows the same day for both ends and equal amounts', () => {

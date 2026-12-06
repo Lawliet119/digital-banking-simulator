@@ -8,6 +8,8 @@ Thư mục này chỉ chứa nơi huấn luyện. **Không có dịch vụ Pytho
 
 ## Cần những gì
 
+> **ML M10 (2026-12-05): luật R1–R6 đã bị xóa khỏi hệ thống.** `npm run export-features` không còn chế độ `--ml` và `--ml-graph` không còn ghi hai cột `rule_v4_score`, `rule_v4_flag`. Các script `marks_common*.py`, `train-*`, `rescore-*`, `holdout*.py` ở đây là bản ghi của những lượt thí nghiệm đã chạy xong; chúng đọc các bảng xuất TRƯỚC thay đổi này (có hai cột đó, dùng làm mốc so với luật cũ) và không chạy lại trên bảng xuất mới. Model đang chạy là `lgbm-v5-20261205-s20261206`.
+
 Hai bảng đặc trưng do `npm run export-features -- --ml` xuất ra (xem `docs/components/risk/10-ml-features.md`), mỗi bảng kèm file `.meta.json`:
 
 | File | Vai trò | SHA-256 của file CSV |

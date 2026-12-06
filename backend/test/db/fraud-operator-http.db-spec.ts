@@ -168,7 +168,7 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
       { properties: Record<string, { example?: unknown }> }
     >;
     expect(schemas.ReviewFraudDto.properties.decision.example).toBe('FALSE_POSITIVE');
-    expect(schemas.FraudFlagDto.properties.score.example).toBe(45);
+    expect(schemas.FraudFlagDto.properties.score.example).toBe(78);
     expect(schemas.FraudProblemDto.properties.status.example).toBeUndefined();
     expect(schemas.FraudProblemDto.properties.errorCode.example).toBeUndefined();
     expect(conflict.content?.['application/problem+json'].examples).toMatchObject({
@@ -291,12 +291,13 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
       counterpartyAccountId: to,
     });
   });
-  it('returns the rule-only detail with its hits and an access audit', async () => {
+  it('returns the detail of an old flag with its score, no marks and an access audit', async () => {
     {
       const id = await seed('2026-10-21T00:00:00.000001Z');
       const res = await get(`/${id}`).expect(200);
       expect(res.body.score).toBe(55);
-      expect(res.body.hits).toHaveLength(2);
+      expect(res.body).not.toHaveProperty('hits');
+      expect(res.body.marks).toEqual([]);
       // The t = 0 assessment's own time, so the detail can order it before a 24-hour one.
       const [decision] = await q(
         `SELECT to_char(decided_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at
@@ -396,6 +397,95 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
       sameOwner: false,
     });
   });
+  /** The review state of flags, keyed by transfer id. */
+  const states = async (...ids: string[]): Promise<string[]> => {
+    const rows = (await q(
+      'SELECT transfer_id::text AS id, review_status AS s FROM fraud_flags WHERE transfer_id = ANY($1::uuid[])',
+      [ids],
+    )) as { id: string; s: string }[];
+    const byId = new Map(rows.map(row => [row.id, row.s]));
+    return ids.map(id => byId.get(id) ?? '?');
+  };
+  const lock = (accountId: string, reason: string) =>
+    request(app.url)
+      .post(`/v1/operator/accounts/${accountId}/lock`)
+      .auth(operator, { type: 'bearer' })
+      .send({ reason });
+
+  it('TC-M10-LOCK-01: a lock for CONFIRMED_FRAUD closes the open flags of the account as fraud, other reasons do not', async () => {
+    const [a, b, c] = await fixture.accounts(3);
+    const ab = await flagBetween(a, b, '2026-10-24T00:00:00.000001Z');
+    const bc = await flagBetween(b, c, '2026-10-24T00:00:00.000002Z');
+    const ca = await flagBetween(c, a, '2026-10-24T00:00:00.000003Z');
+    const reviewedBefore = await flagBetween(a, b, '2026-10-24T00:00:00.000004Z');
+    await review(reviewedBefore, 'FALSE_POSITIVE').expect(200);
+
+    // Locked for another reason: the flags wait for a conclusion.
+    await lock(b, 'OPERATOR_LOCK').expect(200);
+    expect(await states(ab, bc, ca)).toEqual(['OPEN', 'OPEN', 'OPEN']);
+
+    // Locked again for fraud (the account is already locked): the flags it sent or received close.
+    const res = await lock(b, 'CONFIRMED_FRAUD').expect(200);
+    expect(await states(ab, bc, ca, reviewedBefore)).toEqual([
+      'CONFIRMED_FRAUD',
+      'CONFIRMED_FRAUD',
+      'OPEN',
+      'FALSE_POSITIVE',
+    ]);
+    const rows = (await q(
+      `SELECT f.reviewed_by::text AS by, a.correlation_id AS code, t.correlation_id AS chain, a.metadata
+         FROM fraud_flags f
+         JOIN transfers t ON t.id = f.transfer_id
+         JOIN audit_log a ON a.target_id = f.transfer_id::text AND a.action = 'fraud_flag.review'
+        WHERE f.transfer_id = ANY($1::uuid[])`,
+      [[ab, bc]],
+    )) as { by: string; code: string; chain: string; metadata: Record<string, unknown> }[];
+    expect(rows).toHaveLength(2);
+    const [locker] = (await q(
+      `SELECT actor_user_id::text AS id FROM audit_log WHERE action = 'account.lock' AND correlation_id = $1`,
+      [res.headers['x-correlation-id']],
+    )) as { id: string }[];
+    for (const row of rows) {
+      expect(row.by).toBe(locker.id);
+      expect(row.code).toBe(row.chain);
+      expect(row.metadata).toEqual({
+        reason: 'CONFIRMED_FRAUD',
+        id: res.headers['x-correlation-id'],
+      });
+    }
+
+    // A first lock for fraud closes too.
+    await lock(c, 'CONFIRMED_FRAUD').expect(200);
+    expect(await states(ca)).toEqual(['CONFIRMED_FRAUD']);
+  });
+
+  it('TC-M10-LOCK-02: dismissing a graph alert closes its open flags as false positives, a concluded one stays', async () => {
+    const [d, e] = await fixture.accounts(2);
+    const de = await flagBetween(d, e, '2026-10-25T00:00:00.000001Z');
+    const ed = await flagBetween(e, d, '2026-10-25T00:00:00.000002Z');
+    const outside = await flagBetween(d, e, '2026-10-25T00:00:00.000003Z');
+    await review(ed, 'CONFIRMED_FRAUD').expect(200);
+    const [alert] = (await q(
+      `INSERT INTO graph_alerts(pattern, accounts, transfer_ids, score)
+       VALUES('LAYERING_CYCLE', $1::uuid[], $2::uuid[], 80) RETURNING id::text AS id`,
+      [
+        [d, e],
+        [de, ed],
+      ],
+    )) as { id: string }[];
+    await request(app.url)
+      .post(`/v1/operator/graph-alerts/${alert.id}/review`)
+      .auth(operator, { type: 'bearer' })
+      .send({ status: 'DISMISSED' })
+      .expect(200);
+    expect(await states(de, ed, outside)).toEqual(['FALSE_POSITIVE', 'CONFIRMED_FRAUD', 'OPEN']);
+    const [line] = (await q(
+      `SELECT metadata FROM audit_log WHERE action = 'fraud_flag.review' AND target_id = $1`,
+      [de],
+    )) as { metadata: Record<string, unknown> }[];
+    expect(line.metadata).toMatchObject({ reason: 'FRAUD_FALSE_POSITIVE' });
+  });
+
   it('UI v2: summary counts flags per review state, audits, and is for the operator only', async () => {
     const id = await seed('2026-10-23T00:00:00.000002Z');
     const before = (await get('/summary').expect(200)).body as {
@@ -521,52 +611,111 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
       expect(rows[0].actor_user_id).toBeTruthy();
     },
   );
-  it('ML M5: a flag with no model result shows ml null, and the detail has the same keys either way', async () => {
-    const id = await seed('2026-10-26T00:00:00.000001Z');
-    const res = await get(`/${id}`).expect(200);
-    expect(res.body.ml).toBeNull();
-    expect(res.body.score).toBe(55);
-    const withModel = await seed('2026-10-26T00:00:00.000002Z', false, {
-      version: 3,
-      probability: 0.5,
-      top: [{ feature: 'in_out_ratio', label: 'Tỉ lệ tiền vào so với tiền ra', contribution: 1.5 }],
-    });
-    const other = (await get(`/${withModel}`).expect(200)).body as Record<string, unknown>;
-    expect(Object.keys(other).sort()).toEqual(Object.keys(res.body as object).sort());
-  });
-  it('ML M5: the detail shows the model result under the threshold of the rule set the decision was made under', async () => {
+  /** A flag of the one score (rule set 7): the decision at t = 0, a MODEL flag with three reasons, and optional later marks. */
+  async function seedModel(
+    at: string,
+    score: number,
+    marks: { hours: 24 | 168; score: number }[] = [],
+  ): Promise<{ id: string; top: { label: string; contribution: number }[] }> {
     const top = [
       {
         feature: 'in_out_ratio',
         label: 'Tỉ lệ tiền vào so với tiền ra của người gửi',
         contribution: 1.8,
       },
-      { feature: 'amount_diff', label: 'Chênh lệch so với số tiền lệnh trước', contribution: -0.6 },
+      { feature: 'amount_diff', label: 'Chênh lệch so với số tiền lệnh trước', contribution: 0.6 },
       { feature: 'time_delta_seconds', label: 'Thời gian kể từ lệnh trước', contribution: 0.4 },
     ];
-    const id = await seed('2026-10-26T01:00:00.000001Z', false, {
-      version: 3,
-      probability: 0.0213,
-      top,
-    });
-    // A later version with another threshold must not change what an old decision shows.
-    await q(
-      `INSERT INTO risk_rule_sets(version, config)
-       SELECT 90, jsonb_set(config, '{ml,threshold}', '0.9') FROM risk_rule_sets WHERE version = 3`,
-    );
+    const t = await fixture.transfer({ from, to, at });
+    await q('BEGIN');
+    try {
+      await q(
+        `INSERT INTO risk_decisions(transfer_id,event_id,rule_set_version,rule_score,feature_snapshot,
+          ml_model_id,ml_probability,ml_top_features)
+        VALUES($1,$2,7,$3,'{}'::jsonb,$4,0.5,$5::jsonb)`,
+        [t.id, randomUUID(), score, ML_MODEL, JSON.stringify(top)],
+      );
+      await q(
+        `INSERT INTO fraud_flags(transfer_id,score,risk_level,rule_set_version,created_at,source,
+          ml_model_id,ml_probability,ml_threshold,ml_top_features,ml_mark_hours)
+        VALUES($1,$3,$4,7,$2,'MODEL',$5,0.5,0.0031,$6::jsonb,0)`,
+        [t.id, at, score, score >= 80 ? 'HIGH' : 'MEDIUM', ML_MODEL, JSON.stringify(top)],
+      );
+      for (const mark of marks) {
+        await q(
+          `INSERT INTO delayed_risk_scores(transfer_id,as_of_ms,mark_hours,model_id,probability,threshold,would_flag,
+            flag_outcome,top_features,score)
+          VALUES($1,$6,$2,$3,0.5,0.0031,true,'CONFIRMED',$4::jsonb,$5)`,
+          [
+            t.id,
+            mark.hours,
+            ML_MODEL,
+            JSON.stringify(top),
+            mark.score,
+            Date.parse(at) + mark.hours * 3_600_000,
+          ],
+        );
+      }
+      await q('COMMIT');
+    } catch (e) {
+      await q('ROLLBACK');
+      throw e;
+    }
+    return { id: t.id, top };
+  }
+  it('one score: the detail shows the score, three reasons by label only, and the score of each mark', async () => {
+    const { id, top } = await seedModel('2026-10-26T01:00:00.000001Z', 78, [
+      { hours: 24, score: 83 },
+    ]);
     const res = await get(`/${id}`).expect(200);
-    expect(res.body.ml).toEqual({
-      modelId: ML_MODEL,
-      probability: 0.0213,
-      threshold: 0.005394810875904343,
-      topFeatures: top.map(({ label, contribution }) => ({ label, contribution })),
+    expect(res.body).toMatchObject({
+      score: 78,
+      riskLevel: 'MEDIUM',
+      source: 'MODEL',
+      ruleSetVersion: 7,
+      caseState: 'OPEN',
     });
-    // Only the label and the size of the effect: no feature name, no value of any feature.
-    const text = JSON.stringify(res.body.ml);
-    expect(text).not.toMatch(/in_out_ratio|amount_diff|time_delta_seconds|feature_snapshot/);
-    // The model never enters the score, the level or the hits.
-    expect(res.body).toMatchObject({ score: 55, riskLevel: 'MEDIUM', ruleSetVersion: 3 });
-    expect(res.body.hits.map((hit: { ruleId: string }) => hit.ruleId)).toEqual(['R1', 'R2']);
+    expect(res.body.topFeatures).toEqual(
+      top.map(({ label, contribution }) => ({ label, contribution })),
+    );
+    expect(res.body.marks).toEqual([
+      { hours: 0, state: 'DONE', score: 78, level: 'MEDIUM', scoredAt: res.body.decidedAt },
+      {
+        hours: 24,
+        state: 'DONE',
+        score: 83,
+        level: 'HIGH',
+        scoredAt: expect.any(String),
+      },
+      { hours: 168, state: 'PENDING', score: null, level: null, scoredAt: null },
+    ]);
+    // Only the label and the size of the effect: no feature name, no value, no probability, no rule.
+    expect(JSON.stringify(res.body)).not.toMatch(
+      /in_out_ratio|amount_diff|time_delta_seconds|feature_snapshot|probability|ml_|"hits"|"ml"|delayedMl/,
+    );
+  });
+  it('one score: after review the marks that were not reached are CLOSED, and the scores stay', async () => {
+    const { id } = await seedModel('2026-10-26T01:30:00.000001Z', 91);
+    await review(id, 'FALSE_POSITIVE').expect(200);
+    const res = await get(`/${id}`).expect(200);
+    expect(res.body.caseState).toBe('CLOSED_REVIEWED');
+    expect(res.body.marks.map((m: { hours: number; state: string }) => [m.hours, m.state])).toEqual(
+      [
+        [0, 'DONE'],
+        [24, 'CLOSED'],
+        [168, 'CLOSED'],
+      ],
+    );
+    expect(res.body).toMatchObject({ score: 91, riskLevel: 'HIGH' });
+  });
+  it('one score: every mark done closes the dossier after 7 days', async () => {
+    const { id } = await seedModel('2026-10-26T01:45:00.000001Z', 60, [
+      { hours: 24, score: 55 },
+      { hours: 168, score: 52 },
+    ]);
+    const res = await get(`/${id}`).expect(200);
+    expect(res.body.caseState).toBe('CLOSED_AFTER_7_DAYS');
+    expect(res.body.marks.map((m: { score: number }) => m.score)).toEqual([60, 55, 52]);
   });
   it('ML M5: the list and the summary do not carry the model result', async () => {
     const id = await seed('2026-10-26T02:00:00.000001Z', false, {

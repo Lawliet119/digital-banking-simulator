@@ -62,7 +62,9 @@ export interface DelayedMlScore {
   /** Which mark this result belongs to; absent = 24. */
   readonly markHours?: DelayedMarkHours;
   /** `fraud_flags.source` of a flag this result opens; absent = `DELAYED_ML_V2`. */
-  readonly flagSource?: 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+  readonly flagSource?: 'DELAYED_ML_V2' | 'DELAYED_ML_V3' | 'MODEL';
+  /** ML M10 (one score): the 0-100 score of this mark. Absent under versions 4 to 6. */
+  readonly score?: number;
 }
 
 /** What the 24-hour result led to; stored with it, because `delayed_risk_scores` is append-only. */
@@ -78,6 +80,8 @@ export interface DelayedMlScoringInput {
   readonly graph: GraphFeatures;
   /** The mark being scored; absent = 24. */
   readonly markHours?: DelayedMarkHours;
+  /** ML M10: the seven raw rule columns of t = 0 (`feature_snapshot.rule`); null under versions 4 to 6. */
+  readonly rule?: unknown;
 }
 
 export interface DelayedMlScorer {
@@ -96,6 +100,7 @@ interface DueTransferRow {
   transfer_id: string;
   at_ms: string;
   ml_features: MlFeatures | null;
+  rule_features: unknown;
 }
 
 interface RetryRow {
@@ -110,12 +115,14 @@ interface RetryRow {
   forwarded_amount_match: number;
   receiver_onward_reach_7d: number;
   ml_features: MlFeatures;
+  rule_features: unknown;
 }
 
 export const FIND_DUE_TRANSFERS_SQL = `
 SELECT e.transfer_id,
        e.at_ms::text AS at_ms,
-       d.feature_snapshot->'ml' AS ml_features
+       d.feature_snapshot->'ml' AS ml_features,
+       d.feature_snapshot->'rule' AS rule_features
   FROM public.v_graph_edges e
   LEFT JOIN public.risk_decisions d ON d.transfer_id = e.transfer_id
  WHERE e.at_ms + $1::bigint <= $2::bigint
@@ -133,6 +140,7 @@ SELECT e.transfer_id,
       WHERE rf.transfer_id = e.transfer_id AND rf.review_status <> 'OPEN'
    )
    AND (e.transfer_id::text || '|' || (e.at_ms + $1::bigint)::text) <> ALL($5::text[])
+   AND d.feature_snapshot ? 'rule'
  ORDER BY e.at_ms ASC, e.transfer_id ASC
  LIMIT $3
 `.trim();
@@ -167,7 +175,8 @@ SELECT gf.transfer_id,
        gf.in_graph, gf.cycle_length, gf.parallel_mule_count, gf.dwell_time_min,
        gf.forwarded_amount_match, gf.receiver_onward_reach_7d,
        (gf.as_of_ms - e.at_ms)::text AS offset_ms,
-       d.feature_snapshot->'ml' AS ml_features
+       d.feature_snapshot->'ml' AS ml_features,
+       d.feature_snapshot->'rule' AS rule_features
   FROM public.graph_features gf
   JOIN public.risk_decisions d ON d.transfer_id = gf.transfer_id
   JOIN public.v_graph_edges e ON e.transfer_id = gf.transfer_id
@@ -175,6 +184,7 @@ SELECT gf.transfer_id,
  WHERE gf.as_of_ms >= $1::bigint
    AND ((gf.as_of_ms - e.at_ms) <= $4::bigint OR rs.config ? 'model')
    AND jsonb_typeof(d.feature_snapshot->'ml') = 'object'
+   AND d.feature_snapshot ? 'rule'
    AND NOT EXISTS (
      SELECT 1 FROM public.delayed_risk_scores s
       WHERE s.transfer_id = gf.transfer_id AND s.as_of_ms = gf.as_of_ms
@@ -188,7 +198,7 @@ SELECT gf.transfer_id,
  LIMIT $3
 `.trim();
 
-const INSERT_DELAYED_SCORE_SQL = `
+export const INSERT_DELAYED_SCORE_SQL = `
 INSERT INTO public.delayed_risk_scores (
   transfer_id,
   as_of_ms,
@@ -198,9 +208,10 @@ INSERT INTO public.delayed_risk_scores (
   would_flag,
   top_features,
   flag_outcome,
-  mark_hours
+  mark_hours,
+  score
 )
-VALUES ($1::uuid, $2::bigint, $3, $4::float8, $5::float8, $6::boolean, $7::jsonb, $8, $9::smallint)
+VALUES ($1::uuid, $2::bigint, $3, $4::float8, $5::float8, $6::boolean, $7::jsonb, $8, $9::smallint, $10::smallint)
 ON CONFLICT (transfer_id, as_of_ms, model_id) DO NOTHING
 RETURNING transfer_id
 `.trim();
@@ -217,6 +228,25 @@ INSERT INTO public.fraud_flags (
 )
 SELECT d.transfer_id, d.rule_score, 'MEDIUM', d.rule_set_version,
        COALESCE($6::text, 'DELAYED_ML_V2'), $2, $3::float8, $4::float8, $5::jsonb
+  FROM public.risk_decisions d
+ WHERE d.transfer_id = $1::uuid
+ON CONFLICT (transfer_id) DO NOTHING
+RETURNING transfer_id
+`.trim();
+
+/**
+ * The flag of the one score at a LATER mark (ML M10): the score and the level are those of THIS mark (50 or more), not
+ * the decision's, which was made at t = 0 and never changes. $2 model, $3 probability, $4 threshold, $5 top features,
+ * $6 the score of the mark, $7 the mark in hours. The level is the cut of the rule set (50 and 80), written here and
+ * judged again at COMMIT by `fraud_flags_level_threshold`. A transfer that already has a flag keeps it (`DO NOTHING`).
+ */
+export const INSERT_MODEL_FLAG_SQL = `
+INSERT INTO public.fraud_flags (
+  transfer_id, score, risk_level, rule_set_version,
+  source, ml_model_id, ml_probability, ml_threshold, ml_top_features, ml_mark_hours
+)
+SELECT d.transfer_id, $6::int, CASE WHEN $6::int >= 80 THEN 'HIGH' ELSE 'MEDIUM' END, d.rule_set_version,
+       'MODEL', $2, $3::float8, $4::float8, $5::jsonb, $7::smallint
   FROM public.risk_decisions d
  WHERE d.transfer_id = $1::uuid
 ON CONFLICT (transfer_id) DO NOTHING
@@ -370,6 +400,7 @@ export class DelayedGraphScoringService
         this.deferKey(`${failed.transferId}|${failed.asOfMs}`, nowMs);
       }
       const historicalOf = new Map(due.map(row => [row.transfer_id, row.ml_features]));
+      const ruleOf = new Map(due.map(row => [row.transfer_id, row.rule_features]));
       const scorer = this.delayedScorer;
       if (!scorer) continue;
       for (const item of batch.items) {
@@ -383,6 +414,7 @@ export class DelayedGraphScoringService
             historical,
             graph: item.features,
             markHours: hours,
+            rule: ruleOf.get(item.transferId),
           },
           nowMs,
         );
@@ -439,6 +471,7 @@ export class DelayedGraphScoringService
           historical: row.ml_features,
           graph,
           markHours: hours,
+          rule: row.rule_features,
         },
         nowMs,
       );
@@ -516,6 +549,7 @@ export class DelayedGraphScoringService
         JSON.stringify(result.topFeatures),
         outcome,
         result.markHours ?? 24,
+        result.score ?? null,
       ]);
 
     if (!result.live) {
@@ -529,14 +563,25 @@ export class DelayedGraphScoringService
     const audit = this.audit;
     if (!audit) throw new Error('A live delayed model needs the audit service');
     return this.db.transaction(async manager => {
-      const opened = await manager.query<unknown[]>(INSERT_DELAYED_FLAG_SQL, [
-        transferId,
-        result.modelId,
-        result.probability,
-        result.threshold,
-        JSON.stringify(result.topFeatures),
-        result.flagSource ?? 'DELAYED_ML_V2',
-      ]);
+      const opened =
+        result.flagSource === 'MODEL'
+          ? await manager.query<unknown[]>(INSERT_MODEL_FLAG_SQL, [
+              transferId,
+              result.modelId,
+              result.probability,
+              result.threshold,
+              JSON.stringify(result.topFeatures),
+              result.score,
+              result.markHours ?? 24,
+            ])
+          : await manager.query<unknown[]>(INSERT_DELAYED_FLAG_SQL, [
+              transferId,
+              result.modelId,
+              result.probability,
+              result.threshold,
+              JSON.stringify(result.topFeatures),
+              result.flagSource ?? 'DELAYED_ML_V2',
+            ]);
       const outcome: DelayedFlagOutcome = opened.length > 0 ? 'OPENED' : 'CONFIRMED';
       if ((await store(manager, outcome)).length === 0) {
         // Already scored: roll the flag back with it, so a retry cannot leave a half result.

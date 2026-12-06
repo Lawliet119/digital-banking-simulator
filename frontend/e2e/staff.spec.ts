@@ -156,7 +156,7 @@ test('stage F: the admin sees the version in force and the freeze warning on the
 }) => {
   await signIn(page, 'admin', freshSub('admin'));
   await expect(page).toHaveURL(/\/admin\/risk-config$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cấu hình luật gian lận');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cấu hình chấm điểm');
   await page.getByRole('link', { name: 'Tạo phiên bản mới' }).click();
   await expect(page.getByTestId('freeze-warning')).toContainText('đóng băng cấu hình');
   await page.getByLabel('Cấu hình (JSON)').fill('[1, 2]');
@@ -187,7 +187,7 @@ test('stage F: the fraud flag list loads for an operator and is blocked for a cu
   expect((await api.get('/v1/admin/risk-config/ml-models')).status()).toBe(403);
 });
 
-test('ML M5: admin views bundled ML models and shadow status (read-only), operator views graph alerts', async ({
+test('ML M10: admin views the bundled models and the one in use (read-only), operator views graph alerts', async ({
   page,
 }) => {
   await signIn(page, 'admin', freshSub('admin'));
@@ -195,13 +195,13 @@ test('ML M5: admin views bundled ML models and shadow status (read-only), operat
   await page.getByRole('link', { name: 'Mô hình ML' }).click();
   await expect(page).toHaveURL(/\/admin\/ml-models$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mô hình ML rủi ro');
-  await expect(page.getByTestId('active-model-id')).toContainText('lgbm-v3-20261204');
-  const card = page
-    .getByTestId('ml-model-card')
-    .filter({ has: page.getByTestId('ml-model-id').filter({ hasText: 'lgbm-v3-20261204' }) });
+  await expect(page.getByTestId('active-model-id')).toContainText('lgbm-v5-20261205-s20261206');
+  const card = page.getByTestId('ml-model-card').filter({
+    has: page.getByTestId('ml-model-id').filter({ hasText: 'lgbm-v5-20261205-s20261206' }),
+  });
   await expect(card.getByTestId('ml-model-active')).toBeVisible();
-  await expect(card.getByTestId('ml-model-holdout')).toContainText('Đạt cổng');
-  await expect(page.getByTestId('ml-readonly-notice')).toContainText('không có nút chuyển đổi');
+  // The one-time holdout of this model (dbs-ml-v5) has not been run yet (BL-462): no holdout block.
+  await expect(card.getByTestId('ml-model-holdout')).toHaveCount(0);
   // Read-only: no switch/activate button on the ML models screen.
   await expect(page.getByRole('button', { name: /Chuyển|Kích hoạt|Bật|Đổi/ })).toHaveCount(0);
 

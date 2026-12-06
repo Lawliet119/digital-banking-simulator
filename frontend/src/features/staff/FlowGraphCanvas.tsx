@@ -1255,7 +1255,7 @@ export function FlowGraphCanvas({
                       fontWeight="700"
                       fill="#9f1239"
                     >
-                      Cờ luật
+                      Cờ
                     </text>
                   </g>
                 )}
@@ -1302,7 +1302,7 @@ export function FlowGraphCanvas({
             {selectedNode.hasOpenFlag && (
               <>
                 {' '}
-                <Tag tone="bad">Đang có cờ luật mở</Tag>
+                <Tag tone="bad">Đang có cờ mở</Tag>
               </>
             )}
           </div>
@@ -1326,10 +1326,10 @@ export function FlowGraphCanvas({
               aria-pressed="true"
               onClick={closeModal}
             >
-              Xem cờ luật ({selectedEdge.fraudScore}đ) →
+              Xem cờ ({selectedEdge.fraudScore}đ) →
             </Link>
           ) : (
-            <span className="muted">Chưa bật cờ luật riêng</span>
+            <span className="muted">Chưa có cờ</span>
           )}
         </div>
       )}
@@ -1416,7 +1416,7 @@ export function FlowGraphCanvas({
           <i style={{ background: '#b45309' }} /> Trung gian
         </span>
         <span>
-          <i style={{ background: '#be123c' }} /> Đích gom / Giao dịch có cờ luật
+          <i style={{ background: '#be123c' }} /> Đích gom / Giao dịch có cờ
         </span>
         <span>
           <i style={{ background: '#334155' }} /> Chu trình
@@ -1504,7 +1504,7 @@ export function FlowGraphCanvas({
                     <i style={{ background: '#b45309' }} /> Trung gian
                   </span>
                   <span>
-                    <i style={{ background: '#be123c' }} /> Đích gom / Giao dịch có cờ luật
+                    <i style={{ background: '#be123c' }} /> Đích gom / Giao dịch có cờ
                   </span>
                   <span>
                     <i style={{ background: '#334155' }} /> Chu trình

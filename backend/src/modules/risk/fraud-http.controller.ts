@@ -115,6 +115,12 @@ export class FraudHttpController {
       'accent and case insensitive. Matches the sender or the recipient of the flagged transfer.',
   })
   @ApiQuery({
+    name: 'graph_alert',
+    required: false,
+    schema: { type: 'string', pattern: '^[1-9][0-9]{0,17}$', example: '2' },
+    description: 'Id of a graph alert: only flags on one of the transfers of that alert',
+  })
+  @ApiQuery({
     name: 'limit',
     required: false,
     schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },

@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 const HOMES = {
   operator: ['Nhân viên', '/operator/accounts', 'Tìm tài khoản'],
   auditor: ['Kiểm toán viên', '/audit', 'Nhật ký kiểm toán'],
-  admin: ['Quản trị viên', '/admin/risk-config', 'Cấu hình luật gian lận'],
+  admin: ['Quản trị viên', '/admin/risk-config', 'Cấu hình chấm điểm'],
 } as const;
 
 /** A visitor starts on the landing page and follows its sign-in link. */

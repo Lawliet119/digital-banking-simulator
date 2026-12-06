@@ -168,7 +168,7 @@ describe('ML M7 delayed ML flags: fraud_flags.source, delayed_risk_scores.flag_o
     const decisionWithMl = (id: string) =>
       q(
         `INSERT INTO risk_decisions (transfer_id, event_id, rule_set_version, rule_score, feature_snapshot)
-         VALUES ($1, $2, 5, 0, '{"ml": {"amount_log": 1}}'::jsonb)`,
+         VALUES ($1, $2, 5, 0, '{"ml": {"amount_log": 1}, "rule": {}}'::jsonb)`,
         [id, randomUUID()],
       );
     // Waiting: features stored, decision has an ML snapshot, no result yet.

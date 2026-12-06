@@ -2,12 +2,17 @@ import { expect, test } from '@playwright/test';
 import { freshSub, signIn } from './support';
 
 /**
- * ML M5: the flag detail shows what the shadow model said, and only when the API says so. The detail
- * response is replaced here so each case controls `ml` exactly. A real flagged transfer through the
- * worker is in demo.spec.ts.
+ * ML M10: the flag detail shows ONE score, three reasons and the score of each mark. The detail response is
+ * replaced here so each case controls it exactly. A real flagged transfer through the worker is in demo.spec.ts.
  */
 const TRANSFER_ID = '5e3a0cbf-4f6d-4c79-8a21-8d9f1e3c4a66';
 const URL = `**/v1/operator/fraud-flags/${TRANSFER_ID}`;
+
+const TOP = [
+  { label: 'Tỉ lệ tiền vào so với tiền ra của người gửi trong 24 giờ', contribution: 1.8 },
+  { label: 'Chênh lệch so với số tiền lệnh trước', contribution: -0.9 },
+  { label: 'Thời gian kể từ lệnh trước của người gửi', contribution: 0.45 },
+];
 
 const FLAG = {
   transferId: TRANSFER_ID,
@@ -18,166 +23,108 @@ const FLAG = {
   fromOwnerName: 'Lê Hoàng An',
   toAccountNumber: '100000000007',
   toOwnerName: 'Phạm Thanh Bình',
-  score: 65,
+  score: 78,
   riskLevel: 'MEDIUM',
   reviewStatus: 'OPEN',
-  ruleSetVersion: 3,
-  source: 'RULES',
+  ruleSetVersion: 7,
+  source: 'MODEL',
   createdAt: '2026-11-20T02:30:00.000000Z',
   decidedAt: '2026-11-20T02:30:00.000000Z',
-  hits: [{ ruleId: 'R3', weight: 35, explanation: 'Tài khoản mới chuyển số tiền lớn' }],
-  delayedMl: null,
-  marks: [],
-  caseState: null,
+  topFeatures: TOP,
+  marks: [
+    { hours: 0, state: 'DONE', score: 78, level: 'MEDIUM', scoredAt: '2026-11-20T02:30:00.000Z' },
+    { hours: 24, state: 'PENDING', score: null, level: null, scoredAt: null },
+    { hours: 168, state: 'PENDING', score: null, level: null, scoredAt: null },
+  ],
+  caseState: 'OPEN',
   relatedGraphAlerts: [],
   recentTransactions: [],
 };
 
-const ML_HIGH = {
-  modelId: 'lgbm-v1-20261202',
-  probability: 0.0213,
-  threshold: 0.0054,
-  topFeatures: [
-    { label: 'Tỉ lệ tiền vào so với tiền ra của người gửi trong 24 giờ', contribution: 1.8 },
-    { label: 'Chênh lệch so với số tiền lệnh trước', contribution: -0.9 },
-    { label: 'Thời gian kể từ lệnh trước của người gửi', contribution: 0.45 },
-  ],
-};
+const serve = (page: import('@playwright/test').Page, body: unknown) =>
+  page.route(URL, route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+  );
 
-test('ML M5: the detail shows the model block with three effects and a plain verdict', async ({
+test('BL-042: the screen shows the score the server sent, with three reasons and one row per mark', async ({
   page,
 }) => {
-  await page.route(URL, route =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ ...FLAG, ml: ML_HIGH }),
-    }),
-  );
+  await serve(page, FLAG);
   await signIn(page, 'operator', freshSub('operator'));
   await page.goto(`/operator/fraud-flags/${TRANSFER_ID}`);
 
-  const panel = page.getByTestId('flag-model');
-  await expect(panel).toContainText('Model t=0 (tham khảo)');
-  await expect(panel.getByTestId('flag-model-output')).toHaveText('0,021 / 0,0054');
-  await expect(panel.getByTestId('flag-model-verdict')).toHaveText('Vượt ngưỡng');
-  const features = panel.getByTestId('flag-model-feature');
-  await expect(features).toHaveCount(3);
-  await expect(features.nth(0)).toContainText('+1,8');
-  await expect(features.nth(1)).toContainText('−0,9');
-  await expect(features.nth(2)).toContainText('+0,5');
-  // The model is never added to the rules' score.
-  await expect(page.getByTestId('flag-score')).toHaveText('65');
-});
-
-test('ML M5: with no model result the block is not on the page', async ({ page }) => {
-  await page.route(URL, route =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ ...FLAG, ml: null }),
-    }),
-  );
-  await signIn(page, 'operator', freshSub('operator'));
-  await page.goto(`/operator/fraud-flags/${TRANSFER_ID}`);
-  await expect(page.getByTestId('flag-score')).toHaveText('65');
-  await expect(page.getByTestId('flag-hit')).toHaveCount(1);
-  await expect(page.getByTestId('flag-model')).toHaveCount(0);
-});
-
-test('ML M5: an output below the threshold says the model would not flag', async ({ page }) => {
-  await page.route(URL, route =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        ...FLAG,
-        ml: {
-          ...ML_HIGH,
-          probability: 0.0001,
-          topFeatures: [{ label: 'Số tiền chuyển', contribution: -0.2 }],
-        },
-      }),
-    }),
-  );
-  await signIn(page, 'operator', freshSub('operator'));
-  await page.goto(`/operator/fraud-flags/${TRANSFER_ID}`);
-  const panel = page.getByTestId('flag-model');
-  await expect(panel.getByTestId('flag-model-output')).toHaveText('0,00010 / 0,0054');
-  await expect(panel.getByTestId('flag-model-verdict')).toHaveText('Dưới ngưỡng');
-  await expect(panel.getByTestId('flag-model-feature')).toHaveCount(1);
-});
-
-test('ML M7: a flag opened by the 24-hour model says where it came from, shows its reasons and no rule hits', async ({
-  page,
-}) => {
-  await page.route(URL, route =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        ...FLAG,
-        score: 30,
-        source: 'DELAYED_ML_V2',
-        hits: [],
-        ml: null,
-        delayedMl: {
-          modelId: 'lgbm-v2-20261203',
-          probability: 0.91,
-          threshold: 0.105,
-          wouldFlag: true,
-          flagOutcome: 'OPENED',
-          topFeatures: ML_HIGH.topFeatures,
-          scoredAt: '2026-11-21T02:30:00.000Z',
-        },
-      }),
-    }),
-  );
-  await signIn(page, 'operator', freshSub('operator'));
-  await page.goto(`/operator/fraud-flags/${TRANSFER_ID}`);
-
-  await expect(page.getByTestId('flag-source').first()).toHaveText('Cờ ML sau giao dịch (t+24h)');
-  await expect(page.getByTestId('flag-hit')).toHaveCount(0);
-  const panel = page.getByTestId('flag-delayed-ml');
-  await expect(panel.getByTestId('flag-delayed-outcome')).toHaveText('Mở cờ mới');
-  await expect(panel.getByTestId('flag-model-feature')).toHaveCount(3);
-  // Two assessments, each with its own threshold: the rules at t=0 did not flag, the model at t+24h did.
+  await expect(page.getByTestId('flag-score')).toHaveText('78');
+  await expect(page.getByTestId('flag-source').first()).toHaveText('Model');
+  await expect(page.getByTestId('flag-model').getByTestId('flag-model-feature')).toHaveCount(3);
   const rows = page.getByTestId('flag-assessments').getByTestId('flag-assessment');
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText('t=0');
-  await expect(rows.nth(0)).toContainText('Không mở cờ');
-  await expect(rows.nth(1)).toContainText('t+24h');
-  await expect(rows.nth(1)).toContainText('0,910 / 0,105');
-  await expect(rows.nth(1)).toContainText('Mở cờ mới');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('78 điểm');
+  await expect(rows.nth(1)).toContainText('Chưa đến mốc');
+  await expect(rows.nth(2)).toContainText('Chưa đến mốc');
+  await expect(page.getByTestId('flag-case-state')).toHaveText('Hồ sơ đang theo dõi');
   await expect(page.getByTestId('flag-assessments')).not.toContainText('%');
+  await expect(page.getByTestId('flag-hit')).toHaveCount(0);
 });
 
-test('ML M7: a flag of the rules stays an instant flag, and the 24-hour result confirms it', async ({
+test('ML M10: a later mark shows its own score and level, and the dossier closes after 7 days', async ({
   page,
 }) => {
-  await page.route(URL, route =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        ...FLAG,
-        ml: null,
-        delayedMl: {
-          modelId: 'lgbm-v2-20261203',
-          probability: 0.5,
-          threshold: 0.105,
-          wouldFlag: true,
-          flagOutcome: 'CONFIRMED',
-          topFeatures: ML_HIGH.topFeatures,
-          scoredAt: '2026-11-21T02:30:00.000Z',
-        },
-      }),
-    }),
-  );
+  await serve(page, {
+    ...FLAG,
+    marks: [
+      { hours: 0, state: 'DONE', score: 78, level: 'MEDIUM', scoredAt: '2026-11-20T02:30:00.000Z' },
+      { hours: 24, state: 'DONE', score: 83, level: 'HIGH', scoredAt: '2026-11-21T02:30:00.000Z' },
+      { hours: 168, state: 'DONE', score: 91, level: 'HIGH', scoredAt: '2026-11-27T02:30:00.000Z' },
+    ],
+    caseState: 'CLOSED_AFTER_7_DAYS',
+  });
   await signIn(page, 'operator', freshSub('operator'));
   await page.goto(`/operator/fraud-flags/${TRANSFER_ID}`);
 
-  await expect(page.getByTestId('flag-source').first()).toHaveText('Cờ tức thì (luật, t=0)');
-  await expect(page.getByTestId('flag-hit')).toHaveCount(1);
-  await expect(page.getByTestId('flag-delayed-outcome')).toHaveText('Xác nhận cờ luật');
+  const rows = page.getByTestId('flag-assessments').getByTestId('flag-assessment');
+  await expect(rows.nth(1)).toContainText('83 điểm');
+  await expect(rows.nth(1)).toContainText('Cao');
+  await expect(rows.nth(2)).toContainText('91 điểm');
+  await expect(page.getByTestId('flag-case-state')).toHaveText('Hồ sơ đã đóng · sau 7 ngày');
+});
+
+test('ML M10: after a review the marks that were not reached say the dossier closed', async ({
+  page,
+}) => {
+  await serve(page, {
+    ...FLAG,
+    reviewStatus: 'FALSE_POSITIVE',
+    caseState: 'CLOSED_REVIEWED',
+    marks: [
+      FLAG.marks[0],
+      { ...FLAG.marks[1], state: 'CLOSED' },
+      { ...FLAG.marks[2], state: 'CLOSED' },
+    ],
+  });
+  await signIn(page, 'operator', freshSub('operator'));
+  await page.goto(`/operator/fraud-flags/${TRANSFER_ID}`);
+
+  const rows = page.getByTestId('flag-assessments').getByTestId('flag-assessment');
+  await expect(rows.nth(0)).toContainText('78 điểm');
+  await expect(rows.nth(1)).toContainText('Hồ sơ đã đóng');
+  await expect(rows.nth(2)).toContainText('Hồ sơ đã đóng');
+});
+
+test('ML M10: a flag of an older rule set has no marks and shows the score it was opened with', async ({
+  page,
+}) => {
+  await serve(page, {
+    ...FLAG,
+    score: 65,
+    ruleSetVersion: 2,
+    source: 'RULES',
+    topFeatures: [],
+    marks: [],
+  });
+  await signIn(page, 'operator', freshSub('operator'));
+  await page.goto(`/operator/fraud-flags/${TRANSFER_ID}`);
+
+  await expect(page.getByTestId('flag-score')).toHaveText('65');
+  await expect(page.getByTestId('flag-assessments').getByTestId('flag-assessment')).toHaveCount(1);
+  await expect(page.getByTestId('flag-model')).toHaveCount(0);
 });

@@ -38,9 +38,14 @@ async function main(): Promise<void> {
     const headers = (token: string) => ({ authorization: `Bearer ${token}` });
     const detail = await fetch(base, { headers: headers(operator) });
     assert.equal(detail.status, 200);
-    const body = (await detail.json()) as { score: number; hits: unknown[] };
+    const body = (await detail.json()) as {
+      score: number;
+      marks: unknown[];
+      topFeatures: unknown[];
+    };
     assert.equal(body.score, 40);
-    assert.equal(body.hits.length, 1);
+    assert.deepEqual(body.marks, []); // a flag of an old rule set has no marks
+    assert.deepEqual(body.topFeatures, []);
     const forbidden = await fetch(base, { headers: headers(customer) });
     assert.equal(forbidden.status, 403);
     const submit = () =>
