@@ -210,7 +210,10 @@ async function verifyTransferCount(runId, clientCreated) {
         `WITH run AS (
            SELECT t.id, t.status
            FROM idempotency_keys k JOIN transfers t ON t.id = k.transfer_id
-           WHERE starts_with(k.idem_key, $1) AND t.status = 'COMPLETED'
+           WHERE starts_with(k.idem_key, $1)
+             AND NOT starts_with(k.idem_key, $2)
+             AND t.type = 'TRANSFER'
+             AND t.status = 'COMPLETED'
          )
          SELECT
            count(*)::int AS "dbCount",
@@ -220,7 +223,7 @@ async function verifyTransferCount(runId, clientCreated) {
                         THEN 1 ELSE 2 END
            )::int AS "badRows"
          FROM run`,
-        [`${runId}:`],
+        [`${runId}:`, `${runId}:inj:`],
       )
     ).rows[0];
   }, 120000);
