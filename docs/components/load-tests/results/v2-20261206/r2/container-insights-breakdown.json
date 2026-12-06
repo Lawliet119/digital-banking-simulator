@@ -1,0 +1,47 @@
+[
+  {
+    "TaskDefinitionFamily": "dbs-api",
+    "ContainerName": "api",
+    "cpu_avg": "121.7619",
+    "cpu_max": "466.6339",
+    "mem_avg_mb": "156.6994",
+    "mem_max_mb": "204",
+    "samples": "469"
+  },
+  {
+    "TaskDefinitionFamily": "dbs-worker",
+    "ContainerName": "worker",
+    "cpu_avg": "80.0211",
+    "cpu_max": "301.8981",
+    "mem_avg_mb": "149.0613",
+    "mem_max_mb": "173",
+    "samples": "310"
+  },
+  {
+    "TaskDefinitionFamily": "dbs-worker-graph",
+    "ContainerName": "neo4j",
+    "cpu_avg": "227.2491",
+    "cpu_max": "1265.3911",
+    "mem_avg_mb": "2508.8194",
+    "mem_max_mb": "2547",
+    "samples": "155"
+  },
+  {
+    "TaskDefinitionFamily": "dbs-worker-graph",
+    "ContainerName": "worker",
+    "cpu_avg": "70.4905",
+    "cpu_max": "234.6717",
+    "mem_avg_mb": "208.4839",
+    "mem_max_mb": "282",
+    "samples": "155"
+  },
+  {
+    "TaskDefinitionFamily": "dbs-db-roles",
+    "ContainerName": "db-roles",
+    "cpu_avg": "0",
+    "cpu_max": "0",
+    "mem_avg_mb": "0",
+    "mem_max_mb": "0",
+    "samples": "2"
+  }
+]

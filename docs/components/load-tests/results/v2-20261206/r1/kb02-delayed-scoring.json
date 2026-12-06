@@ -1,0 +1,56 @@
+{
+  "window": {
+    "from": "2026-12-06T06:46:39.328Z",
+    "to": "2026-12-06T07:32:00.148Z"
+  },
+  "transfers": 17271,
+  "mark24": {
+    "markHours": 24,
+    "markMs": 180000,
+    "eligible": 17271,
+    "due": 17271,
+    "graphFeaturesComputed": 17271,
+    "inGraphTrue": 17271,
+    "inGraphFalse": 0,
+    "scored": 17271,
+    "unscoredDue": 0,
+    "oldestUnscoredDueAgeSeconds": 0,
+    "lagMs": {
+      "count": 17271,
+      "p50": 15763,
+      "p95": 29003.5,
+      "p99": 30334.3,
+      "max": 30925
+    },
+    "outcomes": {
+      "NONE": 17105,
+      "CONFIRMED": 165,
+      "OPENED": 1
+    },
+    "meetsKb02SloUnder60s": true
+  },
+  "mark168": {
+    "markHours": 168,
+    "markMs": 1260000,
+    "eligible": 17271,
+    "due": 17271,
+    "graphFeaturesComputed": 17271,
+    "inGraphTrue": 17271,
+    "inGraphFalse": 0,
+    "scored": 17271,
+    "unscoredDue": 0,
+    "oldestUnscoredDueAgeSeconds": 0,
+    "lagMs": {
+      "count": 17271,
+      "p50": 15264,
+      "p95": 29081,
+      "p99": 30432.6,
+      "max": 31152
+    },
+    "outcomes": {
+      "NONE": 17113,
+      "CONFIRMED": 143,
+      "OPENED": 15
+    }
+  }
+}

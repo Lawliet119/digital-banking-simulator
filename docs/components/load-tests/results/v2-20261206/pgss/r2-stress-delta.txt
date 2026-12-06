@@ -1,0 +1,25 @@
+﻿role          calls  delta_s  mean_ms  buf/call  query
+dbs_worker     3804    392.7   103.24   11315.2  SELECT e.transfer_id, e.at_ms::text AS at_ms, d.feature_snapshot->$6 A
+dbs_worker      172     70.6   410.42  312505.4  WITH unsettled AS ( SELECT transfer_id, amount FROM public.pending_cre
+dbs_worker   102217     41.9     0.41      42.6  SELECT count(DISTINCT from_account_id)::int AS senders, COALESCE(bool_
+dbs_api       58412     24.4     0.42      47.7  INSERT INTO ledger_entries(transfer_id,account_id,direction,amount,bal
+dbs_api       58412     20.9     0.36      14.0  SELECT a.id, a.customer_id AS "customerId", c.user_id AS "userId", a.t
+dbs_worker   116780     17.5     0.15      17.2  INSERT INTO notification_log(event_id,kind,user_id,message,correlation
+dbs_worker    58368     12.8     0.22      24.2  INSERT INTO risk_decisions (transfer_id, event_id, rule_set_version, r
+dbs_api       58412     12.8     0.22      34.8  INSERT INTO transfers(type,from_account_id,to_account_id,amount,status
+dbs_api       91094     12.7     0.14      83.9  SELECT e.id::text AS "entryId", e.transfer_id AS "transferId", t.type,
+dbs_worker   104531     11.0     0.11      17.7  INSERT INTO public.delayed_risk_scores ( transfer_id, as_of_ms, model_
+dbs_api      116824     10.8     0.09       9.3  UPDATE accounts SET balance=balance+$2::bigint, updated_at=clock_times
+dbs_worker   104531      9.1     0.09      14.8  INSERT INTO public.graph_features ( transfer_id, as_of_ms, in_graph, c
+dbs_worker   175236      8.9     0.05       9.3  INSERT INTO processed_events(consumer,event_id) VALUES($1,$2) ON CONFL
+dbs_api       52326      7.3     0.14      67.2  SELECT e.transfer_id AS "transferId", e.account_id AS "accountId", e.a
+dbs_worker   102217      7.1     0.07       8.3  WITH w AS ( SELECT created_at, amount, to_account_id FROM v_transfer_f
+dbs_api       58416      6.2     0.11      16.7  INSERT INTO idempotency_keys(user_id,idem_key,request_hash) VALUES($1,
+dbs_worker    58368      6.1     0.11      24.8  WITH w AS ( SELECT to_account_id, amount, created_at FROM v_transfer_f
+dbs_api       58412      5.4     0.09      20.6  UPDATE idempotency_keys SET transfer_id=$3,response_code=$4,response_b
+dbs_api       52326      5.0     0.10      21.6  SELECT n.id::text AS id, n.kind, n.message, to_char(n.occurred_at AT T
+dbs_worker    62146      4.7     0.08      14.3  INSERT INTO audit_log (actor_user_id, actor_role, action, outcome, tar
+dbs_api      406735      4.5     0.01       3.0  SELECT sessions_revoked_at FROM users WHERE id = $1
+dbs_api      478788      4.3     0.01       1.0  SET TRANSACTION ISOLATION LEVEL READ COMMITTED
+dbs_api       52337      4.1     0.08      44.1  SELECT a.id, a.account_number AS "accountNumber", c.full_name AS "owne
+dbs_api      478788      3.9     0.01       0.0  SELECT set_config($4, $1, $5), set_config($6, $2, $7), set_config($8, 
