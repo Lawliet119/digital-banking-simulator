@@ -27,6 +27,7 @@ locals {
     api      = "dbs_api"
     worker   = "dbs_worker"
     migrator = "dbs_migrator"
+    readonly = "dbs_readonly"
   }
 }
 
@@ -161,6 +162,7 @@ resource "aws_ecs_task_definition" "db_roles" {
       { name = "DBS_API_DB_PASSWORD", valueFrom = "${aws_secretsmanager_secret.db_role["api"].arn}:password::" },
       { name = "DBS_WORKER_DB_PASSWORD", valueFrom = "${aws_secretsmanager_secret.db_role["worker"].arn}:password::" },
       { name = "DBS_MIGRATOR_DB_PASSWORD", valueFrom = "${aws_secretsmanager_secret.db_role["migrator"].arn}:password::" },
+      { name = "DBS_READONLY_DB_PASSWORD", valueFrom = "${aws_secretsmanager_secret.db_role["readonly"].arn}:password::" },
     ]
 
     # Stream thực tế: db-roles/db-roles/<task-id>.
@@ -178,7 +180,7 @@ resource "aws_ecs_task_definition" "db_roles" {
 }
 
 output "db_role_secret_arns" {
-  description = "ARN secret login của từng role DB (BL-103): api, worker, migrator."
+  description = "ARN secret login của từng role DB (BL-103, BL-456): api, worker, migrator, readonly."
   value       = { for key in keys(local.db_roles) : key => aws_secretsmanager_secret.db_role[key].arn }
 }
 

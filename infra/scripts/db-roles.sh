@@ -158,7 +158,7 @@ done
 code="$(jget '(lambda c: "none" if not c or c[0].get("exitCode") is None else str(c[0]["exitCode"]))([x for x in d["tasks"][0]["containers"] if x["name"] == "db-roles"])' <"$TMP/poll.json")"
 print_logs "$task_id"
 if [ "$code" = "0" ]; then
-  echo "Đã đặt LOGIN và mật khẩu cho dbs_api, dbs_worker, dbs_migrator (task $task_id)."
+  echo "Đã đặt LOGIN và mật khẩu cho dbs_api, dbs_worker, dbs_migrator, dbs_readonly (task $task_id)."
   exit 0
 fi
 if [ "$timed_out" = "1" ]; then

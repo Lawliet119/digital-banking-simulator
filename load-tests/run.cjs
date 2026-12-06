@@ -1,4 +1,4 @@
-const { spawnSync } = require("node:child_process");
+const { spawnSync, spawn: spawnAsync } = require("node:child_process");
 const {
   mkdirSync,
   readFileSync,
@@ -53,15 +53,18 @@ async function runChecked({ load, check }) {
 async function main(argv = process.argv.slice(2)) {
   const {
     SCENARIOS,
+    V2_SCENARIOS,
     validateFixture,
     assertTokensOutliveRun,
     durationSeconds,
     maxTransfers,
+    populationRequiredBudget,
     requireBudget,
     cleanUrl,
     validateFanIn,
     fanInTransfers,
   } = await import("./lib/config.js");
+  const { loadFixture } = require("./prepare-population.cjs");
   const kind = argv[0],
     smoke = argv.includes("--smoke");
   if (!SCENARIOS.includes(kind) || argv.some((v, i) => i && v !== "--smoke"))
@@ -105,11 +108,16 @@ async function main(argv = process.argv.slice(2)) {
     verifyDuplicate,
     snapshotFanIn,
     verifyFanIn,
+    verifyTransferCount,
+    verifyMerchantBalance,
+    waitPendingCredits,
   } = require("./postflight.cjs");
+  const isV2 = V2_SCENARIOS.includes(kind);
   const code = await runChecked({
     load: async () => {
       if (!existsSync(env.LOAD_FIXTURE)) {
-        if (spawn(process.execPath, tsArgs(join(__dirname, "prepare.cjs"))))
+        const prep = isV2 ? "prepare-population.cjs" : "prepare.cjs";
+        if (spawn(process.execPath, tsArgs(join(__dirname, prep))))
           return 1;
       }
       if (
@@ -119,7 +127,7 @@ async function main(argv = process.argv.slice(2)) {
       )
         return 1;
       const fixture = validateFixture(
-        JSON.parse(readFileSync(env.LOAD_FIXTURE, "utf8")),
+        loadFixture(env.LOAD_FIXTURE),
         baseUrl,
       );
       assertTokensOutliveRun(fixture, durationSeconds(kind, smoke));
@@ -145,14 +153,22 @@ async function main(argv = process.argv.slice(2)) {
           );
       }
       const total = maxTransfers(kind, smoke);
-      const sources = ["hot-account", "duplicate", "rate-limit"].includes(kind)
-        ? [fixture.customers[0]]
-        : fixture.customers;
-      for (const c of sources)
-        requireBudget(
-          before.accounts.find((a) => a.id === c.accountId),
-          Math.ceil(total / sources.length),
-        );
+      const byId = new Map(before.accounts.map((a) => [a.id, a]));
+      if (fixture.population) {
+        const perCustomer = Math.ceil(total / fixture.customers.length);
+        const required = populationRequiredBudget(perCustomer);
+        for (const c of fixture.customers)
+          requireBudget(byId.get(c.accountId), perCustomer, undefined, required);
+      } else {
+        const sources = ["hot-account", "duplicate", "rate-limit"].includes(kind)
+          ? [fixture.customers[0]]
+          : fixture.customers;
+        for (const c of sources)
+          requireBudget(
+            byId.get(c.accountId),
+            Math.ceil(total / sources.length),
+          );
+      }
       console.log(
         JSON.stringify({
           scenario: kind,
@@ -162,6 +178,24 @@ async function main(argv = process.argv.slice(2)) {
           cloudAcceptance: false,
         }),
       );
+      let injector = null;
+      if (isV2 && env.LOAD_INJECT_FRAUD === "1") {
+        const injProfile = kind === "v2-baseline" && !smoke ? "baseline" : "smoke";
+        const injDuration = Math.max(10, durationSeconds(kind, smoke) - 20);
+        injector = spawnAsync(
+          process.execPath,
+          [
+            join(__dirname, "inject-fraud.cjs"),
+            results,
+            "--profile",
+            injProfile,
+            "--duration",
+            String(injDuration),
+            ...(smoke ? ["--fast"] : []),
+          ],
+          { cwd: __dirname, env, stdio: "inherit", windowsHide: true },
+        );
+      }
       const status = spawn(
         process.env.K6_BIN || "k6",
         [
@@ -174,7 +208,21 @@ async function main(argv = process.argv.slice(2)) {
         ],
         { cwd: __dirname, timeout: (durationSeconds(kind, smoke) + 60) * 1000 },
       );
+      if (injector) {
+        await new Promise((resolveDone) => {
+          if (injector.exitCode !== null) return resolveDone();
+          const timer = setTimeout(() => {
+            injector.kill();
+            resolveDone();
+          }, 30000);
+          injector.once("exit", () => {
+            clearTimeout(timer);
+            resolveDone();
+          });
+        });
+      }
       if (fanIn) {
+        await waitPendingCredits();
         const summary = JSON.parse(
           readFileSync(join(results, "summary.json"), "utf8"),
         );
@@ -184,6 +232,18 @@ async function main(argv = process.argv.slice(2)) {
           runId,
           summary.metrics.fanin_completed?.count,
         );
+      }
+      if (isV2 && existsSync(join(results, "summary.json"))) {
+        const summary = JSON.parse(
+          readFileSync(join(results, "summary.json"), "utf8"),
+        );
+        await verifyTransferCount(
+          runId,
+          summary.metrics.transfers_created?.count,
+        );
+        if (kind === "v2-hot-account") {
+          await verifyMerchantBalance(before, fixture, runId);
+        }
       }
       if (kind === "duplicate") {
         const summary = JSON.parse(

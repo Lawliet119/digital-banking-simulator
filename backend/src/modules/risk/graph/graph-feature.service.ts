@@ -71,6 +71,8 @@ export class GraphFeatureService implements BeforeApplicationShutdown {
   private readonly logger = new Logger(GraphFeatureService.name);
   private client?: GraphQueryRunner & { close?: () => Promise<void> };
   private schemaEnsured = false;
+  private initPromise?: Promise<GraphQueryRunner & { close?: () => Promise<void> }>;
+  private readonly closeTimeoutMs = 5_000;
 
   constructor(
     @Inject(neo4jConfig.KEY) private readonly neo4jCfg: ConfigType<typeof neo4jConfig>,
@@ -88,42 +90,62 @@ export class GraphFeatureService implements BeforeApplicationShutdown {
   }
 
   private async getClient(): Promise<GraphQueryRunner & { close?: () => Promise<void> }> {
-    if (!this.client) {
-      if (this.connectClient) {
-        this.client = await this.connectClient();
-      } else {
-        if (!this.neo4jCfg.uri || !this.neo4jCfg.password) {
-          throw new Error('Neo4j is not configured');
+    if (this.client && this.schemaEnsured) return this.client;
+    if (this.initPromise) return this.initPromise;
+    const run = (async () => {
+      if (!this.client) {
+        if (this.connectClient) {
+          this.client = await this.connectClient();
+        } else {
+          if (!this.neo4jCfg.uri || !this.neo4jCfg.password) {
+            throw new Error('Neo4j is not configured');
+          }
+          this.client = await Neo4jGraphClient.connect({
+            uri: this.neo4jCfg.uri,
+            user: this.neo4jCfg.user,
+            password: this.neo4jCfg.password,
+            database: this.neo4jCfg.database,
+            readTimeoutMs: this.neo4jCfg.readTimeoutMs,
+          });
         }
-        this.client = await Neo4jGraphClient.connect({
-          uri: this.neo4jCfg.uri,
-          user: this.neo4jCfg.user,
-          password: this.neo4jCfg.password,
-          database: this.neo4jCfg.database,
-          readTimeoutMs: this.neo4jCfg.readTimeoutMs,
-        });
+        this.schemaEnsured = false;
       }
-      this.schemaEnsured = false;
+      if (!this.schemaEnsured) {
+        await ensureGraphSchema(this.client);
+        this.schemaEnsured = true;
+      }
+      return this.client;
+    })();
+    this.initPromise = run;
+    try {
+      return await run;
+    } finally {
+      if (this.initPromise === run) this.initPromise = undefined;
     }
-    if (!this.schemaEnsured) {
-      await ensureGraphSchema(this.client);
-      this.schemaEnsured = true;
-    }
-    return this.client;
   }
 
   private async resetClient(): Promise<void> {
     const current = this.client;
     this.client = undefined;
     this.schemaEnsured = false;
+    this.initPromise = undefined;
     if (current?.close) {
+      let timer: NodeJS.Timeout | undefined;
       try {
-        await current.close();
+        await Promise.race([
+          current.close(),
+          new Promise<void>(resolve => {
+            timer = setTimeout(resolve, this.closeTimeoutMs);
+            timer.unref();
+          }),
+        ]);
       } catch (error) {
         this.logger.warn(
           { errorName: (error as Error).name },
           'Failed to close Neo4j client cleanly during reset',
         );
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     }
   }

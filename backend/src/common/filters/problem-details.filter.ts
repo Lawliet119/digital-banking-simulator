@@ -9,14 +9,17 @@ import {
 import type { Response } from 'express';
 import { ErrorCode } from '../errors/error-code.enum';
 import type { RequestWithCorrelationId } from '../middleware/correlation-id.middleware';
-import { isTransientDbError } from '../utils/pg-error.util';
-import { TemporarilyBusyError } from '../errors/temporarily-busy.error';
+import { classifyTransientDbError } from '../utils/pg-error.util';
+import { type BusyReason, TemporarilyBusyError } from '../errors/temporarily-busy.error';
 import { safeErrorMetadata } from '../logging/logging.options';
 
 export const PROBLEM_JSON = 'application/problem+json';
 
 /** Seconds a client should wait before retrying a 503. */
 export const RETRY_AFTER_SECONDS = 5;
+
+/** Bounded 503 cause header (BL-459 / A8); keeps the RFC 7807 body and ErrorCode unchanged. */
+export const BUSY_REASON_HEADER = 'X-Busy-Reason';
 
 /** RFC 7807 body, plus the fields our clients rely on. */
 export interface ProblemDetails {
@@ -86,9 +89,12 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const request = http.getRequest<RequestWithCorrelationId>();
     const correlationId = request.correlationId;
 
-    const { problem, retryAfterSeconds } = this.toProblem(exception, correlationId);
+    const { problem, retryAfterSeconds, busyReason } = this.toProblem(exception, correlationId);
     if (retryAfterSeconds !== undefined) {
       response.setHeader('Retry-After', String(retryAfterSeconds));
+    }
+    if (busyReason !== undefined) {
+      response.setHeader(BUSY_REASON_HEADER, busyReason);
     }
     response.status(problem.status).type(PROBLEM_JSON).json(problem);
   }
@@ -96,7 +102,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
   private toProblem(
     exception: unknown,
     correlationId: string | undefined,
-  ): { problem: ProblemDetails; retryAfterSeconds?: number } {
+  ): { problem: ProblemDetails; retryAfterSeconds?: number; busyReason?: BusyReason } {
     if (exception instanceof HttpException) {
       return { problem: this.fromHttpException(exception, correlationId) };
     }
@@ -113,10 +119,20 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       };
     }
 
-    const busy = exception instanceof TemporarilyBusyError;
-    if (busy || isTransientDbError(exception)) {
+    const busyReason: BusyReason | undefined =
+      exception instanceof TemporarilyBusyError
+        ? exception.reason
+        : classifyTransientDbError(exception);
+    if (busyReason !== undefined) {
       // The request logger already binds correlationId; repeating it here would write it twice.
-      if (!busy) this.logger.warn(safeErrorMetadata(exception), 'Transient database error');
+      if (busyReason === 'bulkhead') {
+        this.logger.debug({ busyReason }, 'Request refused by bulkhead');
+      } else {
+        this.logger.warn(
+          { ...safeErrorMetadata(exception), busyReason },
+          'Transient database error',
+        );
+      }
       return {
         problem: {
           type: 'about:blank',
@@ -127,6 +143,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
           correlationId,
         },
         retryAfterSeconds: RETRY_AFTER_SECONDS,
+        busyReason,
       };
     }
 

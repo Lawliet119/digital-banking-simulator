@@ -20,6 +20,8 @@ async function withDb(work, queryTimeout = 15000) {
   });
   await client.connect();
   try {
+    // BL-456: postflight is strictly read-only even when run locally with a privileged DB user.
+    await client.query("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY");
     return await work(client);
   } finally {
     await client.end();
@@ -29,26 +31,52 @@ async function snapshot(fixture) {
   return withDb(async (client) => {
     const counts = (
       await client.query(
-        `SELECT (SELECT count(*)::int FROM transfers) AS transfers, (SELECT count(*)::int FROM ledger_entries) AS entries`,
+        `SELECT (SELECT count(*)::int FROM transfers) AS transfers,
+                (SELECT count(*)::int FROM ledger_entries) AS entries,
+                now()::text AS at`,
       )
     ).rows[0];
+    const ids = fixture.customers.map((c) => c.accountId);
     const accounts = (
       await client.query(
-        `SELECT a.id, a.balance::text, u.cognito_sub AS sub, a.status,
-      COALESCE((SELECT sum(l.amount) FROM ledger_entries l WHERE l.account_id=a.id AND l.direction='DEBIT'
-       AND l.created_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh')),0)::text AS spent
-      FROM accounts a JOIN customers c ON c.id=a.customer_id JOIN users u ON u.id=c.user_id WHERE a.id=ANY($1::uuid[])`,
-        [fixture.customers.map((c) => c.accountId)],
+        `WITH spent AS (
+           SELECT account_id, COALESCE(sum(amount), 0) AS total
+           FROM ledger_entries
+           WHERE account_id = ANY($1::uuid[]) AND direction = 'DEBIT'
+             AND created_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh')
+           GROUP BY account_id
+         )
+         SELECT a.id, a.balance::text, u.cognito_sub AS sub, a.status,
+                COALESCE(s.total, 0)::text AS spent
+         FROM accounts a
+         JOIN customers c ON c.id = a.customer_id
+         JOIN users u ON u.id = c.user_id
+         LEFT JOIN spent s ON s.account_id = a.id
+         WHERE a.id = ANY($1::uuid[])`,
+        [ids],
       )
     ).rows;
+    const byId = new Map(accounts.map((a) => [a.id, a]));
     for (const c of fixture.customers) {
-      const a = accounts.find(
-        (a) => a.id === c.accountId && a.sub === c.sub && a.status === "ACTIVE",
-      );
-      if (!a)
+      const a = byId.get(c.accountId);
+      if (!a || a.sub !== c.sub || a.status !== "ACTIVE")
         throw new Error("DATABASE_URL does not match active fixture owners");
     }
-    return { ...counts, accounts };
+    let merchantBalance = null;
+    if (fixture.merchant) {
+      const m = (
+        await client.query(
+          `SELECT a.balance::text AS balance, a.status, u.cognito_sub AS sub
+           FROM accounts a JOIN customers c ON c.id = a.customer_id JOIN users u ON u.id = c.user_id
+           WHERE a.id = $1`,
+          [fixture.merchant.accountId],
+        )
+      ).rows[0];
+      if (!m || m.sub !== fixture.merchant.sub || m.status !== "ACTIVE")
+        throw new Error("DATABASE_URL does not match active merchant owner");
+      merchantBalance = m.balance;
+    }
+    return { ...counts, accounts, ...(merchantBalance !== null ? { merchantBalance } : {}) };
   });
 }
 function assertDuplicateCounts(delta, bursts) {
@@ -161,11 +189,119 @@ async function verifyFanIn(before, fixture, runId, clientCompleted) {
   return result;
 }
 
+/**
+ * P0-F (§3.4): every 201 COMPLETED seen by k6 must exist as a COMPLETED transfer with 2 ledger entries
+ * (or 1 DEBIT + 1 unsettled pending_credits row for deferred credit). Timeouts that committed on the
+ * server appear as `committedNotSeen >= 0`.
+ */
+function assertTransferCount({ dbCount, clientCreated, badRows }) {
+  const failures = [];
+  if (!Number.isInteger(dbCount) || dbCount < clientCreated)
+    failures.push(`201 transfers missing from DB (db=${dbCount}, client=${clientCreated})`);
+  if (badRows !== 0) failures.push(`${badRows} COMPLETED transfers lack expected ledger rows`);
+  if (failures.length) throw new Error(`Transfer count reconciliation failed: ${failures.join("; ")}`);
+  return { dbCount, clientCreated, committedNotSeen: dbCount - clientCreated, badRows };
+}
+
+async function verifyTransferCount(runId, clientCreated) {
+  const row = await withDb(async (client) => {
+    return (
+      await client.query(
+        `WITH run AS (
+           SELECT t.id, t.status
+           FROM idempotency_keys k JOIN transfers t ON t.id = k.transfer_id
+           WHERE starts_with(k.idem_key, $1)
+             AND NOT starts_with(k.idem_key, $2)
+             AND t.type = 'TRANSFER'
+             AND t.status = 'COMPLETED'
+         )
+         SELECT
+           count(*)::int AS "dbCount",
+           count(*) FILTER (
+             WHERE (SELECT count(*) FROM ledger_entries l WHERE l.transfer_id = run.id) <>
+                   CASE WHEN EXISTS (SELECT 1 FROM pending_credits p WHERE p.transfer_id = run.id AND p.settled_at IS NULL)
+                        THEN 1 ELSE 2 END
+           )::int AS "badRows"
+         FROM run`,
+        [`${runId}:`, `${runId}:inj:`],
+      )
+    ).rows[0];
+  }, 120000);
+  const result = assertTransferCount({
+    dbCount: row.dbCount,
+    badRows: row.badRows,
+    clientCreated: Number(clientCreated) || 0,
+  });
+  console.log(JSON.stringify({ transferCountReconciliation: "PASS", ...result }));
+  return result;
+}
+
+/** P0-F (KB-04 §4): merchant balance delta matches sum of COMPLETED transfers into merchant for this run. */
+function assertMerchantBalance({ beforeBalance, afterBalance, inSum }) {
+  if (BigInt(afterBalance) - BigInt(beforeBalance) !== BigInt(inSum)) {
+    throw new Error(
+      `Merchant balance mismatch: delta=${BigInt(afterBalance) - BigInt(beforeBalance)} vs inSum=${inSum}`,
+    );
+  }
+  return { beforeBalance, afterBalance, inSum };
+}
+
+async function verifyMerchantBalance(before, fixture, runId) {
+  if (!fixture.merchant || before.merchantBalance === undefined) return null;
+  const row = await withDb(async (client) => {
+    return (
+      await client.query(
+        `SELECT
+           (SELECT balance::text FROM accounts WHERE id = $2) AS "afterBalance",
+           COALESCE((
+             SELECT sum(t.amount)
+             FROM idempotency_keys k JOIN transfers t ON t.id = k.transfer_id
+             WHERE starts_with(k.idem_key, $1) AND t.to_account_id = $2 AND t.status = 'COMPLETED'
+           ), 0)::text AS "inSum"`,
+        [`${runId}:`, fixture.merchant.accountId],
+      )
+    ).rows[0];
+  }, 120000);
+  const result = assertMerchantBalance({
+    beforeBalance: before.merchantBalance,
+    afterBalance: row.afterBalance,
+    inSum: row.inSum,
+  });
+  console.log(JSON.stringify({ merchantReconciliation: "PASS", ...result }));
+  return result;
+}
+
+/** P0-F (KB-05): wait for worker to settle `pending_credits` before final fan-in reconciliation. */
+async function waitPendingCredits({ timeoutMs = 120000, pollMs = 2000, queryPending } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  const readCount =
+    queryPending ||
+    (() =>
+      withDb(async (client) => {
+        const r = await client.query(
+          "SELECT count(*)::int AS n FROM pending_credits WHERE settled_at IS NULL",
+        );
+        return r.rows[0].n;
+      }));
+  let pending = await readCount();
+  while (pending > 0 && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, pollMs));
+    pending = await readCount();
+  }
+  return { pending, settled: pending === 0 };
+}
+
 module.exports = {
+  withDb,
   snapshot,
   verifyDuplicate,
   assertDuplicateCounts,
   snapshotFanIn,
   verifyFanIn,
   assertFanIn,
+  assertTransferCount,
+  verifyTransferCount,
+  assertMerchantBalance,
+  verifyMerchantBalance,
+  waitPendingCredits,
 };

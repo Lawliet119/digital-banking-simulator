@@ -72,6 +72,10 @@ export class GraphSyncConsumer extends ConsumerBase {
   private readonly logger = new Logger(GraphSyncConsumer.name);
   private client?: GraphQueryRunner & { close?: () => Promise<void> };
   private schemaEnsured = false;
+  /** Single-flight init/refill promise so concurrent SQS batch deliveries never race on Neo4j DDL. */
+  private initPromise?: Promise<GraphQueryRunner & { close?: () => Promise<void> }>;
+  /** Bound on driver.close() during error reset so a stuck socket cannot freeze PollingLoop. */
+  private readonly closeTimeoutMs = 5_000;
 
   constructor(
     tx: TransactionService,
@@ -108,47 +112,71 @@ export class GraphSyncConsumer extends ConsumerBase {
   }
 
   private async getClient(): Promise<GraphQueryRunner & { close?: () => Promise<void> }> {
-    if (!this.client) {
-      if (this.connectClient) {
-        this.client = await this.connectClient();
-      } else {
-        if (!this.neo4jCfg.uri || !this.neo4jCfg.password) {
-          throw new Error('Neo4j is not configured');
+    if (this.initPromise) return this.initPromise;
+    if (this.client && this.schemaEnsured) {
+      // Metadata check: if the sidecar Neo4j restarted without a volume, re-run single-flight init/refill.
+      const empty = (await countGraph(this.client)).edges === 0;
+      if (!empty) return this.client;
+    }
+    const run = (async () => {
+      if (!this.client) {
+        if (this.connectClient) {
+          this.client = await this.connectClient();
+        } else {
+          if (!this.neo4jCfg.uri || !this.neo4jCfg.password) {
+            throw new Error('Neo4j is not configured');
+          }
+          this.client = await Neo4jGraphClient.connect({
+            uri: this.neo4jCfg.uri,
+            user: this.neo4jCfg.user,
+            password: this.neo4jCfg.password,
+            database: this.neo4jCfg.database,
+            readTimeoutMs: this.neo4jCfg.readTimeoutMs,
+          });
         }
-        this.client = await Neo4jGraphClient.connect({
-          uri: this.neo4jCfg.uri,
-          user: this.neo4jCfg.user,
-          password: this.neo4jCfg.password,
-          database: this.neo4jCfg.database,
-          readTimeoutMs: this.neo4jCfg.readTimeoutMs,
-        });
+        this.schemaEnsured = false;
       }
-      this.schemaEnsured = false;
+      const empty = (await countGraph(this.client)).edges === 0;
+      if (!this.schemaEnsured || empty) {
+        await ensureGraphSchema(this.client);
+        this.schemaEnsured = true;
+      }
+      if (empty) await refillGraph(this.client, (sql, params) => this.db.query(sql, params));
+      return this.client;
+    })();
+    this.initPromise = run;
+    try {
+      return await run;
+    } finally {
+      if (this.initPromise === run) this.initPromise = undefined;
     }
-    // Checked for every event, not once per connection: the driver reconnects by itself to a Neo4j that
-    // restarted without a volume, and the alert rules need the schema and the earlier transfers back.
-    // Reading the total is a metadata lookup in Neo4j, not a scan.
-    const empty = (await countGraph(this.client)).edges === 0;
-    if (!this.schemaEnsured || empty) {
-      await ensureGraphSchema(this.client);
-      this.schemaEnsured = true;
-    }
-    if (empty) await refillGraph(this.client, (sql, params) => this.db.query(sql, params));
-    return this.client;
   }
 
-  private async resetClient(): Promise<void> {
+  private async resetClient(
+    failedClient?: GraphQueryRunner & { close?: () => Promise<void> },
+  ): Promise<void> {
+    if (failedClient && this.client !== failedClient) return;
     const current = this.client;
     this.client = undefined;
     this.schemaEnsured = false;
+    this.initPromise = undefined;
     if (current?.close) {
+      let timer: NodeJS.Timeout | undefined;
       try {
-        await current.close();
+        await Promise.race([
+          current.close(),
+          new Promise<void>(resolve => {
+            timer = setTimeout(resolve, this.closeTimeoutMs);
+            timer.unref();
+          }),
+        ]);
       } catch (error) {
         this.logger.warn(
           { errorName: (error as Error).name },
           'Failed to close Neo4j client cleanly during reset',
         );
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     }
   }
@@ -177,8 +205,9 @@ export class GraphSyncConsumer extends ConsumerBase {
       atMs: Number(row.at_ms),
     };
 
+    let client: (GraphQueryRunner & { close?: () => Promise<void> }) | undefined;
     try {
-      const client = await this.getClient();
+      client = await this.getClient();
       await loadEdgesBatch(client, [edge], 1);
       let alerts: readonly DetectedGraphAlert[];
       try {
@@ -197,7 +226,7 @@ export class GraphSyncConsumer extends ConsumerBase {
       return { skip: false, edge, alerts };
     } catch (error) {
       // Reset cached driver on Neo4j error so the next delivery reconnects cleanly.
-      await this.resetClient();
+      await this.resetClient(client);
       throw error;
     }
   }

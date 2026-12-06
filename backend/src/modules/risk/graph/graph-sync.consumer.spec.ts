@@ -328,4 +328,58 @@ describe('graph layer G4: GraphSyncConsumer (unit)', () => {
     ).rejects.toThrow('Neo4j down');
     expect(fakeNeo.closed).toBe(true);
   });
+
+  it('deduplicates concurrent getClient() calls across a batch so schema DDL never races', async () => {
+    const fakeNeo = new FakeNeo4j();
+    let schemaCalls = 0;
+    fakeNeo.runSchema = async () => {
+      schemaCalls += 1;
+      await new Promise(r => setTimeout(r, 15));
+    };
+    let connects = 0;
+    const db = {
+      query: jest.fn().mockResolvedValue([
+        {
+          transfer_id: TX_1,
+          from_account: A,
+          to_account: B,
+          amount: '1000000',
+          at_ms: '1767225600000',
+        },
+      ]),
+    } as unknown as DataSource;
+    const consumer = new GraphSyncConsumer(
+      tx,
+      sqs,
+      {
+        region: 'ap-southeast-1',
+        endpoint: undefined,
+        riskQueueUrl: 'http://q/risk',
+        notificationQueueUrl: 'http://q/notif',
+        graphQueueUrl: 'http://q/graph',
+      },
+      {
+        enabled: true,
+        uri: 'bolt://localhost:7687',
+        user: 'neo4j',
+        password: 'pw',
+        database: 'neo4j',
+      },
+      db,
+      async () => {
+        connects += 1;
+        await new Promise(r => setTimeout(r, 10));
+        return fakeNeo;
+      },
+    );
+    const prepare = (ev: TransferCompletedEvent) =>
+      (consumer as unknown as { prepare(e: TransferCompletedEvent): Promise<unknown> }).prepare(ev);
+    await Promise.all([
+      prepare(baseTransferEvent()),
+      prepare(baseTransferEvent()),
+      prepare(baseTransferEvent()),
+    ]);
+    expect(connects).toBe(1);
+    expect(schemaCalls).toBe(3); // exactly one ensureGraphSchema run (3 DDL statements), not 3x3
+  });
 });

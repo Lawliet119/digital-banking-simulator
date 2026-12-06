@@ -24,7 +24,7 @@ export PATH="$HOME_DIR/node/bin:$HOME_DIR/k6:$PATH"
 source "$HOME_DIR/run.env"
 : "${BUCKET:?}" "${BASE_URL:?}" "${DB_HOST:?}" "${TOKENS_S3_KEY:?}"
 
-secret_json="$(aws secretsmanager get-secret-value --secret-id dbs/dev/db-api --region ap-southeast-1 --query SecretString --output text)"
+secret_json="$(aws secretsmanager get-secret-value --secret-id dbs/dev/db-readonly --region ap-southeast-1 --query SecretString --output text)"
 db_user="$(printf '%s' "$secret_json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).username))')"
 db_pass="$(printf '%s' "$secret_json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(encodeURIComponent(JSON.parse(s).password)))')"
 unset secret_json
@@ -77,6 +77,26 @@ case "${1:-}" in
     echo "prepare-fan-in exit=$status (token đã xóa khỏi máy và bucket)"
     exit "$status"
     ;;
+  prepare-population)
+    : "${POP_TOKENS_S3_KEY:?}"
+    if [ -s "$LOAD_FIXTURE" ] && grep -q '"population"' "$LOAD_FIXTURE"; then
+      aws s3 rm "s3://$BUCKET/$POP_TOKENS_S3_KEY" --only-show-errors || true
+      echo "fixture đã có dân số v2 (BL-213: không seed lại trên DB đã đo)"
+      exit 0
+    fi
+    export LOAD_POP_TOKENS_FILE="$HOME_DIR/pop-tokens.json"
+    aws s3 cp "s3://$BUCKET/$POP_TOKENS_S3_KEY" "$LOAD_POP_TOKENS_FILE" --only-show-errors
+    chmod 600 "$LOAD_POP_TOKENS_FILE"
+    status=0
+    (cd backend && NODE_TLS_REJECT_UNAUTHORIZED=0 \
+      LOAD_POP_CLEAN="${LOAD_POP_CLEAN:-8000}" LOAD_POP_AGENTS="${LOAD_POP_AGENTS:-200}" \
+      LOAD_POP_SEED="${LOAD_POP_SEED:-dbs-load-v2}" LOAD_POP_CONCURRENCY="${LOAD_POP_CONCURRENCY:-50}" \
+      node -r ts-node/register -r tsconfig-paths/register ../load-tests/prepare-population.cjs) || status=$?
+    shred -u "$LOAD_POP_TOKENS_FILE" 2>/dev/null || rm -f "$LOAD_POP_TOKENS_FILE"
+    aws s3 rm "s3://$BUCKET/$POP_TOKENS_S3_KEY" --only-show-errors
+    echo "prepare-population exit=$status (token đã xóa khỏi máy và bucket)"
+    exit "$status"
+    ;;
   quiesce)
     count() {
       (cd backend && node -e '
@@ -93,6 +113,13 @@ case "${1:-}" in
     scenario="${2:?kịch bản}"
     shift 2
     started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    # §9.2 điều kiện 6: ghi nhận instance id và vùng của máy tải trong VPC (IMDSv2) vào đầu log lượt đo.
+    imds_tok="$(curl -fsS -m 2 -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' 2>/dev/null || true)"
+    if [ -n "$imds_tok" ]; then
+      loadgen_id="$(curl -fsS -m 2 -H "X-aws-ec2-metadata-token: $imds_tok" http://169.254.169.254/latest/meta-data/instance-id 2>/dev/null || echo unknown)"
+      loadgen_az="$(curl -fsS -m 2 -H "X-aws-ec2-metadata-token: $imds_tok" http://169.254.169.254/latest/meta-data/placement/availability-zone 2>/dev/null || echo unknown)"
+      echo "{\"loadgenInstanceId\":\"${loadgen_id}\",\"loadgenAz\":\"${loadgen_az}\",\"scenario\":\"${scenario}\",\"startedAt\":\"${started}\"}"
+    fi
     log="$(mktemp)"
     set +e
     node load-tests/run.cjs "$scenario" "$@" 2>&1 | tee "$log"
@@ -125,6 +152,9 @@ case "${1:-}" in
       flag=0
       node load-tests/flag-latency.cjs "$latest" || flag=$?
     fi
+    if [ -s "$latest/injected.jsonl" ] && [ -s "$latest/aggregate.json" ]; then
+      node load-tests/eval-fraud.cjs "$latest" || true
+    fi
     # DBS-167: FAULT_MODE=slow|down|none (và tùy chọn FAULT_NOISE=<ms> từ lượt đối chứng) thì tính thống kê theo cửa sổ ngay tại chỗ.
     if [ -n "${FAULT_MODE:-}" ] && [ -s "$latest/requests.csv.gz" ]; then
       node load-tests/window-stats.cjs "$latest" --mode "$FAULT_MODE" ${FAULT_NOISE:+--noise "$FAULT_NOISE"} || true
@@ -140,7 +170,7 @@ case "${1:-}" in
     exit "$code"
     ;;
   *)
-    echo "Dùng: loadgen-run.sh prepare | prepare-fan-in | quiesce | run <scenario> [--smoke]" >&2
+    echo "Dùng: loadgen-run.sh prepare | prepare-fan-in | prepare-population | quiesce | run <scenario> [--smoke]" >&2
     exit 2
     ;;
 esac

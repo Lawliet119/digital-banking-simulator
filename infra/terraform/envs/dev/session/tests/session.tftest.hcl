@@ -96,6 +96,13 @@ override_resource {
 }
 
 override_resource {
+  target = aws_secretsmanager_secret.db_role["readonly"]
+  values = {
+    arn = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-readonly-AbCdEf"
+  }
+}
+
+override_resource {
   target = aws_iam_role.db_roles_execution
   values = {
     arn = "arn:aws:iam::123456789012:role/dbs-dev-db-roles-execution"
@@ -1134,13 +1141,13 @@ run "dbs120_task_definitions" {
 run "bl103_role_credentials" {
   command = apply
 
-  # TC-103-01: ba secret, tên cố định, mã hóa bằng CMK, xóa ngay khi destroy (dựng lại cùng tên)
+  # TC-103-01: bốn secret (kể cả dbs_readonly, BL-456), tên cố định, mã hóa bằng CMK, xóa ngay khi destroy
   assert {
     condition = (
-      toset([for k, v in aws_secretsmanager_secret.db_role : v.name]) == toset(["dbs/dev/db-api", "dbs/dev/db-worker", "dbs/dev/db-migrator"])
+      toset([for k, v in aws_secretsmanager_secret.db_role : v.name]) == toset(["dbs/dev/db-api", "dbs/dev/db-worker", "dbs/dev/db-migrator", "dbs/dev/db-readonly"])
       && alltrue([for k, v in aws_secretsmanager_secret.db_role : v.kms_key_id == "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000" && v.recovery_window_in_days == 0])
     )
-    error_message = "three secrets dbs/dev/db-{api,worker,migrator}, encrypted with the shared CMK, recovery window 0"
+    error_message = "four secrets dbs/dev/db-{api,worker,migrator,readonly}, encrypted with the shared CMK, recovery window 0"
   }
 
   # TC-103-02: mật khẩu chỉ đi bằng thuộc tính write-only, không vào state
@@ -1204,9 +1211,10 @@ run "bl103_role_credentials" {
         DBS_API_DB_PASSWORD      = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-api-AbCdEf:password::"
         DBS_WORKER_DB_PASSWORD   = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-worker-AbCdEf:password::"
         DBS_MIGRATOR_DB_PASSWORD = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-migrator-AbCdEf:password::"
+        DBS_READONLY_DB_PASSWORD = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-readonly-AbCdEf:password::"
       }
     )
-    error_message = "dbs-db-roles reads master (login) plus the three role passwords through secrets, with a fixed command and no task role"
+    error_message = "dbs-db-roles reads master (login) plus the four role passwords through secrets, with a fixed command and no task role"
   }
 
   # Không biến môi trường nào mang mật khẩu thẳng
@@ -1226,6 +1234,7 @@ run "bl103_role_credentials" {
         "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-api-AbCdEf",
         "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-worker-AbCdEf",
         "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-migrator-AbCdEf",
+        "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-readonly-AbCdEf",
       ])
       && [for st in jsondecode(aws_iam_role_policy.db_roles_read_secrets.policy).Statement : st.Condition.StringEquals["kms:ViaService"] if st.Action == "kms:Decrypt"] == ["secretsmanager.ap-southeast-1.amazonaws.com"]
       && [for st in jsondecode(aws_iam_role_policy.db_roles_execution.policy).Statement : st.Resource if flatten([st.Action]) == ["logs:PutLogEvents"]] == ["arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/api:log-stream:db-roles/*"]
@@ -1328,4 +1337,37 @@ run "dbs166_api_extra_environment_replaces_cognito_client_without_duplicate" {
     )
     error_message = "the override replaces the base client id; ECS rejects duplicate environment names"
   }
+}
+
+# X3 (BL-464 / A4): Container Insights mặc định disabled, bật được bằng biến cho phiên đo tải.
+run "bl464_container_insights_default_disabled" {
+  command = plan
+
+  assert {
+    condition     = one(aws_ecs_cluster.main.setting).value == "disabled"
+    error_message = "containerInsights must stay disabled by default"
+  }
+}
+
+run "bl464_container_insights_enabled" {
+  command = plan
+
+  variables {
+    container_insights = "enabled"
+  }
+
+  assert {
+    condition     = one(aws_ecs_cluster.main.setting).value == "enabled"
+    error_message = "container_insights = enabled must turn on ECS Container Insights"
+  }
+}
+
+run "bl464_container_insights_rejects_invalid" {
+  command = plan
+
+  variables {
+    container_insights = "yes"
+  }
+
+  expect_failures = [var.container_insights]
 }

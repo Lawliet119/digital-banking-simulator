@@ -5,6 +5,7 @@
 --   dbs_migrator the migration execution runner (DDL owner)
 --   dbs_api      the ECS service `api`
 --   dbs_worker   the ECS service `worker` (relay, consumers, cleanup)
+--   dbs_readonly read-only role for invariant checker, load postflight and reporting (BL-456)
 --
 -- On RDS the user that runs this file or `migration:run` is the master user, which is not a real
 -- superuser. `ALTER VIEW ... OWNER TO dbs_migrator` below (and in migration 1793664000000) needs
@@ -35,6 +36,9 @@ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'dbs_worker') THEN
     CREATE ROLE dbs_worker NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
   END IF;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'dbs_readonly') THEN
+    CREATE ROLE dbs_readonly NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+  END IF;
 END $$;
 
 -- dbs_migrator grants & default privileges
@@ -52,10 +56,10 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ROUTINES TO dbs_migrator;
 ALTER VIEW public.v_transfer_facts OWNER TO dbs_migrator;
 
 -- Start from nothing so that a grant removed from this file is removed from the database too.
-REVOKE ALL ON ALL TABLES IN SCHEMA public FROM dbs_api, dbs_worker;
-REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM dbs_api, dbs_worker;
-REVOKE ALL ON ALL ROUTINES IN SCHEMA public FROM dbs_api, dbs_worker;
-GRANT USAGE ON SCHEMA public TO dbs_api, dbs_worker;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM dbs_api, dbs_worker, dbs_readonly;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM dbs_api, dbs_worker, dbs_readonly;
+REVOKE ALL ON ALL ROUTINES IN SCHEMA public FROM dbs_api, dbs_worker, dbs_readonly;
+GRANT USAGE ON SCHEMA public TO dbs_api, dbs_worker, dbs_readonly;
 
 -- dbs_api
 GRANT SELECT, INSERT ON users TO dbs_api;
@@ -214,5 +218,36 @@ BEGIN
   END IF;
   IF to_regprocedure('public.ai_gate_release(uuid)') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION public.ai_gate_release(uuid) TO dbs_worker;
+  END IF;
+END $$;
+
+-- BL-456 (migration 1795000041000): dbs_readonly for invariant checker, postflight and load-test evaluation.
+-- Pure SELECT; customers and users are column-scoped to join identifiers only (no PII or PIN hash).
+GRANT SELECT ON accounts, transfers, ledger_entries, idempotency_keys, outbox_events,
+  fraud_flags, fraud_rule_hits, reconciliation_runs, notification_log, v_transfer_facts TO dbs_readonly;
+GRANT SELECT (id, user_id) ON customers TO dbs_readonly;
+GRANT SELECT (id, cognito_sub) ON users TO dbs_readonly;
+DO $$
+BEGIN
+  IF to_regclass('public.risk_decisions') IS NOT NULL THEN
+    GRANT SELECT ON public.risk_decisions TO dbs_readonly;
+  END IF;
+  IF to_regclass('public.pending_credits') IS NOT NULL THEN
+    GRANT SELECT ON public.pending_credits TO dbs_readonly;
+  END IF;
+  IF to_regclass('public.v_graph_edges') IS NOT NULL THEN
+    GRANT SELECT ON public.v_graph_edges TO dbs_readonly;
+  END IF;
+  IF to_regclass('public.graph_features') IS NOT NULL THEN
+    GRANT SELECT ON public.graph_features TO dbs_readonly;
+  END IF;
+  IF to_regclass('public.graph_alerts') IS NOT NULL THEN
+    GRANT SELECT ON public.graph_alerts TO dbs_readonly;
+  END IF;
+  IF to_regclass('public.graph_alert_reviews') IS NOT NULL THEN
+    GRANT SELECT ON public.graph_alert_reviews TO dbs_readonly;
+  END IF;
+  IF to_regclass('public.delayed_risk_scores') IS NOT NULL THEN
+    GRANT SELECT ON public.delayed_risk_scores TO dbs_readonly;
   END IF;
 END $$;

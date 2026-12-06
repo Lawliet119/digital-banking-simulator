@@ -122,8 +122,8 @@ run "loadgen_bucket_and_iam_are_least_privilege" {
   }
 
   assert {
-    condition     = strcontains(aws_iam_role_policy.loadgen.policy, "secret:dbs/dev/db-api-")
-    error_message = "the instance role reads only the dbs_api secret"
+    condition     = strcontains(aws_iam_role_policy.loadgen.policy, "secret:dbs/dev/db-readonly-") && !strcontains(aws_iam_role_policy.loadgen.policy, "secret:dbs/dev/db-api-")
+    error_message = "the instance role reads only the dbs_readonly secret (BL-456)"
   }
 }
 

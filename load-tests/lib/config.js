@@ -1,3 +1,14 @@
+import { journeyRates, AVG_REQUESTS_PER_SESSION, JOURNEY_WEIGHTS, LOGNORMAL_MAX } from "./population.js";
+
+export const V2_SCENARIOS = [
+  "v2-smoke",
+  "v2-warmup",
+  "v2-baseline",
+  "v2-write-heavy",
+  "v2-hot-account",
+  "v2-ramp",
+  "v2-spike",
+];
 export const SCENARIOS = [
   "baseline",
   "hot-account",
@@ -6,6 +17,7 @@ export const SCENARIOS = [
   "rate-limit",
   "redis-fault",
   "fan-in",
+  ...V2_SCENARIOS,
 ];
 export const AMOUNT = "1000";
 /**
@@ -94,7 +106,7 @@ export function fanInTransfers(smoke = false) {
   return phases.reduce((n, p) => n + p.rate * p.seconds + 1, 0);
 }
 
-export function workload(kind, smoke = false) {
+export function workload(kind, smoke = false, opts = {}) {
   if (!SCENARIOS.includes(kind)) throw new Error("Unknown load scenario");
   const thresholds = { checks: ["rate==1"], system_errors: ["rate<0.001"] };
   const options = {
@@ -227,6 +239,213 @@ export function workload(kind, smoke = false) {
       for (const operation of ["balance", "history"])
         thresholds[`read_latency{plateau:${bg},operation:${operation}}`] = ["p(95)<150"];
       thresholds.fanin_completed = ["count>0"];
+    } else if (kind === "v2-smoke" || kind === "v2-warmup" || kind === "v2-baseline") {
+      // P0-B (§1.2, §4 KB-00 / KB-01 / KB-02): session mix J1 (35 %) / J2 (55 %) / J3 (10 %).
+      const rates =
+        kind === "v2-smoke"
+          ? [2]
+          : kind === "v2-warmup"
+            ? [smoke ? 5 : 60]
+            : smoke
+              ? [5]
+              : [12, 60, 120];
+      const seconds =
+        kind === "v2-smoke"
+          ? smoke
+            ? 15
+            : 120
+          : kind === "v2-warmup"
+            ? smoke
+              ? 15
+              : 1800
+            : smoke
+              ? 15
+              : 900;
+      const addJourney = (name, rate, exec, journey, plateau, startTime, vusBase) => {
+        options.scenarios[name] = {
+          executor: "constant-arrival-rate",
+          rate,
+          timeUnit: "1000s",
+          duration: `${seconds}s`,
+          exec,
+          startTime,
+          preAllocatedVUs: Math.max(2, Math.ceil(vusBase)),
+          maxVUs: Math.max(10, Math.ceil(vusBase * 4)),
+          gracefulStop: "15s",
+          tags: { journey, plateau: String(plateau), profile },
+        };
+      };
+      rates.forEach((rps, i) => {
+        const startTime = `${i * (seconds + 10)}s`;
+        const r = journeyRates(rps);
+        addJourney(`j1_${rps}`, r.j1, "journey1", "J1", rps, startTime, Math.max(2, rps * 0.15));
+        addJourney(`j2_${rps}`, r.j2, "journey2", "J2", rps, startTime, Math.max(2, rps * 0.35));
+        addJourney(`j3_${rps}`, r.j3, "journey3", "J3", rps, startTime, Math.max(1, rps * 0.08));
+        if (kind === "v2-baseline") {
+          thresholds[`transfer_latency{plateau:${rps}}`] = ["p(95)<300", "p(99)<1000"];
+          for (const op of ["accounts", "balance", "history", "notifications", "lookup", "limits", "transfer_status", "insights"]) {
+            thresholds[`read_latency{plateau:${rps},operation:${op}}`] = ["p(95)<150"];
+          }
+        }
+      });
+      if (kind === "v2-smoke") {
+        thresholds.system_errors = ["rate==0"];
+      }
+      if (kind === "v2-baseline" && opts.staff) {
+        // P0-D (§4 KB-12): 3 staff polling fraud-flags every 15 s and graph-alerts every 30 s in parallel with KB-02 (no review).
+        const totalSec = rates.length * seconds + (rates.length - 1) * 10;
+        options.scenarios.ops_flags = {
+          executor: "constant-arrival-rate",
+          rate: 3,
+          timeUnit: "15s",
+          duration: `${totalSec}s`,
+          exec: "staffPollFlags",
+          preAllocatedVUs: 2,
+          maxVUs: 6,
+          gracefulStop: "15s",
+          tags: { journey: "OPS", plateau: "ops", profile },
+        };
+        options.scenarios.ops_graph_alerts = {
+          executor: "constant-arrival-rate",
+          rate: 3,
+          timeUnit: "30s",
+          duration: `${totalSec}s`,
+          exec: "staffPollGraphAlerts",
+          preAllocatedVUs: 2,
+          maxVUs: 6,
+          gracefulStop: "15s",
+          tags: { journey: "OPS", plateau: "ops", profile },
+        };
+        thresholds["read_latency{operation:ops_flags}"] = ["p(95)<500"];
+        thresholds["read_latency{operation:ops_flag_detail}"] = ["p(95)<500"];
+        thresholds["read_latency{operation:ops_graph_alerts}"] = ["p(95)<500"];
+      }
+    } else if (kind === "v2-ramp") {
+      // P0-E (§4 KB-08): breakpoint ramp 120 -> 360 RPS (+30 RPS every 3 min) with abortOnFail.
+      const stepList = smoke ? [5, 10] : [120, 150, 180, 210, 240, 270, 300, 330, 360];
+      const stepSec = smoke ? 10 : 180;
+      const makeStages = (leg) =>
+        stepList.flatMap((rps, idx) => {
+          const target = journeyRates(rps)[leg];
+          return idx === 0
+            ? [{ target, duration: `${stepSec}s` }]
+            : [
+                { target, duration: "1s" },
+                { target, duration: `${stepSec - 1}s` },
+              ];
+        });
+      const start = journeyRates(stepList[0]);
+      for (const [name, leg, exec, journey, vusMax] of [
+        ["j1_ramp", "j1", "journey1", "J1", smoke ? 15 : 120],
+        ["j2_ramp", "j2", "journey2", "J2", smoke ? 25 : 240],
+        ["j3_ramp", "j3", "journey3", "J3", smoke ? 10 : 60],
+      ]) {
+        options.scenarios[name] = {
+          executor: "ramping-arrival-rate",
+          startRate: start[leg],
+          timeUnit: "1000s",
+          stages: makeStages(leg),
+          exec,
+          preAllocatedVUs: Math.max(4, Math.ceil(vusMax / 4)),
+          maxVUs: vusMax,
+          gracefulStop: "15s",
+          tags: { journey, plateau: "ramp", profile },
+        };
+      }
+      thresholds.system_errors = [
+        { threshold: "rate<0.01", abortOnFail: true, delayAbortEval: smoke ? "10s" : "60s" },
+      ];
+      thresholds.transfer_latency = [
+        { threshold: "p(95)<1000", abortOnFail: true, delayAbortEval: smoke ? "15s" : "120s" },
+      ];
+    } else if (kind === "v2-spike") {
+      // P0-E (§4 KB-09): 12 RPS (3 min) -> 240 RPS in 10 s -> hold 3 min -> 12 RPS (10 min recovery).
+      const rawStages = smoke
+        ? [
+            { rps: 2, duration: "5s" },
+            { rps: 10, duration: "2s" },
+            { rps: 10, duration: "5s" },
+            { rps: 2, duration: "2s" },
+            { rps: 2, duration: "10s" },
+          ]
+        : [
+            { rps: 12, duration: "180s" },
+            { rps: 240, duration: "10s" },
+            { rps: 240, duration: "180s" },
+            { rps: 12, duration: "10s" },
+            { rps: 12, duration: "600s" },
+          ];
+      const start = journeyRates(rawStages[0].rps);
+      for (const [name, leg, exec, journey, vusMax] of [
+        ["j1_spike", "j1", "journey1", "J1", smoke ? 15 : 100],
+        ["j2_spike", "j2", "journey2", "J2", smoke ? 25 : 200],
+        ["j3_spike", "j3", "journey3", "J3", smoke ? 10 : 50],
+      ]) {
+        options.scenarios[name] = {
+          executor: "ramping-arrival-rate",
+          startRate: start[leg],
+          timeUnit: "1000s",
+          stages: rawStages.map((s) => ({ target: journeyRates(s.rps)[leg], duration: s.duration })),
+          exec,
+          preAllocatedVUs: Math.max(4, Math.ceil(vusMax / 4)),
+          maxVUs: vusMax,
+          gracefulStop: "15s",
+          tags: { journey, plateau: "spike", profile },
+        };
+      }
+      thresholds.system_errors = ["rate<0.01"];
+    } else if (kind === "v2-write-heavy") {
+      // P0-B (§1.2, §4 KB-03): variant W — 120 RPS, 80 % reads / 20 % transfers on population (8.000 customers).
+      const rate = smoke ? 5 : 120;
+      const seconds = smoke ? 15 : 900;
+      options.scenarios[`w_read_${rate}`] = {
+        ...arrival(rate * 4, "5s", `${seconds}s`, "wRead", rate),
+        tags: { journey: "W", plateau: String(rate), profile },
+      };
+      options.scenarios[`w_write_${rate}`] = {
+        ...arrival(rate, "5s", `${seconds}s`, "wWrite", rate),
+        tags: { journey: "W", plateau: String(rate), profile },
+      };
+      thresholds[`transfer_latency{plateau:${rate}}`] = ["p(95)<300", "p(99)<1000"];
+      for (const operation of ["balance", "history"]) {
+        thresholds[`read_latency{plateau:${rate},operation:${operation}}`] = ["p(95)<150"];
+      }
+    } else if (kind === "v2-hot-account") {
+      // P0-B (§4 KB-04): merchant M receives 20 transfers/s from rotating clean population + 60 RPS journey mix background.
+      const hotRate = smoke ? 2 : 20;
+      const bgRps = smoke ? 5 : 60;
+      const seconds = smoke ? 15 : 900;
+      options.scenarios.hot_merchant = {
+        executor: "constant-arrival-rate",
+        rate: hotRate,
+        timeUnit: "1s",
+        duration: `${seconds}s`,
+        exec: "hotMerchant",
+        preAllocatedVUs: smoke ? 5 : 40,
+        maxVUs: smoke ? 15 : 120,
+        gracefulStop: "15s",
+        tags: { journey: "HOT", plateau: `hot_${hotRate}`, profile },
+      };
+      const r = journeyRates(bgRps);
+      for (const [k, rate, exec, journey] of [
+        [`j1_${bgRps}`, r.j1, "journey1", "J1"],
+        [`j2_${bgRps}`, r.j2, "journey2", "J2"],
+        [`j3_${bgRps}`, r.j3, "journey3", "J3"],
+      ]) {
+        options.scenarios[k] = {
+          executor: "constant-arrival-rate",
+          rate,
+          timeUnit: "1000s",
+          duration: `${seconds}s`,
+          exec,
+          preAllocatedVUs: smoke ? 2 : 20,
+          maxVUs: smoke ? 10 : 80,
+          gracefulStop: "15s",
+          tags: { journey, plateau: String(bgRps), profile },
+        };
+      }
+      thresholds[`transfer_latency{plateau:hot_${hotRate}}`] = ["p(95)<1000"];
+      thresholds[`transfer_latency{plateau:${bgRps}}`] = ["p(95)<300", "p(99)<1000"];
     } else if (kind === "hot-account") {
       options.scenarios.hot = arrival(
         smoke ? 2 : 20,
@@ -253,6 +472,12 @@ export function workload(kind, smoke = false) {
 export function durationSeconds(kind, smoke = false) {
   if (kind === "rate-limit") return 180;
   if (kind === "fan-in") return fanInPlan(smoke).seconds + 30;
+  if (kind === "v2-smoke") return smoke ? 30 : 150;
+  if (kind === "v2-warmup") return smoke ? 30 : 1830;
+  if (kind === "v2-baseline") return smoke ? 30 : 2750;
+  if (kind === "v2-ramp") return smoke ? 40 : 1680;
+  if (kind === "v2-spike") return smoke ? 40 : 1020;
+  if (kind === "v2-write-heavy" || kind === "v2-hot-account") return smoke ? 30 : 930;
   if (smoke) return 30;
   return kind === "baseline"
     ? 2750
@@ -265,6 +490,25 @@ export function durationSeconds(kind, smoke = false) {
 
 export function maxTransfers(kind, smoke = false) {
   if (smoke && kind === "fan-in") return 5 * 20 / 5 + 1;
+  if (kind === "v2-smoke") return Math.ceil((2 * (smoke ? 15 : 120) * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 2;
+  if (kind === "v2-warmup") return Math.ceil(((smoke ? 5 : 60) * (smoke ? 15 : 1800) * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 5;
+  if (kind === "v2-baseline")
+    return smoke
+      ? Math.ceil((5 * 15 * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 2
+      : Math.ceil(((12 + 60 + 120) * 900 * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 10;
+  if (kind === "v2-ramp")
+    return smoke
+      ? 20
+      : Math.ceil(((120 + 150 + 180 + 210 + 240 + 270 + 300 + 330 + 360) * 180 * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 20;
+  if (kind === "v2-spike")
+    return smoke
+      ? 20
+      : Math.ceil(((12 * 780 + 240 * 200) * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 20;
+  if (kind === "v2-write-heavy") return smoke ? 16 : 120 * 900 / 5 + 5;
+  if (kind === "v2-hot-account")
+    return smoke
+      ? 35 + Math.ceil((5 * 15 * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION)
+      : 20 * 900 + Math.ceil((60 * 900 * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 10;
   if (smoke) return kind === "rate-limit" ? 10 : 12;
   // Arrival executors may release a final iteration on the duration boundary.
   return {
@@ -291,8 +535,21 @@ export function dailyLimit(env = process.env) {
   return BigInt(raw);
 }
 
-export function requireBudget(row, transfers, limit = dailyLimit()) {
-  const required = BigInt(transfers) * BigInt(AMOUNT);
+/**
+ * Conservative per-customer budget for v2 population runs where transfers are log-normal (median 300k, mean ~495k,
+ * clamped to 9M). Requires at least one max transfer (9M) and 1.5M per planned transfer so preflight catches an
+ * under-funded or reused DB without false failures on the 50M clean deposit.
+ */
+export function populationRequiredBudget(transfersPerCustomer) {
+  const n = BigInt(Math.max(1, Math.ceil(transfersPerCustomer)));
+  const scaled = n * 1500000n;
+  const minOne = BigInt(LOGNORMAL_MAX);
+  return scaled > minOne ? scaled : minOne;
+}
+
+export function requireBudget(row, transfers, limit = dailyLimit(), perTransfer = AMOUNT) {
+  const required =
+    typeof perTransfer === "bigint" ? perTransfer : BigInt(transfers) * BigInt(perTransfer);
   if (BigInt(row.balance) < required || BigInt(row.spent) + required > limit) {
     throw new Error(
       "Insufficient balance or remaining daily budget; use a fresh dedicated database",
@@ -306,25 +563,65 @@ export function cleanUrl(raw) {
   return raw.replace(/\/+$/, "");
 }
 
+function checkTokenExpiry(token, expectedSub, minExp) {
+  const claims = JSON.parse(
+    Buffer.from(token.split(".")[1], "base64url").toString(),
+  );
+  if (
+    (expectedSub !== undefined && claims.sub !== expectedSub) ||
+    !Number.isFinite(claims.exp) ||
+    claims.exp < minExp
+  )
+    throw new Error("Token expires before run ends");
+}
+
 /**
  * Every fixture token must belong to its customer and stay valid until the run (and a minute more)
  * has ended; the claims are read from the payload only, the signature is the target's business.
  */
 export function assertTokensOutliveRun(fixture, runSeconds, nowMs = Date.now()) {
-  for (const c of fixture.customers) {
-    const claims = JSON.parse(
-      Buffer.from(c.token.split(".")[1], "base64url").toString(),
-    );
+  const minExp = nowMs / 1000 + runSeconds + 60;
+  for (const c of fixture.customers) checkTokenExpiry(c.token, c.sub, minExp);
+  for (const c of fixture.agents || []) checkTokenExpiry(c.token, c.sub, minExp);
+  for (const c of fixture.atoAgents || []) checkTokenExpiry(c.token, c.sub, minExp);
+  if (fixture.merchant) checkTokenExpiry(fixture.merchant.token, fixture.merchant.sub, minExp);
+  if (typeof fixture.operator === "string") checkTokenExpiry(fixture.operator, undefined, minExp);
+  for (const t of fixture.staff || []) checkTokenExpiry(t, undefined, minExp);
+}
+
+/**
+ * P0-A: a population fixture has `population` (the plan meta) and `customers`, the clean customers (a SharedArray in
+ * k6, so only the ends are decoded: checking 8.000 tokens on every VU start would cost more than it protects; prepare
+ * checked them all). The 3-customer fixture of the older scenarios still goes through the branch below.
+ */
+function validatePopulationFixture(fixture, baseUrl) {
+  const { customers, population } = fixture;
+  if (!customers || typeof customers.length !== "number" || customers.length !== population.clean || customers.length < 6)
+    throw new Error("Invalid population fixture customers");
+  if (cleanUrl(fixture.baseUrl) !== cleanUrl(baseUrl)) throw new Error("Fixture target mismatch");
+  for (const i of [0, 1, customers.length - 2, customers.length - 1]) {
+    const c = customers[i];
     if (
-      claims.sub !== c.sub ||
-      !Number.isFinite(claims.exp) ||
-      claims.exp < nowMs / 1000 + runSeconds + 60
+      !c ||
+      !/^[0-9a-f-]{36}$/i.test(c.accountId || "") ||
+      !c.sub ||
+      !c.accountNumber ||
+      !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(c.token || "")
     )
-      throw new Error("Token expires before run ends");
+      throw new Error("Invalid fixture account/token");
   }
+  if (
+    fixture.staff !== undefined &&
+    (!Array.isArray(fixture.staff) ||
+      fixture.staff.length !== 3 ||
+      fixture.staff.some((t) => typeof t !== "string" || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(t)))
+  )
+    throw new Error("Invalid fixture staff");
+  return fixture;
 }
 
 export function validateFixture(fixture, baseUrl) {
+  if (fixture && fixture.population) return validatePopulationFixture(fixture, baseUrl);
   if (
     !fixture ||
     !Array.isArray(fixture.customers) ||
