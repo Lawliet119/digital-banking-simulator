@@ -1338,3 +1338,36 @@ run "dbs166_api_extra_environment_replaces_cognito_client_without_duplicate" {
     error_message = "the override replaces the base client id; ECS rejects duplicate environment names"
   }
 }
+
+# X3 (BL-464 / A4): Container Insights mặc định disabled, bật được bằng biến cho phiên đo tải.
+run "bl464_container_insights_default_disabled" {
+  command = plan
+
+  assert {
+    condition     = one(aws_ecs_cluster.main.setting).value == "disabled"
+    error_message = "containerInsights must stay disabled by default"
+  }
+}
+
+run "bl464_container_insights_enabled" {
+  command = plan
+
+  variables {
+    container_insights = "enabled"
+  }
+
+  assert {
+    condition     = one(aws_ecs_cluster.main.setting).value == "enabled"
+    error_message = "container_insights = enabled must turn on ECS Container Insights"
+  }
+}
+
+run "bl464_container_insights_rejects_invalid" {
+  command = plan
+
+  variables {
+    container_insights = "yes"
+  }
+
+  expect_failures = [var.container_insights]
+}
