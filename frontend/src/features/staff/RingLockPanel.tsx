@@ -19,7 +19,7 @@ import {
   type RingLockResult,
 } from './ring-lock';
 
-type Mode = 'idle' | 'lock' | 'dismiss';
+type Mode = 'idle' | 'lock' | 'dismiss' | 'unlock';
 
 /**
  * What the staff conclude on one graph alert (the ring), ML M10:
@@ -28,6 +28,9 @@ type Mode = 'idle' | 'lock' | 'dismiss';
  *   `CONFIRMED_FRAUD`, one after the other through `POST /v1/operator/accounts/{id}/lock` (the server closes
  *   their open flags as fraud), then the alert becomes REVIEWED once every ticked account is locked;
  * - "Bỏ qua đường dây": the alert becomes DISMISSED and the server closes its open flags as false positives.
+ * - "Mở khóa đường dây" (BL-474, on a REVIEWED alert): each LOCKED account of the ring is unlocked through
+ *   `POST /v1/operator/accounts/{id}/unlock`, then, only if every unlock succeeded,
+ *   `POST /v1/operator/graph-alerts/{id}/reopen` reopens the alert and the flags its fraud locks closed.
  * Nothing is sent before the staff confirm. Also links to the flag queue filtered on this alert.
  */
 export function RingLockPanel({
@@ -105,6 +108,36 @@ export function RingLockPanel({
     onSettled: () => onChanged(),
   });
 
+  const lockedTargets = targets.filter(target => target.status === 'LOCKED');
+  const [reopened, setReopened] = useState<{ unlocked: number; flags: number } | null>(null);
+  const unlock = useMutation({
+    mutationFn: async () => {
+      const outcome = await lockRing(lockedTargets, accountId =>
+        call(
+          api.POST('/v1/operator/accounts/{id}/unlock', {
+            params: { path: { id: accountId } },
+            body: { reason: 'OPERATOR_UNLOCK' },
+          }),
+        ),
+      );
+      if (outcome.failed.length > 0) return { outcome, flags: null };
+      const done = await call(
+        api.POST('/v1/operator/graph-alerts/{alertId}/reopen', {
+          params: { path: { alertId: alert.id } },
+        }),
+      );
+      return { outcome, flags: done.reopenedFlagTransferIds.length };
+    },
+    onSuccess: ({ outcome, flags }) => {
+      setResult(outcome.failed.length > 0 ? outcome : null);
+      if (flags !== null) {
+        setReopened({ unlocked: outcome.locked.length, flags });
+        setMode('idle');
+      }
+    },
+    onSettled: () => onChanged(),
+  });
+
   const dismiss = useMutation({
     mutationFn: () => conclude('DISMISSED'),
     onSuccess: () => setMode('idle'),
@@ -140,7 +173,72 @@ export function RingLockPanel({
             Bỏ qua đường dây
           </button>
         )}
+        {alert.status === 'REVIEWED' && mode === 'idle' && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setResult(null);
+              setReopened(null);
+              setMode('unlock');
+            }}
+          >
+            <Icon name="lock" /> Mở khóa đường dây ({lockedTargets.length})
+          </button>
+        )}
       </div>
+
+      {reopened && mode === 'idle' && (
+        <p role="status" className="notice" data-testid="ring-reopened">
+          Đã mở khóa {reopened.unlocked} tài khoản · Mở lại {reopened.flags} cờ
+        </p>
+      )}
+
+      {mode === 'unlock' && (
+        <form
+          className="panel"
+          aria-label="Mở khóa đường dây"
+          onSubmit={event => {
+            event.preventDefault();
+            unlock.mutate();
+          }}
+        >
+          <h2>Mở khóa {lockedTargets.length} tài khoản</h2>
+          <ul className="items" data-testid="ring-unlock-accounts">
+            {lockedTargets.map(target => (
+              <li key={target.accountId} className="item">
+                <span className="grow">
+                  {target.ownerName ?? '–'} ·{' '}
+                  <span className="mono">{target.accountNumber ?? target.accountId}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {result && result.failed.length > 0 && (
+            <div role="alert" className="error">
+              Đã mở {result.locked.length} / {result.locked.length + result.failed.length}. Chưa mở
+              được:
+              <ul>
+                {result.failed.map(({ target }) => (
+                  <li key={target.accountId}>
+                    {target.ownerName ?? '–'} ·{' '}
+                    <span className="mono">{target.accountNumber ?? target.accountId}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <ErrorBanner error={unlock.error} />
+          <div className="row">
+            <button type="submit" className="grow" disabled={unlock.isPending}>
+              {unlock.isPending ? 'Đang mở khóa…' : 'Xác nhận mở khóa'}
+            </button>
+            <button type="button" className="secondary" onClick={() => setMode('idle')}>
+              Hủy
+            </button>
+          </div>
+        </form>
+      )}
 
       {result && mode === 'idle' && result.failed.length === 0 && (
         <p role="status" className="notice">

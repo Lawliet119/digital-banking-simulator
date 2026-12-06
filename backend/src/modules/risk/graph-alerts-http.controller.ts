@@ -20,6 +20,7 @@ import {
   GraphAlertLockPreviewDto,
   GraphAlertListDto,
   ReviewGraphAlertDto,
+  ReopenGraphAlertResultDto,
   ReviewGraphAlertResultDto,
 } from './graph-alerts-http.dto';
 import {
@@ -118,5 +119,24 @@ export class GraphAlertsHttpController {
   ): Promise<ReviewGraphAlertResultDto> {
     if (!request.correlationId) throw new Error('Missing server correlation context');
     return this.alerts.review(parseGraphAlertId(alertId), body, user.userId, request.correlationId);
+  }
+
+  @Post(':alertId/reopen')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary:
+      'Reopen a REVIEWED graph alert after its ring was unlocked, and reopen the flags its fraud locks closed (BL-474)',
+  })
+  @ApiOkResponse({ type: ReopenGraphAlertResultDto })
+  @ApiNotFoundResponse({ description: 'Graph alert not found' })
+  @ApiConflictResponse({ description: 'Graph alert is not REVIEWED' })
+  reopen(
+    @Param('alertId') alertId: string,
+    @CurrentUser() user: CurrentUserInfo,
+    @Req() request: RequestWithCorrelationId,
+  ): Promise<ReopenGraphAlertResultDto> {
+    if (!request.correlationId) throw new Error('Missing server correlation context');
+    return this.alerts.reopen(parseGraphAlertId(alertId), user.userId, request.correlationId);
   }
 }

@@ -48,9 +48,11 @@ export const AUDIT_ACTIONS = [
   'fraud_flag.search',
   'fraud_flag.view',
   'fraud_flag.review',
+  'fraud_flag.reopen',
   'graph_alert.list',
   'graph_alert.view',
   'graph_alert.review',
+  'graph_alert.reopen',
   // Auditor and admin
   'audit.search',
   'risk_config.create',

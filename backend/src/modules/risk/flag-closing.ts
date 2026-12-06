@@ -81,3 +81,48 @@ export async function closeOpenFlags(
   }
   return closed;
 }
+
+/**
+ * BL-474: when a ring is unlocked, the flags its fraud locks closed go back to OPEN: every flag closed by an
+ * account lock (`closed_by_action = 'ACCOUNT_LOCK'`) that touches one of `accountIds`, unless an account of
+ * the transfer is still LOCKED for fraud (`CONFIRMED_FRAUD`, or a lock from before `lock_reason`): that lock
+ * still stands behind the conclusion. A flag an operator reviewed (`REVIEW`) or a dismissed ring closed
+ * (`RING_DISMISS`) is never touched. The review columns go back to NULL (the CHECKs on `fraud_flags` need
+ * it), and each reopened flag gets one `fraud_flag.reopen` audit line. Returns the reopened transfer ids.
+ */
+export async function reopenLockClosedFlags(
+  manager: EntityManager,
+  audit: AuditService,
+  accountIds: readonly string[],
+  input: { actor: string; correlationId: string },
+): Promise<string[]> {
+  const [rows] = await manager.query<[{ transfer_id: string }[], number]>(
+    `UPDATE public.fraud_flags f
+        SET review_status = 'OPEN', reviewed_by = NULL, reviewed_at = NULL, review_note = NULL,
+            closed_by_action = NULL
+       FROM public.transfers t
+      WHERE t.id = f.transfer_id
+        AND f.closed_by_action = 'ACCOUNT_LOCK'
+        AND (t.from_account_id = ANY($1::uuid[]) OR t.to_account_id = ANY($1::uuid[]))
+        AND NOT EXISTS (
+          SELECT 1 FROM public.accounts x
+           WHERE x.id IN (t.from_account_id, t.to_account_id)
+             AND x.status = 'LOCKED'
+             AND (x.lock_reason IS NULL OR x.lock_reason = 'CONFIRMED_FRAUD'))
+      RETURNING f.transfer_id::text AS transfer_id`,
+    [accountIds],
+  );
+  const reopened = rows.map(row => row.transfer_id).sort();
+  for (const transferId of reopened) {
+    await audit.record(manager, {
+      actor: input.actor,
+      role: 'operator',
+      action: 'fraud_flag.reopen',
+      outcome: 'SUCCESS',
+      target: { type: 'fraud_flag', id: transferId },
+      correlationId: input.correlationId,
+      metadata: { closedBy: 'ACCOUNT_LOCK' },
+    });
+  }
+  return reopened;
+}

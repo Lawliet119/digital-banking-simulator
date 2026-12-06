@@ -14,6 +14,8 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   'fraud.flagged_delayed': 'Gắn cờ gian lận sau giao dịch',
   'fraud_flag.review': 'Kết luận cờ gian lận',
   'graph_alert.review': 'Kết luận cảnh báo đồ thị',
+  'graph_alert.reopen': 'Mở lại cảnh báo đồ thị',
+  'fraud_flag.reopen': 'Mở lại cờ gian lận',
   'notification.sent': 'Gửi thông báo',
   'access.denied': 'Truy cập không có quyền',
   'customer.suspended_attempt': 'Khách bị khóa thử thao tác',

@@ -126,3 +126,73 @@ test('TC-M10-P2-20 ring lock: a fund starts unticked, an unticked account stays 
   expect(await statusOf(request, c)).toBe('ACTIVE');
   expect(reviews).toEqual([{ status: 'REVIEWED' }]);
 });
+
+test('TC-M10-P3-20 ring unlock: a REVIEWED ring unlocks every locked account, then reopens the alert once', async ({
+  page,
+  request,
+}) => {
+  const a = await customerWithAccount(request, 'Đặng Mở Khóa');
+  const b = await customerWithAccount(request, 'Quách Mở Khóa');
+  const operatorApi = asUser(request, await tokenFor(request, 'operator', freshSub('operator')));
+  for (const c of [a, b]) {
+    const res = await operatorApi.post(`/v1/operator/accounts/${c.accountId}/lock`, {
+      reason: 'CONFIRMED_FRAUD',
+    });
+    expect(res.status()).toBe(200);
+  }
+  const item = { ...alertItem(), accounts: [a.accountId, b.accountId], status: 'REVIEWED' };
+  const reopens: string[] = [];
+  await page.route('**/v1/operator/graph-alerts?**', route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [item], counts: { open: 0, reviewed: 1, dismissed: 0 } }),
+    }),
+  );
+  await page.route(`**/v1/operator/graph-alerts/${ALERT_ID}`, route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        alert: item,
+        nodes: [a, b].map(c => ({
+          accountId: c.accountId,
+          accountNumber: c.accountNumber,
+          ownerName: c.fullName,
+          role: 'CYCLE_MEMBER',
+          inDegree: 1,
+          outDegree: 1,
+          hasOpenFlag: false,
+          status: 'LOCKED',
+        })),
+        edges: [],
+        linkedFlags: [],
+        delayedScores: [],
+      }),
+    }),
+  );
+  await page.route(`**/v1/operator/graph-alerts/${ALERT_ID}/reopen`, route => {
+    reopens.push(route.request().method());
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        alertId: ALERT_ID,
+        status: 'OPEN',
+        reopenedFlagTransferIds: ['f1', 'f2', 'f3'],
+        reopenedAt: item.detectedAt,
+      }),
+    });
+  });
+  await signIn(page, 'operator', freshSub('operator'));
+  await page.goto(`/operator/graph-alerts?alertId=${ALERT_ID}`);
+  await page.getByRole('button', { name: /Mở khóa đường dây/ }).click();
+  await expect(page.getByRole('heading', { name: 'Mở khóa 2 tài khoản' })).toBeVisible();
+  await page.getByRole('button', { name: 'Xác nhận mở khóa' }).click();
+  await expect(page.getByTestId('ring-reopened')).toHaveText(
+    'Đã mở khóa 2 tài khoản · Mở lại 3 cờ',
+  );
+  expect(await statusOf(request, a)).toBe('ACTIVE');
+  expect(await statusOf(request, b)).toBe('ACTIVE');
+  expect(reopens).toEqual(['POST']);
+});

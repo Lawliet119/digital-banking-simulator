@@ -95,6 +95,27 @@ export class ReviewGraphAlertResultDto {
   reviewedAt!: string;
 }
 
+/** Result of `POST /v1/operator/graph-alerts/{alertId}/reopen` (BL-474). */
+export class ReopenGraphAlertResultDto {
+  @ApiProperty({ type: String, example: '1' })
+  alertId!: string;
+
+  @ApiProperty({ enum: ['OPEN'], example: 'OPEN' })
+  status!: 'OPEN';
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    example: ['11111111-1111-4111-8111-111111111111'],
+    description:
+      'Transfer ids of the flags reopened: closed by an account lock (ACCOUNT_LOCK), touching an account of the alert, with no account of the transfer still locked for fraud.',
+  })
+  reopenedFlagTransferIds!: string[];
+
+  @ApiProperty({ type: String, format: 'date-time', example: '2026-12-06T07:05:00.000Z' })
+  reopenedAt!: string;
+}
+
 /** One customer account of a ring, as a lock would treat it (BL-469). */
 export class LockPreviewAccountDto {
   @ApiProperty({ format: 'uuid', example: '10000000-0000-4000-8000-000000000001' })

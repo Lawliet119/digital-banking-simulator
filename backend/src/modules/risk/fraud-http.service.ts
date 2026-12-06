@@ -16,6 +16,7 @@ import {
   ReviewFraudDto,
 } from './fraud-http.dto';
 import { buildListSql, cursorFor, type FraudQuery } from './fraud-http.query';
+import { CURRENT_REVIEW_JOIN } from './graph-alert-review.sql';
 
 const PROJECTION = `f.transfer_id AS "transferId", t.from_account_id AS "fromAccountId",
  t.to_account_id AS "toAccountId", t.amount::text AS amount, f.score, f.risk_level AS "riskLevel",
@@ -219,7 +220,7 @@ export class FraudHttpService {
                 cardinality(a.accounts)::int AS account_count,
                 cardinality(a.transfer_ids)::int AS transfer_count
            FROM public.graph_alerts a
-           LEFT JOIN public.graph_alert_reviews r ON r.alert_id = a.id
+           ${CURRENT_REVIEW_JOIN}
           WHERE $1::uuid = ANY(a.transfer_ids)
              OR $2::uuid = ANY(a.accounts)
              OR $3::uuid = ANY(a.accounts)

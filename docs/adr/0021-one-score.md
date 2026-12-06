@@ -84,6 +84,13 @@ SELECT f.transfer_id, f.review_status = 'CONFIRMED_FRAUD' AS label
 - Màn tạm khóa giữ hộp thoại, thêm danh sách tài khoản và số dư chỉ đọc (không link, không nút chuyển).
 - db-spec TC-M10-P4-01 duyệt mọi thao tác khách trong `openapi.json`: route mở trả 200, route khác 403 `ACCOUNT_SUSPENDED`.
 
+### Mở khóa đường dây, mở lại cờ đóng theo khóa (BL-474)
+
+- Alert `REVIEWED` có nút "Mở khóa đường dây": giao diện mở từng tài khoản đang `LOCKED` bằng `/unlock` (`OPERATOR_UNLOCK`), chỉ khi mọi lệnh mở thành công mới gọi `POST /v1/operator/graph-alerts/{id}/reopen`.
+- Reopen ghi thêm dòng `REOPENED` (thế hệ kế tiếp của `graph_alert_reviews`, bảng vẫn chỉ-thêm), alert đọc lại là OPEN và có thể kết luận lần nữa.
+- Cờ mở lại: `closed_by_action = ACCOUNT_LOCK`, chạm một tài khoản của alert, và không phía nào còn `LOCKED` vì gian lận. Cờ `REVIEW` và `RING_DISMISS` không bị đụng. Audit `fraud_flag.reopen` từng cờ, `graph_alert.reopen` cho alert.
+- Gần đúng đã chấp nhận: "cờ đóng bởi lệnh khóa đó" được tính là mọi cờ `ACCOUNT_LOCK` chạm tài khoản của alert. Một cờ do lệnh khóa gian lận cũ, không liên quan, trên cùng tài khoản (đã mở khóa) cũng được mở lại. Muốn chính xác cần ghi mã lệnh khóa lên cờ.
+
 ## Rủi ro và điều chưa đo
 
 - **Hạt giống được chọn sau khi đã thấy kết quả** validation và kiểm khái quát (HN_FAMILY_LOOP trung bình thấp nhất trong ba hạt; hạt gốc 20261205 trượt G-24 ở 97 so với trần 95). Hai bộ này không còn là phép đo khách quan cho riêng model này. **Holdout `dbs-ml-v5` chưa sinh và chưa đọc**: nếu chạy, nó là phép đo duy nhất còn khách quan. Mọi con số "cờ trên 1.000 giao dịch" và recall của model này là số trên dữ liệu tổng hợp, không chứng minh giá trị ngoài đời thật.
