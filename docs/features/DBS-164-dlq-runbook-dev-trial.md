@@ -129,7 +129,7 @@ Task docs-only: kiểm bằng grep đối chiếu và kiểm liên kết; nội 
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model Opus 5.5 (`opus`, effort medium), ngày 2026-11-15 (bị ngắt một lần vì giới hạn 5 giờ, chạy tiếp được) · **Kết quả:** 12 phát hiện (blocking 2, should-fix 5, minor 5), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-164/domain-review.md)
+**Reviewer:** subagent, model Opus 5.5 (`opus`, effort medium), ngày 2026-11-15 (bị ngắt một lần vì giới hạn 5 giờ, chạy tiếp được) · **Kết quả:** 12 phát hiện (blocking 2, should-fix 5, minor 5), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -146,7 +146,7 @@ Task docs-only: kiểm bằng grep đối chiếu và kiểm liên kết; nội 
 | 11 | minor | Issue công khai có thể lộ người quyết định và đường dẫn file | đã sửa §2 C: GitHub handle, tên file không đường dẫn, thêm `ReceiptHandle` vào "không dán" |
 | 12 | minor | Thiếu danh sách bàn giao | đã thêm ở §8 (BL cho từng việc) |
 
-**Vòng 2** (kiểm lại phần đã sửa, [nguyên văn](screenshots/DBS-164/domain-review-2.md)): 9 phát hiện (blocking 0, should-fix 4, minor 5), REVISE; đã sửa hết:
+**Vòng 2** (kiểm lại phần đã sửa, `nguyên văn` *(đã lưu lịch sử git)*): 9 phát hiện (blocking 0, should-fix 4, minor 5), REVISE; đã sửa hết:
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -190,7 +190,7 @@ Task docs-only: "test viết trước" là các lệnh grep của TC-164-01/02/0
 | TC-164-04 | link check và grep | đạt |
 | TC-164-05 | quy trình | làm ở PR |
 
-- **Test thủ công** (raw: [manual-test.txt](screenshots/DBS-164/manual-test.txt); chạy trên commit `1e426fe` (tên cũ `deab1a2` trước khi rebase lên `main`), sau đó chỉ thêm ba lưu ý và mục "Lần chạy thật" vào runbook, không đổi lệnh nào ngoài việc thêm `--query` cho `list-message-move-tasks`; SQS dev, DLQ notification, profile `dbs`):
+- **Test thủ công** (raw: `manual-test.txt` *(đã lưu lịch sử git)*; chạy trên commit `1e426fe` (tên cũ `deab1a2` trước khi rebase lên `main`), sau đó chỉ thêm ba lưu ý và mục "Lần chạy thật" vào runbook, không đổi lệnh nào ngoài việc thêm `--query` cho `list-message-move-tasks`; SQS dev, DLQ notification, profile `dbs`):
 
 | Bước | Kết quả |
 |---|---|

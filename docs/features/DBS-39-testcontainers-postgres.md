@@ -188,7 +188,7 @@ Những gì không chạy tay được và cách phủ:
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent / Senior Core Banking Reviewer, 2026-10-19 · **Kết quả:** 3 phát hiện (blocking 0, should-fix 2, minor 1), verdict `APPROVE` · [trả lời nguyên văn](screenshots/DBS-39/domain-review.md)
+**Reviewer:** subagent / Senior Core Banking Reviewer, 2026-10-19 · **Kết quả:** 3 phát hiện (blocking 0, should-fix 2, minor 1), verdict `APPROVE` · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -198,7 +198,7 @@ Những gì không chạy tay được và cách phủ:
 
 ### Đợt sửa vòng 2 (2026-10-24)
 
-**Reviewer:** subagent Opus (effort medium), vòng 1 của đợt này · **Kết quả:** 11 phát hiện (blocking 0, should-fix 6, minor 5), `Verdict: REVISE` · [trả lời nguyên văn](screenshots/DBS-39/domain-review.md) (khối thứ hai)
+**Reviewer:** subagent Opus (effort medium), vòng 1 của đợt này · **Kết quả:** 11 phát hiện (blocking 0, should-fix 6, minor 5), `Verdict: REVISE` · `trả lời nguyên văn` *(đã lưu lịch sử git)* (khối thứ hai)
 
 | # | Mức | Phát hiện (tóm tắt) | Xử lý |
 |---|---|---|---|
@@ -214,7 +214,7 @@ Những gì không chạy tay được và cách phủ:
 | 10 | minor | Sơ đồ luôn có `container.stop()` kể cả đường `DATABASE_URL` từ ngoài. | Đã sửa §3.3: thêm hai nhánh `alt`. |
 | 11 | minor | Việc bàn giao (TC-21-11, DBS-35, DBS-40/41) chưa có chủ, bằng chứng; §8 còn câu "chưa có CI". | Đã sửa §1.1: bảng bàn giao. Câu cũ ở §8 sẽ sửa khi viết lại §8 (Phase 5). |
 
-**Reviewer:** subagent Opus (effort medium), vòng 2 của đợt này (kiểm tra lại các sửa) · **Kết quả:** 6 phát hiện (blocking 0, should-fix 3, minor 3), `Verdict: REVISE` · [trả lời nguyên văn](screenshots/DBS-39/domain-review.md) (khối thứ ba)
+**Reviewer:** subagent Opus (effort medium), vòng 2 của đợt này (kiểm tra lại các sửa) · **Kết quả:** 6 phát hiện (blocking 0, should-fix 3, minor 3), `Verdict: REVISE` · `trả lời nguyên văn` *(đã lưu lịch sử git)* (khối thứ ba)
 
 | # | Mức | Phát hiện (tóm tắt) | Xử lý |
 |---|---|---|---|
@@ -299,7 +299,7 @@ Dòng "kết quả đỏ" của từng bước đã điền ở bảng §7. Riê
 
 ### 8.3. Test thủ công
 
-Chạy trên `d8e264a` (dòng đầu của [manual-test.txt](screenshots/DBS-39/manual-test.txt)); output đã lọc ANSI và rút gọn log DEBUG, mật khẩu của Postgres tạm đã ẩn.
+Chạy trên `d8e264a` (dòng đầu của `manual-test.txt` *(đã lưu lịch sử git)*); output đã lọc ANSI và rút gọn log DEBUG, mật khẩu của Postgres tạm đã ẩn.
 
 | Bước | Kết quả |
 |---|---|

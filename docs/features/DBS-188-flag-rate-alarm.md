@@ -128,7 +128,7 @@ Giai đoạn của driver (số liệu tích lũy): **A** 600 giao dịch thư�
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent `opus`, effort `high`, 2026-11-21 · **Kết quả:** 10 phát hiện (blocking 0, should-fix 6, minor 4), **Verdict: REVISE** (không có blocking; sáu should-fix đã sửa ở §1–§5 rồi) · [trả lời nguyên văn](screenshots/DBS-188/domain-review.md)
+**Reviewer:** subagent `opus`, effort `high`, 2026-11-21 · **Kết quả:** 10 phát hiện (blocking 0, should-fix 6, minor 4), **Verdict: REVISE** (không có blocking; sáu should-fix đã sửa ở §1–§5 rồi) · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện (rút gọn) | Xử lý |
 |---|---|---|---|
@@ -193,7 +193,7 @@ Lệnh: Terraform ở `infra/terraform/envs/dev/session` (`GOMAXPROCS=2 terrafor
 | TC-188-09 | `check-doc-links.mjs`, `check-backlog.mjs` sạch; `FRAUD_DETECTION_GUIDE.md` §7 | đạt |
 | TC-188-10 | quy trình | sau khi merge |
 
-**Test thủ công** (output thô: [manual-test.txt](screenshots/DBS-188/manual-test.txt), SHA dòng đầu `c80ee97`; không token, không id tài khoản AWS):
+**Test thủ công** (output thô: `manual-test.txt` *(đã lưu lịch sử git)*, SHA dòng đầu `c80ee97`; không token, không id tài khoản AWS):
 
 | Bước | Kết quả |
 |---|---|
@@ -236,6 +236,6 @@ Lệnh: Terraform ở `infra/terraform/envs/dev/session` (`GOMAXPROCS=2 terrafor
 
 ## 10. Bổ sung sau bàn giao (BL-411, BL-412, 2026-11-21)
 
-**BL-412 (đã làm): test hợp đồng giữa phát metric và alarm.** `backend/src/common/metrics/alarm-contract.spec.ts` đọc mọi `metric_name` kèm `dimensions` trong `infra/terraform/envs/dev/session/alarms.tf` và so với bộ dimension `MetricsService` thật sự phát (`emittedCounterDimensionSets()`, dùng chung hàm `counterDimensionSets` với đường ghi EMF). Một alarm đọc bộ dimension mà ứng dụng không phát (ví dụ `risk_flag_total` mất bộ tổng `[Role]`, hoặc `risk_decision_total` đổi `AiStatus` thành `Status`) làm test đỏ, thay vì im lặng vì `notBreaching`. Bằng chứng đỏ rồi xanh: [bl412-mutation.txt](screenshots/DBS-188/bl412-mutation.txt). Phạm vi và giới hạn: test so **tên dimension** (không so giá trị như `Role=worker`/`Role=api`) cho các counter trong danh sách `COUNTERS`; metric CloudWatch có sẵn, dòng HTTP, gauge và distribution (`risk_transfer_to_flag_ms`) nằm trong danh sách ngoại lệ `NOT_COUNTERS` và không bị so dimension; một metric mà alarm đọc nhưng không thuộc counter lẫn danh sách ngoại lệ (đổi tên hoặc bỏ counter, gõ sai tên) làm test đỏ (TC-412-05). Hợp đồng không phủ `dashboard.tf` (SEARCH theo `{Role,RiskLevel,Mode,AiAdded}`).
+**BL-412 (đã làm): test hợp đồng giữa phát metric và alarm.** `backend/src/common/metrics/alarm-contract.spec.ts` đọc mọi `metric_name` kèm `dimensions` trong `infra/terraform/envs/dev/session/alarms.tf` và so với bộ dimension `MetricsService` thật sự phát (`emittedCounterDimensionSets()`, dùng chung hàm `counterDimensionSets` với đường ghi EMF). Một alarm đọc bộ dimension mà ứng dụng không phát (ví dụ `risk_flag_total` mất bộ tổng `[Role]`, hoặc `risk_decision_total` đổi `AiStatus` thành `Status`) làm test đỏ, thay vì im lặng vì `notBreaching`. Bằng chứng đỏ rồi xanh: `bl412-mutation.txt` *(đã lưu lịch sử git)*. Phạm vi và giới hạn: test so **tên dimension** (không so giá trị như `Role=worker`/`Role=api`) cho các counter trong danh sách `COUNTERS`; metric CloudWatch có sẵn, dòng HTTP, gauge và distribution (`risk_transfer_to_flag_ms`) nằm trong danh sách ngoại lệ `NOT_COUNTERS` và không bị so dimension; một metric mà alarm đọc nhưng không thuộc counter lẫn danh sách ngoại lệ (đổi tên hoặc bỏ counter, gõ sai tên) làm test đỏ (TC-412-05). Hợp đồng không phủ `dashboard.tf` (SEARCH theo `{Role,RiskLevel,Mode,AiAdded}`).
 
 **BL-411 (quyết định không làm, opus high, 2026-11-21): alarm cờ/1.000 giao dịch theo `RiskLevel` và theo `Mode`.** SLO chỉ định ngưỡng cho tổng, và vì mỗi lúc thường chỉ có một mode hoạt động nên alarm theo mode gần như trùng alarm tổng; khi alarm tổng kêu, dashboard DBS-187 đã tách cờ theo mức, mode và phần AI để phân loại. Thêm bộ dimension `[Role, RiskLevel]`, `[Role, Mode]` sẽ tăng chi phí CloudWatch (khoảng 4 alarm tham chiếu 9 metric, cỡ 0,9 USD/tháng, cộng 4 custom metric mới cỡ 1,2 USD/tháng: tổng cỡ 2 USD/tháng, ước tính theo mô hình ở `infra/terraform/README.md`) và tăng rủi ro alarm im lặng khi đổi dimension (BL-412), trong khi điều kiện ≥ 1.000 giao dịch cho từng mode gần như không đạt ở dev. Mẫu số theo mode dựa vào `AiStatus = DISABLED` đã được kiểm là đúng (ràng buộc `risk_decisions_mode_metadata`, TC-187-03), nên nếu làm lại thì không cần đổi `risk_decision_total`. Chỉ nên làm lại khi docs/03 có SLO riêng cho cờ HIGH hoặc cho từng mode, hoặc khi hệ thống chạy song song hai mode (A/B, holdout) với khối lượng mỗi mode ≥ 1.000 giao dịch trong 24 giờ.

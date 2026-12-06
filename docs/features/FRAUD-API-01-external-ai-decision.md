@@ -359,7 +359,7 @@ Lệnh runtime/manual API và concurrency thuộc task implementation sau khi de
 
 ## 6. Domain review độc lập
 
-**Reviewer:** agent chuyên trách `reviewer`; model identifier không được công cụ công bố, không tự suy đoán. **Vòng 1:** 1 blocking, 0 should-fix, 0 minor, verdict REVISE; [phản hồi nguyên văn](screenshots/FRAUD-API-01/domain-review-round-1.md). **Vòng 2:** 0 phát hiện, verdict APPROVE; [phản hồi nguyên văn](screenshots/FRAUD-API-01/domain-review.md). **Vòng 3** (luận chứng đánh giá và giới hạn ảnh hưởng): 0 blocking, 1 should-fix, 0 minor, verdict REVISE; [phản hồi nguyên văn](screenshots/FRAUD-API-01/domain-review-round-3.md). **Vòng 4:** 0 phát hiện, verdict APPROVE; [phản hồi nguyên văn](screenshots/FRAUD-API-01/domain-review-round-4.md).
+**Reviewer:** agent chuyên trách `reviewer`; model identifier không được công cụ công bố, không tự suy đoán. **Vòng 1:** 1 blocking, 0 should-fix, 0 minor, verdict REVISE; `phản hồi nguyên văn` *(đã lưu lịch sử git)*. **Vòng 2:** 0 phát hiện, verdict APPROVE; `phản hồi nguyên văn` *(đã lưu lịch sử git)*. **Vòng 3** (luận chứng đánh giá và giới hạn ảnh hưởng): 0 blocking, 1 should-fix, 0 minor, verdict REVISE; `phản hồi nguyên văn` *(đã lưu lịch sử git)*. **Vòng 4:** 0 phát hiện, verdict APPROVE; `phản hồi nguyên văn` *(đã lưu lịch sử git)*.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -376,7 +376,7 @@ Kiểm link cho snapshot sạch gồm commit nền và năm file task hiện t�
 
 ### 6.1 Domain review vòng 5 (thiết kế vòng sửa 2)
 
-**Reviewer:** subagent mới không có ngữ cảnh (agent chung, model `fable` theo tham số gọi; mã định danh model chính xác không được công cụ công bố). **12 phát hiện:** 2 blocking, 7 should-fix, 3 minor, verdict REVISE; [phản hồi nguyên văn](screenshots/FRAUD-API-01/domain-review-round-5.md). Số BL trong các bảng §6.1 là số mới (§3.7).
+**Reviewer:** subagent mới không có ngữ cảnh (agent chung, model `fable` theo tham số gọi; mã định danh model chính xác không được công cụ công bố). **12 phát hiện:** 2 blocking, 7 should-fix, 3 minor, verdict REVISE; `phản hồi nguyên văn` *(đã lưu lịch sử git)*. Số BL trong các bảng §6.1 là số mới (§3.7).
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -395,7 +395,7 @@ Kiểm link cho snapshot sạch gồm commit nền và năm file task hiện t�
 
 Bàn giao (không thuộc task này): Dev dataset xác nhận ghi chú cột khóa khách; owner threat model, docs/01, P2 xác nhận ghi chú Proposed; Dev ConsumerBase/risk consumer triển khai ném lỗi/không ack, metric và đường `CONFIG_INVALID`; Platform & Ops: alarm DLQ, runbook redrive, egress, secret; Dev migration: trigger `forbid_mutation` (BL-021) và thứ tự writer/FK (BL-048); Dev API/giao diện operator: `score` là tổng, `hits` có thể rỗng, `aiAssessment` riêng. Các mục này vào BL-050/051 và các dòng BL hiện có.
 
-**Vòng 6** (cùng reviewer kiểm tra lại các phần đã sửa): 7 phát hiện, 0 blocking, 3 should-fix, 4 minor, verdict REVISE; [phản hồi nguyên văn](screenshots/FRAUD-API-01/domain-review-round-6.md). Xử lý:
+**Vòng 6** (cùng reviewer kiểm tra lại các phần đã sửa): 7 phát hiện, 0 blocking, 3 should-fix, 4 minor, verdict REVISE; `phản hồi nguyên văn` *(đã lưu lịch sử git)*. Xử lý:
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -409,7 +409,7 @@ Bàn giao (không thuộc task này): Dev dataset xác nhận ghi chú cột kh�
 
 Bàn giao thêm: Ops/observability cho metric và alarm `CONFIG_INVALID` (BL-051).
 
-**Vòng 7** (kiểm tra lại các phần sửa sau vòng 6): 3 phát hiện minor, 0 blocking, 0 should-fix, **verdict APPROVE**; [phản hồi nguyên văn](screenshots/FRAUD-API-01/domain-review-round-7.md). Cả ba đã sửa: quy tắc hậu tố «cũ» và ngoại lệ của TC-17 (iii) theo vị trí; bỏ cụm «dữ liệu bị sửa ngoài luồng» ở §2.7 mục 7(b), thay bằng DBA vượt trigger; TC-13 ghi trạng thái hiện tại (3 kết quả) và tiêu chí thoát C4 là 0 kết quả. Reviewer xác nhận toàn bộ «Đã sửa» của vòng 5 và 6 đúng với nội dung doc. Phê duyệt domain review không thay G2 của người dùng.
+**Vòng 7** (kiểm tra lại các phần sửa sau vòng 6): 3 phát hiện minor, 0 blocking, 0 should-fix, **verdict APPROVE**; `phản hồi nguyên văn` *(đã lưu lịch sử git)*. Cả ba đã sửa: quy tắc hậu tố «cũ» và ngoại lệ của TC-17 (iii) theo vị trí; bỏ cụm «dữ liệu bị sửa ngoài luồng» ở §2.7 mục 7(b), thay bằng DBA vượt trigger; TC-13 ghi trạng thái hiện tại (3 kết quả) và tiêu chí thoát C4 là 0 kết quả. Reviewer xác nhận toàn bộ «Đã sửa» của vòng 5 và 6 đúng với nội dung doc. Phê duyệt domain review không thay G2 của người dùng.
 
 ## 7. Kế hoạch thực hiện và review plan
 
@@ -477,7 +477,7 @@ Không có migration, runtime deployment hoặc thay đổi tiền để rollbac
 
 Sweep §7.3 đã bao phủ 7 DoD, 10 TC và các file/giới hạn của thiết kế G2; các phần code/infra/dataset/publish ngoài phạm vi đều có lý do và nhóm handoff, không bị tính là đã triển khai. ADR-08 giữ nguyên, ADR-14 chỉ Proposed; không thay ledger/event/outbox hoặc tự nhận đã bàn giao khi chưa thông báo.
 
-**Reviewer:** agent chuyên trách `reviewer`, model identifier không được công cụ công bố. Vòng đầu: 0 blocking, 1 should-fix, 0 minor; [phản hồi nguyên văn](screenshots/FRAUD-API-01/plan-review-round-1.md), verdict REVISE. Đã bổ sung handoff API/giao diện risk và bằng chứng thông báo vào P6/§7.4. Vòng kiểm tra lại: 0 phát hiện; [phản hồi nguyên văn](screenshots/FRAUD-API-01/plan-review.md), `Verdict: APPROVE`.
+**Reviewer:** agent chuyên trách `reviewer`, model identifier không được công cụ công bố. Vòng đầu: 0 blocking, 1 should-fix, 0 minor; `phản hồi nguyên văn` *(đã lưu lịch sử git)*, verdict REVISE. Đã bổ sung handoff API/giao diện risk và bằng chứng thông báo vào P6/§7.4. Vòng kiểm tra lại: 0 phát hiện; `phản hồi nguyên văn` *(đã lưu lịch sử git)*, `Verdict: APPROVE`.
 
 Không còn phát hiện plan review chưa xử lý. Kết quả này không thay G3 hoặc review Dev. Không commit/push/tạo PR.
 
@@ -641,7 +641,7 @@ Ranh giới tài nguyên chưa được chứng minh bằng load: risk chia sẻ
 
 **Phạm vi đã thực hiện.** Sáu commit trên nhánh cộng hai commit merge, lần hai (`64eca39`) và lần ba (xem `git log`), không có production code, migration, dependency, env hay tài nguyên cloud: C1 `f0a57d7` merge `origin/main` (hai xung đột tài liệu, giữ nguyên dòng upstream, đánh số lại backlog fraud); C2 `73dc4af` khôi phục tám file Accepted về bản main + khung ADR-14; C3 `e0dc4cf` sửa baseline R1–R6 và AC-9.1 (10 nhóm hunk H1–H10); C4 `1a4d66f` ADR-14, hồ sơ và phụ lục §3.8; C5 `13f6334` ghi chú Proposed ở tài liệu vai khác; C6 (`28713ca`, `45cb1c2`) chứa backlog, feature index, đánh số lại BL và bằng chứng. Trước khi push, `origin/main` tiến thêm commit `b478a02` (DBS-31, BL-027–029 và hàng DBS-31 trong feature index) nên `64eca39` merge lại: giữ nguyên dòng upstream, đánh số lại BL-027–038 của nhóm fraud thành BL-030–041 (sau lần merge thứ ba: BL-040–051) trong BACKLOG, ADR-14, feature doc và threat model; ba phản hồi review ở `screenshots/` giữ nguyên văn với số của thời điểm review. Lần merge thứ ba (`main` thêm DBS-33/34/36/50, BL-030–039) làm nhóm fraud đổi tiếp thành **BL-040–051** theo cách tương tự. So với `origin/main`, PR đổi 28 file (27 file khi thu thập bằng chứng, cộng chính file `verification-round2.txt`); `docs/03` chỉ thêm khung hai dòng. Push và cập nhật Draft PR #20 được người dùng cho phép khi duyệt G4 (kết quả ghi ở cuối mục này).
 
-**Kiểm chứng đã chạy** (đầu ra thô: [verification-round2.txt](screenshots/FRAUD-API-01/verification-round2.txt)):
+**Kiểm chứng đã chạy** (đầu ra thô: `verification-round2.txt` *(đã lưu lịch sử git)*):
 
 | TC / M | Kết quả quan sát | Giới hạn |
 |---|---|---|

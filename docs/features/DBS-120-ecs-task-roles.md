@@ -232,7 +232,7 @@ Revision cho M-120-09 đổi `taskRoleArn` sang `dbs-dev-worker-task` và `comma
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent mới, chỉ đọc (do coordinator gọi), model claude-opus-5-5, ngày 2026-11-11 · **Kết quả vòng 1:** 12 phát hiện (blocking 1, should-fix 4, minor 7), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-120/domain-review.md)
+**Reviewer:** subagent mới, chỉ đọc (do coordinator gọi), model claude-opus-5-5, ngày 2026-11-11 · **Kết quả vòng 1:** 12 phát hiện (blocking 1, should-fix 4, minor 7), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -249,7 +249,7 @@ Revision cho M-120-09 đổi `taskRoleArn` sang `dbs-dev-worker-task` và `comma
 | 11 | minor | Hành vi render khi không có `taskRoleArn` để tới Phase 4 | đã thêm TC-120-14 (unit Python, fixture `dbs-migrate` không có `taskRoleArn`) và ghi ở §3 |
 | 12 | minor (bàn giao) | Log group worker ở base, PassRole/UpdateService worker, SG/Redis worker, worker vẫn dùng secret master | đã ghi ở §8 "Bàn giao" (DBS-121, BL-103, BL-119); dòng BL thêm ở Phase 5 |
 
-**Vòng 2** (cùng loại reviewer, model claude-opus-5-5, trên commit `1188fbb`): 6 phát hiện cần xử lý (blocking 0, should-fix 3, minor 3), lý do không sửa của #8 và #10 được chấp nhận (R2-7, R2-8), verdict REVISE · [nguyên văn](screenshots/DBS-120/domain-review.md#vòng-2)
+**Vòng 2** (cùng loại reviewer, model claude-opus-5-5, trên commit `1188fbb`): 6 phát hiện cần xử lý (blocking 0, should-fix 3, minor 3), lý do không sửa của #8 và #10 được chấp nhận (R2-7, R2-8), verdict REVISE · `nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -260,7 +260,7 @@ Revision cho M-120-09 đổi `taskRoleArn` sang `dbs-dev-worker-task` và `comma
 | R2-5 | minor | Probe chỉ có `AWS_REGION`; một lần `receive-message` có thể rỗng | đã thêm `AWS_DEFAULT_REGION`; M-120-09 dùng `--wait-time-seconds 20 --max-number-of-messages 1`, lặp tối đa 3 lần, so body |
 | R2-6 | minor | `-target aws_iam_role.*` không hợp lệ | đã sửa §1 câu 8: liệt kê từng địa chỉ |
 
-**Vòng 3** (model claude-opus-5-5, trên commit `ed46a79`): R3-1…R3-6 xác nhận sáu phát hiện vòng 2 đã sửa, không phát hiện mới; verdict **APPROVE** · [nguyên văn](screenshots/DBS-120/domain-review.md#vòng-3). Lưu ý R3-6: địa chỉ `-target` ở §7 phải giống hệt danh sách ở §1 câu 8 (đã giữ đúng).
+**Vòng 3** (model claude-opus-5-5, trên commit `ed46a79`): R3-1…R3-6 xác nhận sáu phát hiện vòng 2 đã sửa, không phát hiện mới; verdict **APPROVE** · `nguyên văn` *(đã lưu lịch sử git)*. Lưu ý R3-6: địa chỉ `-target` ở §7 phải giống hệt danh sách ở §1 câu 8 (đã giữ đúng).
 
 **Quyết định ở G2** (agent tự quyết, 2026-11-11):
 1. Chấp nhận thiết kế sau ba vòng review; không còn phát hiện blocking hay should-fix mở.
@@ -315,7 +315,7 @@ Tên địa chỉ chốt (giống §1 câu 8): role `aws_iam_role.execution` (ap
 | TC-120-14 | `.github/scripts/tests/test_render_task_definition.py` › `test_migrate_without_task_role_stays_without_task_role` | đạt |
 
   **13/14 đạt đủ độ sâu, 1 đơn giản hóa** (TC-120-13). TC-120-01 và TC-120-10 (api) chỉ assert được resource có tên, đúng như thiết kế (§4).
-- **Test thủ công** (phương án A, §8 "Lệch so với kế hoạch" mục 1; commit code cuối `52cde05`; session bật 00:33:14Z, tắt 00:41:30Z ngày 2026-11-12, khoảng 8 phút). Output thô, đã xóa id tài khoản: [manual-test.txt](screenshots/DBS-120/manual-test.txt).
+- **Test thủ công** (phương án A, §8 "Lệch so với kế hoạch" mục 1; commit code cuối `52cde05`; session bật 00:33:14Z, tắt 00:41:30Z ngày 2026-11-12, khoảng 8 phút). Output thô, đã xóa id tài khoản: `manual-test.txt` *(đã lưu lịch sử git)*.
 
 | Bước | Kết quả thật (rút gọn) | Trạng thái |
 |---|---|---|
@@ -334,7 +334,7 @@ Tên địa chỉ chốt (giống §1 câu 8): role `aws_iam_role.execution` (ap
   Ghi chú: simulator in ARN dạng mẫu (`${Region}…`) khi một lệnh truyền nhiều ARN, quyết định vẫn đúng cho nhóm ARN. Message probe đã xóa nên không còn message dư. Log stream `probe/…` và `migrate/probe/…` còn trong `/dbs/dev/api` (giữ 7 ngày, vài KB); revision `dbs-probe` đầu tiên (`:1`) không còn trong danh sách (không phải do task này để lại: lần liệt kê `ACTIVE`, `INACTIVE` trước khi dọn chỉ có `:2`, `:3`, `:4`).
 - **Chi phí:** không có `RDS`, `Valkey`, `ALB`, NAT. Phần tính tiền duy nhất là ba task Fargate 0,25 vCPU / 0,5 GB chạy mỗi task dưới 3 phút (ước tính ≈ 0,003 USD) và IPv4 công khai của chúng (≈ 0,001 USD): **dưới 0,01 USD**. Số thật chưa có (billing trễ một ngày): ghi vào báo cáo chi phí DBS-143 ngày 2026-11-13 (`infra/scripts/cost-report.py`). IAM, cluster, queue không tính tiền.
 - **Phạm vi so với §7:** `git diff --stat origin/main` trước khi điền dòng này: 14 file (`.github/scripts/tests/test_render_task_definition.py`, `docs/03_HIGH_LEVEL_ARCHITECTURE.md`, `docs/BACKLOG.md`, feature doc, `docs/features/README.md`, `screenshots/DBS-120/domain-review.md`, `docs/security/threat-model.md`, `infra/terraform/README.md`, `base/deploy_role.tf`, `base/tests/deploy_role.tftest.hcl`, `session/ecs.tf`, `session/iam.tf`, `session/outputs.tf`, `session/tests/session.tftest.hcl`) cộng `screenshots/DBS-120/manual-test.txt`. Khớp §7 (docs/03 là mục "nếu cần"); không file lạ.
-- **Ảnh chụp:** không áp dụng ảnh PNG. Môi trường chạy không có công cụ chụp màn hình terminal; bằng chứng là output thô ở [manual-test.txt](screenshots/DBS-120/manual-test.txt) (đã xóa id tài khoản AWS, user id, tên IAM user, id khóa KMS, hậu tố secret). Ảnh còn thiếu ghi trong tin nhắn G4 và mô tả PR.
+- **Ảnh chụp:** không áp dụng ảnh PNG. Môi trường chạy không có công cụ chụp màn hình terminal; bằng chứng là output thô ở `manual-test.txt` *(đã lưu lịch sử git)* (đã xóa id tài khoản AWS, user id, tên IAM user, id khóa KMS, hậu tố secret). Ảnh còn thiếu ghi trong tin nhắn G4 và mô tả PR.
 - **Lệch so với kế hoạch** (gate phụ, ghi trước khi chạy, 2026-11-11):
   1. **Test thủ công theo phương án A thay vì dựng toàn bộ session.** Lựa chọn: (A) `apply` chỉ 10 địa chỉ ở §1 câu 8 (5 role, 3 policy kéo image và ghi log, attachment worker, cluster), dưới 0,01 USD, khoảng 20–25 phút; (B) dựng đủ 28 resource của session theo §5 (RDS, Valkey, ALB), khoảng 0,15 USD, khoảng 60 phút. Người dùng trả lời «Phương án A». Quyết định: A. Lý do: ít thay đổi và rẻ nhất, vẫn chứng minh DoD 3 bằng gọi thật trên role thật. Hệ quả: các bước cần RDS chạy khác §5: M-120-01 không chạy `apply s.tfplan` đầy đủ; M-120-04 đọc task def `dbs-api`, `dbs-migrate` từ plan (`terraform show -json`) thay cho `describe-task-definition`; M-120-07 kiểm bốn policy đọc secret bằng `simulate-custom-policy` trên JSON lấy từ plan, nhưng chỉ `read_redis_auth_secret` render được (ba policy còn lại phụ thuộc secret master RDS chưa dựng): ba policy này chưa kiểm trên AWS (BL-243); M-120-11 `destroy` cùng 10 `-target`. Không apply base, không dựng RDS, Valkey, ALB.
   2. Nhờ kịch bản plan 10 `-target` đúng danh sách, apply không đụng resource nào ngoài 10 địa chỉ. Phiên chạy thật không cần `-target` lần nào khác.
@@ -363,7 +363,7 @@ Tên địa chỉ chốt (giống §1 câu 8): role `aws_iam_role.execution` (ap
 "deny" là `implicitDeny`. Chỉ role của task `dbs-db-roles` đọc được secret master. Gọi thật cùng ngày: task api, worker,
 `dbs-migrate` khởi động bằng role của mình và nối DB bằng `dbs_api`, `dbs_worker`, `dbs_migrator` (`pg_stat_activity`);
 một revision cũ còn tham chiếu secret master không khởi động được (`AccessDeniedException ... no identity-based policy
-allows`), đúng ý đồ ([manual-test DBS-139](screenshots/DBS-139/manual-test.txt)).
+allows`), đúng ý đồ (`manual-test DBS-139` *(đã lưu lịch sử git)*).
 
 ## 9. Tài liệu đã cập nhật
 

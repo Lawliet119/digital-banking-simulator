@@ -108,7 +108,7 @@ Người dùng yêu cầu: **bước chạy thật ghi "chưa chạy" kèm BACKL
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model opus, 2026-10-26 · 10 phát hiện (blocking 1, should-fix 5, minor 4), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-67/domain-review.md)
+**Reviewer:** subagent, model opus, 2026-10-26 · 10 phát hiện (blocking 1, should-fix 5, minor 4), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -162,7 +162,7 @@ Rủi ro và cách lùi: lùi bằng revert commit (không đổi schema, không
 
 13 test case: 11 đạt, 1 đạt một phần (TC-67-12), 1 chưa làm (TC-67-13).
 
-- **Test thủ công** ([manual-test.txt](screenshots/DBS-67/manual-test.txt), SHA `200e041`, sau rebase là `f221a21`):
+- **Test thủ công** (`manual-test.txt` *(đã lưu lịch sử git)*, SHA `200e041`, sau rebase là `f221a21`):
 
 | Bước | Kết quả |
 |---|---|
@@ -250,7 +250,7 @@ Test TC-67-14/15 gọi `git` bằng `execFileSync` (không qua shell). `cwd` là
 
 ### 10.6 Domain review (AI)
 
-**Reviewer:** subagent, model opus, 2026-10-29 · vòng 1: 6 phát hiện (blocking 0, should-fix 3, minor 3), verdict REVISE; vòng 2 (subagent mới, opus) trên §10.2–10.5 đã sửa: 0 phát hiện, verdict APPROVE · [trả lời nguyên văn](screenshots/DBS-67/domain-review-10.md)
+**Reviewer:** subagent, model opus, 2026-10-29 · vòng 1: 6 phát hiện (blocking 0, should-fix 3, minor 3), verdict REVISE; vòng 2 (subagent mới, opus) trên §10.2–10.5 đã sửa: 0 phát hiện, verdict APPROVE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -294,7 +294,7 @@ Rủi ro và cách lùi: revert commit bước 2 trả lại trạng thái cũ (
 | TC-67-07 | `pg-ssl.tls.spec.ts` trên worktree sạch và trên CI | đạt |
 | TC-67-11 | `npm test`, lint, typecheck | đạt |
 
-- **Test thủ công** ([manual-test.txt](screenshots/DBS-67/manual-test.txt), phần "§10", SHA code `2dc8402`):
+- **Test thủ công** (`manual-test.txt` *(đã lưu lịch sử git)*, phần "§10", SHA code `2dc8402`):
 
 | Bước | Kết quả |
 |---|---|

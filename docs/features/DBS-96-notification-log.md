@@ -51,7 +51,7 @@ Kiểm hồi quy phát hiện suite DBS-27 gọi migrate toàn bộ và giả đ
 
 Migration code: `292d47e`, test regression fix `563850b`. Test-first: 3 test đỏ vì bảng chưa tồn tại (42P01/catalog rỗng); sau triển khai 4/4 test trên PostgreSQL 17 Testcontainers xanh, không skip. `lint:check`, `typecheck`, `build` đạt; unit local 769/770, một test Identity cooldown đỏ (BL-112 có sẵn); E2E 135/135 đạt. Full DB local trước sửa fixture: 327/329, hai lỗi TC-27-10/11. Sau sửa prefix, chạy lại hai suite DBS-27 + DBS-96: 29/29 đạt. [CI đầu 41430197926](https://github.com/Lawliet119/digital-banking-simulator/actions/runs/41430197926): 5/6 jobs đạt, gồm unit; DB đỏ ở TC-27-10/11. Kết quả CI toàn bộ trên head mới xem [PR #50 checks](https://github.com/Lawliet119/digital-banking-simulator/pull/50/checks).
 
-Manual chạy lại trên commit cuối `563850b`: mọi bước trong script đạt, kể cả ghi hai loại thông báo với user NULL, SQLSTATE 23514/23502, revert giữ users và run lại khôi phục bảng. Database tạm đã xóa. [Transcript](screenshots/DBS-96/manual-test.txt), [ảnh trích từ output thật](screenshots/DBS-96/01-manual-output.png), [review độc lập](screenshots/DBS-96/domain-review.md).
+Manual chạy lại trên commit cuối `563850b`: mọi bước trong script đạt, kể cả ghi hai loại thông báo với user NULL, SQLSTATE 23514/23502, revert giữ users và run lại khôi phục bảng. Database tạm đã xóa. `Transcript` *(đã lưu lịch sử git)*, [ảnh trích từ output thật](screenshots/DBS-96/01-manual-output.png), `review độc lập` *(đã lưu lịch sử git)*.
 
 | DoD | Case | Kết quả |
 |---|---|---|

@@ -105,7 +105,7 @@ Toàn bộ ở `backend/test/db/customer-onboarding.db-spec.ts`, PostgreSQL th�
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent kế thừa model Codex (không override), 2026-11-02 · **Kết quả:** 1 should-fix, 1 minor, 0 blocking, verdict **APPROVE** · [nguyên văn](screenshots/DBS-62/domain-review.md)
+**Reviewer:** subagent kế thừa model Codex (không override), 2026-11-02 · **Kết quả:** 1 should-fix, 1 minor, 0 blocking, verdict **APPROVE** · `nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -150,7 +150,7 @@ Không `.skip`/`.only`/`.todo` trong test của task.
 | TC-62-01…08 | `test/db/customer-onboarding.db-spec.ts` (7 test case Jest) | đạt |
 | Quy trình (DoD #3) | — | chưa làm (CI/Dev review/merge) — xem BL-144 |
 
-**Test thủ công:** chạy `node scripts/manual-dbs62.cjs` trên commit `e40a7e4` (commit cuối đổi code nghiệp vụ trước rebase; `2e7f3bc`/`7d41a51` sau đó chỉ đổi evidence/docs sau rebase, không đổi logic — rebase chỉ thay đổi base, không thay đổi nội dung 2 commit code). SHA đầu [manual-test.txt](screenshots/DBS-62/manual-test.txt) là `e40a7e45aa293737876bb1c8a43b82b2a40b2172`.
+**Test thủ công:** chạy `node scripts/manual-dbs62.cjs` trên commit `e40a7e4` (commit cuối đổi code nghiệp vụ trước rebase; `2e7f3bc`/`7d41a51` sau đó chỉ đổi evidence/docs sau rebase, không đổi logic — rebase chỉ thay đổi base, không thay đổi nội dung 2 commit code). SHA đầu `manual-test.txt` *(đã lưu lịch sử git)* là `e40a7e45aa293737876bb1c8a43b82b2a40b2172`.
 
 | Bước | Kết quả thật (rút gọn) | Kết quả |
 |---|---|---|
@@ -161,7 +161,7 @@ Không `.skip`/`.only`/`.todo` trong test của task.
 | M-62-05 | Audit INSERT lỗi thật → 500, customer = 0; phục hồi → 200, metadata chỉ có id | đạt |
 | M-62-06 | Dọn app/JWKS/DB tạm/container | đạt |
 
-Full output thô: [manual-test.txt](screenshots/DBS-62/manual-test.txt).
+Full output thô: `manual-test.txt` *(đã lưu lịch sử git)*.
 
 **Phạm vi so với §7:** `git diff --stat main...HEAD` khớp danh sách file production/test ở §7, cộng các file docs/evidence liệt kê ở §9. Không có file lạ ngoài kế hoạch.
 

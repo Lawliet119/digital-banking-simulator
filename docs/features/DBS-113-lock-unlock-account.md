@@ -294,7 +294,7 @@ Chạy ứng dụng thật (`startDepositApp` / HTTP thật + JWT local thật) 
 
 ## 6. Domain review (AI)
 
-- **Reviewer:** Subagent `research` (`a4fb03e1-2f75-465a-a1a1-f6112f9fb8db`, model `inherit`) — bản lưu nguyên văn 2 vòng tại [`docs/features/screenshots/DBS-113/domain-review.md`](screenshots/DBS-113/domain-review.md).
+- **Reviewer:** Subagent `research` (`a4fb03e1-2f75-465a-a1a1-f6112f9fb8db`, model `inherit`) — bản lưu nguyên văn 2 vòng tại `docs/features/screenshots/DBS-113/domain-review.md` *(đã lưu lịch sử git)*.
 - **Vòng 1 (`Verdict: REVISE` — 1 `blocking`, 4 `should-fix`, 1 `minor`):**
 
 | # | Mức độ | Mục | Phát hiện (tóm tắt) | Cách xử lý trong thiết kế |
@@ -349,7 +349,7 @@ Thứ tự: `AuditReason` & DTO/hàm thuần kiểm tra đầu vào → `Operato
 
 ## 8. Kết quả
 
-- **Lệnh kiểm tra** (chạy lúc bàn giao từ `backend/`, commit cuối đổi code `f9a9ea87f51a5afea995e846b7ff0c132d7d3745` — SHA ở dòng đầu [`manual-test.txt`](screenshots/DBS-113/manual-test.txt)):
+- **Lệnh kiểm tra** (chạy lúc bàn giao từ `backend/`, commit cuối đổi code `f9a9ea87f51a5afea995e846b7ff0c132d7d3745` — SHA ở dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Lệnh | Kết quả |
 |---|---|
@@ -383,7 +383,7 @@ Thứ tự: `AuditReason` & DTO/hàm thuần kiểm tra đầu vào → `Operato
 
   **13/13 test case tự động đạt đủ độ sâu**, **0 đơn giản hóa**.
 
-- **Test thủ công** (chạy bằng `node backend/scripts/manual-dbs113.cjs` trên commit cuối đổi code `f9a9ea87f51a5afea995e846b7ff0c132d7d3745`; output nguyên văn tại [`docs/features/screenshots/DBS-113/manual-test.txt`](screenshots/DBS-113/manual-test.txt); bước khởi tạo khách hàng dùng **seed SQL** tạo `users`/`customers`/`accounts` với số dư `0`, toàn bộ tiền mặt đi vào qua `POST /v1/operator/deposits`):
+- **Test thủ công** (chạy bằng `node backend/scripts/manual-dbs113.cjs` trên commit cuối đổi code `f9a9ea87f51a5afea995e846b7ff0c132d7d3745`; output nguyên văn tại `docs/features/screenshots/DBS-113/manual-test.txt` *(đã lưu lịch sử git)*; bước khởi tạo khách hàng dùng **seed SQL** tạo `users`/`customers`/`accounts` với số dư `0`, toàn bộ tiền mặt đi vào qua `POST /v1/operator/deposits`):
 
 | Bước | Lệnh / thao tác thực tế | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|---|

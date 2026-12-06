@@ -2,7 +2,7 @@
 
 > **Status:** Active · **Owner:** #5 · **Verified against code:** n/a (số lấy từ Cost Explorer và `aws budgets`, ngày 2026-11-22; cấu hình đối chiếu với `infra/terraform/envs/dev/session`, `envs/prod/session`, `modules/waf`) · **Cập nhật:** 2026-11-22 (DBS-179, DBS-182)
 
-Mục «capacity & cost» của P4. **Ước lượng, chưa đối chiếu hóa đơn:** số ở đây là số Cost Explorer đã chốt tới hết 2026-11-21 UTC cộng mô hình đơn giá; phần phiên AWS-A ngày 22/11 UTC chưa có trong Cost Explorer (trễ khoảng 24 giờ), việc đối chiếu là [BL-426](../../BACKLOG.md). Nguồn gốc từng số: [báo cáo 2026-11-22](cost-reports/2026-11-22.md) (script [`cost-report.py`](../../../infra/scripts/cost-report.py) của DBS-143), output thô và công thức ở [manual-test.txt](../../features/screenshots/DBS-179/manual-test.txt) và [calc.py](../../features/screenshots/DBS-179/calc.py).
+Mục «capacity & cost» của P4. **Ước lượng, chưa đối chiếu hóa đơn:** số ở đây là số Cost Explorer đã chốt tới hết 2026-11-21 UTC cộng mô hình đơn giá; phần phiên AWS-A ngày 22/11 UTC chưa có trong Cost Explorer (trễ khoảng 24 giờ), việc đối chiếu là [BL-426](../../BACKLOG.md). Nguồn gốc từng số: [báo cáo 2026-11-22](cost-reports/2026-11-22.md) (script [`cost-report.py`](../../../infra/scripts/cost-report.py) của DBS-143), output thô và công thức ở `manual-test.txt` *(đã lưu lịch sử git)* và `calc.py` *(đã lưu lịch sử git)*.
 
 ## 1. Tóm tắt
 
@@ -34,7 +34,7 @@ Top theo lũy kế (USD, trước credit; đầy đủ ở báo cáo mục 1): R
 
 ## 3. Đơn giá quan sát (USD, `ap-southeast-1`)
 
-Mỗi đơn giá = chi phí ÷ quantity của chính usage type đó. RDS, Valkey, ALB, Fargate, Secrets Manager lấy từ báo cáo mục 2 (cả kỳ); IPv4, máy tải, WAF, KMS, SQS từ Cost Explorer ngày 21/11 nhóm `USAGE_TYPE` ([manual-test.txt](../../features/screenshots/DBS-179/manual-test.txt) M-179-04b). Khớp ước tính ADR-11 và README Terraform.
+Mỗi đơn giá = chi phí ÷ quantity của chính usage type đó. RDS, Valkey, ALB, Fargate, Secrets Manager lấy từ báo cáo mục 2 (cả kỳ); IPv4, máy tải, WAF, KMS, SQS từ Cost Explorer ngày 21/11 nhóm `USAGE_TYPE` (`manual-test.txt` *(đã lưu lịch sử git)* M-179-04b). Khớp ước tính ADR-11 và README Terraform.
 
 | Thành phần | Usage type | Đơn giá | Ghi chú |
 |---|---|---:|---|
@@ -127,7 +127,7 @@ So với 191,29 USD credit còn lại, kế hoạch dùng không quá 3,8 %. Scr
 
 ## 8. Dev Single-AZ so với production Multi-AZ: HA có đáng tiền không (DBS-182)
 
-Chi phí là mô hình §4–§5 (đơn giá thật, ước lượng chưa đối chiếu hóa đơn); lợi ích lấy từ [DBS-181](../../features/DBS-181-rds-failover-drill.md) (khoảng 503 của probe khi reboot RDS, failover chưa xác nhận) và [DBS-185](../../features/DBS-185-ac-5-10-kill-task-cloud.md) (task `api` dừng, [BL-382](../../BACKLOG.md)), mục tiêu từ docs/03 D-7 và §14. Công thức: [calc.py](../../features/screenshots/DBS-182/calc.py).
+Chi phí là mô hình §4–§5 (đơn giá thật, ước lượng chưa đối chiếu hóa đơn); lợi ích lấy từ [DBS-181](../../features/DBS-181-rds-failover-drill.md) (khoảng 503 của probe khi reboot RDS, failover chưa xác nhận) và [DBS-185](../../features/DBS-185-ac-5-10-kill-task-cloud.md) (task `api` dừng, [BL-382](../../BACKLOG.md)), mục tiêu từ docs/03 D-7 và §14. Công thức: `calc.py` *(đã lưu lịch sử git)*.
 
 ### 8.1 Hai cấu hình
 

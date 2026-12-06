@@ -209,7 +209,7 @@ Bước ép khóa quá thời gian (503) được chứng minh bằng TC-63-10 c
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent mới, model Opus ở mức effort medium (**người dùng chọn rõ ràng**, thay cho "model mạnh nhất" mà skill yêu cầu), 2026-11-07 · **Kết quả:** 9 phát hiện (blocking 0, should-fix 2, minor 7), verdict **REVISE** · [trả lời nguyên văn](screenshots/DBS-63/domain-review.md). Lần review trước (Codex, cùng model với tác giả code) đã bị thay thế; bản đó còn trong lịch sử git.
+**Reviewer:** subagent mới, model Opus ở mức effort medium (**người dùng chọn rõ ràng**, thay cho "model mạnh nhất" mà skill yêu cầu), 2026-11-07 · **Kết quả:** 9 phát hiện (blocking 0, should-fix 2, minor 7), verdict **REVISE** · `trả lời nguyên văn` *(đã lưu lịch sử git)*. Lần review trước (Codex, cùng model với tác giả code) đã bị thay thế; bản đó còn trong lịch sử git.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -305,7 +305,7 @@ test/db/account-opening.db-spec.ts                                              
 
   11/11 test case đạt đủ độ sâu, 0 đơn giản hóa, 0 chưa làm (không kể dòng quy trình).
 
-- **Test thủ công** (app thật `npm run start:dev`, `APP_ROLE=both`, `AUTH_MODE=local`, token từ `auth:dev-token`, Postgres 17 riêng ở cổng 55432). Output thô: [manual-test.txt](screenshots/DBS-63/manual-test.txt), SHA ở dòng đầu `b34f9f3c23fdee5bf7c3b4738c1f4873504e8ada` (commit cuối cùng đổi code). Token không được in; `Authorization` hiển thị `<redacted>`.
+- **Test thủ công** (app thật `npm run start:dev`, `APP_ROLE=both`, `AUTH_MODE=local`, token từ `auth:dev-token`, Postgres 17 riêng ở cổng 55432). Output thô: `manual-test.txt` *(đã lưu lịch sử git)*, SHA ở dòng đầu `b34f9f3c23fdee5bf7c3b4738c1f4873504e8ada` (commit cuối cùng đổi code). Token không được in; `Authorization` hiển thị `<redacted>`.
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|

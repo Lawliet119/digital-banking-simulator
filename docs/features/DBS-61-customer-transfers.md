@@ -135,7 +135,7 @@ Chạy `node scripts/manual-dbs61.cjs` trong `backend/`. Script dựng ứng d�
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent mới, model Opus 5.5 (effort medium), 2026-11-06, đọc cả thiết kế §1–§5, code và test · **Kết quả:** 12 phát hiện (blocking 0, should-fix 4, minor 8), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-61/domain-review.md). Lần review trước (bảng rỗng, APPROVE, không ghi model) không đủ làm bằng chứng nên đã được thay.
+**Reviewer:** subagent mới, model Opus 5.5 (effort medium), 2026-11-06, đọc cả thiết kế §1–§5, code và test · **Kết quả:** 12 phát hiện (blocking 0, should-fix 4, minor 8), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*. Lần review trước (bảng rỗng, APPROVE, không ghi model) không đủ làm bằng chứng nên đã được thay.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -225,7 +225,7 @@ Toàn bộ lệnh chạy trong `backend/` bằng Node 24.22.2 (bản portable, n
 
   Tổng cộng 14/14 ca tự động đạt, 0 ca đơn giản hóa, 1 dòng quy trình chờ.
 
-- **Test thủ công** (`node scripts/manual-dbs61.cjs` trong `backend/`, chạy trên `b34bec7`; output thô ở [manual-test.txt](screenshots/DBS-61/manual-test.txt), dòng đầu là SHA). Seed SQL chỉ cho user, customer và tài khoản số dư 0; mọi khoản tiền vào qua API nạp tiền.
+- **Test thủ công** (`node scripts/manual-dbs61.cjs` trong `backend/`, chạy trên `b34bec7`; output thô ở `manual-test.txt` *(đã lưu lịch sử git)*, dòng đầu là SHA). Seed SQL chỉ cho user, customer và tài khoản số dư 0; mọi khoản tiền vào qua API nạp tiền.
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|
@@ -257,7 +257,7 @@ Toàn bộ lệnh chạy trong `backend/` bằng Node 24.22.2 (bản portable, n
 
 ## 9. Tài liệu đã cập nhật
 
-- Feature doc này (viết lại bằng tiếng Việt), [domain-review.md](screenshots/DBS-61/domain-review.md) (thay bằng review mới, xóa `implementation-review.md`), `manual-test.txt`, `verification.txt`, `pr-description.md` và ảnh trong `screenshots/DBS-61/`.
+- Feature doc này (viết lại bằng tiếng Việt), `domain-review.md` *(đã lưu lịch sử git)* (thay bằng review mới, xóa `implementation-review.md`), `manual-test.txt`, `verification.txt`, `pr-description.md` và ảnh trong `screenshots/DBS-61/`.
 - [docs/03](../03_HIGH_LEVEL_ARCHITECTURE.md): dòng `POST /v1/transfers` trong bảng API.
 - [README module ledger](../../backend/src/modules/ledger/README.md): mục chuyển tiền (thêm quy tắc không khóa `funding`, bỏ ghi chú nhánh tạm đã lỗi thời).
 - [Chỉ mục feature](README.md): dòng DBS-61.

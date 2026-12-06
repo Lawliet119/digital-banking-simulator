@@ -229,9 +229,9 @@ App thật, **hai process**: `npm run start:dev:api` và `npm run start:dev:work
 ## 6. Domain review (AI)
 
 **Reviewer:** subagent general-purpose, model Opus (effort medium), 2026-11-10.
-- **Vòng 1:** 10 phát hiện (blocking 3, should-fix 3, minor 4), verdict REVISE · [nguyên văn](screenshots/DBS-111/domain-review.md).
-- **Vòng 2:** 10/10 đã xử lý; 3 should-fix và 1 minor mới, verdict REVISE · [nguyên văn](screenshots/DBS-111/domain-review-r2.md).
-- **Vòng 3:** 4/4 đã xử lý, 1 minor mới đã sửa, verdict **APPROVE** · [nguyên văn](screenshots/DBS-111/domain-review-r3.md).
+- **Vòng 1:** 10 phát hiện (blocking 3, should-fix 3, minor 4), verdict REVISE · `nguyên văn` *(đã lưu lịch sử git)*.
+- **Vòng 2:** 10/10 đã xử lý; 3 should-fix và 1 minor mới, verdict REVISE · `nguyên văn` *(đã lưu lịch sử git)*.
+- **Vòng 3:** 4/4 đã xử lý, 1 minor mới đã sửa, verdict **APPROVE** · `nguyên văn` *(đã lưu lịch sử git)*.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -309,7 +309,7 @@ Quét DoD và BACKLOG: DoD #1 → bước 1, 3; #2 → TC-02/04/05; #3 → bư�
 - **Test thủ công**:
   - Chạy `node dist/main` thành **hai process** `APP_ROLE=api` và `APP_ROLE=worker` (cùng bản `npm run build`) trên DB `banking_dbs111`, với Valkey và ElasticMQ của `docker compose`.
   - Token lấy từ `auth:dev-token`.
-  - Output thô ở [manual-test.txt](screenshots/DBS-111/manual-test.txt), dòng đầu là SHA `5b5a03c`; không chứa token.
+  - Output thô ở `manual-test.txt` *(đã lưu lịch sử git)*, dòng đầu là SHA `5b5a03c`; không chứa token.
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|

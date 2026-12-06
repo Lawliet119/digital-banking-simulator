@@ -125,7 +125,7 @@ Rủi ro: test có chờ theo trạng thái khóa nên có thể chậm trên CI
 | `npm test -- --runInBand` | **1069/1069**, 65 suite |
 | `npm run test:e2e -- --runInBand` | **148/148**, 14 suite (với `DATABASE_URL` tới Postgres 17 tạm) |
 | `npm run test:db -- --runInBand` | **652/652**, 34 suite (toàn bộ) |
-| `npm run test:db -- --runInBand idempotency-rollback` ×20 liên tiếp | **20/20 lần đạt**, mỗi lần 4/4 ca (3 ca × 20 vòng), [consecutive-runs.txt](screenshots/DBS-81/consecutive-runs.txt) |
+| `npm run test:db -- --runInBand idempotency-rollback` ×20 liên tiếp | **20/20 lần đạt**, mỗi lần 4/4 ca (3 ca × 20 vòng), `consecutive-runs.txt` *(đã lưu lịch sử git)* |
 | `node scripts/manual-dbs81.cjs` | 3/3 bước + dọn dẹp đạt |
 
 - **Đối chiếu test case** (`test/db/idempotency-rollback.db-spec.ts`):
@@ -141,7 +141,7 @@ Rủi ro: test có chờ theo trạng thái khóa nên có thể chậm trên CI
 
   5 ca đạt đủ độ sâu, 0 đơn giản hóa. Không có bước đỏ trước khi viết test vì hành vi đã đúng từ DBS-79; độ nhạy được chứng minh bằng đột biến. Một lỗi nằm trong chính trigger của test lúc viết (`AND false` làm PostgreSQL bỏ qua `nextval`, TC-81-02 thấy 0 lần gọi thay vì 1) đã sửa bằng cách gọi `nextval` vào biến trước.
 
-- **Test thủ công** (`node backend/scripts/manual-dbs81.cjs` trên commit `ee2d366`; output thô [manual-test.txt](screenshots/DBS-81/manual-test.txt)):
+- **Test thủ công** (`node backend/scripts/manual-dbs81.cjs` trên commit `ee2d366`; output thô `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả thật | Kết quả |
 |---|---|---|

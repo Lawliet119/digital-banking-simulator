@@ -210,7 +210,7 @@ Rủi ro: thêm bề mặt API đọc dữ liệu tiền → test ownership và 
 
   13 ca/nhóm đạt, 0 đơn giản hóa.
 
-- **Test thủ công** (output thô [manual-test.txt](screenshots/DBS-87/manual-test.txt)):
+- **Test thủ công** (output thô `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả thật | Kết quả |
 |---|---|---|

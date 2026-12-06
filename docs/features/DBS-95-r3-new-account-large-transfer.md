@@ -80,7 +80,7 @@ Output thô và ảnh lưu ở `docs/features/screenshots/DBS-95/` (`manual-test
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent general-purpose (model của phiên), 2026-11-08 · **Kết quả:** 11 phát hiện (blocking 0, should-fix 4, minor 7), verdict REVISE; đã sửa hoặc chuyển nơi nhận, không còn blocking · [trả lời](screenshots/DBS-95/domain-review.md)
+**Reviewer:** subagent general-purpose (model của phiên), 2026-11-08 · **Kết quả:** 11 phát hiện (blocking 0, should-fix 4, minor 7), verdict REVISE; đã sửa hoặc chuyển nơi nhận, không còn blocking · `trả lời` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -143,7 +143,7 @@ node .claude/skills/dbs-delivering-task/scripts/check-doc-links.mjs   -> 0 link 
 
   10/10 case đạt đủ độ sâu. Mọi đột biến đã khôi phục từ bản sao và kiểm lại 118 xanh. **Giới hạn trung thực:** đột biến bỏ `Math.max(0, …)` ở tuổi âm không quan sát được vì `formatAge` và phép so ngưỡng cho cùng kết quả với tuổi âm (đột biến tương đương); việc cắt về 0 vẫn giữ để ý định rõ ràng, còn hành vi được khóa bằng ca tuổi −1 ms.
 
-- **Test thủ công** (driver chạy class rule thật bằng `ts-node`, trên commit `e34f346`; SHA ở dòng đầu [manual-test.txt](screenshots/DBS-95/manual-test.txt)):
+- **Test thủ công** (driver chạy class rule thật bằng `ts-node`, trên commit `e34f346`; SHA ở dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|

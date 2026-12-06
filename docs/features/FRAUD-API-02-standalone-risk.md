@@ -131,7 +131,7 @@ printf '%s' "$SAMPLE" | npx ts-node -r tsconfig-paths/register test/manual/fraud
 
 ## 6. Domain review
 
-Vòng 1: reviewer `openai-codex/gpt-6.1-sol`, **3 blocking, 3 should-fix, 1 minor**, [nguyên văn](screenshots/FRAUD-API-02/domain-review-round-1.md), `REVISE`. Đã bổ sung transport loopback, admission/permit, lệnh manual, union/provenance, rubric và usage. Vòng 2: **0 blocking, 1 should-fix, 1 minor**, [nguyên văn](screenshots/FRAUD-API-02/domain-review-round-2.md), `REVISE`; đã bổ sung CLI config synthetic, response cap và timeout body. Vòng cuối: **0 blocking, 0 should-fix, 2 minor chỉ ghi giới hạn/phụ thuộc**, [nguyên văn](screenshots/FRAUD-API-02/domain-review.md), `Verdict: APPROVE`. Đây là review thiết kế, không phải test runtime, live provider, xác nhận contract Dev hoặc chấp thuận ADR.
+Vòng 1: reviewer `openai-codex/gpt-6.1-sol`, **3 blocking, 3 should-fix, 1 minor**, `nguyên văn` *(đã lưu lịch sử git)*, `REVISE`. Đã bổ sung transport loopback, admission/permit, lệnh manual, union/provenance, rubric và usage. Vòng 2: **0 blocking, 1 should-fix, 1 minor**, `nguyên văn` *(đã lưu lịch sử git)*, `REVISE`; đã bổ sung CLI config synthetic, response cap và timeout body. Vòng cuối: **0 blocking, 0 should-fix, 2 minor chỉ ghi giới hạn/phụ thuộc**, `nguyên văn` *(đã lưu lịch sử git)*, `Verdict: APPROVE`. Đây là review thiết kế, không phải test runtime, live provider, xác nhận contract Dev hoặc chấp thuận ADR.
 
 **Quyết định G2:** người dùng trả lời “duyệt” sau thông điệp G2; thiết kế adapter AI-only ở §§2–5 được duyệt. Không hiểu đó là chấp thuận Dev contract, ADR-14 hay bằng chứng gọi API thật.
 
@@ -206,7 +206,7 @@ Sweep nội bộ: cả 6 DoD, 10 TC và 4 manual case đều có bước hoặc 
 | M-AI-02 | Đạt khi chạy lệnh stdin input sai: `CONFIG_INVALID`, exit 2, không echo input |
 | M-AI-04 | Đạt: loopback timeout, 207,8ms, 1 request, 1 permit/release, exit 0 |
 
-Manual M-AI-01–04 chạy trên commit code `c5473a9`: [raw output](screenshots/FRAUD-API-02/manual-test.txt), [ảnh terminal hiển thị output đã ghi](screenshots/FRAUD-API-02/01-manual-terminal.png). Đã loại key khỏi evidence. Không có bằng chứng đánh giá recall, latency production, chi phí production, ADR Accepted hoặc fraud end-to-end.
+Manual M-AI-01–04 chạy trên commit code `c5473a9`: `raw output` *(đã lưu lịch sử git)*, [ảnh terminal hiển thị output đã ghi](screenshots/FRAUD-API-02/01-manual-terminal.png). Đã loại key khỏi evidence. Không có bằng chứng đánh giá recall, latency production, chi phí production, ADR Accepted hoặc fraud end-to-end.
 
 ## 9. Tài liệu đã cập nhật
 

@@ -67,7 +67,7 @@ Chạy trên **database tạm riêng**, không dùng database chung. `migration:
 
 ## 6. Domain review
 
-[Review độc lập](screenshots/DBS-58/domain-review.md): lượt đầu REVISE vì no-match UPDATE/DELETE không kích hoạt row trigger, JSON seed chưa có key contract, CHECK baseline có lỗ NULL; đã sửa cả ba trong §2/§4. Lượt hai APPROVE. Review bổ sung yêu cầu test down với seed bị thiếu/sửa đã đưa vào TC-58-05. Authorization commit/push/Draft PR là quy trình DBS-71 mà người dùng yêu cầu tiếp tục trong hội thoại; không sửa sheet hay tự merge.
+`Review độc lập` *(đã lưu lịch sử git)*: lượt đầu REVISE vì no-match UPDATE/DELETE không kích hoạt row trigger, JSON seed chưa có key contract, CHECK baseline có lỗ NULL; đã sửa cả ba trong §2/§4. Lượt hai APPROVE. Review bổ sung yêu cầu test down với seed bị thiếu/sửa đã đưa vào TC-58-05. Authorization commit/push/Draft PR là quy trình DBS-71 mà người dùng yêu cầu tiếp tục trong hội thoại; không sửa sheet hay tự merge.
 
 ## 7. Kế hoạch triển khai
 
@@ -91,7 +91,7 @@ Code migration commit `1d1f06d74a098e0859578e239a8d892aba4dd0ef`, test cuối `a
 | TC-58-03 / review | Test partial NULL bị 23514, bản hợp lệ được nhận | Đạt trên CI PostgreSQL |
 | TC-58-04 / BL-021 | Test owner NOSUPERUSER, matched/no-match, empty TRUNCATE | Đạt trên CI PostgreSQL |
 | TC-58-05 / revert | CLI run→revert→run; thử dữ liệu user, version mới, seed sửa/xóa | Đạt trên CI PostgreSQL |
-| Manual M-58 | [Transcript](screenshots/DBS-58/manual-test.txt) trên Docker Compose PostgreSQL 17, database tạm riêng | M-58-01..03 đạt: schema/seed, SQLSTATE 23505/23514, revert→run; đã xóa database tạm |
+| Manual M-58 | `Transcript` *(đã lưu lịch sử git)* trên Docker Compose PostgreSQL 17, database tạm riêng | M-58-01..03 đạt: schema/seed, SQLSTATE 23505/23514, revert→run; đã xóa database tạm |
 | CI, Dev review, merge | [Draft PR #44](https://github.com/Lawliet119/digital-banking-simulator/pull/44), [CI 6/6 xanh trên code cuối](https://github.com/Lawliet119/digital-banking-simulator/actions/runs/41040889485) | CI đạt; chờ Dev review/merge; BL-141 |
 
 ![Kết quả local từ transcript PostgreSQL thật](screenshots/DBS-58/01-manual-schema-and-constraints.png)
@@ -103,6 +103,6 @@ Các test DBS-27 đã được giới hạn về migration prefix của chính n
 ## 9. Tài liệu cập nhật
 
 - [database-design §4.8 và §8.3](../components/_shared/database-design.md): CHECK review không hở NULL, migration trigger risk đã triển khai.
-- [Risk README](../../backend/src/modules/risk/README.md), [feature index](README.md), [BACKLOG](../BACKLOG.md), [domain review](screenshots/DBS-58/domain-review.md), [manual transcript](screenshots/DBS-58/manual-test.txt).
+- [Risk README](../../backend/src/modules/risk/README.md), [feature index](README.md), [BACKLOG](../BACKLOG.md), `domain review` *(đã lưu lịch sử git)*, `manual transcript` *(đã lưu lịch sử git)*.
 - Xóa BL-056 sau khi chạy manual trên Docker local; BL-021 và BL-047 đã được xóa trước đó sau khi CI PostgreSQL chứng minh trigger và CHECK review trên bảng thật.
 - Rebase 2026-11-04: `docs/BACKLOG.md` (BL-056/BL-057 → BL-140/BL-141, xóa lại BL-021/BL-047 do hai dòng này còn sống trên `main` thời điểm rebase), `docs/features/README.md` (giữ mọi dòng mới của `main`, trong đó có dòng DBS-59).

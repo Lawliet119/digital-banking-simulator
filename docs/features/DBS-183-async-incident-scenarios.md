@@ -106,7 +106,7 @@ Task docs-only: các lệnh local của kịch bản chính là test tự độn
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model Opus 5.5 (`opus`, effort medium), ngày 2026-11-15 · **Kết quả vòng 1:** 12 phát hiện (blocking 2, should-fix 5, minor 5), REVISE · [nguyên văn](screenshots/DBS-183/domain-review.md)
+**Reviewer:** subagent, model Opus 5.5 (`opus`, effort medium), ngày 2026-11-15 · **Kết quả vòng 1:** 12 phát hiện (blocking 2, should-fix 5, minor 5), REVISE · `nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -123,7 +123,7 @@ Task docs-only: các lệnh local của kịch bản chính là test tự độn
 | 11 | minor | "DLQ về 0" không nói cách | đã sửa: xóa theo handle, không `purge` |
 | 12 | minor | thiếu bảng bàn giao | sẽ có ở §8 |
 
-**Vòng 2** ([nguyên văn](screenshots/DBS-183/domain-review-2.md)): 6 phát hiện (blocking 0, should-fix 2, minor 4), **APPROVE**; đã sửa hết:
+**Vòng 2** (`nguyên văn` *(đã lưu lịch sử git)*): 6 phát hiện (blocking 0, should-fix 2, minor 4), **APPROVE**; đã sửa hết:
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -165,7 +165,7 @@ Task docs-only: "test viết trước" là các lệnh grep của TC-183-01, 02,
 | TC-183-05 | `check-doc-links.mjs` | đạt |
 | TC-183-06 | quy trình | làm ở PR (đã sau #198) |
 
-- **Test thủ công** (raw: [manual-test.txt](screenshots/DBS-183/manual-test.txt); Node 24.22.2, PostgreSQL 17 tạm cổng 55433, Testcontainers cho ElasticMQ và Valkey; chạy từng spec một):
+- **Test thủ công** (raw: `manual-test.txt` *(đã lưu lịch sử git)*; Node 24.22.2, PostgreSQL 17 tạm cổng 55433, Testcontainers cho ElasticMQ và Valkey; chạy từng spec một):
 
 | Bước | Kết quả |
 |---|---|

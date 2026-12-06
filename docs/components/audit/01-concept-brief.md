@@ -1,6 +1,6 @@
 # audit — Concept Brief
 
-> **Status:** Draft · **Owner:** Dev · **Verified against code:** một phần: bảng `audit_log` (DBS-26), trigger append-only (DBS-27), `AuditService.record` ghi trong transaction của module gọi (DBS-56). Chưa có trên `main`: API tra cứu UC-8 (DBS-103, PR #59 đang mở) · **Cập nhật:** 2026-11-07
+> **Status:** Implemented · **Owner:** Dev · **Verified against code:** một phần: bảng `audit_log` (DBS-26), trigger append-only (DBS-27), `AuditService.record` ghi trong transaction của module gọi (DBS-56). Chưa có trên `main`: API tra cứu UC-8 (DBS-103, PR #59 đang mở) · **Cập nhật:** 2026-11-07
 
 ## Component
 

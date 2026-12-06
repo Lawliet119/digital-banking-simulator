@@ -237,7 +237,7 @@ Loại "thư viện chưa có người gọi" (`task-kinds.md`): một **script 
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent Claude Opus 5.5, effort medium, 2026-10-19 · **Vòng 1:** 12 phát hiện (blocking 0, should-fix 5, minor 7), verdict **REVISE** · [trả lời nguyên văn](screenshots/DBS-24/domain-review.md)
+**Reviewer:** subagent Claude Opus 5.5, effort medium, 2026-10-19 · **Vòng 1:** 12 phát hiện (blocking 0, should-fix 5, minor 7), verdict **REVISE** · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -254,7 +254,7 @@ Loại "thư viện chưa có người gọi" (`task-kinds.md`): một **script 
 | 11 | minor | `@ts-expect-error` phải đặt đúng dòng lỗi; biến mẫu cần tiền tố `_` | **đã sửa** TC-24-19 |
 | 12 | minor | Chính sách của consumer với `UNKNOWN_EVENT_TYPE` (triển khai cuốn chiếu) chưa nêu | **chuyển sang §8 Bàn giao**; §2.2 và sơ đồ §3 tách riêng nhánh này |
 
-**Vòng 2** (cùng reviewer, trên §1–§6 đã sửa; xác nhận đã sửa đúng #1 phía `joi`, #2, #4 đến #7, #10, #12 của vòng 1, và #3, #9 để G2): 4 phát hiện (blocking 0, should-fix 1, minor 3), verdict **REVISE**. Trả lời nguyên văn ở cuối [file trên](screenshots/DBS-24/domain-review.md).
+**Vòng 2** (cùng reviewer, trên §1–§6 đã sửa; xác nhận đã sửa đúng #1 phía `joi`, #2, #4 đến #7, #10, #12 của vòng 1, và #3, #9 để G2): 4 phát hiện (blocking 0, should-fix 1, minor 3), verdict **REVISE**. Trả lời nguyên văn ở cuối `file trên` *(đã lưu lịch sử git)*.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -263,14 +263,14 @@ Loại "thư viện chưa có người gọi" (`task-kinds.md`): một **script 
 | 3 | minor | TC-24-06 "chữ hoa" trên mọi uuid: id `funding` toàn chữ số không đổi khi viết hoa, `fromUserId: null` không viết hoa được | **đã sửa** TC-24-06: biến thể chữ hoa chỉ trên uuid có chữ `a` đến `f`, bỏ qua trường `null` |
 | 4 | minor | TC-24-19 và M-24-04 mới phân loại ba kiểu dòng lỗi; `eventType` sai nằm ở dòng thuộc tính | **đã sửa** TC-24-19 và M-24-04 |
 
-**Vòng 3** (cùng reviewer; xác nhận cả 4 phát hiện vòng 2 đã sửa đúng, chạy lại `joi` và `tsc`): 2 phát hiện, đều minor về độ chính xác của câu chữ, verdict **REVISE**. Trả lời nguyên văn ở cuối [file trên](screenshots/DBS-24/domain-review.md).
+**Vòng 3** (cùng reviewer; xác nhận cả 4 phát hiện vòng 2 đã sửa đúng, chạy lại `joi` và `tsc`): 2 phát hiện, đều minor về độ chính xác của câu chữ, verdict **REVISE**. Trả lời nguyên văn ở cuối `file trên` *(đã lưu lịch sử git)*.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
 | 1 | minor | Bảng ánh xạ tự mâu thuẫn: "mọi `*.base` → `WRONG_TYPE`" cũng khớp `string.pattern.base`, vốn được xếp vào `INVALID_FORMAT` | **đã sửa** §2.2: chỉ `string.base`, `boolean.base` là `WRONG_TYPE`, so khớp đúng tên, không gồm `string.pattern.base` |
 | 2 | minor | Chưa nêu dạng schema của `fromUserId`; dùng `Joi.alternatives()` thì `fromUserId: 5` ra `alternatives.types` (chưa ánh xạ, rơi về `INVALID_FORMAT`) thay vì `WRONG_TYPE` | **đã sửa** §2.4: khai `Joi.string().pattern(UUID).allow(null).required()` và không dùng `Joi.alternatives()` |
 
-**Vòng 4** (vòng xác nhận ngắn, cùng reviewer, chạy lại `joi` cho `fromAccountId`, `occurredAt`, `fromUserId` ở nhiều giá trị trên mẫu `TRANSFER` và `DEPOSIT`): không còn phát hiện, verdict **APPROVE**. Trả lời nguyên văn ở cuối [file trên](screenshots/DBS-24/domain-review.md).
+**Vòng 4** (vòng xác nhận ngắn, cùng reviewer, chạy lại `joi` cho `fromAccountId`, `occurredAt`, `fromUserId` ở nhiều giá trị trên mẫu `TRANSFER` và `DEPOSIT`): không còn phát hiện, verdict **APPROVE**. Trả lời nguyên văn ở cuối `file trên` *(đã lưu lịch sử git)*.
 
 **Tổng kết:** 4 vòng, 18 phát hiện (blocking 0, should-fix 6, minor 12). Đã sửa hoặc chuyển bàn giao hết, trừ #8 vòng 1 (cố ý không kiểm trạng thái bất khả, có TC-24-22 ghim) và hai điểm để G2 chốt (thắt chặt contract thời gian và uuid, cấm `reason`). Verdict cuối: **APPROVE**.
 
@@ -355,7 +355,7 @@ npm run test:e2e     Test Suites: 4 passed, 4 total · Tests: 25 passed, 25 tota
 | TC-24-22, 23 | `validate-event.spec.ts` › `TC-24-22`, `TC-24-23` | đạt |
 | TC-24-24 | PR merge, CI xanh, Dev review, bảng "Đối chiếu test case" | **chưa kiểm được**: repo chưa có CI (BL-001); chờ Dev review |
 
-- **Test thủ công** (trên `47edf1e`; SHA ở dòng đầu [manual-test.txt](screenshots/DBS-24/manual-test.txt); không có bước "chưa chạy"):
+- **Test thủ công** (trên `47edf1e`; SHA ở dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*; không có bước "chưa chạy"):
 
 | Bước | Kết quả | Ghi chú |
 |---|---|---|

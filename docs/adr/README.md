@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Mỗi quyết định kiến trúc quan trọng được ghi thành một ADR theo [mẫu](0000-template.md): bối cảnh, các phương án, lựa chọn, lý do và đánh đổi. Đề bài yêu cầu tối thiểu 3 ADR; nhóm có 15 ADR Accepted.
+Mỗi quyết định kiến trúc quan trọng được ghi thành một ADR theo [mẫu](0000-template.md): bối cảnh, các phương án, lựa chọn, lý do và đánh đổi. Đề bài yêu cầu tối thiểu 3 ADR; nhóm có **21 ADR** (18 `Accepted`, 1 `Accepted (NO-GO)`, 2 `Superseded`).
 
 **Trạng thái:** `Proposed` (đề xuất) → `Accepted` (đã chốt) → có thể `Superseded` (bị thay bởi ADR mới). Đổi một quyết định đã `Accepted` thì viết ADR mới thay thế, không sửa ADR cũ.
 
@@ -22,11 +22,11 @@ Mỗi quyết định kiến trúc quan trọng được ghi thành một ADR th
 | [ADR-14](0014-fraud-rules-external-ai.md) | Giữ R1–R6 (`rule_only`), dùng API AI bổ sung (`rules_with_external_ai`), bỏ tự train/ONNX; có gate chất lượng/dữ liệu/vận hành | Chỉ rules · Tự train/host · Rules + API hosted | Fraud | Superseded bởi ADR-16 |
 | [ADR-15](0015-web-frontend.md) | Giao diện web là app tĩnh React + Vite gọi `/v1` có sẵn; không thêm service, phân quyền vẫn ở server | Render phía server (service web mới) · Giữ dòng lệnh | Dev | Accepted |
 | [ADR-16](0016-rules-only-scoring.md) | Chấm điểm gian lận chỉ bằng sáu luật R1–R6; bỏ API AI bên ngoài (gate, secret, cột AI, metric AI), giữ `feature_snapshot` cho model tự train sau này | Giữ AI tắt mặc định · Bỏ hẳn | Dev | Accepted |
+| [ADR-17](0017-deferred-credit-donation-accounts.md) | Tài khoản nhận ủng hộ (`deferred_credit`): lệnh vào chỉ khóa người gửi, worker ghi có theo lô qua `settle_pending_credits`; bất biến tính tiền đang chờ | Chia số dư thành ngăn · N tài khoản thu hộ | Dev | Accepted |
 | [ADR-18](0018-transaction-pin.md) | Mã PIN giao dịch 6 chữ số đặt lúc đăng ký, nhập lại ở mọi lệnh chuyển; kiểm trong transaction riêng trước lệnh (sai PIN không tạo lệnh, không hao mã yêu cầu); 5 lần sai khóa 15 phút; nội dung chuyển khoản cho mọi lệnh | OTP SMS · Ứng dụng xác thực (TOTP) · Chỉ phiên đăng nhập | Dev | Accepted |
 | [ADR-19](0019-ml-risk-scoring.md) | Model ML chấm điểm giao dịch: **NO-GO** trên holdout (cờ 21,39 trên 1.000, ngưỡng 20), giữ chạy bóng, cờ vẫn do sáu luật; model gắn cờ cả `HN_FAMILY_LOOP`, cần lớp đồ thị | Chỉ sáu luật · Luật cộng model góp điểm ngay · Chạy bóng | Dev | Accepted (NO-GO) |
 | [ADR-20](0020-one-model-three-marks.md) | Một model `lgbm-v3-20261204` chấm lại ở t=0 (tham khảo), 1 ngày và 7 ngày (mở cờ); bộ luật v6 có một khối `model`; hồ sơ tự đóng sau 7 ngày hoặc khi review; M8 NO-GO, M9 GO | Giữ hai model · Một model hai mốc (M8) · Một model ba mốc | Dev | Superseded (ADR-21) |
 | [ADR-21](0021-one-score.md) | Một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm ở t=0, 1 ngày, 7 ngày (mở cờ từ 50, mức cao từ 80); bỏ sáu luật, ScoringService và ba model cũ; bộ luật v7 `model_only` | Luật quyết định, model tham khảo (ADR-20) · Cột luật 0/1 làm đặc trưng · Sáu cột thô, một điểm | Dev | Accepted |
-| [ADR-17](0017-deferred-credit-donation-accounts.md) | Tài khoản nhận ủng hộ (`deferred_credit`): lệnh vào chỉ khóa người gửi, worker ghi có theo lô qua `settle_pending_credits`; bất biến tính tiền đang chờ | Chia số dư thành ngăn · N tài khoản thu hộ | Dev | Accepted |
 
 ADR-14 thay thế riêng phần học tham số `v2` và ONNX `v3` của ADR-08; phần 6 luật `R1–R6` của ADR-08 giữ nguyên làm mặc định (`rule_only`).
 

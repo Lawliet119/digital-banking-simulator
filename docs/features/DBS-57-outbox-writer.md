@@ -169,7 +169,7 @@ Mỗi lệnh `… 2>&1 | tee -a ../docs/features/screenshots/DBS-57/manual-test.
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent gpt-6-astra, 2026-10-27. Vòng 1: 0 blocking, 2 should-fix, 0 minor; [raw review](screenshots/DBS-57/domain-review-round-1.md), **Verdict: REVISE**.
+**Reviewer:** subagent gpt-6-astra, 2026-10-27. Vòng 1: 0 blocking, 2 should-fix, 0 minor; `raw review` *(đã lưu lịch sử git)*, **Verdict: REVISE**.
 
 | # | Phát hiện | Xử lý |
 |---|---|---|
@@ -178,11 +178,11 @@ Mỗi lệnh `… 2>&1 | tee -a ../docs/features/screenshots/DBS-57/manual-test.
 
 **Đối chiếu chéo:** Agent chính chuyển finding shell manual từ review DBS-55: tee có thể che exit code, thư mục transcript chưa tồn tại. Đã sửa §5 bằng set -euo pipefail, mkdir trước SHA/tee và finally cleanup; không sửa raw review DBS-57. Yêu cầu reviewer kiểm lại cùng §§3–5.
 
-[Phản hồi nguyên văn sau sửa](screenshots/DBS-57/domain-review.md): **Verdict: APPROVE**, 0 phát hiện còn mở. Reviewer đã kiểm lại §§3–6/8 và tính nhất quán với §1–2; đây là review thiết kế, chưa xác nhận implementation/runtime. **Quyết định G2:** Người dùng trả lời «duyệt g2» cho cả DBS-55/57 ngày 2026-10-27; chấp nhận §§2–5 sau review. Chưa duyệt implementation hoặc local commit.
+`Phản hồi nguyên văn sau sửa` *(đã lưu lịch sử git)*: **Verdict: APPROVE**, 0 phát hiện còn mở. Reviewer đã kiểm lại §§3–6/8 và tính nhất quán với §1–2; đây là review thiết kế, chưa xác nhận implementation/runtime. **Quyết định G2:** Người dùng trả lời «duyệt g2» cho cả DBS-55/57 ngày 2026-10-27; chấp nhận §§2–5 sau review. Chưa duyệt implementation hoặc local commit.
 
 ## 7. Kế hoạch triển khai
 
-**Kế hoạch đã duyệt tại G3.** Làm lần lượt test → chạy đỏ đúng nguyên nhân → code tối thiểu → chạy xanh; kết quả thực đã cập nhật bên dưới và ở §8/[verification.txt](screenshots/DBS-57/verification.txt). Không tạo lỗi giả để có red. Giữ nguyên §§2–5 đã duyệt.
+**Kế hoạch đã duyệt tại G3.** Làm lần lượt test → chạy đỏ đúng nguyên nhân → code tối thiểu → chạy xanh; kết quả thực đã cập nhật bên dưới và ở §8/`verification.txt` *(đã lưu lịch sử git)*. Không tạo lỗi giả để có red. Giữ nguyên §§2–5 đã duyệt.
 
 **Bước 0 — chuẩn bị worktree đã thực hiện:** Node 24.15.0, npm 11.12.1 và `npm ci` theo `package-lock.json` hiện có, không sửa manifest/lock hoặc thêm dependency. Compose PostgreSQL/Valkey healthy, ElasticMQ running trước lượt e2e cuối. Dùng migration/harness có sẵn, không reset dữ liệu hoặc volume. Đây là setup local, không thay test tính năng; không tạo commit cho dependency được cài.
 
@@ -239,7 +239,7 @@ Tại root chạy `node .claude/skills/dbs-delivering-task/scripts/check-doc-lin
 
 **Đồng bộ trước xuất bản:** `origin/main` tiến tới `b8742a3` với DBS-41 (CI và tài liệu). Merge giữ workflow/ảnh/tài liệu upstream, giữ BL-052 của DBS-41 và BL-124/055 của task này; BL-016 đã được upstream đóng. Code và tests TypeScript không thay đổi so với SHA đã kiểm chứng, nên SHA manual vẫn là `9a399c5`. Phạm vi PR được đối chiếu với `origin/main`, gồm 26 file trong §7.
 
-**Đã triển khai và đóng băng code:** `9a399c5a5da48966b8ba1044cba5dedec69509a0`, đã xuất bản qua Draft PR #34. Writer chỉ INSERT bằng caller manager, snapshot/contract và correlation đã có test PostgreSQL thật; module/API roles có test DI/lint. Manual M01–07 đạt trên SHA cuối. **Full DB trên SHA cuối chưa xanh:** process thoát native trước khi in số đếm. [Verification raw](screenshots/DBS-57/verification.txt) giữ từng lượt, phân biệt working tree chẩn đoán với commit cuối.
+**Đã triển khai và đóng băng code:** `9a399c5a5da48966b8ba1044cba5dedec69509a0`, đã xuất bản qua Draft PR #34. Writer chỉ INSERT bằng caller manager, snapshot/contract và correlation đã có test PostgreSQL thật; module/API roles có test DI/lint. Manual M01–07 đạt trên SHA cuối. **Full DB trên SHA cuối chưa xanh:** process thoát native trước khi in số đếm. `Verification raw` *(đã lưu lịch sử git)* giữ từng lượt, phân biệt working tree chẩn đoán với commit cuối.
 
 | Kiểm tra đã chạy | Kết quả thực |
 |---|---|
@@ -286,7 +286,7 @@ Ngày 2026-10-28, người dùng trả lời **«Giữ phạm vi cũ, ghi rõ l�
 
 ### Test thủ công trên SHA cuối
 
-Dòng đầu [manual-test.txt](screenshots/DBS-57/manual-test.txt) là `9a399c5a5da48966b8ba1044cba5dedec69509a0`. Git Bash tại `backend/`, `set -euo pipefail`; mỗi lệnh bên dưới ghi raw output bằng `2>&1 | tee -a ../docs/features/screenshots/DBS-57/manual-test.txt`. Prefix `node -r ts-node/register -r tsconfig-paths/register test/manual/outbox-writer.manual.ts` được giữ nguyên; sáu mode đầu dùng base PostgreSQL Compose cấp ngoài transcript.
+Dòng đầu `manual-test.txt` *(đã lưu lịch sử git)* là `9a399c5a5da48966b8ba1044cba5dedec69509a0`. Git Bash tại `backend/`, `set -euo pipefail`; mỗi lệnh bên dưới ghi raw output bằng `2>&1 | tee -a ../docs/features/screenshots/DBS-57/manual-test.txt`. Prefix `node -r ts-node/register -r tsconfig-paths/register test/manual/outbox-writer.manual.ts` được giữ nguyên; sáu mode đầu dùng base PostgreSQL Compose cấp ngoài transcript.
 
 | Bước | Lệnh sau prefix và phản hồi thật rút gọn | Kết quả |
 |---|---|---|
@@ -370,7 +370,7 @@ Không có API HTTP. Phần không ghi ở đây giữ nguyên như §2.
 | R-1 · producer chạy nền thừa kế context của request | event bị `NOT_ALLOWED` nếu id của event khác id của context | **Không đổi.** Hợp đồng được viết ra: producer chạy nền phải tách khỏi context của request bằng **`logger.runInContext(callback)` không truyền `bindings`** (mặc định `inherit: false` tạo store mới từ logger gốc, nên không còn `correlationId`), hoặc mang đúng id của context. Khởi động "ngoài request" không phải là cách một producer đang chạy trong request có thể làm được. Khóa bằng TC-57-15, kể cả cơ chế tách này (review v2-1 #2) |
 | R-3 · test bootstrap ba role | mỗi role tự dựng một container PostgreSQL | dùng lại server của `globalSetup` qua biến `DBS57_BASE_DATABASE_URL`; driver vẫn tạo và xóa DB tạm riêng. Môi trường của child vẫn không có biến cấu hình dự án. **Quy tắc chọn URL của driver:** `baseUrl = DBS57_BASE_DATABASE_URL || DATABASE_URL` (toán tử `||`, để biến đặt nhưng rỗng không che `DATABASE_URL` và không âm thầm bật container tự dựng; review v2-2 #3), đọc từ env gốc **trước** bộ lọc `runtimeKeys` (hai biến này không thuộc `runtimeKeys`, nên child không thừa kế chúng sau lọc). Spec dựng env của child là `{ ...envĐãLọc, DBS57_BASE_DATABASE_URL: requireDatabaseUrl() }`, nên thiếu URL thì fail rõ ràng (review v2-1 #1). Các mode M-57-01…06 vẫn dùng `DATABASE_URL` đặt ngoài transcript như vòng 1 |
 
-**R-2: phạm vi kiểm.** PostgreSQL 17 từ chối `\u0000` (22P05, `unsupported Unicode escape sequence`) **và** surrogate lẻ như `\ud800` (22P02, `invalid input syntax for type json`), cả ở giá trị lẫn khóa. Đã chạy trên server thật, và reviewer kiểm thêm: cặp surrogate hợp lệ, U+FFFF, ký tự điều khiển, `__proto__`, khóa trùng, `1e999`, `-0` đều được chấp nhận (và `JSON.stringify` không bao giờ sinh khóa trùng, Infinity hay -0). Vậy "NUL và surrogate lẻ" là toàn bộ tập từ chối ở mức ký tự. Review gốc chỉ nêu NUL; vì lỗi cùng hậu quả (rollback cả giao dịch tiền, 500) nên cùng được chặn. `JSON.stringify` ghi surrogate lẻ ở dạng escape `\udXXX`, và `JSON.parse` trả lại đúng ký tự đó, nên kiểm trên snapshot đã parse là đúng chỗ. Cách kiểm mỗi chuỗi (giá trị **và** khóa, mọi tầng): biểu thức chính quy `/\0|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/`. Không dùng `String.prototype.isWellFormed`: nó chỉ có trong `lib.es2024` còn dự án build với `lib: ["ES2022"]`, nên `typecheck` và `build` sẽ đỏ (TS2550, đã tái hiện), và mình không đổi `lib` của cả dự án cho một kiểm tra này. Đã chạy biểu thức với 7 mẫu trên Node 24 và so với `isWellFormed`: NUL, surrogate cao lẻ, surrogate thấp lẻ, thứ tự đảo (thấp rồi cao) và surrogate cao đứng trước ASCII đều bị bắt; cặp hợp lệ (😀) và tiếng Việt có dấu đi qua (review v2-2 #1).
+**R-2: phạm vi kiểm.** PostgreSQL 17 từ chối `\u0000` (22P05, `unsupported Unicode escape sequence`) **và** surrogate lẻ như `\ud800` (22P02, `invalid input syntax for type json`), cả ở giá trị lẫn khóa. Đã chạy trên server thật, và reviewer kiểm thêm: cặp surrogate hợp lệ, U+FFFF, ký tự điều khiển, `__proto__`, khóa trùng, `1e999`, `-0` đều được chấp nhận (và `JSON.stringify` không bao giờ sinh khóa trùng, Infinity hay -0). Vậy "NUL và surrogate lẻ" là toàn bộ tập từ chối ở mức ký tự. Review gốc chỉ nêu NUL; vì lỗi cùng hậu quả (rollback cả giao dịch tiền, 500) nên cùng được chặn. `JSON.stringify` ghi surrogate lẻ ở dạng escape `\udXXX`, và `JSON.parse` trả lại đúng ký tự đó, nên kiểm trên snapshot đã parse là đúng chỗ. Cách kiểm mỗi chuỗi (giá trị **và** khóa, mọi tầng): biểu thức chính quy `/\0|`\uD800-\uDBFF` *(đã lưu lịch sử git)*|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/`. Không dùng `String.prototype.isWellFormed`: nó chỉ có trong `lib.es2024` còn dự án build với `lib: ["ES2022"]`, nên `typecheck` và `build` sẽ đỏ (TS2550, đã tái hiện), và mình không đổi `lib` của cả dự án cho một kiểm tra này. Đã chạy biểu thức với 7 mẫu trên Node 24 và so với `isWellFormed`: NUL, surrogate cao lẻ, surrogate thấp lẻ, thứ tự đảo (thấp rồi cao) và surrogate cao đứng trước ASCII đều bị bắt; cặp hợp lệ (😀) và tiếng Việt có dấu đi qua (review v2-2 #1).
 
 **R-2: ngoài phạm vi.** PostgreSQL còn từ chối một chuỗi jsonb dài hơn 268 435 455 byte (54000, `string too long to represent as jsonb string`) mà `JSON.parse` chấp nhận; lỗi này vẫn rollback và ra 500 chung. Giới hạn kích thước payload là một quyết định riêng (cần số liệu từ SQS: tin nhắn tối đa 256 KiB), nên mình giữ ngoài task này và ghi vào cùng dòng BACKLOG bàn giao cho #3. Độ sâu lồng không cần xử lý riêng: `JSON.stringify` và `JSON.parse` của Node đã ném `RangeError` ở độ sâu khoảng 6000, trước khi bước kiểm chạy, và `RangeError` đó đã được TC-57-11 (`cycle`) bao phủ về mặt rollback.
 
@@ -438,7 +438,7 @@ Driver đặt `process.exitCode = 1` khi lỗi, `pipefail` giữ mã thoát đó
 
 ### R6. Domain review (AI)
 
-**Reviewer:** subagent mới, model Opus 5.5 (`claude-opus-5-5`), ngày 2026-10-31 · **Lượt 1:** 5 phát hiện (blocking 0, should-fix 3, minor 2), verdict REVISE · [nguyên văn lượt 1](screenshots/DBS-57/domain-review-v2-round-1.md)
+**Reviewer:** subagent mới, model Opus 5.5 (`claude-opus-5-5`), ngày 2026-10-31 · **Lượt 1:** 5 phát hiện (blocking 0, should-fix 3, minor 2), verdict REVISE · `nguyên văn lượt 1` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -448,7 +448,7 @@ Driver đặt `process.exitCode = 1` khi lỗi, `pipefail` giữ mã thoát đó
 | 4 | minor | Trường `ownContainer` không tồn tại; assertion cũ phải đảo | đã sửa TC-57-13: dùng `cleanup.ownContainerStopped: false`, ghi đảo assertion |
 | 5 | minor | Giới hạn 54000 của jsonb chưa nêu; "ngăn xếp tường minh để chịu độ sâu" sai; nên dùng `isWellFormed` | đã sửa R2/R3: ghi 54000 ngoài phạm vi (kèm BACKLOG cho #3), bỏ claim độ sâu, dùng `isWellFormed` |
 
-**Lượt 2:** 5 phát hiện (blocking 0, should-fix 1, minor 4), verdict REVISE · [nguyên văn lượt 2](screenshots/DBS-57/domain-review-v2-round-2.md). Reviewer xác nhận 5 mục của lượt 1 đã sửa đúng.
+**Lượt 2:** 5 phát hiện (blocking 0, should-fix 1, minor 4), verdict REVISE · `nguyên văn lượt 2` *(đã lưu lịch sử git)*. Reviewer xác nhận 5 mục của lượt 1 đã sửa đúng.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -458,7 +458,7 @@ Driver đặt `process.exitCode = 1` khi lỗi, `pipefail` giữ mã thoát đó
 | v2-2 #4 | minor | Lệnh M-57-07 không ở dạng script rõ ràng | đã sửa R5: `bash -c 'set -euo pipefail; …'` |
 | v2-2 #5 | minor | Tham chiếu "§R9" không tồn tại | đã sửa R2: trỏ tới §R8 |
 
-**Lượt 3:** 1 phát hiện (minor), **verdict APPROVE** · [nguyên văn lượt 3](screenshots/DBS-57/domain-review-v2-round-3.md). Reviewer đối chiếu biểu thức với PostgreSQL 17.11 trên 13 đầu vào, cả ở khóa lẫn giá trị: khớp hoàn toàn; xác nhận không cần cờ `u`, quy tắc `||`, ca (e2) và vòng lặp `bash -c`.
+**Lượt 3:** 1 phát hiện (minor), **verdict APPROVE** · `nguyên văn lượt 3` *(đã lưu lịch sử git)*. Reviewer đối chiếu biểu thức với PostgreSQL 17.11 trên 13 đầu vào, cả ở khóa lẫn giá trị: khớp hoàn toàn; xác nhận không cần cờ `u`, quy tắc `||`, ca (e2) và vòng lặp `bash -c`.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -508,7 +508,7 @@ Thứ tự migration → service → controller không áp dụng: không có mi
 
 ### R8. Kết quả vòng 2
 
-**Lệnh kiểm tra** trên HEAD `abf6659` (sau merge `origin/main` `5562884`), tại `backend/`. Output thô ở [verification.txt](screenshots/DBS-57/verification.txt), phần "Vòng 2".
+**Lệnh kiểm tra** trên HEAD `abf6659` (sau merge `origin/main` `5562884`), tại `backend/`. Output thô ở `verification.txt` *(đã lưu lịch sử git)*, phần "Vòng 2".
 
 | Lệnh | Kết quả |
 |---|---|
@@ -522,7 +522,7 @@ Thứ tự migration → service → controller không áp dụng: không có mi
 
 Không có `.skip`, `.only` hay `.todo` trong test của task. **Full DB đạt trên máy này** (12 suites, không thoát `0xC0000409`), nhưng BL-125 chưa coi là đã sửa: đây là một lượt xanh, không phải bằng chứng nguyên nhân gốc. Thời gian full DB là 163,9 s với 12 suites; riêng bootstrap giảm từ ba container xuống dùng chung một server (24 s cho 3 ca).
 
-**Đối chiếu test case vòng 2.** Đỏ/xanh từng bước ở [tdd-red-green.txt](screenshots/DBS-57/tdd-red-green.txt), phần "Vòng 2".
+**Đối chiếu test case vòng 2.** Đỏ/xanh từng bước ở `tdd-red-green.txt` *(đã lưu lịch sử git)*, phần "Vòng 2".
 
 | ID | Test | Đạt? |
 |---|---|---|
@@ -533,7 +533,7 @@ Không có `.skip`, `.only` hay `.todo` trong test của task. **Full DB đạt 
 
 15/15 ca vòng 2 đạt đủ độ sâu, 0 đơn giản hóa. Chưa có ca nào cho giới hạn kích thước payload: ghi ở BL-123.
 
-**Test thủ công** trên commit `abf6659` (commit cuối có đổi code, SHA ở dòng đầu [manual-test.txt](screenshots/DBS-57/manual-test.txt)), chạy đúng script R5, exit 0:
+**Test thủ công** trên commit `abf6659` (commit cuối có đổi code, SHA ở dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*), chạy đúng script R5, exit 0:
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|

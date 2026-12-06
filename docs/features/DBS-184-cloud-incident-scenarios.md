@@ -84,7 +84,7 @@ Video: **chưa làm** (G1 quyết định 4).
 
 ## 6. Domain review (AI)
 
-**Vòng 1:** subagent, model opus (effort medium), 2026-11-15 · **Kết quả:** 12 phát hiện (blocking 2, should-fix 5, minor 5), verdict **REVISE** · [trả lời nguyên văn](screenshots/DBS-184/domain-review.md)
+**Vòng 1:** subagent, model opus (effort medium), 2026-11-15 · **Kết quả:** 12 phát hiện (blocking 2, should-fix 5, minor 5), verdict **REVISE** · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -135,7 +135,7 @@ Video: **chưa làm** (G1 quyết định 4).
 | TC-184-09 | quy trình (PR, CI xanh, Dev review) | làm ở PR |
 | TC-184-10 | `check-doc-links.mjs`; grep bằng chứng | đạt |
 
-- **Test thủ công** (raw: [local](screenshots/DBS-184/manual-test.txt), [cloud](screenshots/DBS-184/manual-test-cloud.txt); không có token, ARN, id tài khoản hay body message). Mọi bước dưới đây đã chạy.
+- **Test thủ công** (raw: `local` *(đã lưu lịch sử git)*, `cloud` *(đã lưu lịch sử git)*; không có token, ARN, id tài khoản hay body message). Mọi bước dưới đây đã chạy.
 
 | Bước | Kết quả |
 |---|---|

@@ -46,7 +46,7 @@ Chỉ tài liệu. Không đổi code, schema, Terraform. Cập nhật: `docs/de
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model opus (effort medium, vai giảng viên khó tính), 2026-11-15 · **Kết quả:** 16 phát hiện (blocking 2, should-fix 7, minor 7), verdict **REVISE** · [trả lời nguyên văn](screenshots/DBS-197/domain-review.md)
+**Reviewer:** subagent, model opus (effort medium, vai giảng viên khó tính), 2026-11-15 · **Kết quả:** 16 phát hiện (blocking 2, should-fix 7, minor 7), verdict **REVISE** · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -80,7 +80,7 @@ Rủi ro: ghi chú nói quá bằng chứng (dev Single-AZ, một task, mẫu nh
 
 ## 8. Kết quả
 
-- **Lệnh kiểm tra:** `check-doc-links.mjs` → xem dòng G4. Đối chiếu số (TC-197-02), từng số với dòng nguồn: 131 s và 137 s ([P4](../deliverables/P4-incident-table.md), [Demo 3 E](../demos/demo-3-failure-recovery.md)); 12,7 s và 14,7 s ([DBS-181](DBS-181-rds-failover-drill.md) §3); 9 phút 5 giây, 29 s, 43 s, 4 phút 39 giây, 29 → 31 ms, p99 31 → 58 ms, 152 s, 190 s, 28 sự kiện, ≈ 30 s ([DBS-184 manual-test-cloud.txt](screenshots/DBS-184/manual-test-cloud.txt)); 2,4 s (cờ AC-9.1, cùng file). Một số sai đã tìm ra và sửa: «25 s» → «≈ 30 s».
+- **Lệnh kiểm tra:** `check-doc-links.mjs` → xem dòng G4. Đối chiếu số (TC-197-02), từng số với dòng nguồn: 131 s và 137 s ([P4](../deliverables/P4-incident-table.md), [Demo 3 E](../demos/demo-3-failure-recovery.md)); 12,7 s và 14,7 s ([DBS-181](DBS-181-rds-failover-drill.md) §3); 9 phút 5 giây, 29 s, 43 s, 4 phút 39 giây, 29 → 31 ms, p99 31 → 58 ms, 152 s, 190 s, 28 sự kiện, ≈ 30 s (`DBS-184 manual-test-cloud.txt` *(đã lưu lịch sử git)*); 2,4 s (cờ AC-9.1, cùng file). Một số sai đã tìm ra và sửa: «25 s» → «≈ 30 s».
 - **Đối chiếu test case:**
 
 | ID | Kiểm bằng | Đạt? |

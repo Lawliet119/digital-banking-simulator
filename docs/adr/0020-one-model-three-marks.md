@@ -7,7 +7,7 @@
 | Người viết | Dev (phiên Techlead) |
 | Người duyệt | Techlead |
 | Quan hệ | Thay hai model của [ADR-19](0019-ml-risk-scoring.md) và cờ ML sau giao dịch của bộ luật v5 bằng một model; sáu luật R1–R6 giữ nguyên |
-| Liên quan | [ml/marks-experiment.md](../../ml/marks-experiment.md), [ml/one-model-experiment.md](../../ml/one-model-experiment.md), [15-delayed-ml-flags](../components/risk/15-delayed-ml-flags.md), [14-ml-graph-m7](../components/risk/14-ml-graph-m7.md) |
+| Liên quan | `ml/marks-experiment.md` *(đã lưu lịch sử git)*, `ml/one-model-experiment.md` *(đã lưu lịch sử git)*, [15-delayed-ml-flags](../components/risk/15-delayed-ml-flags.md), [14-ml-graph-m7](../components/risk/14-ml-graph-m7.md) |
 
 ## Bối cảnh
 
@@ -17,7 +17,7 @@ Hai thí nghiệm có đăng ký trước (pre-registration) đã chạy để t
 
 ## Thí nghiệm M8: một model cho hai mốc (t=0 và 24 giờ): **NO-GO**
 
-Một model `featureVersion` có `as_of_hours` huấn luyện chung cho t=0 và 24 giờ, đo trên holdout `dbs-ml-v3`. Kết quả không đạt cổng đã đăng ký, nên giữ hai model (hồ sơ: [ml/one-model-experiment.md](../../ml/one-model-experiment.md), PR #308). M8 không bị xóa: nó là lý do M9 đổi cách đặt vấn đề.
+Một model `featureVersion` có `as_of_hours` huấn luyện chung cho t=0 và 24 giờ, đo trên holdout `dbs-ml-v3`. Kết quả không đạt cổng đã đăng ký, nên giữ hai model (hồ sơ: `ml/one-model-experiment.md` *(đã lưu lịch sử git)*, PR #308). M8 không bị xóa: nó là lý do M9 đổi cách đặt vấn đề.
 
 ## Thí nghiệm M9: một model, ba mốc: **GO**
 

@@ -77,7 +77,7 @@ Test này xanh ngay vì hành vi đã có từ DBS-101/102; chứng minh test c�
 | TC-104-02 | `notification-consumer-review.services-spec.ts` | đạt |
 | TC-104-03 | `notification-consumer-review.services-spec.ts` | đạt |
 
-- **Test thủ công** (commit `2a590bd`, output ở [manual-test.txt](screenshots/DBS-104/manual-test.txt)): M-104-01, M-104-02, M-104-03 đạt.
+- **Test thủ công** (commit `2a590bd`, output ở `manual-test.txt` *(đã lưu lịch sử git)*): M-104-01, M-104-02, M-104-03 đạt.
 - **Ảnh chụp:** không có PNG; bằng chứng là output text (Techlead waiver).
 - **Lệch so với kế hoạch:** commit chứa spec, driver manual, bước CI và bản nháp doc này nằm nhầm trên nhánh DBS-102 nên đã vào `main` cùng PR #102 (CI xanh trên toàn bộ). PR này chỉ bổ sung phần còn thiếu: test thủ công thật, số liệu §8 và dòng index. Agent tự quyết không tách lại lịch sử vì nội dung không đổi và đã qua CI.
 - **Bàn giao:** không có.
@@ -88,7 +88,7 @@ Test này xanh ngay vì hành vi đã có từ DBS-101/102; chứng minh test c�
 
 ### Domain review bằng subagent (bù sau merge, 2026-11-09)
 
-Reviewer: subagent `fable` (mô hình mạnh nhất có sẵn), prompt `prompts/domain-review.md` chỉnh cho code đã merge, đọc `main` ở `18f93dc`. [Phản hồi nguyên văn](screenshots/DBS-104/domain-review.md). Bước này lẽ ra chạy ở Phase 2; agent đã bỏ qua khi làm một mạch, vì suy diễn Techlead waiver rộng hơn lời dặn «không qua humangate» (chỉ miễn người duyệt gate). Chạy bù sau merge.
+Reviewer: subagent `fable` (mô hình mạnh nhất có sẵn), prompt `prompts/domain-review.md` chỉnh cho code đã merge, đọc `main` ở `18f93dc`. `Phản hồi nguyên văn` *(đã lưu lịch sử git)*. Bước này lẽ ra chạy ở Phase 2; agent đã bỏ qua khi làm một mạch, vì suy diễn Techlead waiver rộng hơn lời dặn «không qua humangate» (chỉ miễn người duyệt gate). Chạy bù sau merge.
 
 **Verdict: REVISE** (4 should-fix, 3 minor).
 

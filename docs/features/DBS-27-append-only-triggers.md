@@ -219,7 +219,7 @@ Ghi snapshot sau khi seed đủ fixture rồi so lại sau từng rollback savep
 
 **Reviewer:** vòng 1 `review_appendonly_g2`, vòng 2 `appendonly_design_final_review`; các subagent độc lập dùng model **GPT-6 Astra**, reasoning `xhigh`, ngày 2026-10-22; chỉ đọc và đối chiếu §1–§5 với nguồn trong repository.
 
-**Vòng 1:** 3 phát hiện (blocking 1, should-fix 2, minor 0), REVISE; [trả lời nguyên văn](screenshots/DBS-27/domain-review-round-1.txt). Đã sửa toàn bộ phần liên quan trong §2–§5 rồi giao reviewer mới kiểm lại.
+**Vòng 1:** 3 phát hiện (blocking 1, should-fix 2, minor 0), REVISE; `trả lời nguyên văn` *(đã lưu lịch sử git)*. Đã sửa toàn bộ phần liên quan trong §2–§5 rồi giao reviewer mới kiểm lại.
 
 | # | Mức | Phát hiện | Xử lý trong thiết kế |
 |---|---|---|---|
@@ -227,7 +227,7 @@ Ghi snapshot sau khi seed đủ fixture rồi so lại sau từng rollback savep
 | 2 | should-fix | Owner thử nghiệm thiếu SELECT để đọc accounts và idempotency_keys sau mutation | Đã sửa §3–§5: SELECT tối thiểu chỉ trong DB tạm, kiểm từng privilege; snapshot chạy cùng connection dưới owner đã xác nhận, không lẫn quyền admin vào mutation |
 | 3 | should-fix | Snapshot idempotency_keys dùng ORDER BY id dù bảng có khóa (user_id, idem_key) | Đã sửa §4–§5: truy vấn riêng ORDER BY user_id, idem_key; fixture key tham chiếu transfer thật để kiểm bảo toàn dữ liệu CASCADE có hàng |
 
-**Vòng 2:** 0 phát hiện còn lại (blocking 0, should-fix 0, minor 0); [trả lời nguyên văn](screenshots/DBS-27/domain-review.md).
+**Vòng 2:** 0 phát hiện còn lại (blocking 0, should-fix 0, minor 0); `trả lời nguyên văn` *(đã lưu lịch sử git)*.
 
 `Verdict: APPROVE`
 
@@ -273,11 +273,11 @@ Mermaid §3 đã render thành công bằng mermaid-cli 12.0.0; nội dung sơ �
 
 **Trạng thái:** G4 ngày 2026-10-22 đã duyệt kết quả trên code cũ; vì `main` có thêm DBS-25/26/39 nên nhánh đã merge `origin/main` (commit `79a1a03`) và chạy lại toàn bộ bằng chứng. G4 đã được duyệt lại ngày 2026-10-24 trên bằng chứng mới; status Implemented. Code cuối `79a1a03b7a86792036c66da1b99bbf0baf043f52` (merge commit, commit cuối đổi code) ở dòng đầu transcript; nhánh `feat/DBS-27-append-only-triggers`. Diff riêng task so với `origin/main` gồm migration, `append-only.db-spec.ts`, driver manual, tài liệu và bằng chứng DBS-27; không còn phần DBS-26, không có source25 hay bảng audit giả.
 
-**Automated** (trên `79a1a03`): lint/typecheck/build đạt; unit **25 suite / 367 test**, e2e **4 suite / 25 test**, PostgreSQL **8 suite / 154 test**, 0 skip. Có 25 lượt append-only mới, 129 lượt của DBS-20/21/25/26/39 và harness kế thừa từ main. [verification.txt](screenshots/DBS-27/verification.txt) trích nguyên bước M-27-07 từ transcript cùng SHA, không phải lần chạy khác. Test migration/owner/constraint dùng PostgreSQL thật, không mock. Bản kiểm tương thích ba task trong bản sao tạm của lượt cũ đã bị loại bỏ vì DBS-25/26 nay nằm trên `main`; nhánh này tự chạy trên chuỗi migration thật gồm năm migration.
+**Automated** (trên `79a1a03`): lint/typecheck/build đạt; unit **25 suite / 367 test**, e2e **4 suite / 25 test**, PostgreSQL **8 suite / 154 test**, 0 skip. Có 25 lượt append-only mới, 129 lượt của DBS-20/21/25/26/39 và harness kế thừa từ main. `verification.txt` *(đã lưu lịch sử git)* trích nguyên bước M-27-07 từ transcript cùng SHA, không phải lần chạy khác. Test migration/owner/constraint dùng PostgreSQL thật, không mock. Bản kiểm tương thích ba task trong bản sao tạm của lượt cũ đã bị loại bỏ vì DBS-25/26 nay nằm trên `main`; nhánh này tự chạy trên chuỗi migration thật gồm năm migration.
 
 **TDD/commit:** lượt đầu 22 đỏ / 3 xanh: thiếu function/trigger làm mutation được phép và down chưa có đích27; ba no-match còn lộ khác biệt raw QueryRunner `[[],0]`, đã dùng structured result `records/affected`. Sau triển khai, 25 test task và toàn bộ DB xanh. Commit `ee07327` chứa migration + TC, `c275957` driver. TC-27-13/14 dùng prefix/helper thật đã kế thừa26; không cần sửa lại legacy hoặc tạo commit rỗng cho bước2. Sau G4 có thêm commit merge `origin/main` (`79a1a03`), giải quyết xung đột tay (README, database-design, BACKLOG; file DBS-26 và driver audit lấy bản main) và đánh số lại backlog; không đổi code của task.
 
-Lượt manual đầu dừng M-27-04 vì driver dùng `UPDATE ... SET id=id WHERE false` trên identity ALWAYS. [Output thất bại nguyên văn](screenshots/DBS-27/manual-test-failed-no-match.txt) được giữ, không dùng làm evidence PASS. Đã nối TC-27-09 với chính hàm dựng SQL của driver: chạy đỏ 2 ca ledger/audit vì identity, sửa sang balance_after/correlation_id/target_id rồi chạy toàn bộ 112 test xanh. Commit `e9d580a` sửa driver + regression; sau đó chạy lại **toàn bộ** M-27-01…08, không chỉ bước lỗi. `unmatchedMutationSql` chỉ dùng trong test/manual; hai caller là M-27-04 và TC-27-09, không có export production mới.
+Lượt manual đầu dừng M-27-04 vì driver dùng `UPDATE ... SET id=id WHERE false` trên identity ALWAYS. `Output thất bại nguyên văn` *(đã lưu lịch sử git)* được giữ, không dùng làm evidence PASS. Đã nối TC-27-09 với chính hàm dựng SQL của driver: chạy đỏ 2 ca ledger/audit vì identity, sửa sang balance_after/correlation_id/target_id rồi chạy toàn bộ 112 test xanh. Commit `e9d580a` sửa driver + regression; sau đó chạy lại **toàn bộ** M-27-01…08, không chỉ bước lỗi. `unmatchedMutationSql` chỉ dùng trong test/manual; hai caller là M-27-04 và TC-27-09, không có export production mới.
 
 | ID | Test / chứng cứ | Kết quả |
 |---|---|---|
@@ -297,7 +297,7 @@ Lượt manual đầu dừng M-27-04 vì driver dùng `UPDATE ... SET id=id WHER
 | TC-27-14 | `migration-revert.db-spec.ts` TC-20-18/TC-21-23/24; append-only TC-27-13/14, CLI latest5 → 2 → 1 → 0 → latest5 | đạt |
 | DOC-27-01 | database-design §8.3 và hướng dẫn dependency/down/owner tests cho risk_rule_sets; BL-021 | đạt |
 
-**Manual:** [manual-test.txt](screenshots/DBS-27/manual-test.txt), chạy lại toàn bộ M-27-01…08 trên `79a1a03`, Git Bash, command `node -r ts-node/register -r tsconfig-paths/register test/manual/append-only.manual.ts` từ backend, thoát mã 0. Server là container `postgres:17-alpine` (17.11, role superuser) tạo riêng cho lượt này ở cổng 55432 rồi xóa sau khi chạy, vì mật khẩu của Postgres compose đang chạy trên máy không khớp biến môi trường và agent không đổi mật khẩu database dev; URL không được in vào bằng chứng. Seed SQL chỉ trong database tạm theo ngoại lệ G1, không UPDATE accounts.balance. Fixture transfer/ledger không phải lệnh tiền qua API và không chứng minh complete-pair/balance_after invariants nghiệp vụ.
+**Manual:** `manual-test.txt` *(đã lưu lịch sử git)*, chạy lại toàn bộ M-27-01…08 trên `79a1a03`, Git Bash, command `node -r ts-node/register -r tsconfig-paths/register test/manual/append-only.manual.ts` từ backend, thoát mã 0. Server là container `postgres:17-alpine` (17.11, role superuser) tạo riêng cho lượt này ở cổng 55432 rồi xóa sau khi chạy, vì mật khẩu của Postgres compose đang chạy trên máy không khớp biến môi trường và agent không đổi mật khẩu database dev; URL không được in vào bằng chứng. Seed SQL chỉ trong database tạm theo ngoại lệ G1, không UPDATE accounts.balance. Fixture transfer/ledger không phải lệnh tiền qua API và không chứng minh complete-pair/balance_after invariants nghiệp vụ.
 
 | Bước | Lệnh / response thực | Kết quả |
 |---|---|---|

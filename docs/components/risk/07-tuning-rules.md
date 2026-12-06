@@ -64,7 +64,7 @@ Validation (chỉ để kiểm):
 
 ## Chạy lại cổng ADR-14 với B0 đã chỉnh
 
-`compare-modes` trên capture AI sẵn có (không gọi API) với v4: [`evidence/ai-gate-compare-v4.json`](evidence/ai-gate-compare-v4.json).
+`compare-modes` trên capture AI sẵn có (không gọi API) với v4: `evidence/ai-gate-compare-v4.json` *(đã lưu lịch sử git)*.
 
 | Mục cổng | v1 (trước) | v4 (sau) |
 |---|---|---|
@@ -86,9 +86,9 @@ Rubric gốc (`REVIEW_RUBRIC`) cho AI nhiều giao dịch sạch điểm 0,5–0
 | r3 | Điểm theo mức: tín hiệu yếu +0,1–0,15, mạnh +0,25–0,4 | 0,956 | 55,66% (17,2 cảnh báo/1.000) |
 | **r4** | r3, tín hiệu yếu +0,15–0,2, thêm "số dư thấp so với số tiền" | không đo | **56,07%** (17,3 cảnh báo/1.000) |
 
-Số lần thử: 4 rubric (kể cả rubric gốc), mỗi rubric 60 cặp ngưỡng/trọng số trên train: 240 cấu hình AI. r4 được chọn vì recall train cao nhất. Văn bản: `backend/src/modules/risk/evaluation/rubrics/r4.txt` (sha256 `0640e98b4359bfb5dba55c4ee1ab553c0a321e9298e94a79c7ee77a9c74680b5`; `rubricSha256` trong capture `96e0b08f…a9f0ff`). `REVIEW_RUBRIC` trong code không đổi (quyết định ở bước đóng băng DBS-168: runtime lấy rubric từ `ai.rubric` của version, hằng chỉ là mặc định của script `capture-ai`; r4 được đóng băng trong [`v4-ai-r4.json`](../../../backend/src/modules/risk/evaluation/configs/v4-ai-r4.json), xem [09](09-freeze-rule-config.md)). Lưu ý hai hash: `0640e98b…` ở trên là hash của **file** `r4.txt`; `rubricSha256` ghi trong capture (`96e0b08f…a9f0ff`) là hash của chuỗi đã `trim()`.
+Số lần thử: 4 rubric (kể cả rubric gốc), mỗi rubric 60 cặp ngưỡng/trọng số trên train: 240 cấu hình AI. r4 được chọn vì recall train cao nhất. Văn bản: `backend/src/modules/risk/evaluation/rubrics/r4.txt` (sha256 `0640e98b4359bfb5dba55c4ee1ab553c0a321e9298e94a79c7ee77a9c74680b5`; `rubricSha256` trong capture `96e0b08f…a9f0ff`). `REVIEW_RUBRIC` trong code không đổi (quyết định ở bước đóng băng DBS-168: runtime lấy rubric từ `ai.rubric` của version, hằng chỉ là mặc định của script `capture-ai`; r4 được đóng băng trong `v4-ai-r4.json` *(đã lưu lịch sử git)*, xem [09](09-freeze-rule-config.md)). Lưu ý hai hash: `0640e98b…` ở trên là hash của **file** `r4.txt`; `rubricSha256` ghi trong capture (`96e0b08f…a9f0ff`) là hash của chuỗi đã `trim()`.
 
-Phép so sánh chính thức một lần, B0 = luật v4, AI = r4, ngưỡng 0,65, trọng số 40 (chọn trên train): [`evidence/ai-gate-compare-v4-r4.json`](evidence/ai-gate-compare-v4-r4.json), capture [`evidence/ai-gate-capture-tune-r4.jsonl`](evidence/ai-gate-capture-tune-r4.jsonl) (sha256 `24d8be17c96843689a3c24088d6831ef35ff09c42e14bd623318bf1485ca6276`).
+Phép so sánh chính thức một lần, B0 = luật v4, AI = r4, ngưỡng 0,65, trọng số 40 (chọn trên train): `evidence/ai-gate-compare-v4-r4.json` *(đã lưu lịch sử git)*, capture `evidence/ai-gate-capture-tune-r4.jsonl` *(đã lưu lịch sử git)* (sha256 `24d8be17c96843689a3c24088d6831ef35ff09c42e14bd623318bf1485ca6276`).
 
 | Validation | B0 (luật v4) | B2 (luật v4 + r4) | Mục tiêu cổng |
 |---|---:|---:|---|

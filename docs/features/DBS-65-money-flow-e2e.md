@@ -189,7 +189,7 @@ Người chạy nhận access token qua quy trình Cognito hiện có và giữ 
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent độc lập `dbs65_g2_review`, model `gpt-6-astra`, ngày2026-11-08. Vòng1: 3 should-fix,1 minor,0 blocking; **Verdict: REVISE**. [Phản hồi nguyên văn vòng1](screenshots/DBS-65/domain-review.md). Review lại xác nhận cả4 đã xử lý,0 phát hiện mới,0 còn mở: **Verdict: APPROVE**. [Phản hồi nguyên văn cuối](screenshots/DBS-65/domain-review-final.md). Đây là AI review thiết kế, không thay human G2 hoặc Dev review PR.
+**Reviewer:** subagent độc lập `dbs65_g2_review`, model `gpt-6-astra`, ngày2026-11-08. Vòng1: 3 should-fix,1 minor,0 blocking; **Verdict: REVISE**. `Phản hồi nguyên văn vòng1` *(đã lưu lịch sử git)*. Review lại xác nhận cả4 đã xử lý,0 phát hiện mới,0 còn mở: **Verdict: APPROVE**. `Phản hồi nguyên văn cuối` *(đã lưu lịch sử git)*. Đây là AI review thiết kế, không thay human G2 hoặc Dev review PR.
 
 | # | Xử lý |
 |---|---|
@@ -251,7 +251,7 @@ SHA đầu transcript manual là final commit đổi test/driver/workflow, gồm
 | Setup/cleanup, Docker vắng, cold pull, default rate limits | P1/P6, M08/M09; chỉ dọn tài nguyên tự tạo; fixture mặc định không nâng ngưỡng |
 | Docs/index/backlog, link/Mermaid, screenshot/manualSHA, PR diff/secret | P7 và manifest; toàn bộ khoản chưa đạt có ID backlog ở G4, đối chiếu file lạ để trình gate phụ |
 
-**Kết quả sweep:** đã rà DoD1–4, TC-65-01–08/TC-CI, M-65-01–10 và từng limitation; tất cả có hàng kế hoạch hoặc ngoài phạm vi rõ ràng. Kiểm tra cấu trúc kế hoạch **PASS:42 mục được kiểm,0 mục thiếu**, gồm7 file source/docs,8 TC nghiệp vụ + CI,10 manual và4 DoD. [Output thô](screenshots/DBS-65/plan-sweep.txt). Đây là kiểm tra độ đầy đủ của kế hoạch, chưa có test/evidence Phase4 nào được đánh dấu đạt ở G3.
+**Kết quả sweep:** đã rà DoD1–4, TC-65-01–08/TC-CI, M-65-01–10 và từng limitation; tất cả có hàng kế hoạch hoặc ngoài phạm vi rõ ràng. Kiểm tra cấu trúc kế hoạch **PASS:42 mục được kiểm,0 mục thiếu**, gồm7 file source/docs,8 TC nghiệp vụ + CI,10 manual và4 DoD. `Output thô` *(đã lưu lịch sử git)*. Đây là kiểm tra độ đầy đủ của kế hoạch, chưa có test/evidence Phase4 nào được đánh dấu đạt ở G3.
 
 ### Rủi ro và cách lùi
 
@@ -269,7 +269,7 @@ SHA đầu transcript manual là final commit đổi test/driver/workflow, gồm
 
 ### Kiểm tra tự động
 
-Chạy trên Windows với portable Node24.22.2, cùng package-lock đã có. [Verification](screenshots/DBS-65/verification.txt), [lần đỏ/negative control và lần xanh](screenshots/DBS-65/tdd-red-green.txt). Các kết quả này là local, không phải checks trên GitHub.
+Chạy trên Windows với portable Node24.22.2, cùng package-lock đã có. `Verification` *(đã lưu lịch sử git)*, `lần đỏ/negative control và lần xanh` *(đã lưu lịch sử git)*. Các kết quả này là local, không phải checks trên GitHub.
 
 | Lệnh (backend/) | Kết quả |
 |---|---|
@@ -302,7 +302,7 @@ Không test case nào bị đơn giản hóa so với thiết kế G2 cuối; TC
 
 ### Test thủ công
 
-[Transcript gốc](screenshots/DBS-65/manual-test.txt) chạy bằng Git Bash trên code SHA ở trên; dòng cuối `driver_exit=0 tee_exit=0`. Các request đều HTTP thật với JWT ký thật; không SQL seed customer/account/money. Kịch bản local dùng module thật và Valkey, không khẳng định full Cognito/AppModule/worker/cloud/production grants.
+`Transcript gốc` *(đã lưu lịch sử git)* chạy bằng Git Bash trên code SHA ở trên; dòng cuối `driver_exit=0 tee_exit=0`. Các request đều HTTP thật với JWT ký thật; không SQL seed customer/account/money. Kịch bản local dùng module thật và Valkey, không khẳng định full Cognito/AppModule/worker/cloud/production grants.
 
 | Bước | Lệnh/quan sát thật | Kết quả |
 |---|---|---|
@@ -313,9 +313,9 @@ Không test case nào bị đơn giản hóa so với thiết kế G2 cuối; TC
 | M-65-05 |A đọc B404,chuyển từB404,customer deposit403 |Đạt,2DENIED ownership;role403 giữ khoảng thiếu BL-132;tiền không đổi |
 | M-65-06 |SELECT key và chạy invariants.sql;cleanup riêng |Đạt,Nợ=Có1300000,tổngbalance0,0violation;cuối3transfer(2completed+1rejected)/4ledger/3key/2event/21audit;cleanup vàdriver/tee exit0 |
 | M-65-07 |Cloud |**Chưa chạy**:chưa có phiên API/Cognito/RDS TLS được cấp cho task;BL-198;thiếu04-cloud.png |
-| M-65-08 |Clone local branch ở dff4013,npmci956packages,bỏDATABASE_URL chạy suite |Đạt8/8,0skip,git diff--exit-code0;[raw output](screenshots/DBS-65/clean-clone.txt) |
-| M-65-09 |Process riêng với Dockerhost127.0.0.1:1 và config riêng không có credential |Đạtexit1,Docker không tìm thấy runtime strategy;không dừng daemon/container chung;[raw output](screenshots/DBS-65/docker-unavailable.txt) |
-| M-65-10 |CI GitHub đỏ→xanh |**Chưa chạy**:G3 không yêu cầu push/Draft PR;BL-199;thiếu03-ci.png;[evidence trạng thái](screenshots/DBS-65/ci-evidence.md) |
+| M-65-08 |Clone local branch ở dff4013,npmci956packages,bỏDATABASE_URL chạy suite |Đạt8/8,0skip,git diff--exit-code0;`raw output` *(đã lưu lịch sử git)* |
+| M-65-09 |Process riêng với Dockerhost127.0.0.1:1 và config riêng không có credential |Đạtexit1,Docker không tìm thấy runtime strategy;không dừng daemon/container chung;`raw output` *(đã lưu lịch sử git)* |
+| M-65-10 |CI GitHub đỏ→xanh |**Chưa chạy**:G3 không yêu cầu push/Draft PR;BL-199;thiếu03-ci.png;`evidence trạng thái` *(đã lưu lịch sử git)* |
 
 Ảnh01/02 là screenshot trình duyệt của **trích transcript thật**, chỉ định dạng lại JSON để đọc, giữ SHA/ID/correlation và ghi rõ LOCAL. Không phải ảnh Swagger/terminal trực tiếp và không phải bằng chứng cloud/CI.
 
@@ -372,4 +372,4 @@ Rebase lên `main` `18f93dc` (đã có DBS-113, DBS-92, DBS-109, DBS-110). Chạ
 
 ## 10. Bổ sung sau bàn giao: negative control M-65-10 trên GitHub (BL-199, 2026-11-21)
 
-Đã chạy M-65-10 trên PR #222: commit `b6ef666` đặt oracle A=700001 thay vì 700000 → CI đỏ đúng ở TC-65-01 (job `db` và `e2e`, chỉ một case fail, lỗi là assertion chứ không phải hạ tầng); commit revert `b4cd975` khôi phục oracle → mọi job xanh. Không đổi tên job, không skip test, không force-push. Raw: [ci-red-green.txt](screenshots/DBS-65/ci-red-green.txt) (run URL, SHA, kết quả từng job). Ảnh `03-ci.png` **chưa có**: tiện ích Chrome không kết nối được lúc chạy; bằng chứng thay thế là output `gh` gốc ở file trên. Dòng BL-199 đã đóng và xóa khỏi BACKLOG.
+Đã chạy M-65-10 trên PR #222: commit `b6ef666` đặt oracle A=700001 thay vì 700000 → CI đỏ đúng ở TC-65-01 (job `db` và `e2e`, chỉ một case fail, lỗi là assertion chứ không phải hạ tầng); commit revert `b4cd975` khôi phục oracle → mọi job xanh. Không đổi tên job, không skip test, không force-push. Raw: `ci-red-green.txt` *(đã lưu lịch sử git)* (run URL, SHA, kết quả từng job). Ảnh `03-ci.png` **chưa có**: tiện ích Chrome không kết nối được lúc chạy; bằng chứng thay thế là output `gh` gốc ở file trên. Dòng BL-199 đã đóng và xóa khỏi BACKLOG.

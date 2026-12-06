@@ -322,9 +322,9 @@ Driver không là Jest/unit test; operator chạy một lần, đọc output ser
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent độc lập `gpt-6-astra`, ngày 2026-11-04, không có lịch sử task · **Kết quả:** 0 phát hiện (blocking 0, should-fix 0, minor 0) · **Verdict: APPROVE** · [Trả lời nguyên văn](screenshots/DBS-86/domain-review.md).
+**Reviewer:** subagent độc lập `gpt-6-astra`, ngày 2026-11-04, không có lịch sử task · **Kết quả:** 0 phát hiện (blocking 0, should-fix 0, minor 0) · **Verdict: APPROVE** · `Trả lời nguyên văn` *(đã lưu lịch sử git)*.
 
-Sau khi bổ sung bảng security checklist ở §4, cùng reviewer kiểm lại phần bổ sung và kết luận **0 phát hiện, Verdict: APPROVE**; [trả lời nguyên văn vòng 2](screenshots/DBS-86/domain-review-round2.md). Các test case vẫn là thiết kế, chưa có kết quả implementation.
+Sau khi bổ sung bảng security checklist ở §4, cùng reviewer kiểm lại phần bổ sung và kết luận **0 phát hiện, Verdict: APPROVE**; `trả lời nguyên văn vòng 2` *(đã lưu lịch sử git)*. Các test case vẫn là thiết kế, chưa có kết quả implementation.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -449,7 +449,7 @@ Service đã nhận context bắt buộc, snapshot các scalar, kiểm allowlist
 
 ### 8.2 Kiểm tra tự động
 
-Các lệnh npm chạy từ `backend/` trên source đã commit ở SHA nêu trên. Raw TDD được giữ ở [tdd-red-green.txt](screenshots/DBS-86/tdd-red-green.txt); raw baseline/final/integration/old-manual nằm trong [verification.txt](screenshots/DBS-86/verification.txt).
+Các lệnh npm chạy từ `backend/` trên source đã commit ở SHA nêu trên. Raw TDD được giữ ở `tdd-red-green.txt` *(đã lưu lịch sử git)*; raw baseline/final/integration/old-manual nằm trong `verification.txt` *(đã lưu lịch sử git)*.
 
 | Lệnh / phạm vi | Kết quả thật |
 |---|---|
@@ -467,7 +467,7 @@ Các lệnh npm chạy từ `backend/` trên source đã commit ở SHA nêu tr�
 
 Baseline P0 trước code feature đã xanh lint/typecheck, 826 unit tests và135 E2E tests. Full DB trên shared P0 đạt **18 suites/346 tests**; kết quả nền đó không chứng minh full DB trên SHA mới đã chạy xong.
 
-**Môi trường full DB Linux:** official image `node:24.15.0-bookworm-slim`, digest `sha256:4e6b70dd6cbfc88c8157ba19aa3d9f9cce6ba4703576d55459e45efcbc9c5f5d`; log thực in Node v24.15.0 và npm 11.12.1. Archive chứa backend/docs từ `e8210108463caad6c8a5ba38c3b4165b3b8b23a0`; npm ci cài dependency cho Linux và không sửa package/lockfile trong checkout. Raw run `86-linux-db-archive.txt` đã được ghép nguyên văn vào [verification](screenshots/DBS-86/verification.txt). Lượt Linux xanh kiểm được toàn 381 tests, đồng thời BL-125 tiếp tục theo dõi hai native crash Windows.
+**Môi trường full DB Linux:** official image `node:24.15.0-bookworm-slim`, digest `sha256:4e6b70dd6cbfc88c8157ba19aa3d9f9cce6ba4703576d55459e45efcbc9c5f5d`; log thực in Node v24.15.0 và npm 11.12.1. Archive chứa backend/docs từ `e8210108463caad6c8a5ba38c3b4165b3b8b23a0`; npm ci cài dependency cho Linux và không sửa package/lockfile trong checkout. Raw run `86-linux-db-archive.txt` đã được ghép nguyên văn vào `verification` *(đã lưu lịch sử git)*. Lượt Linux xanh kiểm được toàn 381 tests, đồng thời BL-125 tiếp tục theo dõi hai native crash Windows.
 
 **Các lần chuẩn bị Linux chưa vào test:** mount backend read-only có junction node_modules Windows làm npm ci lỗi EROFS; lượt archive đầu sai cwd tạo tar không hợp lệ. Cả hai dừng trước Jest, không được tính là full DB đã chạy hoặc là lỗi test. Sau khi xuất archive bằng `git -C <worktree> archive` từ đúng worktree, dependency mới được cài và full suite nêu trên mới chạy. Không thay source/test/harness để lấy xanh.
 
@@ -499,7 +499,7 @@ Các TC-86-01…14 dưới đây nằm trong [resource-ownership.db-spec.ts](../
 
 ### 8.4 Manual và ảnh trên final SHA
 
-[Driver ownership](../../backend/test/manual/resource-ownership.manual.ts) đã chạy đầy đủ `all` trên **`e8210108463caad6c8a5ba38c3b4165b3b8b23a0`**, service/Nest/PostgreSQL thật, **exit 0**. Dòng đầu [manual-test.txt](screenshots/DBS-86/manual-test.txt) đúng SHA này. Fixture dùng seed SQL cho users/customers/accounts metadata; balance do default0, không seed tiền, ledger hoặc transfer. Các preflight trước commit chỉ giữ trong TDD; bảng dưới là lượt final-SHA riêng.
+`Driver ownership` *(đã lưu lịch sử git)* đã chạy đầy đủ `all` trên **`e8210108463caad6c8a5ba38c3b4165b3b8b23a0`**, service/Nest/PostgreSQL thật, **exit 0**. Dòng đầu `manual-test.txt` *(đã lưu lịch sử git)* đúng SHA này. Fixture dùng seed SQL cho users/customers/accounts metadata; balance do default0, không seed tiền, ledger hoặc transfer. Các preflight trước commit chỉ giữ trong TDD; bảng dưới là lượt final-SHA riêng.
 
 Lệnh thực đã chạy bằng **Git Bash**, từ `backend/`:
 
@@ -527,7 +527,7 @@ Mọi bước M01…09 được thực hiện bởi invocation `all` trên; mỗ
 | M-86-HTTP-ACCOUNT | Chưa có GET account thật; chờ DBS-64, BL-170 | Lúc G4 chưa chạy. Nay thay bằng TC-64-03, TC-65-05 |
 | M-86-HTTP-HISTORY | Chưa có account history/transfer status thật; chờ DBS-87/61, BL-170/122 | Lúc G4 chưa chạy. Nay thay bằng TC-87-06, TC-87-07, TC-159-03 |
 
-[Driver DBS-55](../../backend/test/manual/accounts-service.manual.ts) đã chạy lại `all` trên cùng final source SHA, **exit 0**, với PostgreSQL17 tạm riêng: khóa theo thứ tự, hai transaction chéo, amount300000 và9007199254740993 giữ string/bigint, rollback về0, lỗi invariant/type/lock đúng contract, `updated_at` theo thứ tự commit và cleanup container thành công. Git Bash chạy wrapper `manual-55-regression.mjs`; wrapper truyền URL qua child environment, startPostgresContainer → spawn `node -r ts-node/register -r tsconfig-paths/register test/manual/accounts-service.manual.ts all` → stop trong finally. Exact launcher, source wrapper và raw output được giữ trong verification. M-55-06 vẫn in PENDING cho full ledger flow; việc còn thiếu thuộc DBS-60/61, không nhận là primitive tiền đã hoàn tất E2E.
+`Driver DBS-55` *(đã lưu lịch sử git)* đã chạy lại `all` trên cùng final source SHA, **exit 0**, với PostgreSQL17 tạm riêng: khóa theo thứ tự, hai transaction chéo, amount300000 và9007199254740993 giữ string/bigint, rollback về0, lỗi invariant/type/lock đúng contract, `updated_at` theo thứ tự commit và cleanup container thành công. Git Bash chạy wrapper `manual-55-regression.mjs`; wrapper truyền URL qua child environment, startPostgresContainer → spawn `node -r ts-node/register -r tsconfig-paths/register test/manual/accounts-service.manual.ts all` → stop trong finally. Exact launcher, source wrapper và raw output được giữ trong verification. M-55-06 vẫn in PENDING cho full ledger flow; việc còn thiếu thuộc DBS-60/61, không nhận là primitive tiền đã hoàn tất E2E.
 
 **Ảnh:** đủ năm PNG dưới đây, đã mở kiểm. Chúng là browser capture từ local viewer hiển thị **trích nguyên văn transcript thật**, có SHA và path nguồn; không dựng terminal hay expected output. Chuyển capture JPEG sang PNG giữ nguyên pixel sau decode. Transcript/ảnh đã được kiểm không chứa token, Authorization, DB URL/password hoặc AWS account ID/ARN.
 
@@ -573,7 +573,7 @@ Fetch trước công bố xác nhận `origin/main` đã tới `2df7d0a` (thêm 
 - [Threat model](../security/threat-model.md): T11/T12 nhận bằng chứng service/formatter đã kiểm, giữ HTTP integration và global403 gap riêng.
 - [Feature index](README.md): thêm DBS-86 với status Plan approved và phạm vi service.
 - [BACKLOG](../BACKLOG.md): thêm BL-170 (endpoint ownership), BL-160 (process DoD); cập nhật BL-019/122/125. Không xóa backlog row nào.
-- Feature này cập nhật G3, final code SHA, test mapping, manual9/9 và năm ảnh, tách native Windows gap với Linux full suite. Hai raw domain review tại §6 được giữ nguyên; TDD và manual transcript có evidence thực. [Verification](screenshots/DBS-86/verification.txt) đã ghép raw baseline/final/native diagnostics/Linux/integration và regression manual55; link checker197files/0broken, whitespace sạch.
+- Feature này cập nhật G3, final code SHA, test mapping, manual9/9 và năm ảnh, tách native Windows gap với Linux full suite. Hai raw domain review tại §6 được giữ nguyên; TDD và manual transcript có evidence thực. `Verification` *(đã lưu lịch sử git)* đã ghép raw baseline/final/native diagnostics/Linux/integration và regression manual55; link checker197files/0broken, whitespace sạch.
 
 ## Checklist G4 · snapshot đã được duyệt ngày 2026-11-06
 

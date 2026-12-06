@@ -2,7 +2,7 @@
 
 > **Status:** Implemented (đo trên validation, bộ hạt giống khác và holdout, holdout chạy một lần ngày 2026-12-03) · **Chặng:** M3 của kế hoạch ML · **Ngày chạy:** 2026-12-02 trên Google Colab · **Phán quyết cổng (mục 2 của kế hoạch): NO-GO** (xác nhận trên holdout, xem [ADR-19](../../adr/0019-ml-risk-scoring.md)) vì tiêu chí số cờ không đạt trên validation. Model giữ chạy bóng.
 
-Model chỉ **gắn cờ** sau khi sổ cái đã ghi, không bao giờ chặn giao dịch. Dữ liệu hoàn toàn tổng hợp, sinh từ bộ sinh của dự án ([03-ml-dataset](../fraud-dataset/03-ml-dataset.md)); không có dữ liệu ngoài. Quy trình huấn luyện nằm ở [`ml/README.md`](../../../ml/README.md) và [`ml/train.ipynb`](../../../ml/train.ipynb).
+Model chỉ **gắn cờ** sau khi sổ cái đã ghi, không bao giờ chặn giao dịch. Dữ liệu hoàn toàn tổng hợp, sinh từ bộ sinh của dự án ([03-ml-dataset](../fraud-dataset/03-ml-dataset.md)); không có dữ liệu ngoài. Quy trình huấn luyện nằm ở [`ml/README.md`](../../../ml/README.md) và `ml/train.ipynb` *(đã lưu lịch sử git)*.
 
 ## Kết luận ngắn
 
@@ -95,7 +95,7 @@ Chênh recall tổng +61,13 điểm, khoảng tin cậy [+53,44; +67,90]; trong 
 
 ## SHAP
 
-Độ quan trọng trung bình |SHAP| trên 20.000 dòng validation (đơn vị log-odds), 15 đặc trưng; năm đặc trưng đầu: `in_out_ratio` 0,905, `unique_recipients_24h` 0,440, `time_delta_seconds` 0,433, `amount_diff` 0,324, `unique_senders_to_account_24h` 0,244. Thấp nhất là `amount_log` 0,007. Biểu đồ: [`ml-shap-importance-lgbm-v1-20261202.png`](evidence/ml-shap-importance-lgbm-v1-20261202.png). Số đầy đủ: [`ml-metrics-lgbm-v1-20261202.json`](evidence/ml-metrics-lgbm-v1-20261202.json).
+Độ quan trọng trung bình |SHAP| trên 20.000 dòng validation (đơn vị log-odds), 15 đặc trưng; năm đặc trưng đầu: `in_out_ratio` 0,905, `unique_recipients_24h` 0,440, `time_delta_seconds` 0,433, `amount_diff` 0,324, `unique_senders_to_account_24h` 0,244. Thấp nhất là `amount_log` 0,007. Biểu đồ: `ml-shap-importance-lgbm-v1-20261202.png` *(đã lưu lịch sử git)*. Số đầy đủ: `ml-metrics-lgbm-v1-20261202.json` *(đã lưu lịch sử git)*.
 
 ## Giới hạn
 

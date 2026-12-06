@@ -92,7 +92,7 @@ Thiết kế hậu kiểm bổ sung: fixture/DB phải dành riêng cho đợt t
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent kế thừa model của phiên (không cung cấp model ID), ngày2026-11-10. Lượt1 REVISE: blocking1, should-fix2, minor0; [nguyên văn](screenshots/DBS-165/domain-review.md). Đã sửa: hậu kiểm duplicate exact delta+keys, thresholds từng plateau/operation, nạp bù qua API và preflight ngân sách. Review lại0 phát hiện, Verdict: APPROVE; [nguyên văn lượt2](screenshots/DBS-165/domain-review-r2.md).
+**Reviewer:** subagent kế thừa model của phiên (không cung cấp model ID), ngày2026-11-10. Lượt1 REVISE: blocking1, should-fix2, minor0; `nguyên văn` *(đã lưu lịch sử git)*. Đã sửa: hậu kiểm duplicate exact delta+keys, thresholds từng plateau/operation, nạp bù qua API và preflight ngân sách. Review lại0 phát hiện, Verdict: APPROVE; `nguyên văn lượt2` *(đã lưu lịch sử git)*.
 
 Quyết định ở G2 (agent tự quyết): giữ kiểm cân sổ và kiểm cardinality là hai oracle độc lập; chọn fixture/DB riêng để delta có ý nghĩa; không thay đổi hạn mức nghiệp vụ.
 
@@ -109,9 +109,9 @@ Plan sweep: đủ5 script, seedAPI/DBS53/Cognito, thresholdsNFR, local smoke, ra
 
 ## 8. Kết quả
 
-Code cuối: `32208dd60d4bf6ca3fbe0bc38b7e0c640c91ec52`; clone sạch ở `D:/UET_PROJECT/dbs165-clean-validation`, npm ci từ lockfile, Node24.15.0, k6v2.3.0. AppModule thật role api, PostgreSQL17/Valkey8 riêng bằng Testcontainers, hai process API cho limiter; không mock DB, không seed SQL tiền. Output [manual-test.txt](screenshots/DBS-165/manual-test.txt) ghi SHA dòng đầu, chạy bằng Git Bash. Raw/summary/invariants của từng run còn ở thư mục load-tests/results của clone sạch, không commit.
+Code cuối: `32208dd60d4bf6ca3fbe0bc38b7e0c640c91ec52`; clone sạch ở `D:/UET_PROJECT/dbs165-clean-validation`, npm ci từ lockfile, Node24.15.0, k6v2.3.0. AppModule thật role api, PostgreSQL17/Valkey8 riêng bằng Testcontainers, hai process API cho limiter; không mock DB, không seed SQL tiền. Output `manual-test.txt` *(đã lưu lịch sử git)* ghi SHA dòng đầu, chạy bằng Git Bash. Raw/summary/invariants của từng run còn ở thư mục load-tests/results của clone sạch, không commit.
 
-Kiểm tra bàn giao: lint đạt, typecheck đạt; unit98 suites/1770 tests đạt; e2e17 suites/163 tests đạt; Node load tests9/9 đạt, skipped0; build đạt; cả5 entrypoint qua k6 inspect với cấu hình full. Mermaid render SVG qua mermaid.ink đạt. Không chạy full test:db vì không đổi backend; smoke đã chạy logic tiền thật với checker sau mọi bài. Output baseline ở [verification.txt](screenshots/DBS-165/verification.txt).
+Kiểm tra bàn giao: lint đạt, typecheck đạt; unit98 suites/1770 tests đạt; e2e17 suites/163 tests đạt; Node load tests9/9 đạt, skipped0; build đạt; cả5 entrypoint qua k6 inspect với cấu hình full. Mermaid render SVG qua mermaid.ink đạt. Không chạy full test:db vì không đổi backend; smoke đã chạy logic tiền thật với checker sau mọi bài. Output baseline ở `verification.txt` *(đã lưu lịch sử git)*.
 
 | ID | Test chứng minh | Kết quả |
 |---|---|---|

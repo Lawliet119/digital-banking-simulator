@@ -123,7 +123,7 @@ Thời gian: tạo ≈ 10–15 phút, xóa ≈ 5–8 phút; chi phí ≈ 0,02 US
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model opus, 2026-10-26 · [trả lời nguyên văn](screenshots/DBS-66/domain-review.md)
+**Reviewer:** subagent, model opus, 2026-10-26 · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | Vòng | Phát hiện | Verdict |
 |---|---|---|
@@ -187,7 +187,7 @@ Rủi ro và cách lùi: RDS tính tiền theo giờ; `destroy` ngay sau khi ki�
 
 13 test case: 12 đạt đủ độ sâu, 1 quy trình.
 
-- **Test thủ công** (SHA `c9bd21794c6aae4875fd1dc23828fe3b751ab38b` ở dòng đầu [manual-test.txt](screenshots/DBS-66/manual-test.txt); đã thay id tài khoản, host RDS, id SG, IP; `apply` và `destroy` theo đồng ý của người dùng ngày 2026-10-26; mật khẩu không bao giờ in ra):
+- **Test thủ công** (SHA `c9bd21794c6aae4875fd1dc23828fe3b751ab38b` ở dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*; đã thay id tài khoản, host RDS, id SG, IP; `apply` và `destroy` theo đồng ý của người dùng ngày 2026-10-26; mật khẩu không bao giờ in ra):
 
 | Bước | Kết quả |
 |---|---|

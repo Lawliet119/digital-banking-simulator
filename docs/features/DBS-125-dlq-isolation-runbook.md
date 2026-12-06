@@ -117,7 +117,7 @@ Hai process thật (`node dist/main`, api và worker), ElasticMQ riêng `dbs125-
 
 **Reviewer:** subagent general-purpose, model Opus (effort medium), 2026-11-10.
 
-**Vòng 1:** 10 phát hiện (blocking 1, should-fix 5, minor 4), verdict REVISE · [nguyên văn](screenshots/DBS-125/domain-review.md). **Vòng 2:** 10/10 đã xử lý, 2 should-fix mới, REVISE · [nguyên văn](screenshots/DBS-125/domain-review-r2.md). **Vòng 3:** 1 blocking, 1 should-fix mới, REVISE · [nguyên văn](screenshots/DBS-125/domain-review-r3.md). **Vòng 4:** R3-1 đã xử lý; 1 should-fix, 2 minor mới, REVISE · [nguyên văn](screenshots/DBS-125/domain-review-r4.md). **Vòng 5:** 3/3 đã xử lý, không có phát hiện mới, **APPROVE** · [nguyên văn](screenshots/DBS-125/domain-review-r5.md)
+**Vòng 1:** 10 phát hiện (blocking 1, should-fix 5, minor 4), verdict REVISE · `nguyên văn` *(đã lưu lịch sử git)*. **Vòng 2:** 10/10 đã xử lý, 2 should-fix mới, REVISE · `nguyên văn` *(đã lưu lịch sử git)*. **Vòng 3:** 1 blocking, 1 should-fix mới, REVISE · `nguyên văn` *(đã lưu lịch sử git)*. **Vòng 4:** R3-1 đã xử lý; 1 should-fix, 2 minor mới, REVISE · `nguyên văn` *(đã lưu lịch sử git)*. **Vòng 5:** 3/3 đã xử lý, không có phát hiện mới, **APPROVE** · `nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -179,7 +179,7 @@ Quét DoD: #1 → TC-125-01, M-125-01; #2 → TC-125-02, M-125-02; #3 → runboo
 | TC-125-03 | đạt: `StartMessageMoveTask` với ARN đọc từ `QueueArn` → consumer lành `handle` 1 lần, `notification_log` 2 dòng, `processed_events` 1, DLQ và queue chính cạn |
 | DoD #3 | runbook `docs/runbooks/dlq-redrive.md`, chạy thật ở M-125-03 |
 
-- **Test thủ công / Demo 3 phần C / runbook.** Chạy hai process `node dist/main` (api và worker), ElasticMQ riêng `dbs125-mq` (digest `sha256:e4580ab9…`), PG và Valkey thật. Output thô ở [manual-test.txt](screenshots/DBS-125/manual-test.txt), dòng đầu là SHA `6a96d17`.
+- **Test thủ công / Demo 3 phần C / runbook.** Chạy hai process `node dist/main` (api và worker), ElasticMQ riêng `dbs125-mq` (digest `sha256:e4580ab9…`), PG và Valkey thật. Output thô ở `manual-test.txt` *(đã lưu lịch sử git)*, dòng đầu là SHA `6a96d17`.
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|

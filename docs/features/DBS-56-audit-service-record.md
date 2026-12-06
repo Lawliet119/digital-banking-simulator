@@ -185,7 +185,7 @@ Chạy script (từ `backend/`): `npx ts-node -r tsconfig-paths/register test/ma
 
 ## 6. Domain review (AI)
 
-**Vòng 1 — Reviewer:** subagent (model `fable`), 2026-10-26 · **Kết quả:** 11 phát hiện (3 blocking, 4 should-fix, 4 minor) · Verdict: REVISE · [trả lời nguyên văn](screenshots/DBS-56/domain-review.md)
+**Vòng 1 — Reviewer:** subagent (model `fable`), 2026-10-26 · **Kết quả:** 11 phát hiện (3 blocking, 4 should-fix, 4 minor) · Verdict: REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -201,7 +201,7 @@ Chạy script (từ `backend/`): `npx ts-node -r tsconfig-paths/register test/ma
 | 10 | minor | Thiếu bàn giao rõ chủ; README sai chữ ký | **đã sửa** — §1 "Ngoài phạm vi" giờ có chủ từng dòng |
 | 11 | minor | Câu hỏi mở §1 #1 lỗi thời | **đã sửa** |
 
-**Vòng 2 — Reviewer:** subagent (model `fable`, fresh, không thấy context vòng 1), 2026-10-26 · **Kết quả:** 11 phát hiện mới (0 blocking, 7 should-fix, 4 minor — không còn blocking, nhưng chỉ ra 2 chỗ vòng 1 tự nhận "đã sửa" nhưng sai/chưa đủ) · Verdict: REVISE · [trả lời nguyên văn](screenshots/DBS-56/domain-review-round2.md)
+**Vòng 2 — Reviewer:** subagent (model `fable`, fresh, không thấy context vòng 1), 2026-10-26 · **Kết quả:** 11 phát hiện mới (0 blocking, 7 should-fix, 4 minor — không còn blocking, nhưng chỉ ra 2 chỗ vòng 1 tự nhận "đã sửa" nhưng sai/chưa đủ) · Verdict: REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -285,7 +285,7 @@ Không còn phát hiện `blocking` sau vòng 2. Các điểm còn lại thuộc
 | TC-56-13 | `modules.spec.ts` › TC-56-13 audit is a library both api and worker load | đạt |
 | DoD #5 | quy trình | chưa làm (chờ mở PR, Dev review, CI — sau G4) |
 
-- **Test thủ công:** chạy thật trên `docker compose` (Postgres remap cổng 5433, xem §1), migration đã `run`, một `users` thật seed qua `psql`, bảng `fc_scratch` tạo qua `psql`. Script: `backend/test/manual/audit-record.manual.ts`. Output thô ở [manual-test.txt](screenshots/DBS-56/manual-test.txt) (dòng đầu là SHA `d4aeb40` — commit cuối đổi code).
+- **Test thủ công:** chạy thật trên `docker compose` (Postgres remap cổng 5433, xem §1), migration đã `run`, một `users` thật seed qua `psql`, bảng `fc_scratch` tạo qua `psql`. Script: `backend/test/manual/audit-record.manual.ts`. Output thô ở `manual-test.txt` *(đã lưu lịch sử git)* (dòng đầu là SHA `d4aeb40` — commit cuối đổi code).
 
   | Bước | Lệnh | Phản hồi (rút gọn) | Kết quả |
   |---|---|---|---|
@@ -420,7 +420,7 @@ Cùng script `backend/test/manual/audit-record.manual.ts` (từ vòng 1), mở r
 
 ### R6. Domain review (AI, vòng 2)
 
-**Round 1 — Reviewer:** subagent (model mặc định phiên, general-purpose), 2026-11-04 · **Kết quả:** 4 phát hiện (1 blocking, 1 should-fix, 2 minor) · Verdict: REVISE · [trả lời nguyên văn](screenshots/DBS-56/domain-review-round3.md)
+**Round 1 — Reviewer:** subagent (model mặc định phiên, general-purpose), 2026-11-04 · **Kết quả:** 4 phát hiện (1 blocking, 1 should-fix, 2 minor) · Verdict: REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -429,7 +429,7 @@ Cùng script `backend/test/manual/audit-record.manual.ts` (từ vòng 1), mở r
 | 3 | minor | TC-56-18 chỉ đếm `createQueryRunner`, không phân biệt được "guard chặn đúng" với "chỉ có 1 runner vì lý do khác" | **đã sửa** §R4 — đổi assertion sang spy trực tiếp `transactionService.run`, xác nhận không bị gọi lần hai |
 | 4 | minor | Xác nhận F-3 (rebase giải quyết conflict) đúng, không cần sửa | không cần sửa — reviewer tự xác nhận đã đúng |
 
-**Round 2 — Reviewer:** subagent (model mặc định phiên, general-purpose), 2026-11-04 · Review lại các phần đã sửa (R2/R3/R4/R6) sau round 1 · **Kết quả:** xác nhận cả 4 phát hiện round 1 đã xử lý đúng, phát hiện thêm 1 should-fix mới · Verdict: REVISE · [trả lời nguyên văn](screenshots/DBS-56/domain-review-round3.md)
+**Round 2 — Reviewer:** subagent (model mặc định phiên, general-purpose), 2026-11-04 · Review lại các phần đã sửa (R2/R3/R4/R6) sau round 1 · **Kết quả:** xác nhận cả 4 phát hiện round 1 đã xử lý đúng, phát hiện thêm 1 should-fix mới · Verdict: REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -493,7 +493,7 @@ Round 2 chỉ còn 1 should-fix (không blocking), đã sửa trực tiếp và 
 | TC-56-21 | `audit.service.spec.ts` › TC-56-21 rejects NestedTransactionError nested through an awaited async helper | đạt |
 | TC-56-22 | `npm run test` + `npm run test:db -- audit` (toàn bộ TC-56-01→13) | đạt — không test nào đổi hành vi mong đợi |
 
-- **Test thủ công:** chạy thật trên `docker compose` (Postgres remap cổng 5433), một `users` thật seed qua script Node trực tiếp (tương đương `psql`), bảng `fc_scratch` đã có từ vòng 1. Script: `backend/test/manual/audit-record.manual.ts` (mở rộng từ vòng 1). Output thô nối tiếp vào [manual-test.txt](screenshots/DBS-56/manual-test.txt), đoạn "Vòng 2" ở cuối file (commit cuối đổi code: `66b26ab`).
+- **Test thủ công:** chạy thật trên `docker compose` (Postgres remap cổng 5433), một `users` thật seed qua script Node trực tiếp (tương đương `psql`), bảng `fc_scratch` đã có từ vòng 1. Script: `backend/test/manual/audit-record.manual.ts` (mở rộng từ vòng 1). Output thô nối tiếp vào `manual-test.txt` *(đã lưu lịch sử git)*, đoạn "Vòng 2" ở cuối file (commit cuối đổi code: `66b26ab`).
 
   | Bước | Lệnh | Phản hồi (rút gọn) | Kết quả |
   |---|---|---|---|

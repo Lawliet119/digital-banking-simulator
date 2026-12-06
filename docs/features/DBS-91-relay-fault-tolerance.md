@@ -102,7 +102,7 @@ Thứ tự gửi giữa các sự kiện không còn được bảo đảm khi c
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent general-purpose (model của phiên), 2026-11-08 · **Kết quả:** 16 phát hiện (blocking 2, should-fix 9, minor 5), verdict REVISE; đã sửa hoặc chuyển nơi nhận, không còn blocking · [trả lời nguyên văn](screenshots/DBS-91/domain-review.md)
+**Reviewer:** subagent general-purpose (model của phiên), 2026-11-08 · **Kết quả:** 16 phát hiện (blocking 2, should-fix 9, minor 5), verdict REVISE; đã sửa hoặc chuyển nơi nhận, không còn blocking · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -173,7 +173,7 @@ node .claude/skills/dbs-delivering-task/scripts/check-doc-links.mjs   -> 0 link 
 
   14/14 case đạt đủ độ sâu. **Giới hạn trung thực:** TC-91-01, 02, 03 và 11 kiểm hành vi at-least-once **đã có sẵn** của relay (transaction hủy khi chết), nên chúng không đỏ ngay khi viết và chưa được chứng minh bằng đột biến; giá trị của chúng là chứng minh bằng tiến trình bị kill thật chứ không bằng mô phỏng. Các case về hành vi **mới** (04, 05, 06, 09, 10, 12) đều viết trước và đã đỏ trước khi có code.
 
-- **Test thủ công** (api + worker là tiến trình `node dist/main.js` thật, PostgreSQL 17, ElasticMQ **riêng** cổng 9334; trên commit `ad165f9`, SHA ở dòng đầu [manual-test.txt](screenshots/DBS-91/manual-test.txt)):
+- **Test thủ công** (api + worker là tiến trình `node dist/main.js` thật, PostgreSQL 17, ElasticMQ **riêng** cổng 9334; trên commit `ad165f9`, SHA ở dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|

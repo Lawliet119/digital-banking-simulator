@@ -159,7 +159,7 @@ Ngưỡng đạt (docs/03 §14): tuổi outbox chưa gửi cũ nhất < 10 s (EM
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent mới, chỉ đọc, model opus, 2026-11-12, ba lượt · **Kết quả:** lượt 1: 16 phát hiện (5 blocking, 7 should-fix, 4 minor), REVISE; lượt 2: 8 (2 blocking, 2 should-fix, 4 minor), REVISE; lượt 3: 8 (0 blocking, 4 should-fix, 4 minor), **Verdict: APPROVE** · [trả lời nguyên văn cả ba lượt](screenshots/DBS-121/domain-review.md)
+**Reviewer:** subagent mới, chỉ đọc, model opus, 2026-11-12, ba lượt · **Kết quả:** lượt 1: 16 phát hiện (5 blocking, 7 should-fix, 4 minor), REVISE; lượt 2: 8 (2 blocking, 2 should-fix, 4 minor), REVISE; lượt 3: 8 (0 blocking, 4 should-fix, 4 minor), **Verdict: APPROVE** · `trả lời nguyên văn cả ba lượt` *(đã lưu lịch sử git)*
 
 | # | Lượt | Mức | Phát hiện | Xử lý |
 |---|---|---|---|---|
@@ -234,7 +234,7 @@ Rủi ro và cách lùi: `terraform apply` chỉ chạy `-target` nhóm miễn p
 | TC-121-14 | quy trình (merge, CI, Dev review) | chưa làm, chờ PR |
 | TC-121-15 | `connection-pool.spec.ts` › TC-121-15 | đạt (test khóa) |
 
-- **Test thủ công** (output thô: [manual-test.txt](screenshots/DBS-121/manual-test.txt), SHA 93deb95; máy không có `gh`/docker; ảnh chụp không áp dụng vì là lệnh CLI, bằng chứng là văn bản):
+- **Test thủ công** (output thô: `manual-test.txt` *(đã lưu lịch sử git)*, SHA 93deb95; máy không có `gh`/docker; ảnh chụp không áp dụng vì là lệnh CLI, bằng chứng là văn bản):
 
 | Bước | Kết quả |
 |---|---|
@@ -267,7 +267,7 @@ Rủi ro và cách lùi: `terraform apply` chỉ chạy `-target` nhóm miễn p
   cấu hình), 4 lần; circuit breaker rollback về revision tốt lúc 5 phút 24 giây sau `update-service`, xong sau 8 phút 18
   giây. Vì worker lăn 0%/100%, suốt lúc đó không có worker nào xử lý (outbox giữ sự kiện, alarm `dbs-dev-outbox-age` kêu
   lại); revision hỏng được deregister để `deploy.sh` không lấy nó làm "revision mới nhất".
-- Bằng chứng: [manual-test DBS-139](screenshots/DBS-139/manual-test.txt).
+- Bằng chứng: `manual-test DBS-139` *(đã lưu lịch sử git)*.
 
 ## 9. Tài liệu đã cập nhật
 
