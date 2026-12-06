@@ -16,6 +16,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   'graph_alert.review': 'Kết luận cảnh báo đồ thị',
   'notification.sent': 'Gửi thông báo',
   'access.denied': 'Truy cập không có quyền',
+  'customer.suspended_attempt': 'Khách bị khóa thử thao tác',
   'transaction_pin.rejected': 'Nhập sai PIN giao dịch',
   'transaction_pin.locked': 'Khóa PIN giao dịch',
   'ledger.transfer': 'Chuyển từ tài khoản không có quyền',

@@ -410,6 +410,52 @@ describe('DBS-113 operator account lock and unlock', () => {
     await asA('get', '/v1/accounts').expect(200);
   });
 
+  it('TC-M10-P1-01 (BL-468) a blocked write leaves one customer.suspended_attempt line per user and minute, a blocked read none', async () => {
+    const a = await customer('Đinh Văn Thử');
+    const b = await customer('Mai Thị Nhận');
+    await deposit(a.accountId, '300000').expect(201);
+    await lockReq(a.accountId, { reason: 'CONFIRMED_FRAUD' }).expect(200);
+    const [userRow] = await q('SELECT sessions_revoked_at FROM users WHERE id = $1', [a.userId]);
+    const fresh = Math.floor((userRow.sessions_revoked_at as Date).getTime() / 1000) + 1;
+    const tokenA = await app.issuer.token('customer', { sub: a.sub, iat: fresh });
+    const lines = () =>
+      q(
+        `SELECT actor_role, outcome, target_type, target_id, metadata FROM audit_log
+          WHERE action = 'customer.suspended_attempt' AND actor_user_id = $1 ORDER BY occurred_at`,
+        [a.userId],
+      ) as Promise<Record<string, unknown>[]>;
+    // Keep the three requests inside one minute: start early in a minute.
+    const [{ s }] = await q('SELECT extract(second FROM clock_timestamp())::float8 AS s');
+    if ((s as number) > 45) await new Promise(r => setTimeout(r, (61 - (s as number)) * 1000));
+
+    await request(app.url).get('/v1/accounts').auth(tokenA, { type: 'bearer' }).expect(403);
+    expect(await lines()).toEqual([]);
+
+    const blocked = await transfer(a.accountId, b.accountId, '10000', tokenA).expect(403);
+    expect(blocked.body.errorCode).toBe(ErrorCode.ACCOUNT_SUSPENDED);
+    expect(await lines()).toEqual([
+      {
+        actor_role: 'customer',
+        outcome: 'DENIED',
+        target_type: 'route',
+        target_id: 'POST /v1/transfers',
+        metadata: { reason: ErrorCode.ACCOUNT_SUSPENDED },
+      },
+    ]);
+
+    // A second write in the same minute (another route) adds nothing; the body never reaches the audit.
+    await request(app.url)
+      .post('/v1/accounts')
+      .auth(tokenA, { type: 'bearer' })
+      .send({ type: 'CHECKING' })
+      .expect(403);
+    await transfer(a.accountId, b.accountId, '10000', tokenA).expect(403);
+    const after = await lines();
+    expect(after).toHaveLength(1);
+    expect(JSON.stringify(after)).not.toMatch(/10000|CHECKING/);
+    await unlockReq(a.accountId, { reason: 'CUSTOMER_REQUEST' }).expect(200);
+  });
+
   it('TC-113-05 never leaks the lock reason or its fingerprint in outbox events or any customer response (BR-13, T14)', async () => {
     const a = await customer('Vũ Thanh Tùng');
     const b = await customer('Ngô Bảo Châu');
@@ -731,6 +777,22 @@ describe('DBS-113 operator account lock and unlock', () => {
         .send({ reason: 'CONFIRMED_FRAUD' })
         .expect(200);
       expect(locked.body.status).toBe('LOCKED');
+
+      // BL-468: the attempt line is written with dbs_api's own grants (SELECT and INSERT on audit_log).
+      const [rev] = await q('SELECT sessions_revoked_at FROM users WHERE id = $1', [target.userId]);
+      const iat = Math.floor((rev.sessions_revoked_at as Date).getTime() / 1000) + 1;
+      const custToken = await apiRoleApp.issuer.token('customer', { sub: target.sub, iat });
+      await request(apiRoleApp.url)
+        .post('/v1/accounts')
+        .auth(custToken, { type: 'bearer' })
+        .send({ type: 'CHECKING' })
+        .expect(403);
+      expect(
+        await q(
+          "SELECT target_id FROM audit_log WHERE action = 'customer.suspended_attempt' AND actor_user_id = $1",
+          [target.userId],
+        ),
+      ).toEqual([{ target_id: 'POST /v1/accounts' }]);
 
       const unlocked = await request(apiRoleApp.url)
         .post(`/v1/operator/accounts/${target.accountId}/unlock`)
