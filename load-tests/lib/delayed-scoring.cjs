@@ -8,6 +8,11 @@ const { stats } = require("./eval-fraud.cjs");
 
 const MARK_24_SLO_MS = 60_000;
 
+function toMs(v) {
+  if (v instanceof Date) return v.getTime();
+  return typeof v === "number" ? v : Date.parse(v);
+}
+
 function summarizeDelayedScoring({
   transfers,
   graphFeatures,
@@ -41,7 +46,7 @@ function summarizeDelayedScoring({
     const outcomes = {};
 
     for (const tr of transfers) {
-      const createdMs = Date.parse(tr.created_at);
+      const createdMs = toMs(tr.created_at);
       const asOfMs = Math.trunc(createdMs) + markMs;
       const isClosed = closed.has(tr.id);
       const ds = dsByKey.get(`${tr.id}|${hours}`);
@@ -62,7 +67,7 @@ function summarizeDelayedScoring({
       }
       if (ds) {
         scored += 1;
-        const lag = Date.parse(ds.scored_at) - asOfMs;
+        const lag = toMs(ds.scored_at) - asOfMs;
         if (Number.isFinite(lag)) lagMs.push(lag);
         const out = ds.flag_outcome || "UNKNOWN";
         outcomes[out] = (outcomes[out] || 0) + 1;

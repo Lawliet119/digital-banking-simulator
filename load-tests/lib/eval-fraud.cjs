@@ -15,6 +15,11 @@ const FLAG_SLO_MS = 5000;
 const CLEAN_FLAG_RATE_LIMIT_PER_1000 = 20;
 const DENSITY_RPS_THRESHOLD = 269;
 
+function toMs(v) {
+  if (v instanceof Date) return v.getTime();
+  return typeof v === "number" ? v : Date.parse(v);
+}
+
 function round(v) {
   return v === null || v === undefined || Number.isNaN(Number(v)) ? null : Math.round(Number(v) * 100) / 100;
 }
@@ -82,7 +87,7 @@ function evaluateRows({
   }
 
   const inDensityWindow = (createdMs) =>
-    densityWindows.some((w) => createdMs >= Date.parse(w.from) && createdMs < Date.parse(w.to));
+    densityWindows.some((w) => createdMs >= toMs(w.from) && createdMs < toMs(w.to));
 
   const cleanNormal = { total: 0, decided: 0, flagged: 0, decisionLagMs: [], flagLagMs: [] };
   const cleanDensity = { total: 0, decided: 0, flagged: 0 };
@@ -95,11 +100,14 @@ function evaluateRows({
   };
 
   for (const tr of transfers) {
-    const createdMs = Date.parse(tr.created_at);
+    const createdMs = toMs(tr.created_at);
     const dec = decisionByTx.get(tr.id);
     const flag = flagByTx.get(tr.id);
-    const decLag = dec ? Date.parse(dec.decided_at) - createdMs : null;
-    const flagLag = flag ? Date.parse(flag.created_at) - createdMs : null;
+    const decLag = dec ? toMs(dec.decided_at) - createdMs : null;
+    const flagLag = flag ? toMs(flag.created_at) - createdMs : null;
+    const isT0Flag =
+      flag !== undefined &&
+      (flag.ml_mark_hours === 0 || (flag.ml_mark_hours == null && flagLag !== null && flagLag < mark24Ms));
     const inj = injectedByTx.get(tr.id);
 
     if (inj) {
@@ -125,13 +133,13 @@ function evaluateRows({
       if (flag) {
         injectedAll.flagged += 1;
         p.flaggedAny += 1;
-        if (Number.isFinite(flagLag)) {
-          injectedAll.flagLagMs.push(flagLag);
-          p.flagLagMs.push(flagLag);
-        }
-        // Prefer explicit ml_mark_hours === 0 (v7 MODEL flags); fall back to lag < mark24Ms for legacy rows.
-        if (flag.ml_mark_hours === 0 || (flag.ml_mark_hours == null && flagLag !== null && flagLag < mark24Ms)) {
+        // NFR-FRD-01 (< 5 s) applies to t = 0 flags; delayed-mark flags (24h/168h) are measured under `delayed`.
+        if (isT0Flag) {
           p.flaggedAtT0 += 1;
+          if (Number.isFinite(flagLag)) {
+            injectedAll.flagLagMs.push(flagLag);
+            p.flagLagMs.push(flagLag);
+          }
         }
       }
     } else if (inDensityWindow(createdMs)) {
@@ -146,7 +154,7 @@ function evaluateRows({
       }
       if (flag) {
         cleanNormal.flagged += 1;
-        if (Number.isFinite(flagLag)) cleanNormal.flagLagMs.push(flagLag);
+        if (isT0Flag && Number.isFinite(flagLag)) cleanNormal.flagLagMs.push(flagLag);
       }
     }
 
@@ -157,7 +165,7 @@ function evaluateRows({
       const hours = Number(ds.mark_hours ?? 24);
       const bucket = hours === 168 ? delayedSummary.mark168 : delayedSummary.mark24;
       const markMs = hours === 168 ? mark168Ms : mark24Ms;
-      const lag = Date.parse(ds.scored_at) - (createdMs + markMs);
+      const lag = toMs(ds.scored_at) - (createdMs + markMs);
       bucket.scored += 1;
       if (Number.isFinite(lag)) bucket.lagMs.push(lag);
       const out = ds.flag_outcome || "UNKNOWN";
@@ -172,7 +180,7 @@ function evaluateRows({
   }
 
   // Graph alerts matched against injected transferIds
-  const transferCreatedMs = new Map(transfers.map((t) => [t.id, Date.parse(t.created_at)]));
+  const transferCreatedMs = new Map(transfers.map((t) => [t.id, toMs(t.created_at)]));
   const graphSummary = { matched: 0, outsideManifest: 0, byPattern: {}, lagMs: [] };
   for (const ga of graphAlerts) {
     const ids = Array.isArray(ga.transfer_ids) ? ga.transfer_ids : [];
@@ -184,7 +192,7 @@ function evaluateRows({
         ...ids.map((id) => transferCreatedMs.get(id)).filter((v) => Number.isFinite(v)),
       );
       if (Number.isFinite(lastTxMs)) {
-        graphSummary.lagMs.push(Date.parse(ga.detected_at ?? ga.created_at) - lastTxMs);
+        graphSummary.lagMs.push(toMs(ga.detected_at ?? ga.created_at) - lastTxMs);
       }
     } else {
       graphSummary.outsideManifest += 1;
