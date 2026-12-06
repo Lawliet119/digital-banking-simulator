@@ -71,6 +71,12 @@ SELECT f.transfer_id, f.review_status = 'CONFIRMED_FRAUD' AS label
 - Preview và lệnh khóa dùng chung một điều kiện SQL (`openFlagsOfAccountsWhere`), nên số xem trước đúng bằng số cờ lệnh khóa đóng (db-spec TC-M10-P2-01 kiểm cả hai).
 - Chỉ các tài khoản đã chọn được khóa; alert sang REVIEWED khi mọi tài khoản đã chọn khóa xong. Tài khoản bỏ chọn giữ ACTIVE và cờ của nó (trừ cờ chung với tài khoản đã khóa) giữ OPEN.
 
+### Lý do khóa chọn từ danh sách, guard theo lý do (BL-472)
+
+- Form khóa (trang tài khoản, trang cờ, khóa đường dây) chọn một trong năm mã, cộng ghi chú tùy chọn. Trang cờ và khóa đường dây mở sẵn `CONFIRMED_FRAUD`; trang tài khoản bắt chọn. Khóa đường dây với mã khác `CONFIRMED_FRAUD` không đóng cờ (`FraudLockListener` chỉ chạy với mã này), nên "Cờ sẽ đóng" hiện 0.
+- Mã lưu ở `accounts.lock_reason` (migration `1795000039000`). `SuspendedCustomerGuard` chỉ chặn cả app khi tài khoản `LOCKED` có mã điều tra (`CONFIRMED_FRAUD`, `SUSPICIOUS_ACTIVITY`, `COMPLIANCE_HOLD`) hoặc chưa có mã (khóa cũ). Vẫn một câu `EXISTS`, không cache.
+- Đổi hành vi so với M10: khóa vì `CUSTOMER_REQUEST` hoặc `OPERATOR_LOCK` (kể cả chữ tự do cũ) không còn đưa khách vào màn tạm khóa; tài khoản đó vẫn `LOCKED`, các route tiền vẫn từ chối nó. 403 vẫn là `ACCOUNT_SUSPENDED`, không nêu mã (BR-13).
+
 ## Rủi ro và điều chưa đo
 
 - **Hạt giống được chọn sau khi đã thấy kết quả** validation và kiểm khái quát (HN_FAMILY_LOOP trung bình thấp nhất trong ba hạt; hạt gốc 20261205 trượt G-24 ở 97 so với trần 95). Hai bộ này không còn là phép đo khách quan cho riêng model này. **Holdout `dbs-ml-v5` chưa sinh và chưa đọc**: nếu chạy, nó là phép đo duy nhất còn khách quan. Mọi con số "cờ trên 1.000 giao dịch" và recall của model này là số trên dữ liệu tổng hợp, không chứng minh giá trị ngoài đời thật.

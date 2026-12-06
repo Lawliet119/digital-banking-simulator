@@ -6,6 +6,8 @@ import type { TransactionService } from '@database/transaction.service';
 import {
   MAX_REASON_LENGTH,
   fingerprintReason,
+  lockReasonText,
+  parseLockBody,
   parseAccountUuid,
   parseStatusReason,
   resolveLockReason,
@@ -129,5 +131,38 @@ describe('operator-account-status.dto (TC-113-12)', () => {
       ).resolves.toBeUndefined();
       expect(query).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe('parseLockBody (BL-472)', () => {
+  it('takes a reason and an optional note, both normalized like a reason', () => {
+    expect(parseLockBody({ reason: ' CONFIRMED_FRAUD ' })).toEqual({
+      reason: 'CONFIRMED_FRAUD',
+      note: null,
+    });
+    expect(parseLockBody({ reason: 'COMPLIANCE_HOLD', note: ' Hồ sơ 12 ' })).toEqual({
+      reason: 'COMPLIANCE_HOLD',
+      note: 'Hồ sơ 12',
+    });
+  });
+
+  it.each([
+    [{ reason: 'CONFIRMED_FRAUD', note: '' }, 'note must contain 1 to 200 characters'],
+    [{ reason: 'CONFIRMED_FRAUD', note: null }, 'note is required and must be a string'],
+    [{ reason: 'CONFIRMED_FRAUD', note: 'a\u0007b' }, 'note must not contain control characters'],
+    [{ reason: 'CONFIRMED_FRAUD', extra: 1 }, 'unknown property in request body'],
+    [{ note: 'x' }, 'reason is required and must be a string'],
+  ])('rejects %j', (body, message) => {
+    expect(() => parseLockBody(body)).toThrow(
+      expect.objectContaining({ response: { errors: [message] } }),
+    );
+  });
+
+  it('fingerprints the reason alone, or the reason and the note on two lines', () => {
+    expect(lockReasonText({ reason: 'OPERATOR_LOCK', note: null })).toBe('OPERATOR_LOCK');
+    expect(lockReasonText({ reason: 'OPERATOR_LOCK', note: 'x' })).toBe('OPERATOR_LOCK\nx');
+    expect(fingerprintReason(lockReasonText({ reason: 'A', note: 'b' }))).toBe(
+      fingerprintReason('A\nb'),
+    );
   });
 });

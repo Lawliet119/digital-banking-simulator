@@ -19,6 +19,7 @@ SELECT EXISTS (
   SELECT 1 FROM accounts a
   JOIN customers c ON c.id = a.customer_id
   WHERE c.user_id = $1::uuid AND a.status = 'LOCKED'
+    AND (a.lock_reason IS NULL OR a.lock_reason IN ('CONFIRMED_FRAUD', 'SUSPICIOUS_ACTIVITY', 'COMPLIANCE_HOLD'))
 ) AS suspended`;
 
 /** Methods that change something: a blocked one is an attempt worth keeping (BL-468). */
@@ -37,11 +38,14 @@ SELECT EXISTS (
 ) AS seen`;
 
 /**
- * ML M10: a customer with any LOCKED account (locked by an operator, e.g. for fraud) can use no
+ * ML M10: a customer with any account LOCKED for an investigation reason (BL-472: `CONFIRMED_FRAUD`,
+ * `SUSPICIOUS_ACTIVITY`, `COMPLIANCE_HOLD`, or no recorded reason, a lock from before the column) can use no
  * customer endpoint at all: every route declared `@Roles('customer')` answers 403 `ACCOUNT_SUSPENDED`,
  * and the app shows the suspension screen. Staff routes, public routes and `GET /v1/identity/me` are not
  * customer routes, so they are untouched. Global guard, after `RolesGuard` (it reads `request.user`).
  * One indexed `EXISTS` per customer request; the lock is never cached, so an unlock takes effect at once.
+ * A lock for `CUSTOMER_REQUEST` or `OPERATOR_LOCK` freezes that account only (the account checks of each
+ * route), the rest of the app stays usable. The 403 never says which reason (BR-13).
  *
  * BL-468: a blocked write (POST, PUT, PATCH, DELETE) also writes an audit line `customer.suspended_attempt`
  * (DENIED, target `<METHOD> <route template>`, reason `ACCOUNT_SUSPENDED`; never the body), at most one per

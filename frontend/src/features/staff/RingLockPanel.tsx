@@ -8,6 +8,8 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { Tag } from '../../components/ui';
 import { FLAG_LOCK_REASON } from './flag-lock';
+import { LockReasonFields } from './LockReasonFields';
+import { lockBody, type LockReason } from './lock-reason';
 import {
   defaultLockSelection,
   flagsClosedBy,
@@ -41,7 +43,8 @@ export function RingLockPanel({
   const api = useApi();
   const targets = ringLockTargets(nodes);
   const [mode, setMode] = useState<Mode>('idle');
-  const [reason, setReason] = useState(FLAG_LOCK_REASON);
+  const [reason, setReason] = useState<LockReason | ''>(FLAG_LOCK_REASON);
+  const [note, setNote] = useState('');
   const [result, setResult] = useState<RingLockResult | null>(null);
   const [selected, setSelected] = useState<Set<string> | null>(null);
 
@@ -58,7 +61,8 @@ export function RingLockPanel({
   const accounts = preview.data?.accounts ?? [];
   const chosen = selected ?? defaultLockSelection(accounts);
   const chosenTargets = selectedTargets(accounts, chosen);
-  const closing = flagsClosedBy(accounts, chosen);
+  // Only a CONFIRMED_FRAUD lock closes flags (FraudLockListener).
+  const closing = reason === 'CONFIRMED_FRAUD' ? flagsClosedBy(accounts, chosen) : 0;
 
   function toggle(accountId: string, on: boolean): void {
     const next = new Set(chosen);
@@ -87,7 +91,7 @@ export function RingLockPanel({
         call(
           api.POST('/v1/operator/accounts/{id}/lock', {
             params: { path: { id: accountId } },
-            body: { reason: reason.trim() },
+            body: lockBody(reason as LockReason, note),
           }),
         ),
       );
@@ -150,7 +154,7 @@ export function RingLockPanel({
           aria-label="Khóa đường dây"
           onSubmit={event => {
             event.preventDefault();
-            if (reason.trim() && chosenTargets.length > 0) lock.mutate();
+            if (reason && chosenTargets.length > 0) lock.mutate();
           }}
         >
           <h2>Khóa {chosenTargets.length} tài khoản</h2>
@@ -187,16 +191,13 @@ export function RingLockPanel({
           <p data-testid="ring-lock-total">
             Cờ sẽ đóng: <b>{closing}</b>
           </p>
-          <div className="field">
-            <label htmlFor="ring-reason">Lý do (bắt buộc)</label>
-            <textarea
-              id="ring-reason"
-              rows={2}
-              maxLength={200}
-              value={reason}
-              onChange={event => setReason(event.target.value)}
-            />
-          </div>
+          <LockReasonFields
+            id="ring"
+            reason={reason}
+            note={note}
+            onReason={setReason}
+            onNote={setNote}
+          />
           <p className="warning">Khách sẽ bị đăng xuất ngay.</p>
           {result && result.failed.length > 0 && (
             <div role="alert" className="error">
@@ -218,7 +219,7 @@ export function RingLockPanel({
               type="submit"
               className="danger grow"
               disabled={
-                !reason.trim() || chosenTargets.length === 0 || preview.isPending || lock.isPending
+                !reason || chosenTargets.length === 0 || preview.isPending || lock.isPending
               }
             >
               {lock.isPending ? 'Đang khóa…' : 'Xác nhận khóa'}

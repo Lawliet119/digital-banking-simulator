@@ -45,6 +45,21 @@ export class OperatorAccountStatusBodyDto {
   reason?: unknown;
 }
 
+/** Request body for `POST /v1/operator/accounts/{id}/lock` (BL-472): a reason code and an optional note. */
+export class OperatorAccountLockBodyDto extends OperatorAccountStatusBodyDto {
+  @ApiProperty({
+    type: String,
+    required: false,
+    minLength: 1,
+    maxLength: MAX_REASON_LENGTH,
+    example: 'Đường dây #7',
+    description:
+      'Optional operator note (1..200 chars after NFC+trim, no control characters). Kept only in the audit fingerprint with the reason, never in clear (BR-13).',
+  })
+  @Allow()
+  note?: unknown;
+}
+
 /** Four fields and no balance or reason (FR-ACC-03, BR-13). */
 export class OperatorAccountStatusResponseDto {
   @ApiProperty({ format: 'uuid', example: '2e859a80-d4d0-471d-8cee-e9d0de9d4bc7' })
@@ -71,30 +86,55 @@ export function parseAccountUuid(rawId: string): string {
   return trimmed.toLowerCase();
 }
 
-export function parseStatusReason(rawBody: unknown): string {
+function bodyObject(rawBody: unknown, allowed: readonly string[]): Record<string, unknown> {
   if (rawBody === null || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
     invalid('request body must be a JSON object');
   }
   const body = rawBody as Record<string, unknown>;
-  const keys = Object.keys(body);
-  if (keys.some(key => key !== 'reason')) {
+  if (Object.keys(body).some(key => !allowed.includes(key))) {
     invalid('unknown property in request body');
   }
-  if (typeof body.reason !== 'string') {
-    invalid('reason is required and must be a string');
+  return body;
+}
+
+/** One reason-like text field: a string of 1..200 code points after NFC+trim, no control characters. */
+function normalizedText(value: unknown, field: string): string {
+  if (typeof value !== 'string') {
+    invalid(`${field} is required and must be a string`);
   }
-  if (LONE_SURROGATE_PATTERN.test(body.reason)) {
-    invalid('reason must not contain lone UTF-16 surrogates');
+  if (LONE_SURROGATE_PATTERN.test(value)) {
+    invalid(`${field} must not contain lone UTF-16 surrogates`);
   }
-  const normalized = body.reason.normalize('NFC').trim();
+  const normalized = value.normalize('NFC').trim();
   const codePointLength = [...normalized].length;
   if (codePointLength < 1 || codePointLength > MAX_REASON_LENGTH) {
-    invalid(`reason must contain 1 to ${MAX_REASON_LENGTH} characters`);
+    invalid(`${field} must contain 1 to ${MAX_REASON_LENGTH} characters`);
   }
   if (/\p{Cc}/u.test(normalized)) {
-    invalid('reason must not contain control characters');
+    invalid(`${field} must not contain control characters`);
   }
   return normalized;
+}
+
+export function parseStatusReason(rawBody: unknown): string {
+  return normalizedText(bodyObject(rawBody, ['reason']).reason, 'reason');
+}
+
+/**
+ * BL-472: the lock body is a reason (a code from the list, or legacy free text, which resolves to
+ * `OPERATOR_LOCK`) and an optional note. The note is never stored in clear: it joins the reason in the
+ * audit fingerprint.
+ */
+export function parseLockBody(rawBody: unknown): { reason: string; note: string | null } {
+  const body = bodyObject(rawBody, ['reason', 'note']);
+  const reason = normalizedText(body.reason, 'reason');
+  const note = body.note === undefined ? null : normalizedText(body.note, 'note');
+  return { reason, note };
+}
+
+/** The text the audit fingerprint covers: the reason, then the note on its own line when there is one. */
+export function lockReasonText(body: { reason: string; note: string | null }): string {
+  return body.note === null ? body.reason : `${body.reason}\n${body.note}`;
 }
 
 /**

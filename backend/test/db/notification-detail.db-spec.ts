@@ -178,7 +178,8 @@ describe('notification detail and read marks', () => {
     await request(app.url)
       .post(`/v1/operator/accounts/${owner.accountId}/lock`)
       .auth(operator, { type: 'bearer' })
-      .send({ reason: 'Khách yêu cầu' })
+      // BL-472: an investigation code suspends the owner; the free note never reaches the customer.
+      .send({ reason: 'SUSPICIOUS_ACTIVITY', note: 'Khách yêu cầu' })
       .expect(200);
     await deliver();
     // Locking cut the sessions: sign in again with a token issued afterwards.

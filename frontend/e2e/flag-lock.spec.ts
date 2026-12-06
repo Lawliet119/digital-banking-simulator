@@ -98,7 +98,8 @@ test('TC-FLAG-LOCK-21: the sender button opens the lock box with CONFIRMED_FRAUD
   await page.getByRole('button', { name: 'Khóa tài khoản gửi' }).click();
   const panel = page.getByTestId('lock-panel');
   await expect(panel).toContainText('100000000006');
-  await expect(panel.getByLabel('Lý do (bắt buộc)')).toHaveValue('CONFIRMED_FRAUD');
+  await expect(panel.getByLabel('Lý do')).toHaveValue('CONFIRMED_FRAUD');
+  await expect(panel.getByLabel('Ghi chú')).toHaveValue('');
   await expect(panel.getByRole('button', { name: 'Xác nhận khóa' })).toBeEnabled();
   expect(api.calls).toEqual([]);
   await panel.getByRole('button', { name: 'Hủy' }).click();

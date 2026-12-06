@@ -1188,12 +1188,17 @@ export interface components {
       /** @description At most 20, ordered by owner name */
       items: components['schemas']['OperatorAccountDto'][];
     };
-    OperatorAccountStatusBodyDto: {
+    OperatorAccountLockBodyDto: {
       /**
        * @description Reason code (CONFIRMED_FRAUD, SUSPICIOUS_ACTIVITY, CUSTOMER_REQUEST, COMPLIANCE_HOLD, OPERATOR_LOCK, OPERATOR_UNLOCK) or operator note (1..200 chars after NFC+trim, no control characters). Never exposed in outbox events or customer responses (BR-13).
        * @example CONFIRMED_FRAUD
        */
       reason: string;
+      /**
+       * @description Optional operator note (1..200 chars after NFC+trim, no control characters). Kept only in the audit fingerprint with the reason, never in clear (BR-13).
+       * @example Đường dây #7
+       */
+      note?: string;
     };
     OperatorAccountStatusResponseDto: {
       /**
@@ -1216,6 +1221,13 @@ export interface components {
        * @example 2026-11-08T05:10:00.123Z
        */
       updatedAt: string;
+    };
+    OperatorAccountStatusBodyDto: {
+      /**
+       * @description Reason code (CONFIRMED_FRAUD, SUSPICIOUS_ACTIVITY, CUSTOMER_REQUEST, COMPLIANCE_HOLD, OPERATOR_LOCK, OPERATOR_UNLOCK) or operator note (1..200 chars after NFC+trim, no control characters). Never exposed in outbox events or customer responses (BR-13).
+       * @example CONFIRMED_FRAUD
+       */
+      reason: string;
     };
     OperatorDeferredCreditBodyDto: {
       /**
@@ -3637,7 +3649,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['OperatorAccountStatusBodyDto'];
+        'application/json': components['schemas']['OperatorAccountLockBodyDto'];
       };
     };
     responses: {

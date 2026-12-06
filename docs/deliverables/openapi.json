@@ -3304,7 +3304,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OperatorAccountStatusBodyDto"
+                "$ref": "#/components/schemas/OperatorAccountLockBodyDto"
               }
             }
           }
@@ -9918,7 +9918,7 @@
           "items"
         ]
       },
-      "OperatorAccountStatusBodyDto": {
+      "OperatorAccountLockBodyDto": {
         "type": "object",
         "properties": {
           "reason": {
@@ -9927,6 +9927,13 @@
             "maxLength": 200,
             "example": "CONFIRMED_FRAUD",
             "description": "Reason code (CONFIRMED_FRAUD, SUSPICIOUS_ACTIVITY, CUSTOMER_REQUEST, COMPLIANCE_HOLD, OPERATOR_LOCK, OPERATOR_UNLOCK) or operator note (1..200 chars after NFC+trim, no control characters). Never exposed in outbox events or customer responses (BR-13)."
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "example": "Đường dây #7",
+            "description": "Optional operator note (1..200 chars after NFC+trim, no control characters). Kept only in the audit fingerprint with the reason, never in clear (BR-13)."
           }
         },
         "required": [
@@ -9968,6 +9975,21 @@
           "type",
           "status",
           "updatedAt"
+        ]
+      },
+      "OperatorAccountStatusBodyDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "example": "CONFIRMED_FRAUD",
+            "description": "Reason code (CONFIRMED_FRAUD, SUSPICIOUS_ACTIVITY, CUSTOMER_REQUEST, COMPLIANCE_HOLD, OPERATOR_LOCK, OPERATOR_UNLOCK) or operator note (1..200 chars after NFC+trim, no control characters). Never exposed in outbox events or customer responses (BR-13)."
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "OperatorDeferredCreditBodyDto": {

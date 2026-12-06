@@ -197,6 +197,14 @@ BEGIN
     GRANT UPDATE (closed_by_action) ON public.fraud_flags TO dbs_api;
   END IF;
 END $$;
+-- BL-472 (migration 1795000039000): the reason code of the current lock, written with accounts.status.
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+             AND table_name = 'accounts' AND column_name = 'lock_reason') THEN
+    GRANT UPDATE (lock_reason) ON public.accounts TO dbs_api;
+  END IF;
+END $$;
 
 -- RSK-02: gate functions only; no gate-table privileges and no API execution.
 DO $$

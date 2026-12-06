@@ -26,7 +26,8 @@ test('stage F: the operator finds an account by number, locks it with a reason, 
   await row.getByRole('button', { name: 'Khóa' }).click();
   const panel = page.getByTestId('lock-panel');
   await expect(panel.getByRole('button', { name: 'Xác nhận khóa' })).toBeDisabled();
-  await panel.getByLabel('Lý do').fill('Khách báo mất điện thoại');
+  await panel.getByLabel('Lý do').selectOption('CUSTOMER_REQUEST');
+  await panel.getByLabel('Ghi chú').fill('Khách báo mất điện thoại');
   await panel.getByRole('button', { name: 'Xác nhận khóa' }).click();
   await expect(row.getByTestId('account-status')).toHaveText('Bị khóa');
 

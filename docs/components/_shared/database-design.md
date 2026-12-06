@@ -213,17 +213,23 @@ CREATE TABLE accounts (
   account_number text NOT NULL DEFAULT nextval('account_number_seq')::text, -- số tài khoản khách đọc và gõ được (kế hoạch UI, chặng A)
   sent_today  bigint NOT NULL DEFAULT 0,                -- BL-418, dẫn xuất từ ledger_entries (trigger)
   sent_day    date,                                     -- ngày giờ VN lớn nhất có dòng DEBIT; NULL = chưa từng ghi nợ
+  lock_reason text,                                     -- BL-472: mã lý do của lần khóa hiện tại; NULL khi ACTIVE
   CONSTRAINT accounts_balance_non_negative CHECK (type = 'SYSTEM' OR balance >= 0),
   CONSTRAINT accounts_owner_matches_type   CHECK ((type = 'SYSTEM') = (customer_id IS NULL)),
   CONSTRAINT accounts_sent_today_non_negative CHECK (sent_today >= 0),
   CONSTRAINT accounts_sent_day_when_sent   CHECK (sent_day IS NOT NULL OR sent_today = 0),
   CONSTRAINT accounts_account_number_key  UNIQUE (account_number),
-  CONSTRAINT accounts_account_number_format CHECK (account_number ~ '^[0-9]{12}$')
+  CONSTRAINT accounts_account_number_format CHECK (account_number ~ '^[0-9]{12}$'),
+  CONSTRAINT accounts_lock_reason_check CHECK (lock_reason IN
+    ('CONFIRMED_FRAUD','SUSPICIOUS_ACTIVITY','CUSTOMER_REQUEST','COMPLIANCE_HOLD','OPERATOR_LOCK')),
+  CONSTRAINT accounts_lock_reason_locked_check CHECK (status = 'LOCKED' OR lock_reason IS NULL)
 ) WITH (fillfactor = 80);                                -- chừa chỗ cho HOT update, xem §9
 
 CREATE UNIQUE INDEX accounts_single_system ON accounts (type) WHERE type = 'SYSTEM';
 CREATE INDEX accounts_customer_idx ON accounts (customer_id) WHERE customer_id IS NOT NULL;
 ```
+
+**Lý do khóa (BL-472, `1795000039000-AddAccountLockReason`).** `accounts.lock_reason` giữ mã lý do của lần khóa hiện tại, một trong năm mã operator chọn. `SuspendedCustomerGuard` chỉ chặn cả app của khách khi có tài khoản `LOCKED` với mã điều tra (`CONFIRMED_FRAUD`, `SUSPICIOUS_ACTIVITY`, `COMPLIANCE_HOLD`) hoặc `NULL` (khóa trước migration, giữ hành vi cũ, không suy ngược). Khóa lại tài khoản đang `LOCKED` thay mã; mở khóa đặt về `NULL`. Cột không ra outbox hay response của khách (BR-13). `dbs_api` ghi bằng quyền cột `UPDATE (lock_reason)` (cả trong `infra/scripts/db-roles.sql`).
 
 **`account_number`** (migration `1795000013000-AddAccountNumber`): chuỗi 12 chữ số lấy từ sequence `account_number_seq` bắt đầu `100000000001`, không suy ra từ thông tin khách và không đổi sau khi cấp. Cột có `DEFAULT nextval(...)::text` nên một `INSERT` không biết cột này (image API cũ trong lúc triển khai cuốn chiếu, helper test, `seed.ts`) vẫn mở được tài khoản: rollback ứng dụng không cần rollback schema. Dòng cũ được điền theo `created_at, id`. `dbs_api` có `USAGE` trên sequence và vẫn **không** có `UPDATE` trên cột (quyền `UPDATE` chỉ theo `balance`, `status`, `updated_at`), nên ứng dụng không đổi được số đã cấp. UNIQUE tạo index phục vụ `GET /v1/accounts/lookup` và tìm theo số của nhân viên. `POST /v1/transfers` vẫn nhận UUID; số chỉ dùng để tìm và hiển thị. `down()` mất các số đã cấp: đừng revert khi số đã hiện cho khách.
 
@@ -653,7 +659,7 @@ Ma trận quyền (S = SELECT, I = INSERT, U = UPDATE, D = DELETE):
 |---|---|---|
 | `users` | S I U (`sessions_revoked_at`) | — |
 | `customers` | S I U (`full_name`; cần để `SELECT … FOR UPDATE` khóa hàng khi mở tài khoản) | — |
-| `accounts` | S I U (`balance`, `status`, `updated_at`) | S (đối soát) |
+| `accounts` | S I U (`balance`, `status`, `updated_at`, `lock_reason`) | S (đối soát) |
 | `transfers` | S I | — (đọc qua view bên dưới) |
 | `v_transfer_facts` (view) | — | S |
 | `ledger_entries` | S I | S |

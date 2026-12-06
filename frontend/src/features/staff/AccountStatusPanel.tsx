@@ -4,6 +4,8 @@ import { call } from '../../api/client';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
+import { LockReasonFields } from './LockReasonFields';
+import { lockBody, type LockReason } from './lock-reason';
 
 export interface StatusPanelAccount {
   id: string;
@@ -16,6 +18,7 @@ export interface StatusPanelAccount {
  * The box that locks or unlocks one account with a mandatory reason (UC-11). Shared by
  * `/operator/accounts` and the fraud flag detail, which opens it with `initialReason` set to the
  * code `CONFIRMED_FRAUD` (the staff still decide: nothing is sent before "Xác nhận khóa").
+ * A lock picks one of five codes plus an optional note (BL-472); an unlock keeps its free reason.
  * The reason goes to the audit log only; the customer is never told it (BR-13).
  */
 export function AccountStatusPanel({
@@ -25,21 +28,24 @@ export function AccountStatusPanel({
   onClose,
 }: {
   account: StatusPanelAccount;
-  initialReason?: string;
+  initialReason?: LockReason | '';
   /** Called after the server accepted the change, before the box closes: refresh what shows it. */
   onChanged: () => unknown;
   onClose: () => void;
 }) {
   const api = useApi();
-  const [reason, setReason] = useState(initialReason);
+  const [lockReason, setLockReason] = useState<LockReason | ''>(initialReason);
+  const [note, setNote] = useState('');
+  const [reason, setReason] = useState('');
   const locking = account.status === 'ACTIVE';
+  const ready = locking ? lockReason !== '' : reason.trim() !== '';
   const change = useMutation({
     mutationFn: () =>
       call(
         locking
           ? api.POST('/v1/operator/accounts/{id}/lock', {
               params: { path: { id: account.id } },
-              body: { reason: reason.trim() },
+              body: lockBody(lockReason as LockReason, note),
             })
           : api.POST('/v1/operator/accounts/{id}/unlock', {
               params: { path: { id: account.id } },
@@ -60,7 +66,7 @@ export function AccountStatusPanel({
       aria-label={title}
       onSubmit={event => {
         event.preventDefault();
-        if (reason.trim()) change.mutate();
+        if (ready) change.mutate();
       }}
     >
       <div className="row nowrap">
@@ -74,23 +80,33 @@ export function AccountStatusPanel({
           </div>
         </div>
       </div>
-      <div className="field">
-        <label htmlFor="reason">Lý do (bắt buộc)</label>
-        <textarea
-          id="reason"
-          rows={3}
-          maxLength={200}
-          value={reason}
-          onChange={event => setReason(event.target.value)}
+      {locking ? (
+        <LockReasonFields
+          id="lock"
+          reason={lockReason}
+          note={note}
+          onReason={setLockReason}
+          onNote={setNote}
         />
-      </div>
+      ) : (
+        <div className="field">
+          <label htmlFor="reason">Lý do (bắt buộc)</label>
+          <textarea
+            id="reason"
+            rows={3}
+            maxLength={200}
+            value={reason}
+            onChange={event => setReason(event.target.value)}
+          />
+        </div>
+      )}
       {locking && <p className="warning">Khách sẽ bị đăng xuất ngay.</p>}
       <ErrorBanner error={change.error} />
       <div className="row">
         <button
           type="submit"
           className={locking ? 'danger grow' : 'grow'}
-          disabled={!reason.trim() || change.isPending}
+          disabled={!ready || change.isPending}
         >
           {locking ? 'Xác nhận khóa' : 'Xác nhận mở khóa'}
         </button>

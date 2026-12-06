@@ -194,7 +194,8 @@ test("G10: the operator locks the customer's account; the customer's next action
   const row = operator.getByTestId('operator-account-row');
   await row.getByRole('button', { name: 'Khóa' }).click();
   const panel = operator.getByTestId('lock-panel');
-  await panel.getByLabel('Lý do').fill('Nghi ngờ bị chiếm tài khoản');
+  await panel.getByLabel('Lý do').selectOption('SUSPICIOUS_ACTIVITY');
+  await panel.getByLabel('Ghi chú').fill('Nghi ngờ bị chiếm tài khoản');
   await panel.getByRole('button', { name: 'Xác nhận khóa' }).click();
   await expect(row.getByTestId('account-status')).toHaveText('Bị khóa');
 
