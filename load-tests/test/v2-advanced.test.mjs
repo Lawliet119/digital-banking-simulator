@@ -128,3 +128,16 @@ test("P0-E KB-09 v2-spike ramps 12->240->12 RPS with 10-minute recovery tail", (
   assert.deepEqual(spike.thresholds.system_errors, ["rate<0.01"]);
   assert.equal(durationSeconds("v2-spike", false), 1020);
 });
+
+test("P0-G aggregateLines counts http_503_by_reason into busy503 breakdown", async () => {
+  const { aggregateLines } = require("../aggregate-raw.cjs");
+  const pt = (metric, value, tags) =>
+    JSON.stringify({ type: "Point", metric, data: { time: "2026-12-06T00:00:00Z", value, tags } });
+  const agg = await aggregateLines([
+    pt("http_req_duration", 25, { scenario: "j2_120", name: "POST /v1/transfers", status: "503" }),
+    pt("http_503_by_reason", 1, { reason: "bulkhead" }),
+    pt("http_503_by_reason", 1, { reason: "lock_timeout" }),
+    pt("http_503_by_reason", 1, { reason: "bulkhead" }),
+  ]);
+  assert.deepEqual(agg.busy503, { bulkhead: 2, lock_timeout: 1 });
+});

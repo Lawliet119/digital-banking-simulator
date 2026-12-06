@@ -100,6 +100,7 @@ async function aggregateLines(lines, onRequest = null) {
   const minutes = new Map(); // "scenario\u0000name\u0000minute" -> {values, systemErrors}
   const metrics = new Map(); // metric -> label -> values
   const sys = { total: 0, errors: 0 };
+  const busy503ByReason = {};
   let skippedLines = 0;
   let minMinute = Infinity;
   let unexpected429 = 0;
@@ -181,6 +182,9 @@ async function aggregateLines(lines, onRequest = null) {
     } else if (metric === "dropped_iterations") {
       const scenario = (data.tags || {}).scenario || "unknown";
       dropped.set(scenario, (dropped.get(scenario) || 0) + data.value);
+    } else if (metric === "http_503_by_reason") {
+      const reason = (data.tags || {}).reason || "unknown";
+      busy503ByReason[reason] = (busy503ByReason[reason] || 0) + data.value;
     } else if (metric === "system_errors") {
       sys.total += 1;
       if (data.value) sys.errors += 1;
@@ -257,6 +261,7 @@ async function aggregateLines(lines, onRequest = null) {
     metrics: metricSummary,
     byScenario,
     ...(Object.keys(byJourney).length ? { byJourney } : {}),
+    ...(Object.keys(busy503ByReason).length ? { busy503: busy503ByReason } : {}),
     perMinute,
   };
 }

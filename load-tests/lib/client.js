@@ -41,6 +41,7 @@ export const readLatency = new Trend("read_latency", true);
 export const transferLatency = new Trend("transfer_latency", true);
 export const journeyDuration = new Trend("journey_duration", true);
 export const transfersCreated = new Counter("transfers_created");
+export const busy503 = new Counter("http_503_by_reason");
 export const bursts = new Counter("duplicate_bursts");
 // fan-in: donations answered 201 COMPLETED; postflight checks every one of them is in the database (verifyFanIn).
 export const faninCompleted = new Counter("fanin_completed");
@@ -76,6 +77,11 @@ export function json(response) {
 export function record(response, transfer = false, operation = "") {
   const validStatus = VALID_STATUSES.includes(response.status);
   errors.add(!validStatus);
+  if (response.status === 503) {
+    const h = response.headers || {};
+    const reason = h["X-Busy-Reason"] || h["x-busy-reason"] || "unknown";
+    busy503.add(1, { reason: String(reason) });
+  }
   if (transfer) transferLatency.add(response.timings.duration);
   else if (operation) readLatency.add(response.timings.duration, { operation });
   return response;

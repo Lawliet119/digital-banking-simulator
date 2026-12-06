@@ -12,6 +12,8 @@
  * `error.cause`, because the SQLSTATE `code` lives at different depths depending on the caller.
  */
 
+import type { BusyReason } from '../errors/temporarily-busy.error';
+
 /** PostgreSQL SQLSTATE codes we branch on. */
 export const PgErrorCode = {
   UNIQUE_VIOLATION: '23505',
@@ -74,7 +76,23 @@ const TRANSIENT_POOL_MESSAGES: ReadonlySet<string> = new Set([
 
 const MAX_CAUSE_DEPTH = 4;
 
-function hasTransientPoolMessage(error: unknown): boolean {
+const LOCK_WAIT_PG_CODES: ReadonlySet<string> = new Set([
+  PgErrorCode.LOCK_NOT_AVAILABLE,
+  PgErrorCode.DEADLOCK_DETECTED,
+  PgErrorCode.SERIALIZATION_FAILURE,
+]);
+
+const QUERY_TIMEOUT_PG_CODES: ReadonlySet<string> = new Set([
+  PgErrorCode.QUERY_CANCELED,
+  PgErrorCode.IDLE_IN_TRANSACTION_TIMEOUT,
+]);
+
+const POOL_TIMEOUT_MESSAGES: ReadonlySet<string> = new Set([
+  'timeout exceeded when trying to connect',
+  'Connection terminated due to connection timeout',
+]);
+
+function transientPoolMessage(error: unknown): string | undefined {
   let current: unknown = error;
   for (let depth = 0; depth < MAX_CAUSE_DEPTH && current && typeof current === 'object'; depth++) {
     const record = current as {
@@ -84,11 +102,11 @@ function hasTransientPoolMessage(error: unknown): boolean {
       cause?: unknown;
     };
     if (typeof record.code !== 'string' && typeof record.message === 'string') {
-      if (TRANSIENT_POOL_MESSAGES.has(record.message)) return true;
+      if (TRANSIENT_POOL_MESSAGES.has(record.message)) return record.message;
     }
     current = record.driverError ?? record.cause;
   }
-  return false;
+  return undefined;
 }
 
 /** First string `code` found on the error or anything it wraps. */
@@ -108,11 +126,29 @@ export function isRetryableTransactionError(error: unknown): boolean {
   return code !== undefined && RETRYABLE_TRANSACTION_CODES.has(code);
 }
 
+/**
+ * Classifies a transient database error into a bounded 503 reason (BL-459 / A8) for structured logs
+ * and the `X-Busy-Reason` header, without exposing raw SQL or driver messages.
+ */
+export function classifyTransientDbError(
+  error: unknown,
+): Exclude<BusyReason, 'bulkhead'> | undefined {
+  const code = getErrorCode(error);
+  if (code !== undefined) {
+    if (LOCK_WAIT_PG_CODES.has(code)) return 'lock_timeout';
+    if (code === PgErrorCode.TOO_MANY_CONNECTIONS) return 'pool_exhausted';
+    if (QUERY_TIMEOUT_PG_CODES.has(code)) return 'query_timeout';
+    if (TRANSIENT_PG_CODES.has(code) || TRANSIENT_NODE_CODES.has(code)) return 'db_unavailable';
+    return undefined;
+  }
+  const msg = transientPoolMessage(error);
+  if (!msg) return undefined;
+  return POOL_TIMEOUT_MESSAGES.has(msg) ? 'pool_exhausted' : 'db_unavailable';
+}
+
 /** A temporary database failure unrelated to the request itself (answer 503, not 500). */
 export function isTransientDbError(error: unknown): boolean {
-  const code = getErrorCode(error);
-  if (code !== undefined) return TRANSIENT_PG_CODES.has(code) || TRANSIENT_NODE_CODES.has(code);
-  return hasTransientPoolMessage(error);
+  return classifyTransientDbError(error) !== undefined;
 }
 
 export function isUniqueViolation(error: unknown): boolean {
