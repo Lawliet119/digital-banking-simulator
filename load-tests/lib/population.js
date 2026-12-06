@@ -9,6 +9,14 @@ export const CONTACTS_PER_CUSTOMER = 4;
 export const ZIPF_S = 1.1;
 /** The smallest population in which a customer can have 4 distinct contacts and a rotation means something. */
 export const MIN_CLEAN = CONTACTS_PER_CUSTOMER + 2;
+/** Log-normal transfer amount parameters of §1.3 (VND). */
+export const LOGNORMAL_MEDIAN = 300000;
+export const LOGNORMAL_SIGMA = 1.0;
+export const LOGNORMAL_MIN = 10000;
+export const LOGNORMAL_MAX = 9000000;
+/** Journey session mix of §1.2: 35 % J1 (4 req), 55 % J2 (7 req), 10 % J3 (3 req) => 5.55 req/session. */
+export const JOURNEY_WEIGHTS = { J1: 0.35, J2: 0.55, J3: 0.1 };
+export const AVG_REQUESTS_PER_SESSION = 0.35 * 4 + 0.55 * 7 + 0.1 * 3;
 
 /** 32-bit hash of a string (xmur3): the seed of the generator below. */
 function hashSeed(text) {
@@ -109,6 +117,74 @@ export function zipfCustomer(plan, u) {
 /** Recipient (customer index) of the n-th transfer of customer `i`: the contacts in turn. */
 export function recipientOf(plan, i, n) {
   return plan.contacts[i][n % CONTACTS_PER_CUSTOMER];
+}
+
+/**
+ * Row-oriented helpers for k6's SharedArray `plan` (each element is `{ perm, rank, cdf, contacts }`).
+ * Keeping both forms in one module lets Node tests and k6 VUs share the exact same selection math.
+ */
+export function j2CustomerFromRows(rows, k) {
+  const n = rows.length;
+  return rows[((k % n) + n) % n].perm;
+}
+
+export function zipfCustomerFromRows(rows, u) {
+  let lo = 0;
+  let hi = rows.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (rows[mid].cdf < u) lo = mid + 1;
+    else hi = mid;
+  }
+  return rows[lo].rank;
+}
+
+export function recipientFromRows(rows, customerIdx, n) {
+  const contacts = rows[customerIdx].contacts;
+  return contacts[((n % contacts.length) + contacts.length) % contacts.length];
+}
+
+/**
+ * Two independent deterministic uniform numbers in (0, 1) hashed from (seed, salt, index).
+ * Used inside k6 VUs where mutable RNG state is not shared across VUs.
+ */
+export function hashPair(seed, salt, index) {
+  let a = hashSeed(`${seed}:${salt}:${index}`);
+  const next = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return (((t ^ (t >>> 14)) >>> 0) + 0.5) / 4294967296;
+  };
+  return [next(), next()];
+}
+
+/**
+ * Log-normal transfer amount (§1.3): median 300.000 VND, sigma = 1.0, clamped to [10.000, 9.000.000] VND,
+ * rounded to 1.000 VND, returned as a decimal integer string for the API.
+ */
+export function logNormalAmount(seed, index) {
+  const [u1, u2] = hashPair(seed, "amt", index);
+  const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  const raw = LOGNORMAL_MEDIAN * Math.exp(LOGNORMAL_SIGMA * z);
+  const clamped = Math.min(LOGNORMAL_MAX, Math.max(LOGNORMAL_MIN, raw));
+  return String(Math.round(clamped / 1000) * 1000);
+}
+
+/**
+ * Integer arrival rates per 1000 s for J1, J2, J3 at target total `rps` (§1.2).
+ * Using three separate k6 arrival scenarios guarantees J2's `iterationInTest` is contiguous (0, 1, 2, ...),
+ * so `perm[k mod P]` keeps exact P / T spacing across all VUs without shared mutable state.
+ */
+export function journeyRates(rps) {
+  const sessionsPerSec = rps / AVG_REQUESTS_PER_SESSION;
+  return {
+    timeUnit: "1000s",
+    j1: Math.max(1, Math.round(sessionsPerSec * JOURNEY_WEIGHTS.J1 * 1000)),
+    j2: Math.max(1, Math.round(sessionsPerSec * JOURNEY_WEIGHTS.J2 * 1000)),
+    j3: Math.max(1, Math.round(sessionsPerSec * JOURNEY_WEIGHTS.J3 * 1000)),
+  };
 }
 
 /**

@@ -1,3 +1,12 @@
+import { journeyRates, AVG_REQUESTS_PER_SESSION, JOURNEY_WEIGHTS } from "./population.js";
+
+export const V2_SCENARIOS = [
+  "v2-smoke",
+  "v2-warmup",
+  "v2-baseline",
+  "v2-write-heavy",
+  "v2-hot-account",
+];
 export const SCENARIOS = [
   "baseline",
   "hot-account",
@@ -6,6 +15,7 @@ export const SCENARIOS = [
   "rate-limit",
   "redis-fault",
   "fan-in",
+  ...V2_SCENARIOS,
 ];
 export const AMOUNT = "1000";
 /**
@@ -227,6 +237,110 @@ export function workload(kind, smoke = false) {
       for (const operation of ["balance", "history"])
         thresholds[`read_latency{plateau:${bg},operation:${operation}}`] = ["p(95)<150"];
       thresholds.fanin_completed = ["count>0"];
+    } else if (kind === "v2-smoke" || kind === "v2-warmup" || kind === "v2-baseline") {
+      // P0-B (§1.2, §4 KB-00 / KB-01 / KB-02): session mix J1 (35 %) / J2 (55 %) / J3 (10 %).
+      const rates =
+        kind === "v2-smoke"
+          ? [2]
+          : kind === "v2-warmup"
+            ? [smoke ? 5 : 60]
+            : smoke
+              ? [5]
+              : [12, 60, 120];
+      const seconds =
+        kind === "v2-smoke"
+          ? smoke
+            ? 15
+            : 120
+          : kind === "v2-warmup"
+            ? smoke
+              ? 15
+              : 1800
+            : smoke
+              ? 15
+              : 900;
+      const addJourney = (name, rate, exec, journey, plateau, startTime, vusBase) => {
+        options.scenarios[name] = {
+          executor: "constant-arrival-rate",
+          rate,
+          timeUnit: "1000s",
+          duration: `${seconds}s`,
+          exec,
+          startTime,
+          preAllocatedVUs: Math.max(2, Math.ceil(vusBase)),
+          maxVUs: Math.max(10, Math.ceil(vusBase * 4)),
+          gracefulStop: "15s",
+          tags: { journey, plateau: String(plateau), profile },
+        };
+      };
+      rates.forEach((rps, i) => {
+        const startTime = `${i * (seconds + 10)}s`;
+        const r = journeyRates(rps);
+        addJourney(`j1_${rps}`, r.j1, "journey1", "J1", rps, startTime, Math.max(2, rps * 0.15));
+        addJourney(`j2_${rps}`, r.j2, "journey2", "J2", rps, startTime, Math.max(2, rps * 0.35));
+        addJourney(`j3_${rps}`, r.j3, "journey3", "J3", rps, startTime, Math.max(1, rps * 0.08));
+        if (kind === "v2-baseline") {
+          thresholds[`transfer_latency{plateau:${rps}}`] = ["p(95)<300", "p(99)<1000"];
+          for (const op of ["accounts", "balance", "history", "notifications", "lookup", "limits", "transfer_status", "insights"]) {
+            thresholds[`read_latency{plateau:${rps},operation:${op}}`] = ["p(95)<150"];
+          }
+        }
+      });
+      if (kind === "v2-smoke") {
+        thresholds.system_errors = ["rate==0"];
+      }
+    } else if (kind === "v2-write-heavy") {
+      // P0-B (§1.2, §4 KB-03): variant W — 120 RPS, 80 % reads / 20 % transfers on population (8.000 customers).
+      const rate = smoke ? 5 : 120;
+      const seconds = smoke ? 15 : 900;
+      options.scenarios[`w_read_${rate}`] = {
+        ...arrival(rate * 4, "5s", `${seconds}s`, "wRead", rate),
+        tags: { journey: "W", plateau: String(rate), profile },
+      };
+      options.scenarios[`w_write_${rate}`] = {
+        ...arrival(rate, "5s", `${seconds}s`, "wWrite", rate),
+        tags: { journey: "W", plateau: String(rate), profile },
+      };
+      thresholds[`transfer_latency{plateau:${rate}}`] = ["p(95)<300", "p(99)<1000"];
+      for (const operation of ["balance", "history"]) {
+        thresholds[`read_latency{plateau:${rate},operation:${operation}}`] = ["p(95)<150"];
+      }
+    } else if (kind === "v2-hot-account") {
+      // P0-B (§4 KB-04): merchant M receives 20 transfers/s from rotating clean population + 60 RPS journey mix background.
+      const hotRate = smoke ? 2 : 20;
+      const bgRps = smoke ? 5 : 60;
+      const seconds = smoke ? 15 : 900;
+      options.scenarios.hot_merchant = {
+        executor: "constant-arrival-rate",
+        rate: hotRate,
+        timeUnit: "1s",
+        duration: `${seconds}s`,
+        exec: "hotMerchant",
+        preAllocatedVUs: smoke ? 5 : 40,
+        maxVUs: smoke ? 15 : 120,
+        gracefulStop: "15s",
+        tags: { journey: "HOT", plateau: `hot_${hotRate}`, profile },
+      };
+      const r = journeyRates(bgRps);
+      for (const [k, rate, exec, journey] of [
+        [`j1_${bgRps}`, r.j1, "journey1", "J1"],
+        [`j2_${bgRps}`, r.j2, "journey2", "J2"],
+        [`j3_${bgRps}`, r.j3, "journey3", "J3"],
+      ]) {
+        options.scenarios[k] = {
+          executor: "constant-arrival-rate",
+          rate,
+          timeUnit: "1000s",
+          duration: `${seconds}s`,
+          exec,
+          preAllocatedVUs: smoke ? 2 : 20,
+          maxVUs: smoke ? 10 : 80,
+          gracefulStop: "15s",
+          tags: { journey, plateau: String(bgRps), profile },
+        };
+      }
+      thresholds[`transfer_latency{plateau:hot_${hotRate}}`] = ["p(95)<1000"];
+      thresholds[`transfer_latency{plateau:${bgRps}}`] = ["p(95)<300", "p(99)<1000"];
     } else if (kind === "hot-account") {
       options.scenarios.hot = arrival(
         smoke ? 2 : 20,
@@ -253,6 +367,10 @@ export function workload(kind, smoke = false) {
 export function durationSeconds(kind, smoke = false) {
   if (kind === "rate-limit") return 180;
   if (kind === "fan-in") return fanInPlan(smoke).seconds + 30;
+  if (kind === "v2-smoke") return smoke ? 30 : 150;
+  if (kind === "v2-warmup") return smoke ? 30 : 1830;
+  if (kind === "v2-baseline") return smoke ? 30 : 2750;
+  if (kind === "v2-write-heavy" || kind === "v2-hot-account") return smoke ? 30 : 930;
   if (smoke) return 30;
   return kind === "baseline"
     ? 2750
@@ -265,6 +383,17 @@ export function durationSeconds(kind, smoke = false) {
 
 export function maxTransfers(kind, smoke = false) {
   if (smoke && kind === "fan-in") return 5 * 20 / 5 + 1;
+  if (kind === "v2-smoke") return Math.ceil((2 * (smoke ? 15 : 120) * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 2;
+  if (kind === "v2-warmup") return Math.ceil(((smoke ? 5 : 60) * (smoke ? 15 : 1800) * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 5;
+  if (kind === "v2-baseline")
+    return smoke
+      ? Math.ceil((5 * 15 * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 2
+      : Math.ceil(((12 + 60 + 120) * 900 * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 10;
+  if (kind === "v2-write-heavy") return smoke ? 16 : 120 * 900 / 5 + 5;
+  if (kind === "v2-hot-account")
+    return smoke
+      ? 35 + Math.ceil((5 * 15 * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION)
+      : 20 * 900 + Math.ceil((60 * 900 * JOURNEY_WEIGHTS.J2) / AVG_REQUESTS_PER_SESSION) + 10;
   if (smoke) return kind === "rate-limit" ? 10 : 12;
   // Arrival executors may release a final iteration on the duration boundary.
   return {
