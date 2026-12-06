@@ -88,7 +88,7 @@ GO khi G-0, G-24, G-168 đạt trên holdout. Khác M9b: báo nhầm `HN_FAMILY_
 
 ## Kết quả huấn luyện thử trên validation (2026-12-05): TRƯỢT G-24, dừng, chờ techlead
 
-**Một lượt huấn luyện duy nhất, không lượt hỏng.** Holdout `dbs-ml-v5` chưa sinh, chưa chạy. Chưa làm phần hệ thống.
+**Một lượt huấn luyện duy nhất, không lượt hỏng.** Holdout `dbs-ml-v5` chưa sinh, chưa chạy (đã chạy một lần ngày 2026-12-06 cho model chính thức, xem mục "Kết quả holdout" ở cuối file). Chưa làm phần hệ thống.
 
 - `python ml/train-marks-v4.py` (`DBS_M10_TABLES=F:/dbs-ml-d/v4`), khoảng 6 phút. Model `lgbm-v4-20261205`: 211 cây (dừng sớm ở 341, cắt xuống 211 để dưới 4 MB), 3,91 MB, SHA-256 `4d406e5b3c44...`.
 - Ngưỡng mở cờ (xác suất): mốc 0 `0.01204745`, mốc 24 và 168 `0.00065454`; ngưỡng HIGH `0.99998365` (4,91 cờ / 1.000 ở mốc 24, theo ngân sách 5 đã đăng ký).
@@ -380,3 +380,26 @@ Dùng `lgbm-v5` hạt **20261206** làm model chính thức của một đầu �
 - Không đổi model, ngưỡng hay mốc điểm, dù cổng nào trượt.
 - Cổng trượt thì ghi số trượt và mở dòng backlog mới; không huấn luyện lại trong phiên này.
 - Lỗi chạy (thiếu file, sai hash) trước khi in số không tính là đã đọc holdout: sửa và chạy lại, ghi lý do. Đã in số thì không chạy lại.
+
+### Kết quả holdout `dbs-ml-v5` (2026-12-06, chạy đúng một lần): ba cổng đạt
+
+Số thô: `F:\dbs-ml-d\m10-holdout\holdout-m10.json` (kèm file khóa `holdout-m10-result.lock`). Holdout: 15.000 khách, 717.661 giao dịch (sha256 file vào `ccf32200…ac40c5`, không trùng bộ nào đã dùng), khoảng 7.131 giao dịch gian lận. Model, ngưỡng và mốc điểm giữ nguyên như đăng ký; không chỉnh gì sau khi xem số.
+
+| Mốc | Báo cờ/1.000 | Recall | Precision | `HN_FAMILY_LOOP` bị cờ | Mốc so sánh đóng băng |
+|---|---|---|---|---|---|
+| 0 (717.661 dòng) | 14,54 (10.433 cờ) | 1,0000 (bỏ sót 0) | 0,6835 | 32 / 162 | bộ luật v4: 5,60/1.000, recall 0,3875, trong phạm vi 0,7807; v1: 21,10/1.000, recall 0,9978, precision 0,4698 |
+| 24 giờ (709.947 dòng) | 14,81 | 1,0000 | 0,6782 | 44 (trần 58) | v2: 15,33/1.000, recall 0,9969, precision 0,6530, `HN_FAMILY_LOOP` 52 |
+| 168 giờ (663.736 dòng), tích lũy | 15,90 | 1,0000 | 0,6739 | 47 | v2 ở mốc 24: 16,22/1.000, recall 0,9969 |
+
+- **Cổng:** G-0, G-24, G-168 đều đạt (`go = true`). Mức tăng recall so với bộ luật v4 ở mốc 0: +0,6125, khoảng tin cậy 95% [0,5365; 0,6812].
+- **Recall từng kịch bản:** 1,0000 ở cả 11 kịch bản và cả ba mốc.
+- **Báo nhầm `HN_`** (mốc 0 / 24 / 168 tích lũy): `HN_BORROW_REPAY` 2 / 2 / 2, `HN_GROUP_MEAL` 5 / 5 / 5, `HN_NEW_SALARY` 1 / 1 / 1, `HN_SELF_TRANSFER` 1 / 1 / 1, `HN_RENT` 0 / 0 / 0.
+- **Mốc 168:** thêm 62 cờ mới, **không** giao dịch gian lận nào chỉ mốc 168 bắt được (mọi gian lận đã bị cờ ở mốc 0).
+- **Điểm ở mốc 0:** 10.433 giao dịch có điểm từ 50 và 3.392 từ 80 (HIGH 4,73/1.000).
+- **Đọc cho đúng:**
+  - Holdout xác nhận model không chỉ khớp với validation, nhưng đây vẫn là dữ liệu tổng hợp: recall tuyệt đối 1,0000 cho thấy các kịch bản gian lận của bộ sinh tách được khỏi nền, **không** nói gì về gian lận ngoài đời thật.
+  - `HN_FAMILY_LOOP` vẫn là chỗ yếu: 44 trong 162 dòng bị cờ ở mốc 24 (27%), thấp hơn v2 (52) nhưng không bằng 0.
+  - Chưa có phép đo nào về tải (BL-464).
+- **Hai việc khác với đăng ký, cả hai trước khi in số:**
+  - Lần chạy đầu dừng vì bảng thiếu cột `rule_v4_flag`: `export-features` ở HEAD đã bỏ hai cột `rule_v4_*` (commit `313c5aa6`), mà bộ luật v4 là mốc so sánh của các cổng. Hai bảng được xuất lại bằng `export-features` ở commit `313c5aa6^` (cùng bộ xuất với bảng validation). Đối chiếu: bỏ hai cột `rule_v4_*` thì giống từng byte bảng xuất từ HEAD (sha256 khớp cả hai mốc).
+  - `lgbm-v1` và `lgbm-v2` (mốc so sánh) đã gỡ khỏi backend ở `da2f2f58`; lấy lại bằng `git show da2f2f58^:...`, hash ghi trong `holdout-m10.json` (`referenceSha256`).
