@@ -1,4 +1,4 @@
-import { journeyRates, AVG_REQUESTS_PER_SESSION, JOURNEY_WEIGHTS } from "./population.js";
+import { journeyRates, AVG_REQUESTS_PER_SESSION, JOURNEY_WEIGHTS, LOGNORMAL_MAX } from "./population.js";
 
 export const V2_SCENARIOS = [
   "v2-smoke",
@@ -420,8 +420,21 @@ export function dailyLimit(env = process.env) {
   return BigInt(raw);
 }
 
-export function requireBudget(row, transfers, limit = dailyLimit()) {
-  const required = BigInt(transfers) * BigInt(AMOUNT);
+/**
+ * Conservative per-customer budget for v2 population runs where transfers are log-normal (median 300k, mean ~495k,
+ * clamped to 9M). Requires at least one max transfer (9M) and 1.5M per planned transfer so preflight catches an
+ * under-funded or reused DB without false failures on the 50M clean deposit.
+ */
+export function populationRequiredBudget(transfersPerCustomer) {
+  const n = BigInt(Math.max(1, Math.ceil(transfersPerCustomer)));
+  const scaled = n * 1500000n;
+  const minOne = BigInt(LOGNORMAL_MAX);
+  return scaled > minOne ? scaled : minOne;
+}
+
+export function requireBudget(row, transfers, limit = dailyLimit(), perTransfer = AMOUNT) {
+  const required =
+    typeof perTransfer === "bigint" ? perTransfer : BigInt(transfers) * BigInt(perTransfer);
   if (BigInt(row.balance) < required || BigInt(row.spent) + required > limit) {
     throw new Error(
       "Insufficient balance or remaining daily budget; use a fresh dedicated database",

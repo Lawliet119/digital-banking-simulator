@@ -24,7 +24,7 @@ export PATH="$HOME_DIR/node/bin:$HOME_DIR/k6:$PATH"
 source "$HOME_DIR/run.env"
 : "${BUCKET:?}" "${BASE_URL:?}" "${DB_HOST:?}" "${TOKENS_S3_KEY:?}"
 
-secret_json="$(aws secretsmanager get-secret-value --secret-id dbs/dev/db-api --region ap-southeast-1 --query SecretString --output text)"
+secret_json="$(aws secretsmanager get-secret-value --secret-id dbs/dev/db-readonly --region ap-southeast-1 --query SecretString --output text)"
 db_user="$(printf '%s' "$secret_json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).username))')"
 db_pass="$(printf '%s' "$secret_json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(encodeURIComponent(JSON.parse(s).password)))')"
 unset secret_json

@@ -14,6 +14,7 @@ const passwords: Record<DbRole, string> = {
   dbs_api: 'a'.repeat(32),
   dbs_worker: 'b'.repeat(32),
   dbs_migrator: 'c'.repeat(32),
+  dbs_readonly: 'd'.repeat(32),
 };
 
 const envOf = (values: Record<DbRole, string | undefined>): NodeJS.ProcessEnv =>
@@ -72,19 +73,22 @@ describe('BL-103 provision-db-roles', () => {
       dbs_api: 'SCRAM-SHA-256$4096:AAAA$BBBB:CCCC',
       dbs_worker: 'SCRAM-SHA-256$4096:DDDD$EEEE:FFFF',
       dbs_migrator: 'SCRAM-SHA-256$4096:GGGG$HHHH:IIII',
+      dbs_readonly: 'SCRAM-SHA-256$4096:JJJJ$KKKK:LLLL',
     };
 
     it('creates the roles first, sets one verifier per role, then grants and adopts', () => {
       const statements = provisionStatements(verifiers);
       expect(statements[0]).toContain('CREATE ROLE dbs_migrator NOLOGIN NOSUPERUSER');
-      expect(statements.slice(1, 4)).toEqual([
+      expect(statements[0]).toContain('CREATE ROLE dbs_readonly NOLOGIN NOSUPERUSER');
+      expect(statements.slice(1, 5)).toEqual([
         "ALTER ROLE dbs_api LOGIN PASSWORD 'SCRAM-SHA-256$4096:AAAA$BBBB:CCCC'",
         "ALTER ROLE dbs_worker LOGIN PASSWORD 'SCRAM-SHA-256$4096:DDDD$EEEE:FFFF'",
         "ALTER ROLE dbs_migrator LOGIN PASSWORD 'SCRAM-SHA-256$4096:GGGG$HHHH:IIII'",
+        "ALTER ROLE dbs_readonly LOGIN PASSWORD 'SCRAM-SHA-256$4096:JJJJ$KKKK:LLLL'",
       ]);
-      expect(statements[4]).toContain('GRANT USAGE, CREATE ON SCHEMA public TO dbs_migrator');
-      expect(statements[4]).toContain('GRANT CREATE ON DATABASE %I TO dbs_migrator');
-      expect(statements[5]).toContain('OWNER TO dbs_migrator');
+      expect(statements[5]).toContain('GRANT USAGE, CREATE ON SCHEMA public TO dbs_migrator');
+      expect(statements[5]).toContain('GRANT CREATE ON DATABASE %I TO dbs_migrator');
+      expect(statements[6]).toContain('OWNER TO dbs_migrator');
     });
 
     it('gives the application roles no table privilege and no superuser attribute', () => {
@@ -123,7 +127,7 @@ describe('BL-103 provision-db-roles', () => {
       await provisionDbRoles(value);
       expect(sent[0]).toBe('BEGIN');
       expect(sent[sent.length - 1]).toBe('COMMIT');
-      expect(sent.filter(sql => sql.startsWith('ALTER ROLE'))).toHaveLength(3);
+      expect(sent.filter(sql => sql.startsWith('ALTER ROLE'))).toHaveLength(4);
       expect(logins).toEqual(DB_ROLES.map(role => `${role}:${passwords[role]}`));
     });
 

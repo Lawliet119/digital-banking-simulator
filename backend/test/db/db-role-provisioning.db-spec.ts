@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { DataSource } from 'typeorm';
+import { checkLedgerInvariants } from '../../src/scripts/invariants/invariants';
 import {
   DB_ROLES,
   provisionDbRoles,
@@ -27,6 +28,7 @@ describe('BL-103 role credentials: provisioning, then migrations as dbs_migrator
     dbs_api: randomBytes(16).toString('hex'),
     dbs_worker: randomBytes(16).toString('hex'),
     dbs_migrator: randomBytes(16).toString('hex'),
+    dbs_readonly: randomBytes(16).toString('hex'),
   };
   const databases: string[] = [];
   let admin: DataSource;
@@ -165,6 +167,38 @@ describe('BL-103 role credentials: provisioning, then migrations as dbs_migrator
     await onDatabase(database, 'dbs_worker', passwords.dbs_worker, async source => {
       await expect(source.query('SELECT count(*) FROM accounts')).resolves.toHaveLength(1);
       await expect(source.query('SELECT 1 FROM users')).rejects.toThrow(/permission denied/);
+    });
+    // dbs_readonly (BL-456): runs ledger invariants including pending_credits, reads risk/postflight tables,
+    // reads only join columns on customers/users (no PII/PIN), and cannot write anywhere.
+    await onDatabase(database, 'dbs_readonly', passwords.dbs_readonly, async source => {
+      const runner = source.createQueryRunner();
+      await runner.connect();
+      try {
+        const report = await checkLedgerInvariants(runner);
+        expect(report.status).toBe('PASS');
+      } finally {
+        await runner.release();
+      }
+      await expect(source.query('SELECT count(*) FROM pending_credits')).resolves.toHaveLength(1);
+      await expect(source.query('SELECT count(*) FROM delayed_risk_scores')).resolves.toHaveLength(
+        1,
+      );
+      await expect(source.query('SELECT count(*) FROM graph_alerts')).resolves.toHaveLength(1);
+      await expect(
+        source.query(
+          'SELECT a.id, u.cognito_sub FROM accounts a JOIN customers c ON c.id=a.customer_id JOIN users u ON u.id=c.user_id LIMIT 1',
+        ),
+      ).resolves.toBeDefined();
+      await expect(source.query('SELECT full_name FROM customers')).rejects.toThrow(
+        /permission denied/,
+      );
+      await expect(source.query('SELECT transaction_pin_hash FROM customers')).rejects.toThrow(
+        /permission denied/,
+      );
+      await expect(source.query('DELETE FROM ledger_entries')).rejects.toThrow(/permission denied/);
+      await expect(source.query('UPDATE accounts SET balance = 0')).rejects.toThrow(
+        /permission denied/,
+      );
     });
 
     expect(

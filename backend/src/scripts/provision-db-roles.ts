@@ -24,7 +24,7 @@
  */
 import { createHmac, createHash, pbkdf2Sync, randomBytes } from 'node:crypto';
 
-export const DB_ROLES = ['dbs_api', 'dbs_worker', 'dbs_migrator'] as const;
+export const DB_ROLES = ['dbs_api', 'dbs_worker', 'dbs_migrator', 'dbs_readonly'] as const;
 export type DbRole = (typeof DB_ROLES)[number];
 
 /** Env var that carries each role's password (ECS `secrets`, `<secret arn>:password::`). */
@@ -32,6 +32,7 @@ export const PASSWORD_ENV: Record<DbRole, string> = {
   dbs_api: 'DBS_API_DB_PASSWORD',
   dbs_worker: 'DBS_WORKER_DB_PASSWORD',
   dbs_migrator: 'DBS_MIGRATOR_DB_PASSWORD',
+  dbs_readonly: 'DBS_READONLY_DB_PASSWORD',
 };
 
 export const MIN_PASSWORD_LENGTH = 24;
@@ -67,7 +68,7 @@ export function readPasswords(env: NodeJS.ProcessEnv): Record<DbRole, string> {
   }
   if (problems.length > 0) throw new Error(problems.join('; '));
   if (new Set(Object.values(passwords)).size !== DB_ROLES.length) {
-    throw new Error('the three role passwords must differ from each other');
+    throw new Error('the role passwords must differ from each other');
   }
   return passwords;
 }
@@ -86,6 +87,9 @@ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'dbs_worker') THEN
     CREATE ROLE dbs_worker NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
   END IF;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'dbs_readonly') THEN
+    CREATE ROLE dbs_readonly NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+  END IF;
 END $$`;
 
 /** Schema public and the database: the two things dbs_migrator needs before its first migration. */
@@ -93,7 +97,7 @@ const GRANT_MIGRATOR_ACCESS = `
 DO $$
 BEGIN
   GRANT USAGE, CREATE ON SCHEMA public TO dbs_migrator;
-  GRANT USAGE ON SCHEMA public TO dbs_api, dbs_worker;
+  GRANT USAGE ON SCHEMA public TO dbs_api, dbs_worker, dbs_readonly;
   EXECUTE format('GRANT CREATE ON DATABASE %I TO dbs_migrator', current_database());
 END $$`;
 

@@ -115,10 +115,10 @@ resource "aws_iam_role_policy" "loadgen" {
         Resource = [aws_s3_bucket.loadgen.arn, "${aws_s3_bucket.loadgen.arn}/*"]
       },
       {
-        Sid      = "DbApiSecret"
+        Sid      = "DbReadonlySecret"
         Effect   = "Allow"
         Action   = "secretsmanager:GetSecretValue"
-        Resource = "arn:aws:secretsmanager:${var.region}:${var.account_id}:secret:dbs/dev/db-api-*"
+        Resource = "arn:aws:secretsmanager:${var.region}:${var.account_id}:secret:dbs/dev/db-readonly-*"
       },
       {
         Sid       = "DecryptViaSecretsManager"
