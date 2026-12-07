@@ -1,5 +1,7 @@
 # Lớp đồ thị, chặng G0: view nguồn sự thật, hai bảng kết quả, bộ mẫu và đáp án
 
+> **Lịch sử, đối chiếu 2026-12-07:** tài liệu này ghi lại một chặng của hành trình chấm điểm gian lận (sáu luật R1–R6, rồi model, rồi đồ thị). Từ [ADR-21](../../adr/0021-one-score.md) chỉ còn một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm; luật R1–R6, chạy bóng và các model cũ đã xóa khỏi mã. Số đo bên dưới giữ nguyên làm hồ sơ; thiết kế hiện hành ở [02-architecture](02-architecture.md).
+
 > **Status:** Implemented (chặng G0; G1 đến G5 là việc của người làm lớp đồ thị) · **Số liệu đo ngày:** 2026-12-03 trên Windows 16 GB, Node 24 · Chưa chạy trên AWS.
 
 Chặng này làm phần **phía hệ thống** của hợp đồng với phía đồ thị: dữ liệu để dựng đồ thị, nơi ghi kết quả, và một bộ mẫu kèm đáp án để nghiệm thu. **Chưa có Neo4j nào** và không có gì đọc hay ghi hai bảng mới. Chuyển tiền không đổi.

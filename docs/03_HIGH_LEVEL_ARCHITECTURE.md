@@ -1,19 +1,21 @@
 # 03 — High-Level Architecture: Digital Banking Simulator
 
-> **Status:** Accepted v1.13 (chốt 2026-10-11, bổ sung 2026-11-08) · **Owner:** Dev (duyệt kiến trúc) · **Verified against code:** một phần: đã có code cho identity (JWT guard, vai trò), accounts (onboarding, mở tài khoản, lịch sử giao dịch, tra cứu operator, khóa/mở khóa tài khoản UC-11), ledger (nạp tiền, chuyển tiền, idempotency replay, hạn mức lần/ngày, tra cứu lệnh), rate limit (IP + user), audit (ghi + tìm kiếm), outbox writer, outbox relay và consumer thông báo (`notification_log`), health, khung risk và adapter AI độc lập (`ADR-14`); thu hồi phiên SQL + cache Redis sau COMMIT ở `JwtAuthGuard`/IdentityService; script role `dbs_api` / `dbs_worker` đã có và được kiểm (chưa áp dụng cho task ECS); chưa có consumer và scoring đầy đủ của risk, hạ tầng worker/SQS/alarm; job đối soát ledger (5 kiểm tra, gồm bộ đếm hạn mức ngày BL-421, lưu `reconciliation_runs`) đã chạy ở role worker (DBS-117); phần ledger (§6.1 khóa, replay, retry, hạn mức; §8 bất biến, index, đối soát) đối chiếu lại với code ngày 2026-11-22 (DBS-142); các phần còn lại của dòng này (hạ tầng worker/SQS/alarm…) chưa đối chiếu lại · **Cập nhật:** 2026-11-22
+> **Status:** Accepted v1.13 (chốt 2026-10-11, bổ sung 2026-11-08) · **Owner:** Dev (duyệt kiến trúc) · **Verified against code:** một phần: đã có code cho identity (JWT guard, vai trò), accounts (onboarding, mở tài khoản, lịch sử giao dịch, tra cứu operator, khóa/mở khóa tài khoản UC-11), ledger (nạp tiền, chuyển tiền, idempotency replay, hạn mức lần/ngày, tra cứu lệnh), rate limit (IP + user), audit (ghi + tìm kiếm), outbox writer, outbox relay và consumer thông báo (`notification_log`), health, khung risk và adapter AI độc lập (`ADR-14`); thu hồi phiên SQL + cache Redis sau COMMIT ở `JwtAuthGuard`/IdentityService; script role `dbs_api` / `dbs_worker` đã có và được kiểm (chưa áp dụng cho task ECS); chưa có consumer và scoring đầy đủ của risk, hạ tầng worker/SQS/alarm; job đối soát ledger (5 kiểm tra, gồm bộ đếm hạn mức ngày BL-421, lưu `reconciliation_runs`) đã chạy ở role worker (DBS-117); phần ledger (§6.1 khóa, replay, retry, hạn mức; §8 bất biến, index, đối soát) đối chiếu lại với code ngày 2026-11-22 (DBS-142); các phần còn lại của dòng này (hạ tầng worker/SQS/alarm…) chưa đối chiếu lại · **Cập nhật:** 2026-12-06 (§4, §6.3, §6.5, §7, §14, §15, §18 theo ADR-17…21; các phần còn lại chưa đối chiếu lại)
 
-> **Cập nhật ADR-14 (Accepted 2026-11-08):** Phương án rules `R1–R6` + API AI ngoài tiến trình ([ADR-14](adr/0014-fraud-rules-external-ai.md), [FRAUD-API-01](features/FRAUD-API-01-external-ai-decision.md), [FRAUD-API-02](features/FRAUD-API-02-standalone-risk.md)) đã được nhóm chấp nhận để thay thế hướng học tham số (`v2`) và mô hình ONNX in-process (`v3`) của [ADR-08](adr/0008-fraud-detection-architecture.md). Baseline `rule_only` (`R1–R6`) vẫn là bắt buộc.
+> **Cập nhật ADR-21 (Accepted 2026-12-05):** chấm điểm gian lận là **một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm** ở ba mốc t=0, 1 ngày và 7 ngày; cờ mở khi điểm ≥ 50, mức cao từ 80, cùng ngưỡng cho ba mốc. Sáu luật R1–R6, `ScoringService`, chạy bóng và ba model cũ đã bị bỏ; bộ luật `v7` (`model_only`) chỉ còn cấu hình model, ngưỡng và mốc. Model chạy trong tiến trình Node (không gọi dịch vụ ngoài); mốc 24 giờ và 168 giờ do `worker-graph` chấm lại, vì cần đặc trưng đồ thị ở Neo4j. Lịch sử: [ADR-19](adr/0019-ml-risk-scoring.md) (NO-GO), [ADR-20](adr/0020-one-model-three-marks.md) (bị thay), [ADR-21](adr/0021-one-score.md). Các ghi chú ADR-14 và ADR-16 dưới đây là lịch sử.
+>
+> **Lịch sử, ADR-14 (Accepted 2026-11-08, Superseded):** Phương án rules `R1–R6` + API AI ngoài tiến trình ([ADR-14](adr/0014-fraud-rules-external-ai.md), [FRAUD-API-01](features/FRAUD-API-01-external-ai-decision.md), [FRAUD-API-02](features/FRAUD-API-02-standalone-risk.md)) đã được nhóm chấp nhận để thay thế hướng học tham số (`v2`) và mô hình ONNX in-process (`v3`) của [ADR-08](adr/0008-fraud-detection-architecture.md). Baseline `rule_only` (`R1–R6`) vẫn là bắt buộc.
 >
 > **Cập nhật ADR-18 (Accepted 2026-12-01):** khách đặt mã PIN 6 chữ số lúc đăng ký và nhập lại ở mọi lệnh chuyển tiền; kiểm trong transaction riêng trước lệnh; `POST /v1/transfers` có thêm `transactionPin` và `message` (nội dung chuyển khoản).
 >
-> **Cập nhật ADR-16 (Accepted 2026-11-28):** bỏ đường API AI bên ngoài của ADR-14; chấm điểm gian lận chỉ bằng sáu luật R1–R6 (không gọi mạng, không gate, không cột AI). `risk_decisions.feature_snapshot` giữ làm dữ liệu cho model tự train sau này ([ADR-16](adr/0016-rules-only-scoring.md)).
+> **Lịch sử, ADR-16 (Accepted 2026-11-28):** bỏ đường API AI bên ngoài của ADR-14 (phần này vẫn đúng); chấm điểm gian lận khi đó chỉ bằng sáu luật R1–R6 (phần chấm bằng luật đã được ADR-21 thay; không gọi mạng, không gate, không cột AI). `risk_decisions.feature_snapshot` giữ làm dữ liệu cho model tự train sau này ([ADR-16](adr/0016-rules-only-scoring.md)).
 
 | Thuộc tính | Giá trị |
 |---|---|
 | Tài liệu | 03 / 03 — Kiến trúc tổng thể |
-| Phiên bản | 1.18 — đã chốt; đổi thiết kế thì sửa file này trong cùng PR (code tại [`backend/`](../backend/README.md)) |
+| Phiên bản | 1.19 — đã chốt; đổi thiết kế thì sửa file này trong cùng PR (code tại [`backend/`](../backend/README.md)) |
 | Dựa trên | [BRD.md](BRD.md) (Phần 1: BG, BR · Phần 2: UC, FR, NFR · Phần 3: domain model) |
-| Tài liệu liên quan | [ADR-01…14 Accepted](adr/README.md) · [threat model](security/threat-model.md) · [adr/](adr/README.md) |
+| Tài liệu liên quan | [ADR-01…21](adr/README.md) · [threat model](security/threat-model.md) · [adr/](adr/README.md) |
 | Lưu ý | Mọi con số đã chốt ngày 2026-10-11 (lý do ở các ADR). Giá cloud là giá tham khảo region `ap-southeast-1`; số thật lấy từ Cost Explorer |
 
 Tài liệu này trả lời câu hỏi **"xây như thế nào và vì sao"**. Mỗi quyết định đều truy về một yêu cầu ở [BRD](BRD.md).
@@ -75,7 +77,7 @@ flowchart TB
     KH -->|đăng ký, xem số dư, chuyển tiền| SYS
     NV -->|nạp tiền, review cờ, khóa tài khoản| SYS
     KT -->|tra cứu nhật ký| SYS
-    AD -->|cấu hình luật, hạn mức| SYS
+    AD -->|cấu hình chấm điểm, hạn mức| SYS
     KH & NV & KT & AD -.->|đăng nhập| IDP
     SYS -->|xác minh token| IDP
     SYS -->|gửi thông báo| NOTI
@@ -91,15 +93,18 @@ flowchart LR
 
     subgraph RUN[Container runtime - ECS Fargate]
         API["<b>API</b> · APP_ROLE=api<br/>NestJS · stateless<br/>identity · accounts · ledger<br/>risk (review) · audit"]
-        WRK["<b>Worker</b> · APP_ROLE=worker<br/>cùng image · không mở port<br/>outbox · risk (chấm điểm)<br/>notification · audit (ghi nhật ký)"]
+        WRK["<b>Worker</b> · APP_ROLE=worker<br/>cùng image · không mở port<br/>outbox · risk (chấm điểm t=0)<br/>notification · audit (ghi nhật ký)"]
+        WRKG["<b>Worker-graph</b> · WORKER_JOBS=graph<br/>đúng 1 task + Neo4j kèm theo<br/>graph-sync · chấm lại mốc 24h / 168h"]
     end
 
     API -->|1 ACID transaction:<br/>nghiệp vụ + audit + outbox| PG[("<b>PostgreSQL</b><br/>RDS<br/>nguồn sự thật")]
     API -->|rate limit, mốc thu hồi phiên,<br/>cache cấu hình| RD[("<b>Redis</b><br/>ElastiCache Valkey")]
     API -->|xác minh JWT qua JWKS| COG[Cognito]
     WRK -->|đọc outbox| PG
-    WRK -->|publish theo bảng định tuyến| Q[["<b>SQS</b><br/>risk-events · notification-events<br/>+ DLQ mỗi queue"]]
+    WRK -->|publish theo bảng định tuyến| Q[["<b>SQS</b><br/>risk-events · notification-events · graph-events<br/>+ DLQ mỗi queue"]]
     Q -->|consume| WRK
+    Q -->|graph-events| WRKG
+    WRKG -->|cờ mốc 24h / 168h, cảnh báo đồ thị| PG
     WRK -->|bộ đếm velocity, fan-out| RD
     WRK -->|ghi cờ, đọc lịch sử| PG
     API & WRK -->|log, metric| CW[CloudWatch]
@@ -110,19 +115,21 @@ flowchart LR
 | **Web client** | Giao diện cho bốn vai trò; chỉ gọi các endpoint `/v1` có sẵn, không có logic nghiệp vụ | React + Vite, file tĩnh ở `frontend/` ([ADR-15](adr/0015-web-frontend.md)); local qua Vite proxy, đợt cloud host sau Edge (Static Web Hosting, chưa dựng) | Token trong bộ nhớ và `sessionStorage` | Không có service mới |
 | **WAF + ALB** | TLS, chặn request độc hại, chia tải, health check | AWS WAF, ALB | — | Managed |
 | **API** | Toàn bộ use case đồng bộ; ghi DB trong transaction | NestJS (Node.js, TypeScript), `APP_ROLE=api` | Stateless | Ngang: 1 → N task |
-| **Worker** | Đưa sự kiện từ outbox ra hàng đợi; chấm điểm rủi ro; gửi thông báo | **Cùng image với API**, `APP_ROLE=worker`, không mở cổng HTTP | Stateless | 1–4 task |
+| **Worker** | Đưa sự kiện từ outbox ra hàng đợi; chấm điểm rủi ro ở t=0; gửi thông báo; job sổ cái | **Cùng image với API**, `APP_ROLE=worker`, `WORKER_JOBS=core`, không mở cổng HTTP | Stateless | 1–4 task |
+| **Worker-graph** | Dựng đồ thị giao dịch (graph-sync), chấm lại ở mốc 24 giờ và 168 giờ, sinh cảnh báo đồ thị | **Cùng image**, `APP_ROLE=worker`, `WORKER_JOBS=graph`, **Neo4j chạy cùng task** | Mỗi task có đồ thị riêng | **Đúng 1 task** |
 | **PostgreSQL** | Dữ liệu nghiệp vụ, sổ cái, mã yêu cầu, nhật ký, outbox | Amazon RDS for PostgreSQL | **Nguồn sự thật** | Dọc; Multi-AZ ở production |
 | **Redis** | Rate limit, mốc thu hồi phiên, bộ đếm gian lận, cache cấu hình | ElastiCache for Valkey | Tạm, dựng lại được | Managed |
 | **SQS + DLQ** | Mỗi consumer một queue (`risk-events`, `notification-events`), mỗi queue một DLQ giữ message lỗi | Amazon SQS | Bền vững | Managed |
 | **Cognito** | Đăng ký, đăng nhập, cấp JWT, nhóm vai trò | Amazon Cognito | — | Managed |
 | **CloudWatch** | Log, metric, dashboard, alarm | Amazon CloudWatch | — | Managed |
 
-**Một image, hai service (ADR-13).** API và Worker là cùng một ứng dụng NestJS; biến `APP_ROLE` quyết định instance chạy gì:
+**Một image, ba service (ADR-13; `worker-graph` thêm ở ML M7).** API và Worker là cùng một ứng dụng NestJS; biến `APP_ROLE` quyết định instance chạy gì:
 
 | `APP_ROLE` | Chạy | Không chạy | Dùng ở |
 |---|---|---|---|
 | `api` | HTTP (controller) | consumer, scheduler | ECS service `api` |
-| `worker` | outbox relay, risk scoring, notification | HTTP listener | ECS service `worker` |
+| `worker` (`WORKER_JOBS=core`) | outbox relay, risk scoring (t=0), notification, job sổ cái | HTTP listener | ECS service `worker` |
+| `worker` (`WORKER_JOBS=graph`) | graph-sync, chấm lại mốc 24 giờ và 168 giờ | HTTP listener, job `core` | ECS service `worker-graph` (kèm Neo4j) |
 | `both` (mặc định) | tất cả | — | máy local, test |
 
 Lý do: một Dockerfile, một pipeline build, một lần quét image, và module dùng chung (ví dụ `risk` vừa có API review vừa có consumer chấm điểm) nằm trong cùng một thư mục thay vì tách đôi. Quy tắc: producer (ghi bảng outbox, publish) chạy ở mọi role vì xảy ra trong request; chỉ **consumer và scheduler** bị chặn ở role `api`. Instance `worker` không có cổng HTTP: ECS thay task khi tiến trình thoát, còn worker bị treo được phát hiện qua alarm tuổi outbox chưa gửi và tuổi message cũ nhất của queue (mục 14).
@@ -141,7 +148,7 @@ flowchart TB
         LEDM[ledger<br/>nạp tiền, chuyển tiền,<br/>idempotency, hạn mức]
     end
     subgraph SHM[Chạy ở cả hai role]
-        RSKM[risk<br/>api: review cờ, cấu hình luật<br/>worker: chấm điểm R1-R6]
+        RSKM[risk<br/>api: review cờ, cấu hình luật<br/>worker: một điểm 0–100 bằng model]
         AUDM[audit<br/>ghi nhật ký: cả hai role<br/>tra cứu UC-8: api]
     end
     subgraph WRKM[Chạy ở role worker]
@@ -288,7 +295,7 @@ sequenceDiagram
 
 Cùng use case với 6.1 nhưng nhìn từ phía khách, từ lúc bấm nút đến lúc cờ gian lận và thông báo được tạo. Phần trong `BEGIN … COMMIT` được giải thích ở 6.1.
 
-**Bộ luật mặc định (ML M0):** `risk_rule_sets` do migration nạp hai phiên bản, 1 (luật ban đầu) và 2 (luật đã tune ở [07](components/risk/07-tuning-rules.md): R1 từ lệnh thứ ba trong 10 phút, trọng số 40; R2 trọng số 5). Worker đọc phiên bản lớn nhất nên DB mới chấm bằng phiên bản 2: một người gửi chuyển ba lần trong 10 phút đã bị gắn cờ MEDIUM (40 điểm). Bảng append-only, nên đổi luật là thêm phiên bản (migration hoặc API quản trị), không sửa phiên bản cũ.
+**Bộ luật mặc định (ADR-21):** `risk_rule_sets` do migration nạp các phiên bản 1 đến 7; phiên bản 1 đến 6 là luật cũ và giữ nguyên làm dữ liệu lịch sử. Phiên bản 7 (`model_only`) chỉ chứa model `lgbm-v5-20261205-s20261206`, ngưỡng mở cờ 50, ngưỡng mức cao 80 và ba mốc (0, 24, 168 giờ). Worker đọc phiên bản lớn nhất nên DB mới chấm bằng phiên bản 7; không còn luật nào chạy. Bảng append-only, nên đổi cấu hình là thêm phiên bản, không sửa phiên bản cũ.
 
 ```mermaid
 sequenceDiagram
@@ -343,12 +350,11 @@ sequenceDiagram
     end
     Note over WRK,Q: Relay là ngoại lệ duy nhất của quy tắc không gọi SQS trong transaction, xem mục 10
     Q->>WRK: risk consumer nhận TransferCompleted
-    WRK->>RD: risk: cập nhật bộ đếm velocity và fan-out (lỗi thì đọc lại từ PostgreSQL)
-    WRK->>DB: risk: đọc lịch sử chuyển tiền qua view v_transfer_facts
-    WRK->>WRK: risk: chạy 6 luật R1 đến R6, cộng điểm
+    WRK->>DB: risk: đọc đặc trưng (lịch sử chuyển tiền qua view v_transfer_facts, kết hợp ảnh chụp trong sự kiện)
+    WRK->>WRK: risk: model chấm một điểm 0–100 (model hoặc đặc trưng lỗi thì ném lỗi, thử lại rồi vào DLQ, không ghi điểm dự phòng)
     WRK->>DB: BEGIN, INSERT processed_events
-    opt Điểm từ MEDIUM trở lên
-        WRK->>DB: INSERT fraud_flags, fraud_rule_hits, audit_log
+    opt Điểm từ 50 trở lên
+        WRK->>DB: INSERT fraud_flags (nguồn MODEL, mốc 0), audit_log
     end
     WRK->>DB: COMMIT
     WRK->>Q: Xóa message sau khi đã commit
@@ -416,7 +422,7 @@ sequenceDiagram
 
 ### 6.5 Review cờ gian lận (UC-10) — nhân viên đi qua từng thành phần
 
-Cờ đã được worker tạo sau giao dịch (cuối 6.3). Khóa tài khoản sau khi kết luận gian lận là UC-11, xem 6.2.
+Cờ đã được worker tạo sau giao dịch (cuối 6.3), hoặc ở mốc 24 giờ và 168 giờ do `worker-graph` chấm lại. Khóa tài khoản sau khi kết luận gian lận là UC-11, xem 6.2. Từ ADR-21, nhân viên cũng kết luận cả đường dây ở màn đồ thị: «Khóa đường dây» khóa lần lượt các tài khoản khách của alert (mỗi lệnh khóa với lý do `CONFIRMED_FRAUD` tự đóng các cờ OPEN có tài khoản đó ở phía gửi hoặc nhận), «Bỏ qua đường dây» chuyển các cờ mở của đường dây sang `FALSE_POSITIVE`. Khách có tài khoản bị khóa nhận `403 ACCOUNT_SUSPENDED` ở mọi route khách.
 
 ```mermaid
 sequenceDiagram
@@ -435,9 +441,9 @@ sequenceDiagram
     API-->>APP: 200 danh sách cờ
     NV->>APP: Mở một cờ
     APP->>API: GET /v1/operator/fraud-flags/{transferId}
-    API->>DB: risk: SELECT cờ, các luật đã kích hoạt, giao dịch, 10 giao dịch gần nhất của tài khoản nguồn
+    API->>DB: risk: SELECT cờ, điểm từng mốc, ba lý do của model, giao dịch, 10 giao dịch gần nhất của tài khoản nguồn
     API->>DB: audit: INSERT audit_log (nhân viên xem dữ liệu của khách)
-    API-->>APP: 200 chi tiết kèm lời giải thích của từng luật
+    API-->>APP: 200 chi tiết: một điểm, ba lý do chính, điểm từng mốc
     NV->>NV: Đọc giải thích rồi quyết định
     NV->>APP: Chọn kết luận và ghi chú
     APP->>API: POST /v1/operator/fraud-flags/{transferId}/review, decision và note
@@ -517,12 +523,12 @@ sequenceDiagram
 | POST | `/v1/operator/accounts/{id}/unlock` | operator | UC-11 | Bắt buộc `{ reason }` (NFC+trim, 1–200 ký tự). Một transaction (`FOR UPDATE OF a`): đổi `accounts.status = 'ACTIVE'` + ghi `audit_log` `account.unlock` + phát `AccountStatusChanged` (`newStatus = 'ACTIVE'`, không có `reason`); không xóa `users.sessions_revoked_at`. Trả 200 `{ id, type, status, updatedAt }` (không `balance`); đã `ACTIVE` sẵn thì không phát thêm event nhưng vẫn ghi audit. Xem [DBS-113](features/DBS-113-lock-unlock-account.md) |
 | POST | `/v1/operator/accounts/{id}/deferred-credit/enable` | operator | UC-11 | Biến tài khoản CHECKING của khách thành tài khoản nhận ủng hộ (`deferred_credit`, ADR-17): lệnh chuyển vào chỉ khóa người gửi, worker ghi có theo lô khoảng 1 giây sau. Bắt buộc `{ reason }` như khóa tài khoản; một transaction (`FOR UPDATE OF a`) đổi cờ + ghi `audit_log` `account.deferred_credit.enable` (`metadata.reason = OPERATOR_DEFERRED_CREDIT`, `metadata.id` là dấu vân tay lý do). Trả 200 `{ id, status, deferredCredit, updatedAt }`; không phải CHECKING thì 400; SYSTEM hoặc không có thì 404. Không phát event. Xem [ADR-17](adr/0017-deferred-credit-donation-accounts.md) Tùy chọn `availableAt` (ISO 8601 có múi giờ, `null` để xóa): hết đợt ủng hộ; trước mốc tài khoản chỉ nhận (chuyển ra là `FUND_NOT_AVAILABLE`), từ mốc chỉ chi (chuyển vào là `FUND_CLOSED`). |
 | POST | `/v1/operator/accounts/{id}/deferred-credit/disable` | operator | UC-11 | Tắt chế độ nhận ủng hộ: lệnh mới lại khóa tài khoản như thường; tiền đang chờ vẫn được worker ghi có. Cùng hợp đồng với `enable`, audit `account.deferred_credit.disable`. Xem [ADR-17](adr/0017-deferred-credit-donation-accounts.md) |
-| GET | `/v1/operator/fraud-flags` | operator | UC-10 | Lọc theo trạng thái, mức rủi ro. Mỗi cờ có `source`: `RULES` (cờ tức thì t=0) hoặc `DELAYED_ML_V2` (cờ ML sau giao dịch t+24h, mức `MEDIUM`, không có luật trúng; worker ghi audit `fraud.flagged_delayed`) |
+| GET | `/v1/operator/fraud-flags` | operator | UC-10 | Lọc theo trạng thái, mức rủi ro. Mỗi cờ có `source`: `MODEL` (từ ADR-21, ở mọi mốc 0 / 24 giờ / 168 giờ, mở khi điểm ≥ 50, mức cao từ 80; `mlMarkHours` cho biết mốc) hoặc nguồn cũ `RULES`, `DELAYED_ML_V2`, `DELAYED_ML_V3` của dữ liệu trước ADR-21. Lọc thêm theo cảnh báo đồ thị bằng `graph_alert` (mã alert) |
 | GET | `/v1/operator/fraud-flags/summary` | operator | UC-9 | Số cờ theo trạng thái review: `{open, confirmedFraud, falsePositive}`. Audit `fraud_flag.search`. Danh sách và chi tiết cờ có thêm `amount`, số tài khoản và tên chủ hai bên |
-| GET | `/v1/operator/fraud-flags/{transferId}` | operator | UC-10 | Chi tiết cờ: điểm, mức, nguồn cờ, luật kích hoạt kèm giải thích, 10 giao dịch gần nhất của tài khoản nguồn; với cờ `DELAYED_ML_V2` có thêm ba lý do của model và `delayedMl.flagOutcome` (`OPENED`, `CONFIRMED`); mỗi lần xem ghi audit |
+| GET | `/v1/operator/fraud-flags/{transferId}` | operator | UC-10 | Chi tiết cờ: một điểm 0–100, mức, nguồn cờ, ba lý do chính của model (`topFeatures`, nhãn tiếng Việt), điểm từng mốc (`marks[]`: 0, 24 giờ, 168 giờ; mốc chưa tới là `PENDING`), 10 giao dịch gần nhất của tài khoản nguồn; dữ liệu của cờ cũ (trước ADR-21) không bị xóa; mỗi lần xem ghi audit |
 | POST | `/v1/operator/fraud-flags/{transferId}/review` | operator | UC-10 | Chỉ review một lần; lần hai trả 409 `FLAG_ALREADY_REVIEWED` |
 | GET | `/v1/operator/graph-alerts` | operator | UC-10 | Danh sách cảnh báo lớp đồ thị (G4) kèm trạng thái hiệu lực (`OPEN`, `REVIEWED`, `DISMISSED`) và đếm theo trạng thái; audit `graph_alert.list` |
-| GET | `/v1/operator/graph-alerts/{alertId}` | operator | UC-10 | Hồ sơ một cảnh báo đồ thị: tài khoản kèm tên chủ và số tài khoản, tối đa 40 cạnh giao dịch trong ±24 giờ, cờ luật liên quan và điểm model v2 sau 24 giờ; audit `graph_alert.view` |
+| GET | `/v1/operator/graph-alerts/{alertId}` | operator | UC-10 | Hồ sơ một cảnh báo đồ thị: tài khoản kèm tên chủ và số tài khoản, tối đa 40 cạnh giao dịch trong ±24 giờ, các cờ liên quan của đường dây; không còn điểm cảnh báo đồ thị (cột `graph_alerts.score` giữ trong DB, ADR-21); audit `graph_alert.view` |
 | GET | `/v1/operator/graph-alerts/{alertId}/lock-preview` | operator | UC-10 | Xem trước lệnh "Khóa đường dây" (BL-469): mỗi tài khoản có chủ của alert kèm trạng thái, `fund` (tài khoản nhận ủng hộ), số cờ OPEN phía gửi và phía nhận, và mã giao dịch của các cờ một lệnh khóa `CONFIRMED_FRAUD` sẽ đóng (cùng điều kiện SQL với `closeOpenFlags`: gửi hoặc nhận, mọi thời điểm). Chỉ đọc; audit `graph_alert.view`. Tài khoản hệ thống không có trong danh sách; alert không có thì 404 |
 | POST | `/v1/operator/graph-alerts/{alertId}/review` | operator | UC-10 | Ghi kết luận `REVIEWED` hoặc `DISMISSED` vào bảng chỉ-thêm `graph_alert_reviews` (G4), một lần mỗi thế hệ (BL-474: sau khi mở lại được kết luận lần nữa); alert đã có kết luận trả 409; audit `graph_alert.review` |
 | POST | `/v1/operator/graph-alerts/{alertId}/reopen` | operator | UC-10 | "Mở khóa đường dây" (BL-474): alert đang `REVIEWED` nhận thêm một dòng `REOPENED` (thế hệ kế tiếp, bảng vẫn chỉ-thêm) nên đọc lại là OPEN; các cờ đóng theo khóa (`closed_by_action = ACCOUNT_LOCK`) chạm tài khoản của alert trở về OPEN (xóa `reviewed_*`, `review_note`, `closed_by_action`), trừ cờ có một phía còn `LOCKED` vì gian lận. Cờ review tay và cờ đóng do bỏ qua đường dây giữ nguyên. Giao diện mở khóa từng tài khoản trước bằng `/unlock`. Audit `graph_alert.reopen` (`count`) và `fraud_flag.reopen` từng cờ. 409 nếu alert không ở `REVIEWED` |
@@ -697,8 +703,8 @@ Theo P2 (slide 30–31), câu hỏi không phải "có dùng Redis không?" mà 
 |---|---|---|---|---|---|
 | **R-1** | **Rate limit toàn cục** theo user và IP | Mỗi task đếm riêng: 2 task → giới hạn thực tế gấp đôi | Counter theo cửa sổ cố định một phút, `INCR` + `EXPIRE`. Khóa `rl:ip:{ip}:{phút}` (100/phút, **middleware** `IpRateLimitMiddleware`, đếm cả đường dẫn không tồn tại, chạy trước JWT, bỏ qua `/health`) và `rl:user:{users.id}:{phút}` (10/phút, guard toàn cục `TransferRateLimitGuard` sau `RolesGuard`, bật bằng `@LimitTransfers()` ở `POST /v1/transfers`). IP lấy từ `request.ip` theo `TRUST_PROXY_HOPS` (0 bỏ qua `X-Forwarded-For`; 1 sau ALB). Vượt → `429 RATE_LIMITED` + `Retry-After` (giây đến hết phút). Cửa sổ cố định cho phép tối đa gấp đôi quanh ranh giới phút; metric `rate_limited_total{scope}` | Hết hạn theo cửa sổ (60 giây) | NFR-SEC-05 |
 | **R-2** | **Cache mốc thu hồi phiên** | Token chắc chắn bị thu hồi không cần đọc SQL; token có thể hợp lệ xác nhận SQL để tránh stale cache cho qua | `revoked_at:{userId}` (epoch giây) | TTL = thời gian sống tối đa access token; SET sau COMMIT, không cacheNULL | NFR-SEC-02 |
-| **R-3** | **Đã bỏ bộ đếm feature** R1/R5 | Mọi extraction đọc fact đã commit bằng SQL | Không còn `risk:vel:*` hoặc `risk:fan:*` trong provider hiện hành | Không áp dụng; cần đo tải RDS khi 120 RPS | NFR-FRD-01 |
-| **R-4** | **Cache cấu hình** luật | Mỗi sự kiện đọc lại cấu hình từ DB | `cfg:risk:latest:v2` (chỉ số phiên bản, chỉ đi tiến); nội dung luật chỉ đọc từ PostgreSQL và giữ trong bộ nhớ tiến trình | `latest` tối đa 60 giây, miss/lỗi/giá trị hỏng đọc `risk_rule_sets`; cấu hình mới là version mới | UC-12 |
+| **R-3** | **Đã bỏ bộ đếm feature** (velocity, fan-out) | Mọi extraction đọc fact đã commit bằng SQL | Không còn `risk:vel:*` hoặc `risk:fan:*` trong provider hiện hành | Không áp dụng; cần đo tải RDS khi 120 RPS | NFR-FRD-01 |
+| **R-4** | **Cache cấu hình** chấm điểm | Mỗi sự kiện đọc lại cấu hình từ DB | `cfg:risk:latest:v2` (chỉ số phiên bản, chỉ đi tiến); nội dung luật chỉ đọc từ PostgreSQL và giữ trong bộ nhớ tiến trình | `latest` tối đa 60 giây, miss/lỗi/giá trị hỏng đọc `risk_rule_sets`; cấu hình mới là version mới | UC-12 |
 
 R-3 trước đây dùng sorted set theo event đã nhận; event đến đảo thứ tự có thể thiếu fact đã commit. [Sửa lỗi](features/BUG-20261110-fraud-feature-order.md) chuyển sang SQL authoritative; chưa benchmark tải production.
 
@@ -925,9 +931,9 @@ SLO chính thức (chốt 2026-10-11). Đo trong các đợt bật cấu hình p
 | Latency Redis, số lần rơi về đường dự phòng (`redis_fallback_total`), số request bị rate limit | API, Worker | Theo dõi | — | Redis không truy cập được > 1 phút |
 
 - **Log:** `nestjs-pino` xuất JSON với `level`, `time` ISO UTC, `message`, `role` (`api|worker`) và `correlationId` (UUID của request, `null` ngoài context). HTTP logger dùng ID do server sinh, gắn trước CORS/body parser; không ghi URL/query, headers hoặc body. Cấu hình sai khi khởi động ghi tên biến sai (`invalidKeys`) mà không kèm giá trị, và lỗi lọt cấp tiến trình ra đúng một dòng JSON `fatal` thay vì stack text. Chi tiết redaction và log level: [backend — Log JSON](../backend/README.md#8-log-json). Mã truy vết được thiết kế đi từ API → outbox → sự kiện → consumer → nhật ký kiểm toán; context xuyên worker/message còn thuộc DBS-43.
-- **Xuất metric (DBS-144):** CloudWatch EMF: một dòng JSON ra log, `awslogs` biến thành metric trong namespace `DBS/Backend`, không cần IAM hay cổng mới. Có: độ trễ và 5xx theo `Route`/`Method` (p50/p95/p99 tính ở CloudWatch), `redis_fallback_total`, `rate_limited_total`, `outbox_oldest_unpublished_age_seconds`; DLQ và tuổi message dùng metric gốc `AWS/SQS`. Đã có consumer fraud với `risk_decision_total`, `risk_flag_total` (số cờ theo mức, mode và phần AI bổ sung, DBS-187) và `risk_transfer_to_flag_ms`. Chi tiết: [observability](components/observability/01-concept-brief.md#xuất-metric-dbs-144).
+- **Xuất metric (DBS-144):** CloudWatch EMF: một dòng JSON ra log, `awslogs` biến thành metric trong namespace `DBS/Backend`, không cần IAM hay cổng mới. Có: độ trễ và 5xx theo `Route`/`Method` (p50/p95/p99 tính ở CloudWatch), `redis_fallback_total`, `rate_limited_total`, `outbox_oldest_unpublished_age_seconds`; DLQ và tuổi message dùng metric gốc `AWS/SQS`. Consumer fraud xuất `risk_decision_total`, `risk_flag_total` (số cờ) và `risk_transfer_to_flag_ms`; metric lỗi luật và chạy bóng đã bị bỏ cùng sáu luật (ADR-21). Chi tiết: [observability](components/observability/01-concept-brief.md#xuất-metric-dbs-144).
 - **Dashboard:** CloudWatch `dbs-dev-overview`, dựng bằng Terraform ở `envs/dev/session` (DBS-145; DBS-178 thêm trạng thái alarm và health, độ sâu hàng đợi chính, request/giây; ảnh chụp bằng `infra/scripts/dashboard-snapshot.mjs`) theo các SLI trên, đường kẻ ngang là ngưỡng SLO; widget ALB, ECS, RDS, Valkey ở dashboard riêng dbs-dev-infra (BL-261). Chi tiết: [observability](components/observability/01-concept-brief.md#dashboard-dbs-145-dbs-178).
-- **Alarm:** theo cột cuối của bảng trên, gửi SNS email; tạo bằng Terraform (DBS-177). Đối soát sổ cái: job ở worker chạy mỗi 60 s ở dev (`RECONCILIATION_INTERVAL_MS`, mặc định ứng dụng 300 s) và alarm `dbs-dev-reconciliation-failed` báo `MISMATCH`/`ERROR` trong vài phút ([DBS-123](features/DBS-123-reconciliation-alarms.md)). Đã có 22 alarm (18 ở session, 4 DLQ ở base): DLQ > 0 và tuổi message DLQ, tuổi message > 120 s, tuổi outbox, sự kiện outbox bị cách ly (BL-181), Redis (node và fallback), rate limit, đối soát, lỗi luật, CONFIG_INVALID, tỉ lệ fallback AI, tỉ lệ 5xx > 1%, latency chuyển tiền p95 > 300 ms (3 cửa sổ), latency đọc p95 > 150 ms (3 cửa sổ), thời gian tới cờ p95 > 5 s và `dbs-dev-risk-flag-rate` (**> 20 cờ / 1.000 giao dịch trong 24 giờ trượt, chỉ khi có ≥ 1.000 giao dịch**, [DBS-188](features/DBS-188-flag-rate-alarm.md)). Chỉ alarm cờ/1.000 giao dịch đã được kích hoạt thử trên AWS thật (bơm giao dịch kiểu gian lận, bằng chứng ở DBS-188 §8); 21 alarm còn lại chưa (BL-341). Bảng và lý do ngưỡng: [observability](components/observability/01-concept-brief.md#alarm-cloudwatch-bl-051-bl-117-bl-127-bl-179-bl-181-bl-182).
+- **Alarm:** theo cột cuối của bảng trên, gửi SNS email; tạo bằng Terraform (DBS-177). Đối soát sổ cái: job ở worker chạy mỗi 60 s ở dev (`RECONCILIATION_INTERVAL_MS`, mặc định ứng dụng 300 s) và alarm `dbs-dev-reconciliation-failed` báo `MISMATCH`/`ERROR` trong vài phút ([DBS-123](features/DBS-123-reconciliation-alarms.md)). Dashboard hiển thị 21 alarm (ADR-21 bỏ alarm lỗi luật nên không còn 22 như ghi trước đây: 15 alarm đơn lẻ và 3 alarm tuổi queue ở `session/alarms.tf`, 3 alarm DLQ rỗng ở base cho ba queue `risk`, `notification`, `graph`; ba alarm `dlq-oldest-age` có trong code, chưa apply): DLQ > 0 và tuổi message DLQ, tuổi message > 120 s, tuổi outbox, sự kiện outbox bị cách ly (BL-181), tín dụng chờ ghi quá hạn, hồ sơ đồ thị chờ chấm mốc quá hạn, Redis (node và fallback), cấu hình rủi ro (fallback Redis và độ mới), rate limit, đối soát, tỉ lệ 5xx > 1%, latency chuyển tiền p95 > 300 ms (3 cửa sổ), latency đọc p95 > 150 ms (3 cửa sổ), thời gian tới cờ p95 > 5 s và `dbs-dev-risk-flag-rate` (**> 20 cờ / 1.000 giao dịch trong 24 giờ trượt, chỉ khi có ≥ 1.000 giao dịch**, [DBS-188](features/DBS-188-flag-rate-alarm.md)). Chỉ alarm cờ/1.000 giao dịch đã được kích hoạt thử trên AWS thật (bơm giao dịch kiểu gian lận, bằng chứng ở DBS-188 §8); các alarm còn lại chưa (BL-341). Bảng và lý do ngưỡng: [observability](components/observability/01-concept-brief.md#alarm-cloudwatch-bl-051-bl-117-bl-127-bl-179-bl-181-bl-182).
 - **Health check:** `/health/ready` báo Redis ở trạng thái *degraded* chứ không *down*, vì hệ thống vẫn chạy được khi không có Redis.
 
 DBS-78: khi PostgreSQL ổn, response giữ Terminus `status: ok`, các trường database và HTTP200, thêm trường root `redis: up|degraded`. Redis timeout/breaker-open/ngừng hoạt động không loại task khỏi ALB. PostgreSQL lỗi vẫn503 và không cần probe Redis; `/health/live` không gọi cả hai dependency.
@@ -936,27 +942,26 @@ DBS-78: khi PostgreSQL ổn, response giữ Terminus `status: ok`, các trườn
 
 ## 15. Kiến trúc phát hiện gian lận (P5)
 
-Danh mục luật R1–R6 định nghĩa ở BRD Phần 2 §2.1. Phần này mô tả **cách chạy** các luật.
+Từ ADR-21 mỗi giao dịch hoàn tất nhận **một điểm 0–100** do một model gradient boosting (`lgbm-v5-20261205-s20261206`, 211 cây, 28 cột, suy luận bằng TypeScript trong tiến trình Node) chấm ở ba mốc. Không còn luật cứng R1–R6; sáu luật nằm trong lịch sử ở [ADR-08](adr/0008-fraud-detection-architecture.md) và [ADR-21](adr/0021-one-score.md). Phần này mô tả **cách chạy**.
 
 ### 15.1 Hai tầng
 
 | Tầng | Chạy khi nào | Hành động | Ví dụ |
 |---|---|---|---|
 | **Sync guard** (module `ledger`) | Trong transaction, sau `FOR UPDATE` | Chặn cứng → `REJECTED` | Vượt hạn mức lần/ngày, tài khoản bị khóa |
-| **Async detection** (module `risk`, chạy ở role worker) | Sau commit, qua sự kiện `TransferCompleted` | Chỉ **gắn cờ** | R1–R6 |
+| **Async detection** (module `risk`) | Sau commit, qua sự kiện `TransferCompleted` | Chỉ **gắn cờ** | Điểm model ≥ 50 |
 
-Sync guard phải rẻ (chỉ đọc tài khoản đang khóa và bộ đếm tổng tiền đi trong ngày nằm trên dòng đó, không truy vấn, BL-418) và không được làm hỏng giao dịch. Phân tích lịch sử chạy bất đồng bộ nên không ảnh hưởng SLO chuyển tiền. Đánh đổi: giao dịch đáng ngờ đã chuyển xong khi bị phát hiện. V1 chấp nhận vì có nhân viên review; giữ tiền chờ duyệt là hướng mở rộng.
+Sync guard phải rẻ (chỉ đọc tài khoản đang khóa và bộ đếm tổng tiền đi trong ngày nằm trên dòng đó, không truy vấn, BL-418) và không được làm hỏng giao dịch. Phân tích bất đồng bộ nên không ảnh hưởng SLO chuyển tiền. Đánh đổi: giao dịch đáng ngờ đã chuyển xong khi bị phát hiện. V1 chấp nhận vì có nhân viên review; giữ tiền chờ duyệt nằm ngoài phạm vi.
 
-### 15.2 Nguồn dữ liệu cho từng luật
+### 15.2 Ba mốc, một điểm
 
-| Luật | Nguồn dữ liệu | Vì sao |
-|---|---|---|
-| R1 Velocity | SQL aggregate trên `v_transfer_facts` | Đếm các fact đã commit, không phụ thuộc thứ tự giao event |
-| R2 Số tiền bất thường | SQL lịch sử 30 ngày + `amount` trong sự kiện | Cần thống kê trên lịch sử dài |
-| R3 Tài khoản mới chuyển lớn | Ảnh chụp `fromAccountCreatedAt` trong sự kiện | Phải đúng tại thời điểm giao dịch |
-| R4 Chuyển vòng | SQL lịch sử 1 giờ | Truy vấn theo cặp tài khoản |
-| R5 Fan-out | SQL aggregate người nhận mới trong 30 ngày | Không mất recipient khi replay event cũ hoặc đảo thứ tự |
-| R6 Rút cạn | Ảnh chụp `fromBalanceBefore` trong sự kiện | Số dư hiện tại đã thay đổi khi consumer chạy |
+| Mốc | Ai chấm | Nguồn dữ liệu | Kết quả |
+|---|---|---|---|
+| **t=0** | Consumer `risk` ở role `worker`, ngay sau khi nhận sự kiện | SQL trên `v_transfer_facts` và ảnh chụp trong sự kiện (`fromBalanceBefore`, `fromAccountCreatedAt`): đúng tại thời điểm giao dịch | Một quyết định bất biến trong `risk_decisions` (điểm, xác suất, ba cột mạnh nhất); điểm ≥ 50 mở cờ nguồn `MODEL` |
+| **24 giờ** | `worker-graph` (job đến hạn) | Như t=0 cộng đặc trưng đồ thị ở Neo4j, tính tại mốc | Cờ mới nếu điểm của mốc ≥ 50, giữ điểm của chính mốc đó |
+| **168 giờ** | `worker-graph` | Như mốc 24 giờ | Như mốc 24 giờ |
+
+Cùng ngưỡng cho ba mốc: cờ từ 50, mức cao từ 80. Model hoặc đặc trưng lỗi ở t=0 thì consumer ném lỗi: không ghi gì, message được thử lại và vào DLQ ở lần nhận thứ năm; không có điểm dự phòng, nên một giao dịch không bao giờ được ghi nhận là «đã chấm» khi chưa chấm (RSK-01). Môi trường demo nén mốc bằng `GRAPH_DELAYED_MARK_MS` và `GRAPH_DELAYED_MARK_168_MS` của worker.
 
 ### 15.3 Luồng dữ liệu
 
@@ -964,29 +969,32 @@ Sync guard phải rẻ (chỉ đọc tài khoản đang khóa và bộ đếm t�
 flowchart LR
     E[TransferCompleted] --> C[risk consumer]
     C --> F[Đọc fact SQL và snapshot event]
-    C --> V[Đọc version cấu hình]
-    F & V --> S[Chấm R1–R6: điểm = tổng trọng số luật trúng]
+    C --> V[Đọc cấu hình v7: model, ngưỡng, mốc]
+    F & V --> S[Model chấm một điểm 0–100]
     S --> D[Lưu risk_decisions + feature_snapshot]
-    D -->|MEDIUM / HIGH| FL[fraud_flags + rule_hits + audit]
-    FL --> OP[UC-10 nhân viên review]
+    D -->|điểm ≥ 50| FL[fraud_flags nguồn MODEL + audit]
+    E --> G[graph-events → worker-graph: Neo4j]
+    G -->|mốc 24h / 168h| S2[Model chấm lại]
+    S2 -->|điểm ≥ 50| FL
+    FL --> OP[UC-10 nhân viên review, kết luận cả đường dây]
 ```
 
 ### 15.4 Đánh giá
 
 | Hạng mục | Nội dung |
 |---|---|
-| **Bộ dữ liệu** | Generator sinh ~100k giao dịch bình thường (số tiền log-normal, mỗi user có thói quen riêng, có nhiễu) và chèn ~1% gian lận theo kịch bản (velocity, mule, rút cạn, chuyển vòng…) kèm nhãn. Chia tập tune và tập giữ lại |
-| **Chỉ số chất lượng** | Precision, recall, F1, tỉ lệ báo nhầm, **số cảnh báo / 1.000 giao dịch**, đóng góp từng luật, đường precision–recall khi quét ngưỡng |
-| **Chỉ số vận hành** | p95 thời gian chấm điểm, p95 thời gian tới khi có cờ, tải RDS do các truy vấn feature; chưa có benchmark production |
-| **Chống tự chấm bài** | Người viết generator khác người viết luật; có kịch bản luật không cố ý phủ; có giao dịch hợp lệ trông giống gian lận; nêu rõ giới hạn của dữ liệu tổng hợp. Có thể bổ sung bộ dữ liệu công khai (ví dụ PaySim — cần kiểm tra giấy phép) |
+| **Bộ dữ liệu** | Dữ liệu tổng hợp: 717.661 giao dịch ở holdout `dbs-ml-v5` (generator tách khỏi người viết model), có nhãn gian lận theo kịch bản và nhóm gian lận cố ý khó (`HN_FAMILY_LOOP`) |
+| **Kết quả holdout (chạy đúng một lần)** | Cờ trên 1.000 giao dịch: 14,54 (t=0), 14,81 (24 giờ), 15,90 (168 giờ, tích lũy), cùng chỉ tiêu ≤ 20; recall 1,0000 ở cả ba mốc; `HN_FAMILY_LOOP` bị cờ 32/162, 44 và 47 |
+| **Chỉ số vận hành** | Thời gian giao dịch → cờ p95 < 5 giây (SLO ở §14); đo tải AWS ở [báo cáo 11](components/load-tests/11-ket-qua-do-tai-v2-2026-12-06.md) |
+| **Chống tự chấm bài** | ADR-19 từng ghi NO-GO (21,39 cờ/1.000) trước khi thêm lớp đồ thị; holdout chỉ chạy một lần sau khi chốt model; nêu rõ giới hạn của dữ liệu tổng hợp |
 
 ### 15.5 Guardrails và chi phí
 
-- **Human-in-the-loop:** hệ thống không tự khóa tài khoản; chỉ nhân viên khóa, mọi hành động có nhật ký.
+- **Human-in-the-loop:** hệ thống không tự khóa tài khoản; chỉ nhân viên khóa (từng tài khoản hoặc cả đường dây), mọi hành động có nhật ký.
 - **Quyền:** nhân viên xem/kết luận cờ, kiểm toán viên chỉ đọc, khách không thấy cờ (BR-13).
-- **Dữ liệu:** không ghi số tài khoản đầy đủ hay thông tin cá nhân vào log của consumer hay vào Redis.
+- **Dữ liệu:** không ghi số tài khoản đầy đủ hay thông tin cá nhân vào log của consumer hay vào Redis; không gửi dữ liệu giao dịch ra ngoài.
 - **Xử lý tiền khi gian lận thật:** ngoài phạm vi v1; hướng mở rộng là giao dịch `REVERSAL` mới qua sổ cái.
-- **Chi phí:** chấm điểm không gọi dịch vụ ngoài (ADR-16); chi phí là CPU worker, truy vấn DB và Redis cache cấu hình.
+- **Chi phí:** không gọi dịch vụ ngoài; chi phí là CPU worker, truy vấn DB và task `worker-graph` kèm Neo4j.
 
 ---
 
@@ -1019,11 +1027,11 @@ flowchart LR
 | **Duplicate request** | Gửi cùng mã yêu cầu nhiều lần, **song song** | AC-5.3, 5.4, 5.5 |
 | **Failure / recovery** | Kill task giữa lệnh (đã chạy trên cloud: [Demo 3 phần E](demos/demo-3-failure-recovery.md#e-dừng-task-api-giữa-lệnh-chuyển-tiền-ac-510-dbs-185)); kill worker rồi bật lại, outbox xử lý bù; consumer lỗi → DLQ; **tắt Redis giữa load test, bất biến vẫn đúng** (kịch bản từng bước: [demo-3-failure-recovery.md](demos/demo-3-failure-recovery.md); bốn sự cố bất đồng bộ chạy lặp lại được, local và cloud: [async-incident-scenarios.md](runbooks/async-incident-scenarios.md); đọc và redrive DLQ: [runbook](runbooks/dlq-redrive.md)) | AC-5.10 |
 | **Security & audit review** | A truy cập dữ liệu B → 404 và có nhật ký; dùng lại mã yêu cầu của B không lộ gì; **khóa tài khoản → request kế tiếp bị từ chối**; kiểm toán viên chỉ đọc; truy vết một giao dịch theo `correlationId` (kịch bản từng bước và lệnh chạy bộ test: [demo-4-security-audit.md](demos/demo-4-security-audit.md); luồng nối cả chuỗi đăng ký → chuyển → cờ → review → tra `correlationId` cho buổi giữa kỳ, local và cloud: [demo-midterm-end-to-end.md](demos/demo-midterm-end-to-end.md)) | AC-5.8, 8.1, 8.2, 11.1 |
-| **Load test** | k6 ở 12 → 60 → 120 RPS + tài khoản nóng; stress vượt 120 RPS tìm điểm gãy; đo tải SQL feature và chi phí/fallback AI khi được phép | NFR-PERF, SCAL |
+| **Load test** | k6 ở 12 → 60 → 120 RPS + tài khoản nóng; stress vượt 120 RPS tìm điểm gãy; đo tải SQL feature (đo thật ở [báo cáo 11](components/load-tests/11-ket-qua-do-tai-v2-2026-12-06.md): 250 RPS đạt NFR) | NFR-PERF, SCAL |
 
 ## 18. Architecture Decision Records
 
-Tối thiểu 3 ADR theo đề bài; nhóm có 16 ADR: 15 Accepted và ADR-14 Superseded bởi ADR-16 (bảng dưới; [ADR-14](adr/0014-fraud-rules-external-ai.md) thay thế phần học tham số `v2` / ONNX `v3` của [ADR-08](adr/0008-fraud-detection-architecture.md)).
+Tối thiểu 3 ADR theo đề bài; nhóm có **21 ADR** (18 `Accepted`, 1 `Accepted (NO-GO)`, 2 `Superseded`; bảng dưới; [ADR-14](adr/0014-fraud-rules-external-ai.md) thay thế phần học tham số `v2` / ONNX `v3` của [ADR-08](adr/0008-fraud-detection-architecture.md), rồi bị ADR-16 thay).
 
 | # | Quyết định | Phương án so sánh | Driver |
 |---|---|---|---|
@@ -1034,7 +1042,7 @@ Tối thiểu 3 ADR theo đề bài; nhóm có 16 ADR: 15 Accepted và ADR-14 Su
 | [ADR-05](adr/0005-idempotency-in-postgres.md) | Idempotency trong Postgres, scope theo user, `ON CONFLICT DO NOTHING` | Redis · Không idempotency | D-2 |
 | [ADR-06](adr/0006-cognito-ecs-fargate.md) | Cognito; ECS Fargate | JWT tự quản; EKS | D-8 |
 | [ADR-07](adr/0007-nestjs-typeorm-explicit-sql.md) | NestJS/TypeScript và tầng truy cập dữ liệu | Spring Boot · FastAPI; TypeORM vs Kysely vs Prisma | D-8 |
-| [ADR-08](adr/0008-fraud-detection-architecture.md) | Fraud bất đồng bộ theo phiên bản: 6 luật (`v1`, giữ làm baseline `rule_only`); phần `v2`/`v3` (ONNX) được thay thế bởi [ADR-14](adr/0014-fraud-rules-external-ai.md) | Chặn đồng bộ · Chỉ luật tĩnh · Microservice Python riêng · Không phát hiện | D-4 |
+| [ADR-08](adr/0008-fraud-detection-architecture.md) | Fraud bất đồng bộ: 6 luật (`v1`; sáu luật đã bị ADR-21 bỏ, nguyên tắc chấm sau commit giữ nguyên); phần `v2`/`v3` (ONNX) được thay thế bởi [ADR-14](adr/0014-fraud-rules-external-ai.md) | Chặn đồng bộ · Chỉ luật tĩnh · Microservice Python riêng · Không phát hiện | D-4 |
 | [ADR-09](adr/0009-funding-system-account.md) | Nạp tiền qua tài khoản SYSTEM, đi qua sổ cái | Sửa số dư trực tiếp · Không có nạp tiền | D-1 |
 | [ADR-10](adr/0010-fargate-egress-public-subnet.md) | Egress mạng cho Fargate | NAT Gateway · VPC endpoints · Public subnet + security group | D-8 |
 | [ADR-11](adr/0011-aws-managed-session-based.md) | Cloud managed services | VPS tự quản · Kết hợp | D-7, D-8 |
@@ -1042,7 +1050,12 @@ Tối thiểu 3 ADR theo đề bài; nhóm có 16 ADR: 15 Accepted và ADR-14 Su
 | [ADR-13](adr/0013-one-app-app-role.md) | **Một ứng dụng, một image, chạy theo `APP_ROLE`** (`api` / `worker` / `both`) | Hai app riêng (`apps/api`, `apps/worker`) · Hai repo | D-8 |
 | [ADR-14](adr/0014-fraud-rules-external-ai.md) | ~~Luật R1–R6 kết hợp API AI ngoài tiến trình~~ **Superseded bởi ADR-16 (2026-11-28)**: Luật R1–R6 kết hợp API AI ngoài tiến trình có kiểm soát (`rule_only` / `rules_with_external_ai`, bỏ hướng ONNX `v3`) | Giữ ONNX in-process · Chỉ luật tĩnh · Gọi LLM đồng bộ | D-4 |
 | [ADR-15](adr/0015-web-frontend.md) | Giao diện web là app tĩnh React + Vite gọi `/v1` có sẵn | Render phía server · Giữ dòng lệnh | Giao diện |
-| [ADR-16](adr/0016-rules-only-scoring.md) | **Chấm điểm chỉ bằng R1–R6**, bỏ API AI bên ngoài (thay ADR-14) | Giữ AI tắt mặc định | D-4 |
+| [ADR-16](adr/0016-rules-only-scoring.md) | **Chấm điểm chỉ bằng R1–R6**, bỏ API AI bên ngoài (thay ADR-14); phần chấm bằng sáu luật đã được ADR-21 thay | Giữ AI tắt mặc định | D-4 |
+| [ADR-17](adr/0017-deferred-credit-donation-accounts.md) | Tài khoản nhận ủng hộ (`deferred_credit`): lệnh vào chỉ khóa người gửi, worker ghi có theo lô | Chia số dư thành ngăn · N tài khoản thu hộ | NFR-SCAL-02 |
+| [ADR-18](adr/0018-transaction-pin.md) | Mã PIN giao dịch 6 chữ số, kiểm trong transaction riêng trước lệnh; 5 lần sai khóa 15 phút | OTP SMS · TOTP · Chỉ phiên đăng nhập | NFR-SEC |
+| [ADR-19](adr/0019-ml-risk-scoring.md) | Model ML chấm giao dịch: **NO-GO** trên holdout (21,39 cờ/1.000, ngưỡng 20), giữ chạy bóng | Chỉ sáu luật · Luật cộng model · Chạy bóng | Fraud |
+| [ADR-20](adr/0020-one-model-three-marks.md) | Một model chấm ở t=0 (tham khảo), 1 ngày và 7 ngày (mở cờ) — **Superseded bởi ADR-21** | Hai model · Một model hai mốc | Fraud |
+| [ADR-21](adr/0021-one-score.md) | **Một điểm 0–100** ở ba mốc, cờ từ 50, mức cao từ 80; bỏ sáu luật và ba model cũ; bộ luật v7 `model_only` | Luật quyết định, model tham khảo · Cột luật 0/1 làm đặc trưng | Fraud |
 
 ## 19. Tech stack
 
@@ -1108,3 +1121,4 @@ Tối thiểu 3 ADR theo đề bài; nhóm có 16 ADR: 15 Accepted và ADR-14 Su
 | **1.16** | Giao diện v2 chặng 1: thông báo có chi tiết giao dịch, bộ lọc, đã đọc; thêm `POST /v1/notifications/read` (bảng API §7) |
 | **1.17** | Giao diện v2 chặng 2: hạn mức còn lại, tổng tiền vào ra, người nhận gần đây, lọc chiều ở lịch sử (bảng API §7) |
 | **1.18** | Giao diện v2 chặng 3: cờ gian lận có số tiền, tên và số tài khoản hai bên; thêm `GET /v1/operator/fraud-flags/summary` (bảng API §7) |
+| **1.19** | Đối chiếu với ADR-17…21 (2026-12-06): §15 viết lại cho một điểm 0–100 ở ba mốc; container `worker-graph` + Neo4j (§4); §6.3, §6.5, §7 bỏ luật R1–R6; §14 đếm lại alarm (21 trên dashboard thay cho 22); §18 đủ 21 ADR |

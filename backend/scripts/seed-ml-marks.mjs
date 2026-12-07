@@ -5,7 +5,7 @@
  *
  * tokens.json: { "operator": "<token>", "customers": ["<token A>", "<token B>", "<token C>"] }
  * (ít nhất 3 khách; mỗi khách cần tài khoản CHECKING). Mỗi đợt: khách A mở một tài khoản MỚI, nhân viên
- * nạp 21 triệu, A chuyển 20 triệu sang B (luật R3 + R6 mở cờ ở t=0); rồi vòng B -> C -> A một phần
+ * nạp 21 triệu, A chuyển 20 triệu sang B (tài khoản mới chuyển gần hết số dư: kiểu giao dịch model một điểm của ADR-21 thường chấm từ 50 trở lên và mở cờ ở t=0; script không kiểm, hãy xem màn Cờ gian lận sau khi seed); rồi vòng B -> C -> A một phần
  * tiền để đồ thị có chu trình cho mốc sau.
  *
  * KHÔNG lùi ngày được: `transfers` chỉ-ghi-thêm và `created_at` do DB đặt, không có đường ghi hợp lệ
@@ -59,7 +59,7 @@ for (let wave = 1; wave <= Number(waves); wave += 1) {
   await transfer(B, toB, toC, '19000000', `Đợt ${wave}: chuyển tiếp`);
   await transfer(C, toC, fresh.id, '18000000', `Đợt ${wave}: chuyển về`);
   made.push({ wave, transferId: sent.transferId, at: new Date().toISOString() });
-  console.log(`đợt ${wave}: giao dịch bị luật cờ ${sent.transferId} (${sent.status})`);
+  console.log(`đợt ${wave}: giao dịch dự kiến bị gắn cờ ${sent.transferId} (${sent.status})`);
   if (wave < Number(waves) && Number(gapSeconds) > 0) await sleep(Number(gapSeconds) * 1000);
 }
 writeFileSync('seed-ml-marks.out.json', JSON.stringify(made, null, 2));

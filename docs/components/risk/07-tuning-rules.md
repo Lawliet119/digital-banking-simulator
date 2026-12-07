@@ -1,5 +1,7 @@
 # Chỉnh luật trên tập tune (DBS-161)
 
+> **Lịch sử, đối chiếu 2026-12-07:** tài liệu này ghi lại một chặng của hành trình chấm điểm gian lận (sáu luật R1–R6, rồi model, rồi đồ thị). Từ [ADR-21](../../adr/0021-one-score.md) chỉ còn một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm; luật R1–R6, chạy bóng và các model cũ đã xóa khỏi mã. Số đo bên dưới giữ nguyên làm hồ sơ; thiết kế hiện hành ở [02-architecture](02-architecture.md).
+
 Chọn thủ công ngưỡng và trọng số của luật R1–R6 trên tập tune, mỗi lần chỉnh là một phiên bản cấu hình (ADR-14: không train, không học tự động). Tập holdout không được mở.
 
 ## Phạm vi và cách đo

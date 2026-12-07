@@ -1,13 +1,13 @@
 # BRD — Business Requirements Document: Digital Banking Simulator
 
-> **Status:** Accepted v1.1 (chốt 2026-10-11; gộp từ hai tài liệu 01 và 02 ngày 2026-11-08) · **Owner:** cả nhóm (dẫn dắt P1: #2) · **Verified against code:** n/a (không nhắc công nghệ) · **Cập nhật:** 2026-11-08
+> **Status:** Accepted v1.2 (chốt 2026-10-11; gộp từ hai tài liệu 01 và 02 ngày 2026-11-08) · **Owner:** cả nhóm (dẫn dắt P1: #2) · **Verified against code:** n/a (không nhắc công nghệ) · **Cập nhật:** 2026-12-07 (chấm điểm gian lận theo ADR-21)
 
-> **ADR-14 (Accepted 2026-11-08):** Giữ rules R1–R6 và thêm tùy chọn API AI bổ sung theo [ADR-14](adr/0014-fraud-rules-external-ai.md), mô tả ở [FRAUD-API-01](features/FRAUD-API-01-external-ai-decision.md); `rule_only` là mặc định, API AI chỉ bật qua gate của ADR. Fraud runtime hoàn chỉnh chưa được triển khai.
+> **ADR-21 (Accepted 2026-12-05):** chấm điểm gian lận là **một điểm 0–100 do model chấm**, ở ba mốc (ngay sau giao dịch, sau 1 ngày, sau 7 ngày); cờ mở từ 50, mức Cao từ 80. Sáu luật R1–R6 và tùy chọn API AI ngoài (ADR-08, ADR-14, ADR-16) đã bị thay; danh mục luật ở §2.1 giữ làm lịch sử thiết kế. Xem [ADR-21](adr/0021-one-score.md) và [báo cáo kỹ thuật](deliverables/technical-report.md).
 
 | Thuộc tính | Giá trị |
 |---|---|
 | Tài liệu | BRD — phân tích nghiệp vụ, yêu cầu và mô hình miền nghiệp vụ (tài liệu nghiệp vụ duy nhất; kiến trúc ở 03) |
-| Phiên bản | 1.1 — đã chốt các con số mục tiêu, quy tắc, NFR và tham số luật `v1` |
+| Phiên bản | 1.2 — đã chốt các con số mục tiêu, quy tắc và NFR; phần chấm điểm gian lận cập nhật theo ADR-21 (tham số luật `v1` ở §2.1 là lịch sử) |
 | Đề tài | #4 Digital Banking Simulator — môn Cloud Application Development |
 | Tài liệu tiếp theo | [03_HIGH_LEVEL_ARCHITECTURE.md](03_HIGH_LEVEL_ARCHITECTURE.md) |
 | Quy ước ID | **UC** use case · **FR** yêu cầu chức năng · **NFR** yêu cầu phi chức năng · **AC** tiêu chí chấp nhận · **BR / BG** lấy từ Phần 1 |
@@ -74,7 +74,7 @@ Theo mẫu của bài giảng P1: *"Our organization needs to ______ because ___
 | | | Thời gian kiểm toán viên truy ra toàn bộ diễn biến của một giao dịch | **< 5 phút** | P-4 |
 | **BG-4** | Phát hiện gian lận sớm | Thời gian từ lúc giao dịch hoàn tất tới lúc có cảnh báo | **< 5 giây** (95% trường hợp) | P-5 |
 | | | Số cảnh báo trên 1.000 giao dịch (gánh nặng cho nhân viên) | **≤ 20** | P-5 |
-| | | Tỉ lệ bắt được gian lận (recall) trên các kịch bản luật nhắm tới | **≥ 70%** | P-5 |
+| | | Tỉ lệ bắt được gian lận (recall) trên các kịch bản gian lận của tập đánh giá | **≥ 70%** | P-5 |
 | **BG-5** | Phản ứng ngay khi phát hiện rủi ro | Thời gian từ lúc khóa tài khoản tới lúc chủ tài khoản mất quyền truy cập | **Ngay yêu cầu kế tiếp** | P-6 |
 | **BG-6** | Trải nghiệm khách hàng tốt | Thời gian phản hồi lệnh chuyển tiền | **< 300 ms** (95% trường hợp) | — |
 | | | Mức sẵn sàng của dịch vụ | **99,9%** | — |
@@ -93,9 +93,9 @@ Các mục tiêu này được chuyển thành yêu cầu đo được ở Phầ
 | **Khách hàng** | Người dùng cuối | Tiền đúng, chuyển nhanh, dữ liệu riêng tư | Trung bình | Cao |
 | **Nhân viên vận hành** (Bank Operator) | Người dùng nội bộ | Công cụ nạp tiền, xử lý cảnh báo, khóa tài khoản nhanh | Trung bình | Cao |
 | **Kiểm toán viên** (Auditor) | Người dùng nội bộ | Nhật ký đầy đủ, không sửa được, tra cứu nhanh | Cao | Cao |
-| **Quản trị hệ thống** (Admin) | Người dùng nội bộ | Quản lý người dùng nội bộ, cấu hình hạn mức và luật | Trung bình | Trung bình |
+| **Quản trị hệ thống** (Admin) | Người dùng nội bộ | Quản lý người dùng nội bộ, cấu hình hạn mức và cấu hình chấm điểm | Trung bình | Trung bình |
 | **Ban điều hành** *(giả định)* | Nhà tài trợ dự án | Giảm rủi ro, chi phí hợp lý | Cao | Trung bình |
-| **Bộ phận rủi ro / tuân thủ** *(giả định)* | Chủ sở hữu luật gian lận | Tỉ lệ phát hiện, tỉ lệ báo nhầm | Cao | Cao |
+| **Bộ phận rủi ro / tuân thủ** *(giả định)* | Chủ sở hữu cấu hình chấm điểm gian lận | Tỉ lệ phát hiện, tỉ lệ báo nhầm | Cao | Cao |
 | **Đội kỹ thuật** (nhóm 6 người) | Xây dựng và vận hành | Phạm vi khả thi trong 10 tuần | Trung bình | Cao |
 | **Giảng viên / hội đồng** | Đánh giá | Kiến trúc có lý do, đo được, bảo vệ được | Cao | Trung bình |
 
@@ -235,7 +235,7 @@ flowchart TD
 ```mermaid
 flowchart LR
     subgraph HT[Hệ thống]
-        H1[Giao dịch hoàn tất] --> H2[Chấm điểm theo các luật]
+        H1[Giao dịch hoàn tất] --> H2[Model chấm một điểm 0–100]
         H2 --> H3{Mức rủi ro<br/>từ Trung bình trở lên?}
         H3 -- Không --> H4([Kết thúc])
         H3 -- Có --> H5[Gắn cờ + lưu lý do]
@@ -255,7 +255,7 @@ flowchart LR
     O3 & O5 --> K1
 ```
 
-**Nguyên tắc:** hệ thống chỉ **gắn cờ**, không tự khóa tài khoản (BR-11). Báo nhầm gây hại thật cho khách hàng, nên con người ra quyết định cuối cùng. Kết luận "báo nhầm / gian lận thật" của nhân viên trở thành dữ liệu để chỉnh luật về sau.
+**Nguyên tắc:** hệ thống chỉ **gắn cờ**, không tự khóa tài khoản (BR-11). Báo nhầm gây hại thật cho khách hàng, nên con người ra quyết định cuối cùng. Kết luận "báo nhầm / gian lận thật" của nhân viên trở thành dữ liệu để đánh giá và huấn luyện lại model về sau.
 
 ### 5.4 Quy trình kiểm toán và đối soát
 
@@ -307,7 +307,7 @@ flowchart LR
 | Chuyển tiền nội bộ trong ngân hàng | Chuyển liên ngân hàng (NAPAS, SWIFT) |
 | Xem số dư, lịch sử, trạng thái giao dịch | Sao kê PDF, báo cáo tài chính |
 | Nhật ký kiểm toán và tra cứu | Báo cáo theo chuẩn cơ quan quản lý |
-| Phát hiện giao dịch đáng ngờ theo luật, nhân viên xử lý cảnh báo | Chặn giao dịch theo thời gian thực; mô hình học máy chỉ là phần mở rộng có điều kiện (ADR-08, cổng go/no-go tuần 5) |
+| Phát hiện giao dịch đáng ngờ bằng một điểm model (ADR-21), nhân viên xử lý cảnh báo | Chặn giao dịch theo thời gian thực; gọi dịch vụ AI bên ngoài |
 | Khóa / mở khóa tài khoản | Đảo giao dịch, hoàn tiền (để mở rộng) |
 | Thông báo giả lập | Gửi SMS / email thật |
 | Một loại tiền (VND) | Đa tiền tệ, tỉ giá |
@@ -352,7 +352,7 @@ flowchart LR
 | Vượt hạn mức nhờ gửi nhiều lệnh song song | Trung bình | Cao | BR-06: kiểm tra hạn mức trong cùng bước ghi sổ |
 | Nhật ký bị thiếu hoặc bị sửa | Thấp | Cao | BR-09: không ghi được nhật ký thì không thực hiện thao tác |
 | Kẻ gian tiếp tục dùng tài khoản sau khi bị phát hiện | Trung bình | Cao | BR-12: thu hồi quyền truy cập ngay khi khóa |
-| Quá nhiều cảnh báo nhầm làm nhân viên bỏ qua cảnh báo thật | Cao | Trung bình | BG-4: giới hạn ≤ 20 cảnh báo/1.000 giao dịch; luật có giải thích; đo tỉ lệ báo nhầm |
+| Quá nhiều cảnh báo nhầm làm nhân viên bỏ qua cảnh báo thật | Cao | Trung bình | BG-4: giới hạn ≤ 20 cảnh báo/1.000 giao dịch; điểm có ba lý do chính giải thích; đo tỉ lệ báo nhầm |
 | Lộ dữ liệu khách này cho khách khác | Thấp | Rất cao | BR-10: kiểm tra quyền sở hữu ở mọi truy vấn |
 
 ---
@@ -367,8 +367,8 @@ flowchart LR
 | **Mã yêu cầu** (idempotency key) | Mã duy nhất do ứng dụng của khách tạo cho mỗi lệnh; hệ thống dùng nó để nhận ra lệnh gửi lại |
 | **Hạn mức** | Giới hạn số tiền mỗi lần và mỗi ngày của một tài khoản |
 | **Đối soát** (reconciliation) | Kiểm tra tổng Nợ = tổng Có và số dư mỗi tài khoản khớp với sổ cái |
-| **Cờ gian lận** (fraud flag) | Đánh dấu một giao dịch đáng ngờ kèm danh sách luật đã kích hoạt |
-| **Cờ do tín hiệu AI bổ sung** ([ADR-14](adr/0014-fraud-rules-external-ai.md), Accepted) | Cờ có tổng điểm đạt ngưỡng nhờ tín hiệu AI bổ sung; có thể không có luật nào kích hoạt. Chỉ xảy ra khi chế độ `rules_with_external_ai` được bật qua gate của ADR-14; ở chế độ mặc định `rule_only`, định nghĩa «cờ gian lận» ở trên là định nghĩa áp dụng |
+| **Cờ gian lận** (fraud flag) | Đánh dấu một giao dịch đáng ngờ kèm một điểm 0–100 do model chấm, ba lý do chính và điểm ở từng mốc |
+| **Điểm rủi ro** ([ADR-21](adr/0021-one-score.md)) | Một số 0–100 do model chạy trong hệ thống chấm ở ba mốc: ngay sau giao dịch, sau 1 ngày, sau 7 ngày. Từ 50 là cờ, từ 80 là mức Cao; không gọi dịch vụ bên ngoài |
 | **Báo nhầm** (false positive) | Giao dịch hợp lệ nhưng bị gắn cờ |
 | **Nhật ký kiểm toán** (audit trail) | Bản ghi bất biến về ai làm gì, khi nào, trên đối tượng nào |
 | **Giao dịch bị từ chối** (rejected) | Lệnh không được thực hiện vì vi phạm quy tắc nghiệp vụ; vẫn được lưu lại |
@@ -402,7 +402,7 @@ flowchart LR
         UC11([UC-11 Khóa / mở khóa tài khoản])
         UC8([UC-8 Tra cứu nhật ký kiểm toán])
         UC9([UC-9 Phát hiện giao dịch đáng ngờ])
-        UC12([UC-12 Cấu hình luật và hạn mức])
+        UC12([UC-12 Cấu hình chấm điểm và hạn mức])
     end
 
     KH --- UC1 & UC2 & UC4 & UC5 & UC6 & UC7
@@ -430,7 +430,7 @@ flowchart LR
 | UC-9 | Phát hiện giao dịch đáng ngờ | Bộ chấm điểm (tự động) | Must | BR-11, 13 | 7. Suspicious-transaction detection |
 | UC-10 | Review cờ gian lận | Nhân viên vận hành | Must | BR-11 | 7 |
 | UC-11 | Khóa / mở khóa tài khoản | Nhân viên vận hành | Must | BR-12 | 1, 7 |
-| UC-12 | Cấu hình luật và hạn mức | Admin | Could | BR-06 | — (hỗ trợ UC-9) |
+| UC-12 | Cấu hình chấm điểm và hạn mức | Admin | Could | BR-06 | — (hỗ trợ UC-9) |
 
 Ngoài phạm vi v1 (**Won't**): đảo giao dịch, rút tiền, chuyển liên ngân hàng, đóng tài khoản, sao kê.
 
@@ -497,7 +497,7 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 |---|---|
 | Actor | Nhân viên vận hành |
 | Tiền điều kiện | Có cờ đang ở trạng thái `OPEN` |
-| Luồng chính | Xem danh sách cờ (lọc theo mức rủi ro, thời gian) → mở một cờ, thấy giao dịch, các luật đã kích hoạt và giải thích → kết luận **Gian lận thật** hoặc **Báo nhầm**, kèm ghi chú → hệ thống lưu kết luận, người review, thời điểm và ghi nhật ký |
+| Luồng chính | Xem danh sách cờ (lọc theo mức rủi ro, thời gian) → mở một cờ, thấy giao dịch, điểm, ba lý do chính và điểm từng mốc → kết luận **Gian lận thật** hoặc **Báo nhầm**, kèm ghi chú → hệ thống lưu kết luận, người review, thời điểm và ghi nhật ký |
 | Ngoại lệ | Cờ đã được review → không cho review lại (HTTP 409, `FLAG_ALREADY_REVIEWED`); người gọi không phải nhân viên → từ chối |
 
 #### UC-11 — Khóa / mở khóa tài khoản
@@ -519,8 +519,8 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 | UC-6 | Mã tài khoản, khoảng thời gian, trang | Danh sách giao dịch vào/ra, mới nhất trước | Chỉ chủ tài khoản |
 | UC-7 | Mã giao dịch | `COMPLETED` / `REJECTED` + lý do | Chỉ người gửi và người nhận |
 | UC-8 | Bộ lọc: người thực hiện, hành động, thời gian, mã liên kết | Danh sách bản ghi nhật ký | Chỉ đọc; chính việc tra cứu cũng được ghi |
-| UC-9 | Giao dịch `TRANSFER` vừa hoàn tất (không chấm `DEPOSIT`) | Cờ (nếu có) với mức rủi ro và danh sách luật | Không chặn, không khóa; không tạo cờ trùng |
-| UC-12 | Tham số luật, trọng số, hạn mức | Phiên bản cấu hình mới | Mỗi lần đổi tạo phiên bản mới, không sửa phiên bản cũ; có nhật ký |
+| UC-9 | Giao dịch `TRANSFER` vừa hoàn tất (không chấm `DEPOSIT`) | Cờ (nếu có) với mức rủi ro, một điểm 0–100 và ba lý do chính | Không chặn, không khóa; không tạo cờ trùng |
+| UC-12 | Cấu hình chấm điểm (model, ngưỡng, mốc), hạn mức | Phiên bản cấu hình mới | Mỗi lần đổi tạo phiên bản mới, không sửa phiên bản cũ; có nhật ký |
 
 ---
 
@@ -555,12 +555,13 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 | FR-LED-10 | Đối soát định kỳ: tổng Nợ = tổng Có, số dư = tổng bút toán; cảnh báo khi lệch | — | BR-02 | Should |
 | **Rủi ro và gian lận** |||||
 | FR-RSK-01 | Chấm điểm mọi giao dịch hoàn tất loại **TRANSFER** **sau khi** giao dịch xong, không làm chậm khách; không chấm `DEPOSIT` | UC-9 | BR-11 | Must |
-| FR-RSK-02 | Áp dụng 6 luật R1–R6 (mục 2.1) với tham số cấu hình được | UC-9 | — | Must |
-| FR-RSK-03 | Tạo cờ khi điểm từ mức Trung bình trở lên, lưu danh sách luật đã kích hoạt làm giải thích | UC-9 | BR-11 | Must |
+| FR-RSK-02 | Chấm **một điểm 0–100** bằng model chạy trong hệ thống ở ba mốc (ngay sau giao dịch, sau 1 ngày, sau 7 ngày); không gọi dịch vụ bên ngoài (thay cho sáu luật R1–R6 của bản 1.1, ADR-21) | UC-9 | — | Must |
+| FR-RSK-03 | Tạo cờ khi điểm từ 50 trở lên (mức Cao từ 80); lưu điểm, ba lý do chính và điểm từng mốc làm giải thích | UC-9 | BR-11 | Must |
 | FR-RSK-04 | Không tạo cờ trùng khi cùng giao dịch được chấm điểm nhiều lần | UC-9 | — | Must |
 | FR-RSK-05 | Cho nhân viên xem, lọc và kết luận cờ (Gian lận thật / Báo nhầm) | UC-10 | BR-11 | Must |
 | FR-RSK-06 | Không để khách hàng thấy cờ của mình | — | BR-13 | Must |
-| FR-RSK-07 | Quản lý cấu hình luật và hạn mức theo phiên bản | UC-12 | — | Could |
+| FR-RSK-07 | Quản lý cấu hình chấm điểm (model, ngưỡng, mốc) và hạn mức theo phiên bản | UC-12 | — | Could |
+| FR-RSK-08 | Cho nhân viên kết luận cả đường dây ở màn đồ thị: khóa các tài khoản của đường dây và đóng các cờ liên quan, hoặc bỏ qua đường dây (ADR-21) | UC-10, UC-11 | BR-11 | Should |
 | **Kiểm toán** |||||
 | FR-AUD-01 | Ghi nhật ký cho mọi thao tác nghiệp vụ thay đổi dữ liệu (onboarding khách `POST /v1/customers/me`, mở/khóa tài khoản, nạp/chuyển tiền, kết luận cờ); không ghi được thì hủy thao tác. Ngoại lệ kỹ thuật duy nhất (chốt ở G2 của [DBS-52](features/DBS-52-users-upsert-first-token.md), [`database-design.md` §4.1](components/_shared/database-design.md#41-users-customers)): việc ánh xạ idempotent `cognito_sub -> users.id` ở lần xác thực token hợp lệ đầu tiên chỉ tạo khóa nội bộ kỹ thuật nên được miễn ghi `audit_log` | Tất cả | BR-09 | Must |
 | FR-AUD-02 | Ghi nhật ký cho việc xem dữ liệu nhạy cảm và các lần bị từ chối quyền | UC-8, 10 | BR-10 | Must |
@@ -569,7 +570,9 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 | **Thông báo** |||||
 | FR-NOT-01 | Thông báo (giả lập) khi giao dịch hoàn tất và khi tài khoản đổi trạng thái | UC-3, 5, 11 | BR-13 | Should |
 
-### 2.1 Danh mục luật phát hiện gian lận (đầu vào cho FR-RSK-02)
+### 2.1 Danh mục luật phát hiện gian lận (thiết kế gốc, đã thay bằng model một điểm ở ADR-21)
+
+> Lịch sử: bản 1.1 dùng sáu luật dưới đây làm cách chấm điểm. Từ ADR-21 không còn luật nào chạy; bảng giữ để truy nguồn ý tưởng của các đặc trưng model (tần suất, số tiền bất thường, tài khoản mới, chuyển vòng, phân tán, rút cạn).
 
 | ID | Luật | Ý tưởng | Tham số của phiên bản `v1` |
 |---|---|---|---|
@@ -617,7 +620,7 @@ Viết theo dạng **Given – When – Then** để chuyển thẳng thành tes
 |---|---|---|---|
 | AC-8.1 | Kiểm toán viên đăng nhập | Thử sửa hoặc xóa bất kỳ dữ liệu nào | Bị từ chối |
 | AC-8.2 | Một giao dịch đã hoàn tất | Kiểm toán viên tra theo mã liên kết | Thấy đủ chuỗi: yêu cầu → ghi sổ → thông báo → (cờ → review) |
-| AC-9.1 | Tài khoản nguồn mở 1 giờ, số dư trước 21 triệu, chuyển 20 triệu tới tài khoản khác chủ; fixture chỉ khớp R3 và R6, không khớp R1/R2/R4/R5 | Chấm điểm xong | `35 + 30 = 65`, có đúng 1 cờ `MEDIUM` nêu rõ R3 và R6; R6 một mình 30 điểm không đủ tạo cờ |
+| AC-9.1 | Tài khoản nguồn mở 1 giờ, số dư trước 21 triệu, chuyển 20 triệu tới tài khoản khác chủ (mẫu rút cạn từ tài khoản mới) | Model chấm xong | Có một điểm 0–100; nếu từ 50 trở lên thì có đúng 1 cờ nguồn `MODEL` kèm ba lý do chính (kiểm trên AWS 2026-12-06: 5 trong 6 giao dịch mẫu có cờ, điểm 54 đến 78; cờ phụ thuộc điểm model nên không cố định một con số) |
 | AC-9.2 | Cùng một giao dịch được chấm điểm 2 lần | Chấm điểm xong | Chỉ có 1 cờ |
 | AC-10.1 | Cờ đã được kết luận | Nhân viên kết luận lại | Bị từ chối với HTTP 409, `errorCode` là `FLAG_ALREADY_REVIEWED` |
 | AC-10.2 | Khách có giao dịch bị gắn cờ | Khách xem lịch sử, trạng thái | Không thấy bất kỳ thông tin nào về cờ |
@@ -649,7 +652,7 @@ Viết theo dạng **Given – When – Then** để chuyển thẳng thành tes
 | NFR-OBS-01 | Quan sát | Mỗi yêu cầu có mã liên kết xuyên suốt mọi thành phần | 100% | Tra log theo mã liên kết | BG-3 |
 | NFR-OBS-02 | Quan sát | Có dashboard và cảnh báo tự động cho chỉ số chính | — | Demo dashboard | — |
 | NFR-FRD-01 | Gian lận | Thời gian từ giao dịch tới khi có cờ | p95 < 5 giây | Đo trên hệ thống thật | BG-4 |
-| NFR-FRD-02 | Gian lận | Số cảnh báo trên 1.000 giao dịch, kèm recall trên các kịch bản luật nhắm tới | ≤ 20 cảnh báo trên 1.000 giao dịch `TRANSFER`; recall ≥ 70% gộp trên 5 kịch bản trong tầm luật (`ATO_DRAIN`, `MULE_FANOUT`, `VELOCITY_BURST`, `BUST_OUT`, `ROUND_TRIP`); đo trên tập holdout | Đánh giá trên dữ liệu tổng hợp | BG-4 |
+| NFR-FRD-02 | Gian lận | Số cảnh báo trên 1.000 giao dịch, kèm recall trên các kịch bản gian lận của tập đánh giá | ≤ 20 cảnh báo trên 1.000 giao dịch `TRANSFER`; recall ≥ 70% gộp trên 5 kịch bản (`ATO_DRAIN`, `MULE_FANOUT`, `VELOCITY_BURST`, `BUST_OUT`, `ROUND_TRIP`); đo trên tập holdout | Đánh giá trên dữ liệu tổng hợp. Kết quả hiện tại (ADR-21, holdout `dbs-ml-v5`, một lần chạy): 14,54 / 14,81 / 15,90 cờ trên 1.000 giao dịch ở ba mốc, recall 1,0000 | BG-4 |
 | NFR-FRD-03 | Gian lận | Báo cáo precision, recall, F1 trên tập dữ liệu giữ lại | Có báo cáo | Báo cáo P5 | BG-4 |
 | NFR-MNT-01 | Vận hành | Triển khai tự động từ commit | ≤ 15 phút từ merge tới chạy trên cloud | CI/CD | — |
 | NFR-MNT-02 | Vận hành | Quay lui về phiên bản trước | ≤ 10 phút | Demo rollback | — |
@@ -714,7 +717,7 @@ xychart-beta
 | Bounded context | Loại subdomain | Năng lực nghiệp vụ (Phần 1) | Trách nhiệm | Chiến lược |
 |---|---|---|---|---|
 | **Ledger** | 🔴 Core | Thanh toán nội bộ; Sổ cái và đối soát | Nạp tiền, chuyển tiền, bút toán, hạn mức, chống trùng, đối soát | Tự xây, đầu tư nhiều nhất, test kỹ nhất |
-| **Risk** | 🟠 Supporting (điểm khác biệt) | Quản lý rủi ro | Chấm điểm, cờ, review, cấu hình luật | Tự xây |
+| **Risk** | 🟠 Supporting (điểm khác biệt) | Quản lý rủi ro | Chấm điểm, cờ, review, cấu hình chấm điểm | Tự xây |
 | **Accounts** | 🟡 Supporting | Khách hàng và tài khoản | Hồ sơ khách, tài khoản, trạng thái khóa | Tự xây, đơn giản |
 | **Audit** | 🟡 Supporting | Tuân thủ và kiểm toán | Nhật ký bất biến, tra cứu | Thư viện dùng chung + API tra cứu |
 | **Identity** | ⚪ Generic | — | Đăng nhập, vai trò, thu hồi phiên | Dùng dịch vụ có sẵn |
@@ -843,7 +846,7 @@ classDiagram
 | **Transfer** | Transfer + LedgerEntry | `COMPLETED` có **đúng 2** bút toán, một Nợ một Có, cùng số tiền; `REJECTED` có **0** bút toán; không đổi sau khi tạo | BR-02, 08 |
 | **IdempotencyRecord** | IdempotencyRecord | Duy nhất theo (người gửi, mã yêu cầu); đã có kết quả thì không đổi | BR-07 |
 | **Customer** | Customer | Tối đa 3 tài khoản | BR-14 |
-| **FraudFlag** | FraudFlag + RuleHit | Mỗi giao dịch tối đa 1 cờ; mỗi luật xuất hiện tối đa 1 lần trong cờ; chỉ review một lần | BR-11 |
+| **FraudFlag** | FraudFlag + RuleHit (cờ cũ) | Mỗi giao dịch tối đa 1 cờ; cờ mới (ADR-21) mang một điểm, ba lý do chính và điểm từng mốc, cờ cũ mang danh sách luật (mỗi luật tối đa 1 lần); chỉ review một lần | BR-11 |
 | **RiskRuleSet** | RiskRuleSet | Mỗi phiên bản bất biến; thay đổi = phiên bản mới | — |
 | **AuditEntry** | AuditEntry | Chỉ thêm, không sửa, không xóa | BR-09 |
 
@@ -925,7 +928,7 @@ stateDiagram-v2
     FALSE_POSITIVE --> [*]
     note right of CONFIRMED_FRAUD
         Nhân viên có thể khóa tài khoản (UC-11)
-        Kết luận dùng làm nhãn để chỉnh luật
+        Kết luận dùng làm nhãn để đánh giá và huấn luyện lại model
     end note
 ```
 
@@ -936,7 +939,7 @@ stateDiagram-v2
 | `TransferCompleted` | Nạp tiền hoặc chuyển tiền hoàn tất | Mã giao dịch, loại, hai tài khoản và chủ của chúng, hai tài khoản có **cùng chủ** không, số tiền, **số dư nguồn trước giao dịch**, **thời điểm mở của hai tài khoản**, thời điểm, mã liên kết | Risk, Notification |
 | `TransferRejected` | Lệnh bị từ chối vì quy tắc nghiệp vụ | Mã giao dịch, tài khoản nguồn, lý do | Chưa có (không phát ở v1) |
 | `AccountStatusChanged` | Tài khoản bị khóa hoặc mở khóa | Mã tài khoản, trạng thái mới, người thực hiện | Notification (việc thu hồi phiên làm ngay trong lệnh khóa, không chờ sự kiện) |
-| `FraudFlagRaised` | Cờ mới được tạo | Mã giao dịch, mức rủi ro, các luật | (Dashboard nhân viên) |
+| `FraudFlagRaised` | Cờ mới được tạo | Mã giao dịch, mức rủi ro, điểm | (Dashboard nhân viên) |
 | `FraudFlagReviewed` | Nhân viên kết luận cờ | Mã cờ, kết luận, người review | Kiểm toán, đánh giá luật |
 
 Ở v1, `TransferRejected`, `FraudFlagRaised` và `FraudFlagReviewed` là khái niệm miền, chưa được phát qua hàng đợi (xem [docs/03](03_HIGH_LEVEL_ARCHITECTURE.md) mục 10).

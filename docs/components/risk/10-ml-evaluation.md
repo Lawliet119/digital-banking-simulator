@@ -1,5 +1,7 @@
 # Đánh giá model ML `lgbm-v1-20261202` (ML M3)
 
+> **Lịch sử, đối chiếu 2026-12-07:** tài liệu này ghi lại một chặng của hành trình chấm điểm gian lận (sáu luật R1–R6, rồi model, rồi đồ thị). Từ [ADR-21](../../adr/0021-one-score.md) chỉ còn một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm; luật R1–R6, chạy bóng và các model cũ đã xóa khỏi mã. Số đo bên dưới giữ nguyên làm hồ sơ; thiết kế hiện hành ở [02-architecture](02-architecture.md).
+
 > **Status:** Implemented (đo trên validation, bộ hạt giống khác và holdout, holdout chạy một lần ngày 2026-12-03) · **Chặng:** M3 của kế hoạch ML · **Ngày chạy:** 2026-12-02 trên Google Colab · **Phán quyết cổng (mục 2 của kế hoạch): NO-GO** (xác nhận trên holdout, xem [ADR-19](../../adr/0019-ml-risk-scoring.md)) vì tiêu chí số cờ không đạt trên validation. Model giữ chạy bóng.
 
 Model chỉ **gắn cờ** sau khi sổ cái đã ghi, không bao giờ chặn giao dịch. Dữ liệu hoàn toàn tổng hợp, sinh từ bộ sinh của dự án ([03-ml-dataset](../fraud-dataset/03-ml-dataset.md)); không có dữ liệu ngoài. Quy trình huấn luyện nằm ở [`ml/README.md`](../../../ml/README.md) và `ml/train.ipynb` *(đã lưu lịch sử git)*.

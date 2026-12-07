@@ -34,7 +34,7 @@ Chiến dịch đo tải bản 2 (`BL-464`) được thực hiện thành **hai 
 
 ## 1. Cấu hình hai đợt đo & Phân tích Right-Sizing
 
-Cả hai đợt dùng cùng image ECR `dbs-api` tag `9129a6c9eef6bebad5c0bb56e762483e84e976df`, cùng máy tải EC2 `t3.large` đặt trong VPC `ap-southeast-1a` (`k6 v2.3.0`, Node 24), cùng bộ luật ML v6 (`lgbm-v3`, 3 mốc `0 / 24h / 168h`, mốc nén `180.000 ms` / `1.260.000 ms`, `NODE_ENV=staging`), cùng dân số tải 8.204 người dùng Cognito tạm (`8.000` khách sạch + `200` tác nhân gian lận + `1` thương nhân nóng + `3` nhân viên), `container_insights = enabled`, `waf_enabled = false`, `web_enabled = false`.
+Cả hai đợt dùng cùng image ECR `dbs-api` tag `9129a6c9eef6bebad5c0bb56e762483e84e976df`, cùng máy tải EC2 `t3.large` đặt trong VPC `ap-southeast-1a` (`k6 v2.3.0`, Node 24), cùng bộ luật ML v7 (`model_only`, model `lgbm-v5-20261205-s20261206`; bản đầu của báo cáo này ghi nhầm v6 và `lgbm-v3`, đính chính 2026-12-06 vì image `9129a6c9` nằm sau PR #320 và chỉ đọc v7; một điểm, 3 mốc `0 / 24h / 168h`, mốc nén `180.000 ms` / `1.260.000 ms`, `NODE_ENV=staging`), cùng dân số tải 8.204 người dùng Cognito tạm (`8.000` khách sạch + `200` tác nhân gian lận + `1` thương nhân nóng + `3` nhân viên), `container_insights = enabled`, `waf_enabled = false`, `web_enabled = false`.
 
 | Thành phần | Đợt 1 — Capacity Discovery (§5.1) | Đợt 2 — Right-Sized 250 RPS | Mức cắt giảm |
 |---|---|---|---|

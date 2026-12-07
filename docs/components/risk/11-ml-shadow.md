@@ -1,5 +1,7 @@
 # Chấm điểm bằng model ở chế độ bóng (ML M4)
 
+> **Lịch sử, đối chiếu 2026-12-07:** tài liệu này ghi lại một chặng của hành trình chấm điểm gian lận (sáu luật R1–R6, rồi model, rồi đồ thị). Từ [ADR-21](../../adr/0021-one-score.md) chỉ còn một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm; luật R1–R6, chạy bóng và các model cũ đã xóa khỏi mã. Số đo bên dưới giữ nguyên làm hồ sơ; thiết kế hiện hành ở [02-architecture](02-architecture.md).
+
 > **Status:** Implemented (chưa đo trên AWS) · **Chặng:** M4 của kế hoạch ML · **Số liệu đo ngày:** 2026-12-03 trên Windows 16 GB, Node 24 · Model: [`lgbm-v1-20261202`](10-ml-evaluation.md), phán quyết cổng **NO-GO tạm thời**, nên chỉ chạy bóng.
 
 Worker chấm mỗi giao dịch `TRANSFER` bằng sáu luật như trước, rồi **thêm** kết quả của model và ghi cạnh quyết định. **Chế độ bóng nghĩa là model không đổi điểm luật, không đổi mức rủi ro và không tạo cờ.** Mọi cờ vẫn do luật tạo ra, và `fraud_flags.score` vẫn bằng `risk_decisions.rule_score`.
