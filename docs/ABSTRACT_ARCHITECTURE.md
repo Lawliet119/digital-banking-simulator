@@ -2,7 +2,7 @@
 
 > **Mục đích:** mô tả Digital Banking Simulator bằng **năng lực** (database, hàng đợi, cache, định danh…) thay vì bằng dịch vụ của một cloud cụ thể. Bản hiện thực trên AWS nằm ở [03_HIGH_LEVEL_ARCHITECTURE.md](03_HIGH_LEVEL_ARCHITECTURE.md); tài liệu này là lớp trừu tượng phía trên nó (nguyên tắc P-5 «concept first, vendor second», ADR-11).
 >
-> **Cập nhật:** 2026-11-11 · **Dựa trên:** BRD, docs/03, ADR-01…15, code ở `backend/`
+> **Cập nhật:** 2026-12-06 (chấm điểm gian lận theo ADR-21: một điểm bằng model, không còn luật hay dịch vụ AI ngoài; thêm khối đồ thị) · **Dựa trên:** BRD, docs/03, ADR-01…21, code ở `backend/`
 
 ---
 
@@ -15,7 +15,7 @@ Một ngân hàng số mô phỏng: khách hàng mở tài khoản, nhận tiề
 | Khách hàng | Đăng ký, xem số dư và lịch sử, chuyển tiền |
 | Nhân viên vận hành | Nạp tiền, khóa/mở khóa tài khoản, xét cờ gian lận |
 | Kiểm toán viên | Tra nhật ký theo người, thời gian, mã truy vết (chỉ đọc) |
-| Quản trị viên | Cấu hình bộ luật gian lận theo phiên bản |
+| Quản trị viên | Xem cấu hình chấm điểm gian lận theo phiên bản (model, ngưỡng, mốc) và danh sách model |
 
 ## 2. Yêu cầu định hình kiến trúc
 
@@ -55,14 +55,12 @@ flowchart TB
     SYS["<b>Digital Banking Simulator</b><br/>tài khoản · nạp · chuyển tiền<br/>phát hiện gian lận · nhật ký kiểm toán"]
 
     IDP["Nhà cung cấp định danh<br/>(OIDC / JWT)"]
-    AI["Dịch vụ AI chấm rủi ro<br/>(bên ngoài, tùy chọn)"]
     NOTI["Kênh thông báo<br/>(giả lập ở v1)"]
     OBS["Hệ thống quan sát<br/>(log · metric · alarm)"]
 
     KH & NV & KT & AD -->|HTTPS + access token| SYS
     KH & NV & KT & AD -.->|đăng nhập| IDP
     SYS -->|xác minh token qua JWKS| IDP
-    SYS -->|ảnh chụp đặc trưng, không PII| AI
     SYS -->|gửi thông báo| NOTI
     SYS -->|log, metric| OBS
 ```
@@ -78,6 +76,7 @@ flowchart LR
     subgraph RT[Môi trường chạy container]
         API["<b>API service</b><br/>role = api · stateless<br/>use case đồng bộ"]
         WRK["<b>Worker service</b><br/>role = worker · cùng image<br/>không mở cổng HTTP"]
+        WRKG["<b>Worker đồ thị</b><br/>cùng image · đúng 1 bản<br/>chấm lại mốc 24h / 168h"]
     end
 
     API -->|1 transaction ACID:<br/>nghiệp vụ + nhật ký + outbox| DB[("<b>Relational DB</b><br/>nguồn sự thật")]
@@ -86,8 +85,10 @@ flowchart LR
     WRK -->|đọc outbox| DB
     WRK -->|publish theo bảng định tuyến| MQ[["<b>Message queue</b><br/>mỗi consumer một queue<br/>+ DLQ mỗi queue"]]
     MQ -->|consume| WRK
+    MQ -->|consume (bản sao cho lớp đồ thị)| WRKG
+    WRKG -->|đọc đồ thị cục bộ| GR[("<b>Graph store</b><br/>cùng bản worker đồ thị<br/>không phải nguồn sự thật")]
+    WRKG -->|cờ mốc 24h / 168h, cảnh báo đồ thị| DB
     WRK -->|quyết định rủi ro, cờ, nhật ký| DB
-    WRK -->|gọi ngoài transaction, có hạn mức| AI[AI risk API]
     API & WRK -->|lấy bí mật lúc khởi động| SEC[(Secret store)]
     API & WRK -->|log JSON, metric| OBS[Observability]
 ```
@@ -101,14 +102,14 @@ flowchart LR
 | **Edge** | Cửa vào duy nhất | TLS; chia tải giữa các bản API; health check theo endpoint `/health/ready`; giới hạn theo IP ở biên | — |
 | **Static web hosting** | Phục vụ giao diện web (ADR-15) | Chỉ file tĩnh; HTTPS; đặt Content-Security-Policy; cùng origin với API qua Edge, hoặc khai báo origin cho CORS | Logic nghiệp vụ, phiên hay dữ liệu khách ở server: giao diện chỉ gọi API như mọi client khác |
 | **API service** | Mọi use case đồng bộ | Stateless; scale ngang; tắt bất kỳ bản nào cũng không mất dữ liệu | Bộ nhớ cục bộ để giữ trạng thái |
-| **Worker service** | Relay outbox, chấm rủi ro, thông báo, đối soát, dọn dẹp | Thay thế khi tiến trình thoát; nhiều bản chạy song song không xử lý trùng | Cổng HTTP (không có health check HTTP) |
+| **Worker service** | Relay outbox, chấm rủi ro tại t=0 (model trong tiến trình), thông báo, đối soát, dọn dẹp | Thay thế khi tiến trình thoát; nhiều bản chạy song song không xử lý trùng | Cổng HTTP (không có health check HTTP) |
 | **Relational DB** | Nguồn sự thật | ACID nhiều bảng; khóa hàng `SELECT … FOR UPDATE`; `ON CONFLICT`; CHECK/UNIQUE/FK; quyền theo role; sao lưu + khôi phục theo thời điểm; bản sao dự phòng ở production | — |
 | **Key-value cache** | Tăng tốc, đếm toàn cục | Lệnh nguyên tử (`INCR`, `EXPIRE`); TTL; TLS + xác thực | Độ bền: xóa sạch bất kỳ lúc nào hệ thống vẫn đúng |
 | **Message queue** | Tách phần bất đồng bộ | At-least-once; visibility timeout; DLQ sau N lần nhận; long polling; giữ message vài ngày | Thứ tự (không consumer nào cần thứ tự) |
 | **Identity provider** | Đăng ký, đăng nhập, cấp token | JWT ký số, công khai JWKS; nhóm/vai trò trong claim; access token ngắn hạn | — |
 | **Secret store** | Mật khẩu DB, khóa API | Đọc lúc khởi động theo quyền của từng service; mã hóa at-rest | Bí mật nằm trong repo hay image |
 | **Observability** | Log, metric, alarm, dashboard | Nhận log JSON; dựng metric từ log hoặc agent; alarm theo ngưỡng | — |
-| **AI risk API** | Chấm rủi ro bổ sung | Timeout; trả xác suất có cấu trúc | Có mặt: hệ thống phải chạy đúng khi tắt hoặc lỗi |
+| **Graph store** | Đặc trưng đồ thị cho mốc 24 giờ và 168 giờ, cảnh báo đường dây | Truy vấn đồ thị con quanh một tài khoản; chạy cùng task với worker đồ thị | Là nguồn sự thật: dữ liệu tiền và cờ nằm ở Relational DB |
 
 ### 5.2 Ánh xạ tham khảo sang các nền tảng
 
@@ -141,7 +142,7 @@ flowchart TB
         LEDM[ledger<br/>nạp, chuyển, idempotency, hạn mức]
     end
     subgraph SHM[Chạy ở cả hai role]
-        RSKM[risk<br/>api: xét cờ, cấu hình luật<br/>worker: chấm điểm]
+        RSKM[risk<br/>api: xét cờ, cấu hình chấm điểm<br/>worker: một điểm 0–100 bằng model]
         AUDM[audit<br/>ghi: cả hai · tra cứu: api]
     end
     subgraph WRKM[Chạy ở role worker]
@@ -239,17 +240,17 @@ flowchart LR
 flowchart LR
     E[TransferCompleted] --> C[Risk consumer]
     C --> F[Đặc trưng: SQL trên fact đã commit<br/>+ ảnh chụp trong sự kiện]
-    C --> V[Phiên bản cấu hình luật]
-    F & V --> S[Chấm R1–R6]
-    S -->|chế độ có AI| A[Gọi AI ngoài transaction<br/>có quota, concurrency, timeout]
-    S -->|chỉ luật, hoặc AI lỗi| T[Tổng điểm]
-    A --> T
-    T --> D[Một quyết định cho mỗi giao dịch]
-    D -->|MEDIUM / HIGH| FL[Cờ + luật trúng + nhật ký]
-    FL --> OP[Nhân viên xét cờ]
+    C --> V[Phiên bản cấu hình: model, ngưỡng, mốc]
+    F & V --> S[Model chấm một điểm 0–100]
+    S --> D[Một quyết định cho mỗi giao dịch]
+    D -->|điểm ≥ 50| FL[Cờ + ba lý do + nhật ký]
+    FL --> OP[Nhân viên xét cờ, kết luận cả đường dây]
+    E --> G[Bản sao cho lớp đồ thị]
+    G -->|mốc 24h / 168h| S2[Model chấm lại]
+    S2 -->|điểm ≥ 50| FL
 ```
 
-AI là phần **tùy chọn**: chế độ `rule_only` là baseline bắt buộc; lỗi AI giữ nguyên kết quả của luật (ADR-14). Khách hàng không bao giờ thấy cờ, điểm hay kết quả AI.
+Điểm do một model chạy **trong tiến trình**, không gọi dịch vụ ngoài và không gửi dữ liệu giao dịch ra ngoài; không còn luật cứng (ADR-21; trước đó ADR-08, 14, 16). Model hoặc đặc trưng lỗi thì consumer ném lỗi, thử lại rồi vào DLQ, không có điểm dự phòng. Mốc 24 giờ và 168 giờ do worker đồ thị chấm lại. Khách hàng không bao giờ thấy cờ hay điểm.
 
 ### 7.4 Khóa tài khoản và thu hồi phiên
 
@@ -288,7 +289,7 @@ Mỗi request có một mã truy vết do server sinh. Mã này đi vào nhật 
 | Consumer nhận trùng | Dấu chống trùng bỏ qua |
 | Consumer lỗi liên tục | Thử lại có backoff → DLQ → alarm → redrive theo runbook |
 | Cache chậm hoặc mất | Timeout ngắn + circuit breaker; rate limit fail-open, mốc thu hồi và cấu hình đọc từ database |
-| AI lỗi, chậm, hết quota | Giữ kết quả của luật |
+| Model hoặc đặc trưng lỗi lúc chấm t=0 | Ném lỗi: thử lại → DLQ → alarm; không ghi điểm dự phòng |
 | Database primary hỏng | Chuyển sang bản dự phòng (production) |
 
 ## 10. Bảo mật
@@ -377,7 +378,8 @@ Log là JSON có `correlationId` và `role`; metric được dựng từ log ho�
 | Metric | CloudWatch EMF (log JSON → metric) | Một phần: `common/metrics` | Exporter Prometheus/OTel thay cho EMF |
 | Database | PostgreSQL 17 (`FOR UPDATE`, `SKIP LOCKED`, `ON CONFLICT`, role, trigger) | Không cần: là PostgreSQL chuẩn | Bất kỳ PostgreSQL managed hay tự host; **không** thay bằng database khác |
 | Hạ tầng | Terraform cho AWS | Không | Viết lại module IaC cho nền tảng mới |
-| AI | API ngoài theo contract FRAUD-API-01 | Có: adapter `risk/ai` | Đổi endpoint và khóa; giữ timeout, quota, fallback |
+| Model chấm điểm | LightGBM huấn luyện ngoài, suy luận bằng TypeScript trong tiến trình | Có: `risk/ml` | Không cần đổi theo nền tảng; model nằm trong image |
+| Graph store | Neo4j chạy cùng task worker đồ thị | Có: `risk/graph` | Bất kỳ đồ thị hỗ trợ truy vấn con; hoặc tính đặc trưng bằng SQL |
 
 ## 14. Quyết định kiến trúc liên quan
 
@@ -390,9 +392,13 @@ Log là JSON có `correlationId` và `role`; metric được dựng từ log ho�
 | 05 | Idempotency trong database, theo user | Không |
 | 06 | Identity provider managed; container runtime managed | Có (Cognito, ECS Fargate) |
 | 07 | NestJS/TypeScript, SQL tường minh | Không |
-| 08, 14 | Gian lận bất đồng bộ: luật R1–R6 + AI ngoài tiến trình tùy chọn | Không |
+| 08, 14, 16 | Gian lận bất đồng bộ (lịch sử): sáu luật R1–R6, từng thử AI ngoài rồi bỏ | Không |
 | 09 | Nạp tiền qua tài khoản SYSTEM, đi qua sổ cái | Không |
 | 10 | Egress mạng không dùng NAT | Có (tối ưu chi phí AWS) |
 | 11 | Dịch vụ managed, dựng/xóa theo phiên | Một phần (nguyên tắc chung, bảng giá AWS) |
 | 12 | Redis-compatible cache, không cache số dư | Không |
 | 13 | Một image, chạy theo `APP_ROLE` | Không |
+| 15 | Giao diện web là app tĩnh gọi API có sẵn | Không |
+| 17 | Tài khoản nhận ủng hộ: ghi có theo lô | Không |
+| 18 | PIN giao dịch 6 chữ số, kiểm trong transaction riêng | Không |
+| 19, 20, 21 | Một điểm 0–100 do model chấm ở ba mốc (thay sáu luật; 19 là NO-GO, 20 bị 21 thay) | Không |

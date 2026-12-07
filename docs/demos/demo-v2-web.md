@@ -1,6 +1,6 @@
 # Demo giao diện v2 · Từ đăng ký bằng CCCD tới tra một giao dịch
 
-> **Status:** Active (diễn tập trọn trên AWS qua CloudFront ngày 2026-11-29, image `3e076adb`, 14 bước đạt, 0 lỗi 5xx; chưa quay) · **Owner:** Dev · **Chuẩn bị môi trường:** [demo-checklist.md](../runbooks/demo-checklist.md) · **Bản API bằng `curl`:** [demo-midterm-end-to-end.md](demo-midterm-end-to-end.md)
+> **Status:** Active (diễn tập trọn trên AWS qua CloudFront ngày 2026-11-29, image `3e076adb`, 14 bước đạt, 0 lỗi 5xx; chưa quay). **Cập nhật 2026-12-06:** mục D, E, G và phần hỏi đáp viết lại theo ADR-21 (một điểm 0–100, không còn luật); chưa diễn tập lại trọn kịch bản này trên bản mới (kiểm chức năng cờ MODEL trên AWS ngày 06/12 đạt 7/7 nhưng dùng dữ liệu riêng, không phải chuyển 20.000.000 ở mục C) · **Owner:** Dev · **Chuẩn bị môi trường:** [demo-checklist.md](../runbooks/demo-checklist.md) · **Bản API bằng `curl`:** [demo-midterm-end-to-end.md](demo-midterm-end-to-end.md)
 
 Một lượt khoảng 15 phút, chỉ dùng trình duyệt, theo đúng một câu chuyện: một khách mới mở tài khoản bằng CCCD, được nạp tiền, chuyển gần hết số dư cho người khác; hệ thống chuyển tiền ngay nhưng gắn cờ cho nhân viên xem; nhân viên kết luận và khóa tài khoản; kiểm toán viên truy lại cả chuỗi bằng một mã. Mỗi bước có **điều cần nói**, **thấy gì** và **nếu lệch**.
 
@@ -44,9 +44,9 @@ Một lượt khoảng 15 phút, chỉ dùng trình duyệt, theo đúng một c
 
 | Bước | Làm | Thấy gì | Điều cần nói |
 |---|---|---|---|
-| D1 | Tab Nhân viên → **Cờ gian lận** | Dòng mới «Phạm Minh Khang → Nguyễn Minh Anh · 20.000.000 ₫ · 65 · Trung bình · Chưa review» (diễn tập: có sau dưới 1 giây; trang tự cập nhật mỗi 10 giây) | Chấm điểm chạy **sau** khi tiền đã chuyển, không làm chậm giao dịch; SLO giao dịch → cờ p95 < 5 giây, đo dưới tải ở [08 §4](../components/load-tests/08-ket-qua-tai-giao-dien-v2-2026-11-29.md) |
-| D2 | Mở dòng đó | Điểm 65/100, mức Trung bình; luật trúng **R3** «Tài khoản mới chuyển số tiền lớn» +35 và **R6** «Chuyển gần hết số dư» (95,23% số dư) +30 | Sáu luật giải thích được, mỗi luật có lý do bằng số; không gọi API bên ngoài, dữ liệu không rời hệ thống (ADR-16) |
-| D3 | Chọn **Gian lận thật** → **Gửi review** | «Cờ này đã được review.» | Mỗi cờ review một lần; hệ thống **không tự khóa** tài khoản, người quyết |
+| D1 | Tab Nhân viên → **Cờ gian lận** | Dòng «Phạm Minh Khang → Nguyễn Minh Anh · 20.000.000 ₫ · điểm · mức · Chưa review», cột nguồn «Model» (trang tự cập nhật mỗi 10 giây). Cờ chỉ có khi điểm model từ 50 trở lên; lần kiểm 06/12 trên AWS ra điểm 54 đến 78 cho các giao dịch kiểu này | Chấm điểm chạy **sau** khi tiền đã chuyển, không làm chậm giao dịch; SLO giao dịch → cờ p95 < 5 giây, đo dưới tải ở [báo cáo 11](../components/load-tests/11-ket-qua-do-tai-v2-2026-12-06.md) |
+| D2 | Mở dòng đó | **Một điểm** 0–100 và mức (Trung bình từ 50, Cao từ 80); «**Ba lý do chính**» (nhãn tiếng Việt, mỗi lý do làm tăng hay giảm điểm); «**Điểm theo mốc**»: mốc 0 đã xong, mốc 1 ngày và 7 ngày còn chờ nếu chưa tới giờ | Một model chấm cả ba mốc bằng một điểm, không còn luật cộng trọng số; model chạy trong tiến trình, không gọi API bên ngoài, dữ liệu không rời hệ thống. Mốc 24 giờ nén còn 3 phút và 168 giờ còn 21 phút khi stack đặt `GRAPH_DELAYED_MARK_MS=180000`, `GRAPH_DELAYED_MARK_168_MS=1260000` (ADR-21) |
+| D3 | Chọn **Gian lận thật** → **Gửi review** | «Cờ này đã được review.» | Mỗi cờ review một lần; hệ thống **không tự khóa** tài khoản, người quyết. Muốn kết luận cả đường dây thì dùng màn đồ thị ở mục E |
 | D4 | Tab Khách mới → mở lại biên nhận giao dịch | Không có chữ nào về cờ | Khách không bao giờ thấy cờ (AC-10.2) |
 
 ## E. Khóa tài khoản và thu hồi phiên (2 phút)
@@ -56,6 +56,8 @@ Một lượt khoảng 15 phút, chỉ dùng trình duyệt, theo đúng một c
 | E1 | Tab Nhân viên → **Tìm tài khoản** → số tài khoản khách mới → **Khóa** → lý do «Khách báo mất điện thoại» → **Xác nhận khóa** | Trạng thái **Bị khóa** | Lý do bắt buộc và vào nhật ký kiểm toán |
 | E2 | Tab Khách mới → bấm **Chuyển tiền** | Bị đưa về màn đăng nhập: «Phiên đã hết hạn hoặc bị thu hồi» | Khóa là thu hồi **mọi** phiên ngay (mốc thu hồi trong Valkey), không đợi token 15 phút hết hạn |
 | E3 | Tab Nhân viên → **Mở khóa** → lý do → xác nhận | **Hoạt động** | |
+| E4 | Tab Nhân viên → **Cảnh báo đồ thị** → mở một cảnh báo (dữ liệu từ `seed-ml-marks.mjs`, chu trình B→C→A) → xem trước **Khóa đường dây** → xác nhận | Danh sách tài khoản của đường dây kèm số cờ sẽ đóng; sau khi khóa, các cờ mở của đường dây thành «Gian lận thật», alert chuyển sang REVIEWED | Một lần bấm kết luận cả đường dây: khóa từng tài khoản (mỗi lệnh có nhật ký) và đóng các cờ liên quan; «Bỏ qua đường dây» thì cờ mở thành «Báo nhầm» |
+| E5 (tùy chọn, làm giữa E2 và E3) | Tab Khách mới → đăng nhập lại khi tài khoản còn bị khóa | Chỉ còn hộp thoại tạm khóa với nút «Quay lại»; API trả `403 ACCOUNT_SUSPENDED` cho mọi route khách | Khách bị khóa không thao tác được; không còn tạo thêm lệnh bị từ chối `ACCOUNT_NOT_ACTIVE` |
 
 ## F. Kiểm toán viên truy một giao dịch (2 phút)
 
@@ -64,15 +66,15 @@ Một lượt khoảng 15 phút, chỉ dùng trình duyệt, theo đúng một c
 | F1 | Tab Kiểm toán → **Nhật ký kiểm toán** → Hành động `transfer` → **Tra cứu** → bấm thời điểm của dòng chuyển 20.000.000 | Bản ghi đầy đủ, có `correlationId` | Mỗi request mang một mã truy vết, đi theo sự kiện qua SQS và worker |
 | F2 | Dán mã đó vào **Mã truy vết** → **Tra cứu** | Một chuỗi: `transfer` (customer) → `fraud.flagged` (worker) → `notification.sent` (worker) → `fraud_flag.view`, `fraud_flag.review` (operator) | Nhật ký chỉ cho ghi thêm (trigger chặn sửa, xóa); kiểm toán viên không có nút ghi nào |
 
-## G. Quản trị luật (1 phút, tùy thời gian)
+## G. Quản trị cấu hình chấm điểm (1 phút, tùy thời gian)
 
 | Bước | Làm | Thấy gì | Điều cần nói |
 |---|---|---|---|
-| G1 | Tab Quản trị (`admin`) → **Cấu hình luật** | Phiên bản 1, sáu thẻ luật với trọng số và tham số | Cấu hình có phiên bản, chỉ thêm mới, kiểm hợp lệ ở server; worker nhận phiên bản mới trong ≤ 60 giây |
-| G2 | (không lưu) **Tạo phiên bản mới** | Cảnh báo đóng băng cấu hình, ô JSON | Đổi luật là một hành động có kiểm toán, không phải sửa code |
+| G1 | Tab Quản trị (`admin`) → **Cấu hình chấm điểm** | Phiên bản đang hiệu lực (7, `model_only`); khung «Ngưỡng gắn cờ» (Trung bình từ 50, Cao từ 80); khung «Model một điểm» với mã model `lgbm-v5-20261205-s20261206` và ba mốc; nút «Xem danh sách mô hình» | Cấu hình có phiên bản, chỉ thêm mới, kiểm hợp lệ ở server; worker nhận phiên bản mới trong ≤ 60 giây. Không còn thẻ luật: chỉ model, ngưỡng và mốc |
+| G2 | (không lưu) **Tạo phiên bản mới** | Cảnh báo đóng băng cấu hình, ô JSON | Đổi cấu hình là một hành động có kiểm toán, không phải sửa code |
 
 ## Câu hỏi hay gặp
 
 - **Hai người bấm chuyển cùng lúc, hoặc mạng rớt rồi bấm lại?** Idempotency-Key và khóa hàng; bài `duplicate` của [08](../components/load-tests/08-ket-qua-tai-giao-dien-v2-2026-11-29.md) gửi 10 bản trùng song song × 61 lần: đúng một giao dịch mỗi khóa.
-- **Tải?** 120 RPS: p95 chuyển tiền 68 ms, 0 lỗi; điểm gãy 240 RPS do CPU api và worker ([08 §0](../components/load-tests/08-ket-qua-tai-giao-dien-v2-2026-11-29.md)).
-- **Sao không dùng AI?** ADR-16: không gửi dữ liệu giao dịch ra ngoài; giữ `feature_snapshot` của mỗi quyết định để huấn luyện model tự chạy trong worker sau này.
+- **Tải?** Bản đo mới nhất ([báo cáo 11](../components/load-tests/11-ket-qua-do-tai-v2-2026-12-06.md), AWS, 2026-12-06): 250 RPS đạt đủ NFR (chuyển tiền p95 79 ms, đọc p95 tối đa 67 ms), 0 lỗi tới 400 RPS, điểm gãy khoảng 425–450 RPS, hồi phục ngay; chấm lại mốc 24 giờ và 168 giờ đạt 100%.
+- **Sao không dùng AI bên ngoài?** Dữ liệu giao dịch không rời hệ thống: một model gradient boosting (`lgbm-v5`) chạy ngay trong worker, huấn luyện ngoài và đóng gói theo image. Sáu luật cũ đã bị bỏ (ADR-21) vì model đạt chỉ tiêu cờ ≤ 20 trên 1.000 giao dịch ở holdout (14,54 / 14,81 / 15,90) với recall 1,0000; lịch sử ở ADR-16, 19, 20.

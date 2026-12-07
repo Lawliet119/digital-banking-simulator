@@ -1,5 +1,7 @@
 # Đóng băng cấu hình luật trước khi chạy holdout (DBS-168)
 
+> **Lịch sử, đối chiếu 2026-12-07:** tài liệu này ghi lại một chặng của hành trình chấm điểm gian lận (sáu luật R1–R6, rồi model, rồi đồ thị). Từ [ADR-21](../../adr/0021-one-score.md) chỉ còn một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm; luật R1–R6, chạy bóng và các model cũ đã xóa khỏi mã. Số đo bên dưới giữ nguyên làm hồ sơ; thiết kế hiện hành ở [02-architecture](02-architecture.md).
+
 > **Lịch sử (2026-11-28):** đường API AI bên ngoài đã bị bỏ theo [ADR-16](../../adr/0016-rules-only-scoring.md); chấm điểm chỉ còn sáu luật R1–R6. Tài liệu này giữ lại làm hồ sơ.
 
 > **Status:** Frozen · **Vai:** #4 Fraud · **Đóng băng ngày:** 2026-11-21 · **Có hiệu lực:** từ lúc PR của DBS-168 được merge vào `main` · **Feature doc:** [DBS-168](../../features/DBS-168-freeze-rule-config.md)
