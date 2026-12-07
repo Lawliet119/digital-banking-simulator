@@ -173,3 +173,11 @@ test("aggregateLines gives each fan-in phase its own plateau with its own droppe
   assert.equal(agg.plateaus["120"].requests, 2);
   assert.equal(agg.plateaus["120"].droppedIterations, 0);
 });
+
+test("fan-in without the fund payout (FANIN_SPEND=0) drops only the spend scenario", () => {
+  const w = workload("fan-in", false, { spend: false });
+  assert.equal(w.scenarios.fanin_spend, undefined);
+  assert(w.scenarios.fanin_p300 && w.scenarios.fanin_burst1 && w.scenarios.fanin_owner_read);
+  assert.equal(Object.keys(w.scenarios).length, Object.keys(workload("fan-in").scenarios).length - 1);
+  assert(workload("fan-in", false, { spend: true }).scenarios.fanin_spend); // default unchanged
+});

@@ -271,9 +271,14 @@ async function verifyMerchantBalance(before, fixture, runId) {
   return result;
 }
 
-/** P0-F (KB-05): wait for worker to settle `pending_credits` before final fan-in reconciliation. */
+/**
+ * P0-2 (ADR-17): wait for the worker to settle `pending_credits`, then reconcile. Returns how many rows were
+ * still waiting when the wait began, how many remain and how long the drain took, so the report can say whether the
+ * fund only "received fast" and piled up debt or kept up.
+ */
 async function waitPendingCredits({ timeoutMs = 120000, pollMs = 2000, queryPending } = {}) {
-  const deadline = Date.now() + timeoutMs;
+  const started = Date.now();
+  const deadline = started + timeoutMs;
   const readCount =
     queryPending ||
     (() =>
@@ -283,12 +288,52 @@ async function waitPendingCredits({ timeoutMs = 120000, pollMs = 2000, queryPend
         );
         return r.rows[0].n;
       }));
-  let pending = await readCount();
+  const pendingAtStop = await readCount();
+  let pending = pendingAtStop;
   while (pending > 0 && Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, pollMs));
     pending = await readCount();
   }
-  return { pending, settled: pending === 0 };
+  return { pendingAtStop, pending, settled: pending === 0, drainMs: Date.now() - started };
+}
+
+/** P0-2: a fund still owed credits after the wait is a failure, with the number left, not a reconciliation on half-settled data. */
+function assertSettled(wait) {
+  if (!wait.settled)
+    throw new Error(
+      `pending_credits not settled after ${wait.drainMs} ms: ${wait.pending} rows left (${wait.pendingAtStop} at stop)`,
+    );
+  return wait;
+}
+
+/** P0-3: settle lag of the fund's credits (settled_at - created_at), and credits written per second over their span. */
+function settleLagFrom(row) {
+  const rows = Number(row.rows);
+  const seconds = Number(row.spanSeconds);
+  return {
+    rows,
+    lagSeconds: { p50: Number(row.p50), p95: Number(row.p95), max: Number(row.max) },
+    settledPerSecond: seconds > 0 ? Math.round((rows / seconds) * 10) / 10 : rows,
+  };
+}
+
+async function measureSettleLag(fundAccountId, sinceIso) {
+  const row = await withDb(async (client) => {
+    return (
+      await client.query(
+        `SELECT count(*)::int AS rows,
+                COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY lag), 0)::float AS p50,
+                COALESCE(percentile_cont(0.95) WITHIN GROUP (ORDER BY lag), 0)::float AS p95,
+                COALESCE(max(lag), 0)::float AS max,
+                COALESCE(EXTRACT(EPOCH FROM (max(settled_at) - min(created_at))), 0)::float AS "spanSeconds"
+           FROM (SELECT EXTRACT(EPOCH FROM (settled_at - created_at)) AS lag, settled_at, created_at
+                   FROM pending_credits
+                  WHERE account_id = $1 AND created_at >= $2::timestamptz AND settled_at IS NOT NULL) s`,
+        [fundAccountId, sinceIso],
+      )
+    ).rows[0];
+  });
+  return settleLagFrom(row);
 }
 
 module.exports = {
@@ -304,4 +349,7 @@ module.exports = {
   assertMerchantBalance,
   verifyMerchantBalance,
   waitPendingCredits,
+  assertSettled,
+  settleLagFrom,
+  measureSettleLag,
 };

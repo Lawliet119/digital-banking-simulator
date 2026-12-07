@@ -118,6 +118,8 @@ async function main(argv = process.argv.slice(2)) {
     verifyTransferCount,
     verifyMerchantBalance,
     waitPendingCredits,
+    assertSettled,
+    measureSettleLag,
   } = require("./postflight.cjs");
   const isV2 = V2_SCENARIOS.includes(kind);
   const code = await runChecked({
@@ -229,7 +231,10 @@ async function main(argv = process.argv.slice(2)) {
         });
       }
       if (fanIn) {
-        await waitPendingCredits();
+        const wait = await waitPendingCredits();
+        writeFileSync(join(results, "fan-in-pending.json"), JSON.stringify(wait));
+        console.log(JSON.stringify({ fanInPendingCredits: wait }));
+        assertSettled(wait);
         const summary = JSON.parse(
           readFileSync(join(results, "summary.json"), "utf8"),
         );
@@ -239,6 +244,12 @@ async function main(argv = process.argv.slice(2)) {
           runId,
           summary.metrics.fanin_completed?.count,
         );
+        const settleLag = await measureSettleLag(
+          fixture.fanIn.fund.accountId,
+          fanInBefore.at,
+        );
+        writeFileSync(join(results, "fan-in-settle.json"), JSON.stringify(settleLag));
+        console.log(JSON.stringify({ fanInSettleLag: settleLag }));
       }
       if (isV2 && existsSync(join(results, "summary.json"))) {
         const summary = JSON.parse(

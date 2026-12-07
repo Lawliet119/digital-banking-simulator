@@ -29,6 +29,8 @@
 
 | P0-6 | Biến Terraform cho CPU và RAM của task worker (hiện cố định 1 vCPU / 3 GB khi `graph_enabled`, `envs/dev/session/worker.tf`): `worker_cpu`, `worker_memory` với danh sách cặp hợp lệ của Fargate, và **heap Neo4j theo RAM** (hiện cố định 512 MB heap / 256 MB page cache, nên thêm RAM cho task mà không đổi heap thì Neo4j không dùng được) | Cấu hình đề xuất ở mục 3b dùng 2 vCPU / 6 GB; Neo4j là chỗ đã hết bộ nhớ giao dịch ở local | `terraform test` có ca cho giá trị hợp lệ và bị từ chối |
 
+**Cập nhật 2026-12-07:** P0-1 (bật cờ ghi có trễ cho quỹ rồi đọc lại `donationAccount`), P0-2 (đợi `pending_credits`, ghi `fan-in-pending.json`, còn dòng chờ thì lượt đỏ kèm số dòng) và P0-3 (độ trễ ghi có `settled_at − created_at` p50/p95/max và số dòng ghi có mỗi giây, ghi `fan-in-settle.json`; lấy từ DB nên chạy được cả local lẫn AWS, không cần metric CloudWatch) đã làm trong `load-tests/`. P0-4 đạt: `LOAD_FANIN_SENDERS=20 node load-tests/run.cjs fan-in --smoke` thoát 0, 112 lệnh vào quỹ đều 201, đối soát `PASS`, ghi có trễ p95 0,96 giây, bất biến `PASS`, 0 lỗi. Bài `fan-in` có biến `FANIN_SPEND=0` để bỏ bước quỹ chi mỗi phút (mặc định vẫn có): trong lúc nhận ủng hộ, lệnh chi xếp sau khóa dòng của người ủng hộ (ADR-17 bổ sung: khoảng 9 giây với 40 lệnh đang bay, vượt `DATABASE_LOCK_TIMEOUT_MS` 2 giây) nên ở 300 lệnh/giây nó trả 503 và không nói gì về sức nhận của quỹ; đợt đo AWS chạy với `FANIN_SPEND=0` và báo cáo ghi rõ. Quỹ bật cờ **không đặt `availableAt`**, nên vừa nhận vừa chi được suốt lượt (cần cho `fanin_spend`; đặt `availableAt` thì chi bị `FUND_NOT_AVAILABLE`). Việc ghi có chạy ở job `core` của worker, nên trên AWS phải có task worker `WORKER_JOBS=core` (không chỉ `worker-graph`). Báo cáo đợt B đặt tên `12-ket-qua-quy-fan-in-<ngày>.md`, vì số 11 đã dùng cho [báo cáo đo tải v2](../components/load-tests/11-ket-qua-do-tai-v2-2026-12-06.md).
+
 Sửa harness làm theo quy trình `dbs-delivering-task` như mọi task, một PR riêng. Đề xuất mở một BL mới cho P0-1..P0-3, gắn vào BL-454.
 
 > Ghi chú khi đọc code: các đợt dồn của `fan-in` là **500 lệnh/giây cộng thêm vào 100/giây của pha `rec`**, tổng 600/giây (`load-tests/lib/config.js`, chú thích của `fanInPlan`). Không phải lỗi, đừng sửa.
@@ -253,7 +255,7 @@ Chỉ làm nếu A và B xong sớm và còn thời gian trước demo.
 
 Hai báo cáo, theo đúng khung của [báo cáo 08](../components/load-tests/08-ket-qua-tai-giao-dien-v2-2026-11-29.md):
 - `docs/components/load-tests/10-ket-qua-sau-pin-<ngày>.md` cho đợt A;
-- `docs/components/load-tests/11-ket-qua-quy-fan-in-<ngày>.md` cho đợt B.
+- `docs/components/load-tests/12-ket-qua-quy-fan-in-<ngày>.md` cho đợt B (số 11 đã dùng cho báo cáo đo tải v2).
 
 Khung chung:
 - **§0 Tóm tắt.** Bảng một dòng mỗi bài, gồm kết quả và số cũ để so, rồi một đoạn «Kết luận trung thực».

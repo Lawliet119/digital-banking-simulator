@@ -103,6 +103,23 @@ async function onboard(baseUrl, operator, party, token, deposit) {
   return { accountId: checking.id, sub, token };
 }
 
+/**
+ * P0-1 (ADR-17): make the fund a donation account. Without the flag a run measures the old row-lock path
+ * (it collapsed at about 75 a second on 2026-11-29). No `availableAt`: the fund both receives and pays out for the whole
+ * run, which the `fanin_spend` phase needs. The account is read back; a fund that is not a donation account stops the seed.
+ */
+async function enableDonationAccount(baseUrl, operator, fund) {
+  const reason = "Load test fan-in: donation account (ADR-17)";
+  const enabled = await call(baseUrl, `/v1/operator/accounts/${fund.accountId}/deferred-credit/enable`, operator, {
+    method: "POST",
+    body: { reason },
+  });
+  if (enabled.status !== 200) throw new Error(`Cannot enable deferred credit on the fund (${enabled.status})`);
+  const read = await call(baseUrl, `/v1/accounts/${fund.accountId}`, fund.token);
+  if (read.status !== 200 || read.json?.donationAccount !== true)
+    throw new Error("The fund is not a donation account after enable; the run would measure the old lock path");
+}
+
 async function inBatches(items, size, work) {
   const out = [];
   for (let i = 0; i < items.length; i += size)
@@ -142,12 +159,13 @@ async function prepareFanIn() {
     if (!token) throw new Error(`No token for ${p.role}`);
     return onboard(baseUrl, tokens.operator, p, token, p.role === "sender" ? deposit : "0");
   });
+  await enableDonationAccount(baseUrl, tokens.operator, ready[0]);
   const file = resolve(process.env.LOAD_FIXTURE);
   const fixture = JSON.parse(readFileSync(file, "utf8"));
   fixture.fanIn = { fund: ready[0], relief: ready[1], senders: ready.slice(2) };
   writeFileSync(file, JSON.stringify(fixture), { mode: 0o600 });
   console.log(
-    `Fan-in seed complete: fund, relief point, ${senders} senders with ${deposit} VND each; fixture stored privately`,
+    `Fan-in seed complete: fund (donation account), relief point, ${senders} senders with ${deposit} VND each; fixture stored privately`,
   );
 }
 
@@ -157,4 +175,4 @@ if (require.main === module)
     console.error(`Fan-in seed failed: ${error.message}`);
     process.exitCode = 1;
   });
-module.exports = { prepareFanIn, plannedParties, senderDeposit, person, call, inBatches };
+module.exports = { prepareFanIn, enableDonationAccount, plannedParties, senderDeposit, person, call, inBatches };

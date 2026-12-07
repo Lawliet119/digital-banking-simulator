@@ -205,6 +205,10 @@ export function workload(kind, smoke = false, opts = {}) {
       const bg = plan.background;
       options.scenarios[`read_${bg}`] = arrival(bg * 4, "5s", `${plan.seconds}s`, "read", bg);
       options.scenarios[`write_${bg}`] = arrival(bg, "5s", `${plan.seconds}s`, "write", bg);
+      // The fund pays out once a minute by default. `opts.spend === false` (FANIN_SPEND=0) leaves the payout out: during the drive a payout
+      // queues behind the donors' row locks (ADR-17 amendment: ~9 s with 40 donations in flight, past the 2 s lock timeout), so at 300/s
+      // it returns 503 and says nothing about what the fund can receive.
+      if (opts.spend !== false)
       options.scenarios.fanin_spend = {
         executor: "constant-arrival-rate",
         rate: 1,
