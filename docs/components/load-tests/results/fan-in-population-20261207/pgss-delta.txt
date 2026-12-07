@@ -1,0 +1,25 @@
+role          calls  delta_s  mean_ms  buf/call  query
+dbs_worker      511   1243.5  2433.56  301028.8  SELECT e.transfer_id, e.at_ms::text AS at_ms, d.feature_snapshot->$6 A
+dbs_api      253579   1197.6     4.72      35.5  INSERT INTO transfers(type,from_account_id,to_account_id,amount,status
+dbs_worker       60    679.2 11320.46  579687.4  WITH unsettled AS ( SELECT transfer_id, amount FROM public.pending_cre
+dbs_api      236566    468.9     1.98      34.1  INSERT INTO ledger_entries(transfer_id,account_id,direction,amount,bal
+dbs_api      253579    378.0     1.49       8.9  SELECT a.id, a.customer_id AS "customerId", c.user_id AS "userId", a.t
+dbs_worker   184141    366.7     1.99      38.0  SELECT count(*)::int AS n FROM (SELECT w.to_account_id AS recipient, (
+dbs_worker   184141    326.1     1.77      14.3  WITH w AS ( SELECT created_at, amount, to_account_id FROM v_transfer_f
+dbs_worker      289    314.2  1087.10   77099.5  WITH b AS (SELECT clock_timestamp() - make_interval(secs => $1::float8
+dbs_worker   184132    301.9     1.64      29.7  WITH w AS ( SELECT to_account_id, amount, created_at FROM v_transfer_f
+dbs_api      253579    282.6     1.11       6.2  SELECT a.id, a.customer_id AS "customerId", c.user_id AS "userId", a.t
+dbs_worker   195682    278.8     1.42      14.0  SELECT transfer_id, from_account, to_account, amount::text AS amount, 
+dbs_worker     3936    216.3    54.96    3047.2  SELECT settled_count FROM settle_pending_credits($1::uuid, $2::integer
+dbs_api      254272    208.3     0.82       4.0  SELECT id, pin_hash AS "pinHash", pin_failed_attempts AS failed, CASE 
+dbs_worker   173768    190.2     1.09      24.3  INSERT INTO fraud_flags(transfer_id, score, risk_level, rule_set_versi
+dbs_api      270592    164.8     0.61      13.2  UPDATE accounts SET balance=balance+$2::bigint, updated_at=clock_times
+dbs_worker   184131    157.3     0.85      24.4  INSERT INTO risk_decisions (transfer_id, event_id, rule_set_version, r
+dbs_api      253579    123.9     0.49      20.8  UPDATE idempotency_keys SET transfer_id=$3,response_code=$4,response_b
+dbs_api      253579    106.8     0.42      16.2  INSERT INTO idempotency_keys(user_id,idem_key,request_hash) VALUES($1,
+dbs_worker   209078    101.7     0.49      16.8  INSERT INTO notification_log(event_id,kind,user_id,message,correlation
+dbs_worker   184132     99.3     0.54       3.3  SELECT deferred_credit FROM accounts WHERE id = $1
+dbs_worker   370228     93.7     0.25      13.7  INSERT INTO audit_log (actor_user_id, actor_role, action, outcome, tar
+dbs_api      236566     82.1     0.35      12.3  INSERT INTO pending_credits(transfer_id,account_id,amount) VALUES($1,$
+dbs_worker   575532     75.1     0.13       9.3  INSERT INTO processed_events(consumer,event_id) VALUES($1,$2) ON CONFL
+dbs_api      253579     65.7     0.26       9.0  INSERT INTO outbox_events(event_id,event_type,aggregate_id,payload,cor

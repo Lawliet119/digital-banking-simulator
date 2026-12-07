@@ -1,0 +1,1543 @@
+{
+  "window": {
+    "start": "2026-12-07T07:39:01.595Z",
+    "end": "2026-12-07T08:09:05.918Z"
+  },
+  "skippedLines": 0,
+  "unexpected429": 0,
+  "plateaus": {
+    "120": {
+      "requests": 179903,
+      "systemErrors": 1448,
+      "errorRate": 0.008048781843549024,
+      "meetsErrorBudget": false,
+      "droppedIterations": 5621,
+      "meetsDoD3": false,
+      "windowSeconds": 1800.203,
+      "startedAt": "2026-12-07T07:39:05.714Z",
+      "endedAt": "2026-12-07T08:09:05.917Z",
+      "achievedRps": 99.935,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 7198,
+          "systemErrors": 0
+        },
+        {
+          "minute": 1,
+          "requests": 7202,
+          "systemErrors": 0
+        },
+        {
+          "minute": 2,
+          "requests": 7168,
+          "systemErrors": 0
+        },
+        {
+          "minute": 3,
+          "requests": 7227,
+          "systemErrors": 0
+        },
+        {
+          "minute": 4,
+          "requests": 7197,
+          "systemErrors": 0
+        },
+        {
+          "minute": 5,
+          "requests": 6959,
+          "systemErrors": 0
+        },
+        {
+          "minute": 6,
+          "requests": 7376,
+          "systemErrors": 0
+        },
+        {
+          "minute": 7,
+          "requests": 7103,
+          "systemErrors": 0
+        },
+        {
+          "minute": 8,
+          "requests": 7154,
+          "systemErrors": 0
+        },
+        {
+          "minute": 9,
+          "requests": 7304,
+          "systemErrors": 0
+        },
+        {
+          "minute": 10,
+          "requests": 7054,
+          "systemErrors": 0
+        },
+        {
+          "minute": 11,
+          "requests": 6236,
+          "systemErrors": 0
+        },
+        {
+          "minute": 12,
+          "requests": 6389,
+          "systemErrors": 143
+        },
+        {
+          "minute": 13,
+          "requests": 6555,
+          "systemErrors": 4
+        },
+        {
+          "minute": 14,
+          "requests": 6443,
+          "systemErrors": 122
+        },
+        {
+          "minute": 15,
+          "requests": 4800,
+          "systemErrors": 143
+        },
+        {
+          "minute": 16,
+          "requests": 4282,
+          "systemErrors": 40
+        },
+        {
+          "minute": 17,
+          "requests": 5057,
+          "systemErrors": 0
+        },
+        {
+          "minute": 18,
+          "requests": 4994,
+          "systemErrors": 0
+        },
+        {
+          "minute": 19,
+          "requests": 5087,
+          "systemErrors": 0
+        },
+        {
+          "minute": 20,
+          "requests": 4655,
+          "systemErrors": 0
+        },
+        {
+          "minute": 21,
+          "requests": 3767,
+          "systemErrors": 12
+        },
+        {
+          "minute": 22,
+          "requests": 3430,
+          "systemErrors": 74
+        },
+        {
+          "minute": 23,
+          "requests": 3013,
+          "systemErrors": 682
+        },
+        {
+          "minute": 24,
+          "requests": 3630,
+          "systemErrors": 150
+        },
+        {
+          "minute": 25,
+          "requests": 5883,
+          "systemErrors": 72
+        },
+        {
+          "minute": 26,
+          "requests": 6799,
+          "systemErrors": 3
+        },
+        {
+          "minute": 27,
+          "requests": 6663,
+          "systemErrors": 2
+        },
+        {
+          "minute": 28,
+          "requests": 6603,
+          "systemErrors": 1
+        },
+        {
+          "minute": 29,
+          "requests": 6660,
+          "systemErrors": 0
+        },
+        {
+          "minute": 30,
+          "requests": 15,
+          "systemErrors": 0
+        }
+      ]
+    },
+    "fanin_owner_read": {
+      "requests": 897,
+      "systemErrors": 10,
+      "errorRate": 0.011148272017837236,
+      "meetsErrorBudget": false,
+      "droppedIterations": 4,
+      "meetsDoD3": false,
+      "windowSeconds": 1799.978,
+      "startedAt": "2026-12-07T07:39:05.765Z",
+      "endedAt": "2026-12-07T08:09:05.743Z",
+      "achievedRps": 0.498,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 31,
+          "systemErrors": 0
+        },
+        {
+          "minute": 1,
+          "requests": 30,
+          "systemErrors": 0
+        },
+        {
+          "minute": 2,
+          "requests": 29,
+          "systemErrors": 0
+        },
+        {
+          "minute": 3,
+          "requests": 31,
+          "systemErrors": 0
+        },
+        {
+          "minute": 4,
+          "requests": 30,
+          "systemErrors": 0
+        },
+        {
+          "minute": 5,
+          "requests": 29,
+          "systemErrors": 0
+        },
+        {
+          "minute": 6,
+          "requests": 31,
+          "systemErrors": 0
+        },
+        {
+          "minute": 7,
+          "requests": 30,
+          "systemErrors": 0
+        },
+        {
+          "minute": 8,
+          "requests": 30,
+          "systemErrors": 0
+        },
+        {
+          "minute": 9,
+          "requests": 30,
+          "systemErrors": 0
+        },
+        {
+          "minute": 10,
+          "requests": 29,
+          "systemErrors": 0
+        },
+        {
+          "minute": 11,
+          "requests": 30,
+          "systemErrors": 0
+        },
+        {
+          "minute": 12,
+          "requests": 29,
+          "systemErrors": 0
+        },
+        {
+          "minute": 13,
+          "requests": 27,
+          "systemErrors": 0
+        },
+        {
+          "minute": 14,
+          "requests": 32,
+          "systemErrors": 0
+        },
+        {
+          "minute": 15,
+          "requests": 27,
+          "systemErrors": 1
+        },
+        {
+          "minute": 16,
+          "requests": 31,
+          "systemErrors": 1
+        },
+        {
+          "minute": 17,
+          "requests": 29,
+          "systemErrors": 0
+        },
+        {
+          "minute": 18,
+          "requests": 31,
+          "systemErrors": 0
+        },
+        {
+          "minute": 19,
+          "requests": 30,
+          "systemErrors": 0
+        },
+        {
+          "minute": 20,
+          "requests": 29,
+          "systemErrors": 0
+        },
+        {
+          "minute": 21,
+          "requests": 30,
+          "systemErrors": 0
+        },
+        {
+          "minute": 22,
+          "requests": 29,
+          "systemErrors": 0
+        },
+        {
+          "minute": 23,
+          "requests": 31,
+          "systemErrors": 8
+        },
+        {
+          "minute": 24,
+          "requests": 28,
+          "systemErrors": 0
+        },
+        {
+          "minute": 25,
+          "requests": 33,
+          "systemErrors": 0
+        },
+        {
+          "minute": 26,
+          "requests": 31,
+          "systemErrors": 0
+        },
+        {
+          "minute": 27,
+          "requests": 30,
+          "systemErrors": 0
+        },
+        {
+          "minute": 28,
+          "requests": 30,
+          "systemErrors": 0
+        },
+        {
+          "minute": 29,
+          "requests": 30,
+          "systemErrors": 0
+        }
+      ]
+    },
+    "fanin_p50": {
+      "requests": 8999,
+      "systemErrors": 0,
+      "errorRate": 0,
+      "meetsErrorBudget": true,
+      "droppedIterations": 1,
+      "meetsDoD3": false,
+      "windowSeconds": 180.193,
+      "startedAt": "2026-12-07T07:39:05.768Z",
+      "endedAt": "2026-12-07T07:42:05.961Z",
+      "achievedRps": 49.941,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 3003,
+          "systemErrors": 0
+        },
+        {
+          "minute": 1,
+          "requests": 2999,
+          "systemErrors": 0
+        },
+        {
+          "minute": 2,
+          "requests": 2993,
+          "systemErrors": 0
+        },
+        {
+          "minute": 3,
+          "requests": 4,
+          "systemErrors": 0
+        }
+      ]
+    },
+    "fanin_p100": {
+      "requests": 41825,
+      "systemErrors": 0,
+      "errorRate": 0,
+      "meetsErrorBudget": true,
+      "droppedIterations": 176,
+      "meetsDoD3": false,
+      "windowSeconds": 420.59,
+      "startedAt": "2026-12-07T07:42:05.753Z",
+      "endedAt": "2026-12-07T07:49:06.343Z",
+      "achievedRps": 99.444,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 5937,
+          "systemErrors": 0
+        },
+        {
+          "minute": 1,
+          "requests": 6002,
+          "systemErrors": 0
+        },
+        {
+          "minute": 2,
+          "requests": 5818,
+          "systemErrors": 0
+        },
+        {
+          "minute": 3,
+          "requests": 6068,
+          "systemErrors": 0
+        },
+        {
+          "minute": 4,
+          "requests": 5952,
+          "systemErrors": 0
+        },
+        {
+          "minute": 5,
+          "requests": 6002,
+          "systemErrors": 0
+        },
+        {
+          "minute": 6,
+          "requests": 6024,
+          "systemErrors": 0
+        },
+        {
+          "minute": 7,
+          "requests": 22,
+          "systemErrors": 0
+        }
+      ]
+    },
+    "fanin_p200": {
+      "requests": 53178,
+      "systemErrors": 3731,
+      "errorRate": 0.07016059272631539,
+      "meetsErrorBudget": false,
+      "droppedIterations": 6822,
+      "meetsDoD3": false,
+      "windowSeconds": 308.735,
+      "startedAt": "2026-12-07T07:49:05.777Z",
+      "endedAt": "2026-12-07T07:54:14.512Z",
+      "achievedRps": 172.245,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 11705,
+          "systemErrors": 0
+        },
+        {
+          "minute": 1,
+          "requests": 10646,
+          "systemErrors": 0
+        },
+        {
+          "minute": 2,
+          "requests": 10928,
+          "systemErrors": 1968
+        },
+        {
+          "minute": 3,
+          "requests": 9703,
+          "systemErrors": 118
+        },
+        {
+          "minute": 4,
+          "requests": 9609,
+          "systemErrors": 1644
+        },
+        {
+          "minute": 5,
+          "requests": 587,
+          "systemErrors": 1
+        }
+      ]
+    },
+    "fanin_p300": {
+      "requests": 48103,
+      "systemErrors": 2186,
+      "errorRate": 0.045444151092447455,
+      "meetsErrorBudget": false,
+      "droppedIterations": 41891,
+      "meetsDoD3": false,
+      "windowSeconds": 303.83,
+      "startedAt": "2026-12-07T07:54:07.273Z",
+      "endedAt": "2026-12-07T07:59:11.103Z",
+      "achievedRps": 158.322,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 8437,
+          "systemErrors": 1890
+        },
+        {
+          "minute": 1,
+          "requests": 8288,
+          "systemErrors": 296
+        },
+        {
+          "minute": 2,
+          "requests": 10401,
+          "systemErrors": 0
+        },
+        {
+          "minute": 3,
+          "requests": 10089,
+          "systemErrors": 0
+        },
+        {
+          "minute": 4,
+          "requests": 10276,
+          "systemErrors": 0
+        },
+        {
+          "minute": 5,
+          "requests": 612,
+          "systemErrors": 0
+        }
+      ]
+    },
+    "fanin_p400": {
+      "requests": 48883,
+      "systemErrors": 10665,
+      "errorRate": 0.21817400732360945,
+      "meetsErrorBudget": false,
+      "droppedIterations": 71118,
+      "meetsDoD3": false,
+      "windowSeconds": 305.006,
+      "startedAt": "2026-12-07T07:59:10.659Z",
+      "endedAt": "2026-12-07T08:04:15.665Z",
+      "achievedRps": 160.269,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 10506,
+          "systemErrors": 0
+        },
+        {
+          "minute": 1,
+          "requests": 9839,
+          "systemErrors": 148
+        },
+        {
+          "minute": 2,
+          "requests": 8729,
+          "systemErrors": 1889
+        },
+        {
+          "minute": 3,
+          "requests": 9398,
+          "systemErrors": 5748
+        },
+        {
+          "minute": 4,
+          "requests": 9957,
+          "systemErrors": 2636
+        },
+        {
+          "minute": 5,
+          "requests": 454,
+          "systemErrors": 244
+        }
+      ]
+    },
+    "fanin_rec": {
+      "requests": 24961,
+      "systemErrors": 310,
+      "errorRate": 0.012419374223789111,
+      "meetsErrorBudget": false,
+      "droppedIterations": 5040,
+      "meetsDoD3": false,
+      "windowSeconds": 294.939,
+      "startedAt": "2026-12-07T08:04:10.842Z",
+      "endedAt": "2026-12-07T08:09:05.781Z",
+      "achievedRps": 84.631,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 4748,
+          "systemErrors": 243
+        },
+        {
+          "minute": 1,
+          "requests": 5082,
+          "systemErrors": 67
+        },
+        {
+          "minute": 2,
+          "requests": 5236,
+          "systemErrors": 0
+        },
+        {
+          "minute": 3,
+          "requests": 5191,
+          "systemErrors": 0
+        },
+        {
+          "minute": 4,
+          "requests": 4704,
+          "systemErrors": 0
+        }
+      ]
+    },
+    "fanin_burst1": {
+      "requests": 2321,
+      "systemErrors": 550,
+      "errorRate": 0.23696682464454977,
+      "meetsErrorBudget": false,
+      "droppedIterations": 2680,
+      "meetsDoD3": false,
+      "windowSeconds": 19.774,
+      "startedAt": "2026-12-07T08:04:25.883Z",
+      "endedAt": "2026-12-07T08:04:45.657Z",
+      "achievedRps": 117.376,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 2321,
+          "systemErrors": 550
+        }
+      ]
+    },
+    "fanin_burst2": {
+      "requests": 2631,
+      "systemErrors": 234,
+      "errorRate": 0.08893956670467502,
+      "meetsErrorBudget": false,
+      "droppedIterations": 2370,
+      "meetsDoD3": false,
+      "windowSeconds": 19.668,
+      "startedAt": "2026-12-07T08:05:25.867Z",
+      "endedAt": "2026-12-07T08:05:45.535Z",
+      "achievedRps": 133.771,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 2631,
+          "systemErrors": 234
+        }
+      ]
+    },
+    "fanin_burst3": {
+      "requests": 2856,
+      "systemErrors": 5,
+      "errorRate": 0.0017507002801120449,
+      "meetsErrorBudget": false,
+      "droppedIterations": 2145,
+      "meetsDoD3": false,
+      "windowSeconds": 19.418,
+      "startedAt": "2026-12-07T08:06:25.887Z",
+      "endedAt": "2026-12-07T08:06:45.305Z",
+      "achievedRps": 147.08,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 2856,
+          "systemErrors": 5
+        }
+      ]
+    },
+    "fanin_burst4": {
+      "requests": 2799,
+      "systemErrors": 0,
+      "errorRate": 0,
+      "meetsErrorBudget": true,
+      "droppedIterations": 2202,
+      "meetsDoD3": false,
+      "windowSeconds": 19.034,
+      "startedAt": "2026-12-07T08:07:25.847Z",
+      "endedAt": "2026-12-07T08:07:44.881Z",
+      "achievedRps": 147.053,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 2799,
+          "systemErrors": 0
+        }
+      ]
+    },
+    "fanin_burst5": {
+      "requests": 2943,
+      "systemErrors": 0,
+      "errorRate": 0,
+      "meetsErrorBudget": true,
+      "droppedIterations": 2058,
+      "meetsDoD3": false,
+      "windowSeconds": 18.473,
+      "startedAt": "2026-12-07T08:08:25.816Z",
+      "endedAt": "2026-12-07T08:08:44.289Z",
+      "achievedRps": 159.314,
+      "perMinute": [
+        {
+          "minute": 0,
+          "requests": 2943,
+          "systemErrors": 0
+        }
+      ]
+    }
+  },
+  "systemErrors": {
+    "total": 420299,
+    "errors": 19139,
+    "rate": 0.04553662987539823
+  },
+  "metrics": {
+    "read_latency": {
+      "journey=J1,operation=accounts,plateau=120,profile=full": {
+        "count": 12344,
+        "p50": 126.56,
+        "p90": 3315.453,
+        "p95": 4130.941,
+        "p99": 5924.727,
+        "max": 10001.814
+      },
+      "journey=J2,operation=accounts,plateau=120,profile=full": {
+        "count": 17097,
+        "p50": 58.908,
+        "p90": 3661.32,
+        "p95": 4777.503,
+        "p99": 6704.381,
+        "max": 10001.239
+      },
+      "journey=J2,operation=balance,plateau=120,profile=full": {
+        "count": 17097,
+        "p50": 56.156,
+        "p90": 3506.08,
+        "p95": 4538.946,
+        "p99": 6437.985,
+        "max": 10000.53
+      },
+      "operation=fund_history,phase=owner_read,plateau=fanin_owner_read,profile=full": {
+        "count": 897,
+        "p50": 563.752,
+        "p90": 5216.752,
+        "p95": 6477.7,
+        "p99": 8526.334,
+        "max": 10000.87
+      },
+      "journey=J2,operation=lookup,plateau=120,profile=full": {
+        "count": 17097,
+        "p50": 62.924,
+        "p90": 4810.002,
+        "p95": 6108.794,
+        "p99": 8286.352,
+        "max": 10006.252
+      },
+      "journey=J3,operation=accounts,plateau=120,profile=full": {
+        "count": 3859,
+        "p50": 393.503,
+        "p90": 3590.868,
+        "p95": 4477.394,
+        "p99": 6642.876,
+        "max": 10000.086
+      },
+      "journey=J1,operation=balance,plateau=120,profile=full": {
+        "count": 12344,
+        "p50": 128.297,
+        "p90": 3279.658,
+        "p95": 4112.57,
+        "p99": 5686.528,
+        "max": 10001.034
+      },
+      "journey=J3,operation=insights,plateau=120,profile=full": {
+        "count": 3859,
+        "p50": 522.655,
+        "p90": 5333.283,
+        "p95": 6421.87,
+        "p99": 8376.436,
+        "max": 10000.939
+      },
+      "journey=J3,operation=history,plateau=120,profile=full": {
+        "count": 3859,
+        "p50": 461.437,
+        "p90": 5083.951,
+        "p95": 6216.261,
+        "p99": 8269.536,
+        "max": 10007.42
+      },
+      "journey=J1,operation=history,plateau=120,profile=full": {
+        "count": 12344,
+        "p50": 162.477,
+        "p90": 4783.092,
+        "p95": 5951.535,
+        "p99": 8039.687,
+        "max": 10013.284
+      },
+      "journey=J2,operation=limits,plateau=120,profile=full": {
+        "count": 17097,
+        "p50": 65.928,
+        "p90": 5848.693,
+        "p95": 7615.773,
+        "p99": 10000.06,
+        "max": 10008.615
+      },
+      "journey=J1,operation=notifications,plateau=120,profile=full": {
+        "count": 12344,
+        "p50": 120.016,
+        "p90": 3129.323,
+        "p95": 3970.554,
+        "p99": 5442.983,
+        "max": 10001.024
+      },
+      "journey=J2,operation=transfer_status,plateau=120,profile=full": {
+        "count": 16368,
+        "p50": 65.188,
+        "p90": 4040.891,
+        "p95": 5050.307,
+        "p99": 7253.651,
+        "max": 10001.262
+      },
+      "journey=J2,operation=notifications,plateau=120,profile=full": {
+        "count": 17097,
+        "p50": 55.589,
+        "p90": 2899.477,
+        "p95": 3861.784,
+        "p99": 5843.611,
+        "max": 10000.393
+      }
+    },
+    "transfer_latency": {
+      "phase=p50,plateau=fanin_p50,profile=full": {
+        "count": 8999,
+        "p50": 35.196,
+        "p90": 77.925,
+        "p95": 171.998,
+        "p99": 546.592,
+        "max": 1104.647
+      },
+      "journey=J2,plateau=120,profile=full": {
+        "count": 17097,
+        "p50": 162.271,
+        "p90": 7227.086,
+        "p95": 9467.162,
+        "p99": 10000.841,
+        "max": 10033.401
+      },
+      "phase=p100,plateau=fanin_p100,profile=full": {
+        "count": 41825,
+        "p50": 42.738,
+        "p90": 195.505,
+        "p95": 494.044,
+        "p99": 1558.955,
+        "max": 3029.255
+      },
+      "phase=p200,plateau=fanin_p200,profile=full": {
+        "count": 53178,
+        "p50": 500.928,
+        "p90": 7478.462,
+        "p95": 10000.169,
+        "p99": 10000.891,
+        "max": 10029.752
+      },
+      "phase=p300,plateau=fanin_p300,profile=full": {
+        "count": 48103,
+        "p50": 5626.278,
+        "p90": 7996.893,
+        "p95": 9514.865,
+        "p99": 10000.831,
+        "max": 10028.58
+      },
+      "phase=p400,plateau=fanin_p400,profile=full": {
+        "count": 48883,
+        "p50": 7175.078,
+        "p90": 10000.394,
+        "p95": 10000.758,
+        "p99": 10001.299,
+        "max": 10033.985
+      },
+      "phase=rec,plateau=fanin_rec,profile=full": {
+        "count": 24961,
+        "p50": 391.708,
+        "p90": 6147.151,
+        "p95": 7960.283,
+        "p99": 9997.31,
+        "max": 10023.832
+      },
+      "phase=burst,plateau=fanin_burst1,profile=full": {
+        "count": 2321,
+        "p50": 8682.849,
+        "p90": 10000.632,
+        "p95": 10000.9,
+        "p99": 10001.158,
+        "max": 10003.531
+      },
+      "phase=burst,plateau=fanin_burst2,profile=full": {
+        "count": 2631,
+        "p50": 7577.893,
+        "p90": 9967.082,
+        "p95": 10000.53,
+        "p99": 10003.526,
+        "max": 10025.383
+      },
+      "phase=burst,plateau=fanin_burst3,profile=full": {
+        "count": 2856,
+        "p50": 6288.914,
+        "p90": 8366.862,
+        "p95": 9379.893,
+        "p99": 9840.105,
+        "max": 10004.76
+      },
+      "phase=burst,plateau=fanin_burst4,profile=full": {
+        "count": 2799,
+        "p50": 6185.35,
+        "p90": 8573.834,
+        "p95": 9134.02,
+        "p99": 9613.024,
+        "max": 9767.045
+      },
+      "phase=burst,plateau=fanin_burst5,profile=full": {
+        "count": 2943,
+        "p50": 6029.931,
+        "p90": 8394.318,
+        "p95": 8676.38,
+        "p99": 9006.684,
+        "max": 9175.538
+      }
+    },
+    "journey_duration": {
+      "journey=J2,plateau=120,profile=full": {
+        "count": 17097,
+        "p50": 1346,
+        "p90": 27678.4,
+        "p95": 32736.8,
+        "p99": 40054.52,
+        "max": 51261
+      }
+    }
+  },
+  "byScenario": {
+    "j1_120": {
+      "GET /v1/accounts": {
+        "count": 12344,
+        "systemErrors": 26,
+        "status": {
+          "0": 6,
+          "200": 12318,
+          "503": 20
+        },
+        "p50": 126.56,
+        "p90": 3315.453,
+        "p95": 4130.941,
+        "p99": 5924.727,
+        "max": 10001.814,
+        "avgRequestsPerSecondOverWholeRun": 6.841
+      },
+      "GET /v1/accounts/{id}": {
+        "count": 12344,
+        "systemErrors": 27,
+        "status": {
+          "0": 2,
+          "200": 12317,
+          "503": 25
+        },
+        "p50": 128.297,
+        "p90": 3279.658,
+        "p95": 4112.57,
+        "p99": 5686.528,
+        "max": 10001.034,
+        "avgRequestsPerSecondOverWholeRun": 6.841
+      },
+      "GET /v1/accounts/{id}/transactions": {
+        "count": 12344,
+        "systemErrors": 66,
+        "status": {
+          "0": 43,
+          "200": 12278,
+          "503": 23
+        },
+        "p50": 162.477,
+        "p90": 4783.092,
+        "p95": 5951.535,
+        "p99": 8039.687,
+        "max": 10013.284,
+        "avgRequestsPerSecondOverWholeRun": 6.841
+      },
+      "GET /v1/notifications": {
+        "count": 12344,
+        "systemErrors": 34,
+        "status": {
+          "0": 4,
+          "200": 12310,
+          "503": 30
+        },
+        "p50": 120.016,
+        "p90": 3129.323,
+        "p95": 3970.554,
+        "p99": 5442.983,
+        "max": 10001.024,
+        "avgRequestsPerSecondOverWholeRun": 6.841
+      }
+    },
+    "j2_120": {
+      "GET /v1/accounts": {
+        "count": 17097,
+        "systemErrors": 53,
+        "status": {
+          "0": 18,
+          "200": 17044,
+          "503": 35
+        },
+        "p50": 58.908,
+        "p90": 3661.32,
+        "p95": 4777.503,
+        "p99": 6704.381,
+        "max": 10001.239,
+        "avgRequestsPerSecondOverWholeRun": 9.476
+      },
+      "GET /v1/accounts/{id}": {
+        "count": 17097,
+        "systemErrors": 30,
+        "status": {
+          "0": 2,
+          "200": 17067,
+          "503": 28
+        },
+        "p50": 56.156,
+        "p90": 3506.08,
+        "p95": 4538.946,
+        "p99": 6437.985,
+        "max": 10000.53,
+        "avgRequestsPerSecondOverWholeRun": 9.476
+      },
+      "GET /v1/accounts/lookup": {
+        "count": 17097,
+        "systemErrors": 78,
+        "status": {
+          "0": 43,
+          "200": 17019,
+          "503": 35
+        },
+        "p50": 62.924,
+        "p90": 4810.002,
+        "p95": 6108.794,
+        "p99": 8286.352,
+        "max": 10006.252,
+        "avgRequestsPerSecondOverWholeRun": 9.476
+      },
+      "GET /v1/accounts/{id}/limits": {
+        "count": 17097,
+        "systemErrors": 206,
+        "status": {
+          "0": 184,
+          "200": 16891,
+          "503": 22
+        },
+        "p50": 65.928,
+        "p90": 5848.693,
+        "p95": 7615.773,
+        "p99": 10000.06,
+        "max": 10008.615,
+        "avgRequestsPerSecondOverWholeRun": 9.476
+      },
+      "POST /v1/transfers": {
+        "count": 17097,
+        "systemErrors": 729,
+        "status": {
+          "0": 682,
+          "201": 16368,
+          "503": 47
+        },
+        "p50": 162.271,
+        "p90": 7227.086,
+        "p95": 9467.162,
+        "p99": 10000.841,
+        "max": 10033.401,
+        "avgRequestsPerSecondOverWholeRun": 9.476
+      },
+      "GET /v1/transfers/{id}": {
+        "count": 16368,
+        "systemErrors": 27,
+        "status": {
+          "0": 25,
+          "200": 16341,
+          "503": 2
+        },
+        "p50": 65.188,
+        "p90": 4040.891,
+        "p95": 5050.307,
+        "p99": 7253.651,
+        "max": 10001.262,
+        "avgRequestsPerSecondOverWholeRun": 9.072
+      },
+      "GET /v1/notifications": {
+        "count": 17097,
+        "systemErrors": 76,
+        "status": {
+          "0": 4,
+          "200": 17021,
+          "503": 72
+        },
+        "p50": 55.589,
+        "p90": 2899.477,
+        "p95": 3861.784,
+        "p99": 5843.611,
+        "max": 10000.393,
+        "avgRequestsPerSecondOverWholeRun": 9.476
+      }
+    },
+    "fanin_owner_read": {
+      "GET /v1/accounts/:id/transactions": {
+        "count": 897,
+        "systemErrors": 10,
+        "status": {
+          "0": 6,
+          "200": 887,
+          "503": 4
+        },
+        "p50": 563.752,
+        "p90": 5216.752,
+        "p95": 6477.7,
+        "p99": 8526.334,
+        "max": 10000.87,
+        "avgRequestsPerSecondOverWholeRun": 0.497
+      }
+    },
+    "fanin_p50": {
+      "POST /v1/transfers": {
+        "count": 8999,
+        "systemErrors": 0,
+        "status": {
+          "201": 8999
+        },
+        "p50": 35.196,
+        "p90": 77.925,
+        "p95": 171.998,
+        "p99": 546.592,
+        "max": 1104.647,
+        "avgRequestsPerSecondOverWholeRun": 4.987
+      }
+    },
+    "j3_120": {
+      "GET /v1/accounts": {
+        "count": 3859,
+        "systemErrors": 21,
+        "status": {
+          "0": 2,
+          "200": 3838,
+          "503": 19
+        },
+        "p50": 393.503,
+        "p90": 3590.868,
+        "p95": 4477.394,
+        "p99": 6642.876,
+        "max": 10000.086,
+        "avgRequestsPerSecondOverWholeRun": 2.139
+      },
+      "GET /v1/insights/summary": {
+        "count": 3859,
+        "systemErrors": 36,
+        "status": {
+          "0": 20,
+          "200": 3823,
+          "503": 16
+        },
+        "p50": 522.655,
+        "p90": 5333.283,
+        "p95": 6421.87,
+        "p99": 8376.436,
+        "max": 10000.939,
+        "avgRequestsPerSecondOverWholeRun": 2.139
+      },
+      "GET /v1/accounts/{id}/transactions": {
+        "count": 3859,
+        "systemErrors": 39,
+        "status": {
+          "0": 22,
+          "200": 3820,
+          "503": 17
+        },
+        "p50": 461.437,
+        "p90": 5083.951,
+        "p95": 6216.261,
+        "p99": 8269.536,
+        "max": 10007.42,
+        "avgRequestsPerSecondOverWholeRun": 2.139
+      }
+    },
+    "fanin_p100": {
+      "POST /v1/transfers": {
+        "count": 41825,
+        "systemErrors": 0,
+        "status": {
+          "201": 41825
+        },
+        "p50": 42.738,
+        "p90": 195.505,
+        "p95": 494.044,
+        "p99": 1558.955,
+        "max": 3029.255,
+        "avgRequestsPerSecondOverWholeRun": 23.18
+      }
+    },
+    "fanin_p200": {
+      "POST /v1/transfers": {
+        "count": 53178,
+        "systemErrors": 3731,
+        "status": {
+          "0": 3731,
+          "201": 49447
+        },
+        "p50": 500.928,
+        "p90": 7478.462,
+        "p95": 10000.169,
+        "p99": 10000.891,
+        "max": 10029.752,
+        "avgRequestsPerSecondOverWholeRun": 29.473
+      }
+    },
+    "fanin_p300": {
+      "POST /v1/transfers": {
+        "count": 48103,
+        "systemErrors": 2186,
+        "status": {
+          "0": 2153,
+          "201": 45917,
+          "503": 33
+        },
+        "p50": 5626.278,
+        "p90": 7996.893,
+        "p95": 9514.865,
+        "p99": 10000.831,
+        "max": 10028.58,
+        "avgRequestsPerSecondOverWholeRun": 26.66
+      }
+    },
+    "fanin_p400": {
+      "POST /v1/transfers": {
+        "count": 48883,
+        "systemErrors": 10665,
+        "status": {
+          "0": 9138,
+          "201": 38218,
+          "503": 1527
+        },
+        "p50": 7175.078,
+        "p90": 10000.394,
+        "p95": 10000.758,
+        "p99": 10001.299,
+        "max": 10033.985,
+        "avgRequestsPerSecondOverWholeRun": 27.092
+      }
+    },
+    "fanin_rec": {
+      "POST /v1/transfers": {
+        "count": 24961,
+        "systemErrors": 310,
+        "status": {
+          "0": 310,
+          "201": 24651
+        },
+        "p50": 391.708,
+        "p90": 6147.151,
+        "p95": 7960.283,
+        "p99": 9997.31,
+        "max": 10023.832,
+        "avgRequestsPerSecondOverWholeRun": 13.834
+      }
+    },
+    "fanin_burst1": {
+      "POST /v1/transfers": {
+        "count": 2321,
+        "systemErrors": 550,
+        "status": {
+          "0": 550,
+          "201": 1771
+        },
+        "p50": 8682.849,
+        "p90": 10000.632,
+        "p95": 10000.9,
+        "p99": 10001.158,
+        "max": 10003.531,
+        "avgRequestsPerSecondOverWholeRun": 1.286
+      }
+    },
+    "fanin_burst2": {
+      "POST /v1/transfers": {
+        "count": 2631,
+        "systemErrors": 234,
+        "status": {
+          "0": 234,
+          "201": 2397
+        },
+        "p50": 7577.893,
+        "p90": 9967.082,
+        "p95": 10000.53,
+        "p99": 10003.526,
+        "max": 10025.383,
+        "avgRequestsPerSecondOverWholeRun": 1.458
+      }
+    },
+    "fanin_burst3": {
+      "POST /v1/transfers": {
+        "count": 2856,
+        "systemErrors": 5,
+        "status": {
+          "0": 5,
+          "201": 2851
+        },
+        "p50": 6288.914,
+        "p90": 8366.862,
+        "p95": 9379.893,
+        "p99": 9840.105,
+        "max": 10004.76,
+        "avgRequestsPerSecondOverWholeRun": 1.583
+      }
+    },
+    "fanin_burst4": {
+      "POST /v1/transfers": {
+        "count": 2799,
+        "systemErrors": 0,
+        "status": {
+          "201": 2799
+        },
+        "p50": 6185.35,
+        "p90": 8573.834,
+        "p95": 9134.02,
+        "p99": 9613.024,
+        "max": 9767.045,
+        "avgRequestsPerSecondOverWholeRun": 1.551
+      }
+    },
+    "fanin_burst5": {
+      "POST /v1/transfers": {
+        "count": 2943,
+        "systemErrors": 0,
+        "status": {
+          "201": 2943
+        },
+        "p50": 6029.931,
+        "p90": 8394.318,
+        "p95": 8676.38,
+        "p99": 9006.684,
+        "max": 9175.538,
+        "avgRequestsPerSecondOverWholeRun": 1.631
+      }
+    }
+  },
+  "byJourney": {
+    "J1": {
+      "GET /v1/accounts": {
+        "count": 12344,
+        "systemErrors": 26,
+        "status": {
+          "0": 6,
+          "200": 12318,
+          "503": 20
+        },
+        "p50": 126.56,
+        "p90": 3315.453,
+        "p95": 4130.941,
+        "p99": 5924.727,
+        "max": 10001.814
+      },
+      "GET /v1/accounts/{id}": {
+        "count": 12344,
+        "systemErrors": 27,
+        "status": {
+          "0": 2,
+          "200": 12317,
+          "503": 25
+        },
+        "p50": 128.297,
+        "p90": 3279.658,
+        "p95": 4112.57,
+        "p99": 5686.528,
+        "max": 10001.034
+      },
+      "GET /v1/accounts/{id}/transactions": {
+        "count": 12344,
+        "systemErrors": 66,
+        "status": {
+          "0": 43,
+          "200": 12278,
+          "503": 23
+        },
+        "p50": 162.477,
+        "p90": 4783.092,
+        "p95": 5951.535,
+        "p99": 8039.687,
+        "max": 10013.284
+      },
+      "GET /v1/notifications": {
+        "count": 12344,
+        "systemErrors": 34,
+        "status": {
+          "0": 4,
+          "200": 12310,
+          "503": 30
+        },
+        "p50": 120.016,
+        "p90": 3129.323,
+        "p95": 3970.554,
+        "p99": 5442.983,
+        "max": 10001.024
+      }
+    },
+    "J2": {
+      "GET /v1/accounts": {
+        "count": 17097,
+        "systemErrors": 53,
+        "status": {
+          "0": 18,
+          "200": 17044,
+          "503": 35
+        },
+        "p50": 58.908,
+        "p90": 3661.32,
+        "p95": 4777.503,
+        "p99": 6704.381,
+        "max": 10001.239
+      },
+      "GET /v1/accounts/{id}": {
+        "count": 17097,
+        "systemErrors": 30,
+        "status": {
+          "0": 2,
+          "200": 17067,
+          "503": 28
+        },
+        "p50": 56.156,
+        "p90": 3506.08,
+        "p95": 4538.946,
+        "p99": 6437.985,
+        "max": 10000.53
+      },
+      "GET /v1/accounts/lookup": {
+        "count": 17097,
+        "systemErrors": 78,
+        "status": {
+          "0": 43,
+          "200": 17019,
+          "503": 35
+        },
+        "p50": 62.924,
+        "p90": 4810.002,
+        "p95": 6108.794,
+        "p99": 8286.352,
+        "max": 10006.252
+      },
+      "GET /v1/accounts/{id}/limits": {
+        "count": 17097,
+        "systemErrors": 206,
+        "status": {
+          "0": 184,
+          "200": 16891,
+          "503": 22
+        },
+        "p50": 65.928,
+        "p90": 5848.693,
+        "p95": 7615.773,
+        "p99": 10000.06,
+        "max": 10008.615
+      },
+      "POST /v1/transfers": {
+        "count": 17097,
+        "systemErrors": 729,
+        "status": {
+          "0": 682,
+          "201": 16368,
+          "503": 47
+        },
+        "p50": 162.271,
+        "p90": 7227.086,
+        "p95": 9467.162,
+        "p99": 10000.841,
+        "max": 10033.401
+      },
+      "GET /v1/transfers/{id}": {
+        "count": 16368,
+        "systemErrors": 27,
+        "status": {
+          "0": 25,
+          "200": 16341,
+          "503": 2
+        },
+        "p50": 65.188,
+        "p90": 4040.891,
+        "p95": 5050.307,
+        "p99": 7253.651,
+        "max": 10001.262
+      },
+      "GET /v1/notifications": {
+        "count": 17097,
+        "systemErrors": 76,
+        "status": {
+          "0": 4,
+          "200": 17021,
+          "503": 72
+        },
+        "p50": 55.589,
+        "p90": 2899.477,
+        "p95": 3861.784,
+        "p99": 5843.611,
+        "max": 10000.393
+      }
+    },
+    "J3": {
+      "GET /v1/accounts": {
+        "count": 3859,
+        "systemErrors": 21,
+        "status": {
+          "0": 2,
+          "200": 3838,
+          "503": 19
+        },
+        "p50": 393.503,
+        "p90": 3590.868,
+        "p95": 4477.394,
+        "p99": 6642.876,
+        "max": 10000.086
+      },
+      "GET /v1/insights/summary": {
+        "count": 3859,
+        "systemErrors": 36,
+        "status": {
+          "0": 20,
+          "200": 3823,
+          "503": 16
+        },
+        "p50": 522.655,
+        "p90": 5333.283,
+        "p95": 6421.87,
+        "p99": 8376.436,
+        "max": 10000.939
+      },
+      "GET /v1/accounts/{id}/transactions": {
+        "count": 3859,
+        "systemErrors": 39,
+        "status": {
+          "0": 22,
+          "200": 3820,
+          "503": 17
+        },
+        "p50": 461.437,
+        "p90": 5083.951,
+        "p95": 6216.261,
+        "p99": 8269.536,
+        "max": 10007.42
+      }
+    }
+  },
+  "busy503": {
+    "pool_exhausted": 1953,
+    "lock_timeout": 2
+  }
+}
