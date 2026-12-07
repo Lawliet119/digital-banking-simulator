@@ -203,8 +203,34 @@ export function workload(kind, smoke = false, opts = {}) {
       }
       // Ordinary traffic in parallel: the baseline 120 RPS mix (80% reads / 20% transfers among the 3 customers).
       const bg = plan.background;
-      options.scenarios[`read_${bg}`] = arrival(bg * 4, "5s", `${plan.seconds}s`, "read", bg);
-      options.scenarios[`write_${bg}`] = arrival(bg, "5s", `${plan.seconds}s`, "write", bg);
+      if (opts.background === "population") {
+        // Ordinary traffic as the v2 session mix on the 8.000-customer population (J1 35 % / J2 55 % / J3 10 %), the
+        // same background as KB-04 (hot merchant). The 3-customer 80/20 mix makes three accounts hot and takes the
+        // PIN row lock of three customers on every transfer; it measured the fund and that background together.
+        const r = journeyRates(bg);
+        const sized = (share) => ({
+          preAllocatedVUs: smoke ? 2 : Math.max(2, Math.ceil(bg * share)),
+          maxVUs: smoke ? 10 : Math.max(10, Math.ceil(bg * share * 4)),
+        });
+        for (const [k, rate, exec, journey, share] of [
+          [`j1_${bg}`, r.j1, "journey1", "J1", 0.15],
+          [`j2_${bg}`, r.j2, "journey2", "J2", 0.35],
+          [`j3_${bg}`, r.j3, "journey3", "J3", 0.08],
+        ])
+          options.scenarios[k] = {
+            executor: "constant-arrival-rate",
+            rate,
+            timeUnit: "1000s",
+            duration: `${plan.seconds}s`,
+            exec,
+            ...sized(share),
+            gracefulStop: "15s",
+            tags: { journey, plateau: String(bg), profile },
+          };
+      } else {
+        options.scenarios[`read_${bg}`] = arrival(bg * 4, "5s", `${plan.seconds}s`, "read", bg);
+        options.scenarios[`write_${bg}`] = arrival(bg, "5s", `${plan.seconds}s`, "write", bg);
+      }
       // The fund pays out once a minute by default. `opts.spend === false` (FANIN_SPEND=0) leaves the payout out: during the drive a payout
       // queues behind the donors' row locks (ADR-17 amendment: ~9 s with 40 donations in flight, past the 2 s lock timeout), so at 300/s
       // it returns 503 and says nothing about what the fund can receive.

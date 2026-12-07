@@ -181,3 +181,25 @@ test("fan-in without the fund payout (FANIN_SPEND=0) drops only the spend scenar
   assert.equal(Object.keys(w.scenarios).length, Object.keys(workload("fan-in").scenarios).length - 1);
   assert(workload("fan-in", false, { spend: true }).scenarios.fanin_spend); // default unchanged
 });
+
+test("fan-in with the population background swaps only the ordinary traffic for the J1/J2/J3 session mix", () => {
+  const base = workload("fan-in");
+  const w = workload("fan-in", false, { background: "population" });
+  for (const k of ["read_120", "write_120"]) assert.equal(w.scenarios[k], undefined);
+  assert.equal(w.scenarios.j1_120.exec, "journey1");
+  assert.equal(w.scenarios.j2_120.exec, "journey2");
+  assert.equal(w.scenarios.j3_120.exec, "journey3");
+  for (const k of ["j1_120", "j2_120", "j3_120"]) {
+    assert.equal(w.scenarios[k].duration, "1800s");
+    assert.equal(w.scenarios[k].tags.plateau, "120"); // the same plateau tag as the 3-customer background
+    assert(w.scenarios[k].maxVUs >= w.scenarios[k].preAllocatedVUs);
+  }
+  // about 11.9 transfers/s and 108 reads/s: the J2 share of 120 RPS
+  const sessionsPerSecond = (w.scenarios.j1_120.rate + w.scenarios.j2_120.rate + w.scenarios.j3_120.rate) / 1000;
+  assert(Math.abs(sessionsPerSecond - 120 / 5.55) < 0.05);
+  // every fund phase and threshold is untouched
+  for (const k of Object.keys(base.scenarios).filter((k) => k.startsWith("fanin_")))
+    assert.deepEqual(w.scenarios[k], base.scenarios[k]);
+  assert.deepEqual(w.thresholds, base.thresholds);
+  assert.equal(workload("fan-in", false, { background: "" }).scenarios.read_120.rate, base.scenarios.read_120.rate);
+});

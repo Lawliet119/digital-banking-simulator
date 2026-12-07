@@ -125,7 +125,9 @@ async function main(argv = process.argv.slice(2)) {
   const code = await runChecked({
     load: async () => {
       if (!existsSync(env.LOAD_FIXTURE)) {
-        const prep = isV2 ? "prepare-population.cjs" : "prepare.cjs";
+        // fan-in with FANIN_BACKGROUND=population: the ordinary traffic is the v2 session mix on the population fixture.
+        const population = isV2 || (fanIn && env.FANIN_BACKGROUND === "population");
+        const prep = population ? "prepare-population.cjs" : "prepare.cjs";
         if (spawn(process.execPath, tsArgs(join(__dirname, prep))))
           return 1;
       }
