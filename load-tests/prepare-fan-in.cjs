@@ -131,8 +131,11 @@ async function prepareFanIn() {
   const { cleanUrl, fanInTransfers, AMOUNT } = await import("./lib/config.js");
   const baseUrl = cleanUrl(process.env.BASE_URL);
   const smoke = process.env.SMOKE === "1";
-  const senders = Number(process.env.LOAD_FANIN_SENDERS || (smoke ? 20 : 200));
-  if (!Number.isInteger(senders) || senders < 1 || senders > 2000)
+  // FANIN_DONORS=population: the donors are the population's clean customers (prepare-population ran first), so only
+  // the fund and the relief point are made here.
+  const populationDonors = process.env.FANIN_DONORS === "population";
+  const senders = populationDonors ? 0 : Number(process.env.LOAD_FANIN_SENDERS || (smoke ? 20 : 200));
+  if (!Number.isInteger(senders) || senders < (populationDonors ? 0 : 1) || senders > 2000)
     throw new Error("LOAD_FANIN_SENDERS must be 1..2000");
   const parties = plannedParties(senders);
   let tokens;
@@ -153,7 +156,7 @@ async function prepareFanIn() {
     for (const p of parties)
       tokens.users[p.sub] = await mintDevToken({ dir, exp, role: "customer", sub: p.sub });
   }
-  const deposit = senderDeposit(fanInTransfers(smoke), senders, AMOUNT);
+  const deposit = senders ? senderDeposit(fanInTransfers(smoke), senders, AMOUNT) : "0";
   const ready = await inBatches(parties, 8, (p) => {
     const token = tokens.users[p.sub];
     if (!token) throw new Error(`No token for ${p.role}`);
@@ -162,10 +165,17 @@ async function prepareFanIn() {
   await enableDonationAccount(baseUrl, tokens.operator, ready[0]);
   const file = resolve(process.env.LOAD_FIXTURE);
   const fixture = JSON.parse(readFileSync(file, "utf8"));
-  fixture.fanIn = { fund: ready[0], relief: ready[1], senders: ready.slice(2) };
+  if (populationDonors && !fixture.population)
+    throw new Error("FANIN_DONORS=population needs a population fixture: run prepare-population first");
+  fixture.fanIn = {
+    fund: ready[0],
+    relief: ready[1],
+    senders: ready.slice(2),
+    ...(populationDonors ? { donors: "population" } : {}),
+  };
   writeFileSync(file, JSON.stringify(fixture), { mode: 0o600 });
   console.log(
-    `Fan-in seed complete: fund (donation account), relief point, ${senders} senders with ${deposit} VND each; fixture stored privately`,
+    `Fan-in seed complete: fund (donation account), relief point, ${populationDonors ? "population donors" : `${senders} senders with ${deposit} VND each`}; fixture stored privately`,
   );
 }
 

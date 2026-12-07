@@ -126,7 +126,8 @@ async function main(argv = process.argv.slice(2)) {
     load: async () => {
       if (!existsSync(env.LOAD_FIXTURE)) {
         // fan-in with FANIN_BACKGROUND=population: the ordinary traffic is the v2 session mix on the population fixture.
-        const population = isV2 || (fanIn && env.FANIN_BACKGROUND === "population");
+        const population =
+          isV2 || (fanIn && (env.FANIN_BACKGROUND === "population" || env.FANIN_DONORS === "population"));
         const prep = population ? "prepare-population.cjs" : "prepare.cjs";
         if (spawn(process.execPath, tsArgs(join(__dirname, prep))))
           return 1;
@@ -156,14 +157,15 @@ async function main(argv = process.argv.slice(2)) {
           join(results, "fan-in-before.json"),
           JSON.stringify({ runId, fund: fanInBefore.fund, at: fanInBefore.at }),
         );
-        const perSender = Math.ceil(fanInTransfers(smoke) / f.senders.length);
+        // Own senders are budgeted here; population donors share the population budget below (donations added to the total).
+        const perSender = Math.ceil(fanInTransfers(smoke) / Math.max(1, f.senders.length));
         for (const c of f.senders)
           requireBudget(
             fanInBefore.accounts.find((a) => a.id === c.accountId),
             perSender,
           );
       }
-      const total = maxTransfers(kind, smoke);
+      const total = maxTransfers(kind, smoke) + (fanIn && fixture.fanIn.donors === "population" ? fanInTransfers(smoke) : 0);
       const byId = new Map(before.accounts.map((a) => [a.id, a]));
       if (fixture.population) {
         const perCustomer = Math.ceil(total / fixture.customers.length);

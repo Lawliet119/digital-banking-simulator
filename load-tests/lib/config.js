@@ -674,6 +674,11 @@ export function validateFixture(fixture, baseUrl) {
   return fixture;
 }
 
+/** The accounts that donate: the population's customers or the fixture's own senders. */
+export function fanInDonors(fixture) {
+  return fixture.fanIn.donors === "population" ? fixture.customers : fixture.fanIn.senders;
+}
+
 /** Senders per run: each stays at <= 5 donations/s even in the 600/s burst (plan stage 0b). */
 export const FANIN_MIN_SENDERS = 120;
 
@@ -683,8 +688,13 @@ export const FANIN_MIN_SENDERS = 120;
  */
 export function validateFanIn(fixture, minSenders = FANIN_MIN_SENDERS) {
   const f = fixture && fixture.fanIn;
-  if (!f || !Array.isArray(f.senders) || f.senders.length < minSenders)
-    throw new Error("Invalid fan-in fixture: too few senders");
+  if (!f || !Array.isArray(f.senders)) throw new Error("Invalid fan-in fixture: too few senders");
+  if (f.donors === "population") {
+    // The donors are the population's clean customers (one after the other, 8.000 different people), not own senders.
+    // A VU checks the fixture before the customers' shared array exists (checking 8.000 per VU would cost too much).
+    if (!fixture.population || f.senders.length || (fixture.customers && fixture.customers.length < minSenders))
+      throw new Error("Invalid fan-in fixture: population donors need a population fixture and no own senders");
+  } else if (f.senders.length < minSenders) throw new Error("Invalid fan-in fixture: too few senders");
   const parties = [f.fund, f.relief, ...f.senders];
   const ids = new Set();
   for (const c of parties) {

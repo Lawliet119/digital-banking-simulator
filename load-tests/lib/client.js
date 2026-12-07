@@ -26,7 +26,7 @@ if (FANIN) validateFanIn(raw, Number(__ENV.LOAD_FANIN_MIN_SENDERS || 120));
 const fanInSenders = FANIN
   ? new SharedArray("fanin-senders", () => JSON.parse(open(__ENV.LOAD_FIXTURE)).fanIn.senders)
   : [];
-if (FANIN) raw.fanIn = { fund: raw.fanIn.fund, relief: raw.fanIn.relief };
+if (FANIN) raw.fanIn = { fund: raw.fanIn.fund, relief: raw.fanIn.relief, donors: raw.fanIn.donors };
 // P0-A: a population fixture keeps its 8.000 customers and the plan rows in two files read once into shared memory
 // (SharedArray), so a VU never parses them. `fixture.customers[i]` and `plan[i]` read one entry, and the 3-customer
 // code below (read, write) keeps working on the clean customers.
@@ -164,7 +164,8 @@ export function read() {
 
 /** fan-in: one donation from the next sender into the fund (1.000 đ, like every load scenario). */
 export function donate() {
-  const from = fanInSenders[exec.scenario.iterationInTest % fanInSenders.length];
+  const donors = fixture.fanIn.donors === "population" ? fixture.customers : fanInSenders;
+  const from = donors[exec.scenario.iterationInTest % donors.length];
   const response = transfer(from, fixture.fanIn.fund);
   const ok =
     response.status === 201 &&
