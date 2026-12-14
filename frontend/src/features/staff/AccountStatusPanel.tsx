@@ -52,11 +52,13 @@ export function AccountStatusPanel({
               body: { reason: reason.trim() },
             }),
       ),
-    onSuccess: async () => {
+    onSuccess: async result => {
       await onChanged();
-      onClose();
+      if ('approvalId' in result) setPending(result.approvalId);
+      else onClose();
     },
   });
+  const [pending, setPending] = useState<string | undefined>();
   const title = locking ? 'Khóa tài khoản' : 'Mở khóa tài khoản';
 
   return (
@@ -101,12 +103,17 @@ export function AccountStatusPanel({
         </div>
       )}
       {locking && <p className="warning">Khách sẽ bị đăng xuất ngay.</p>}
+      {pending && (
+        <p role="status" className="notice" data-testid="unlock-pending">
+          Đã gửi yêu cầu mở khóa, chờ nhân viên khác duyệt.
+        </p>
+      )}
       <ErrorBanner error={change.error} />
       <div className="row">
         <button
           type="submit"
           className={locking ? 'danger grow' : 'grow'}
-          disabled={!ready || change.isPending}
+          disabled={!ready || change.isPending || pending !== undefined}
         >
           {locking ? 'Xác nhận khóa' : 'Xác nhận mở khóa'}
         </button>

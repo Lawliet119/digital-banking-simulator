@@ -31,6 +31,7 @@ import {
   RISK_LEVEL,
   RISK_TONE,
 } from './labels';
+import { RevealName } from './RevealName';
 
 type Decision = 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
 
@@ -307,13 +308,17 @@ export function FraudFlagDetailPage() {
               <dl className="facts">
                 <dt>Người gửi</dt>
                 <dd>
-                  {data.fromOwnerName}{' '}
+                  {data.fromOwnerName && (
+                    <RevealName accountId={data.fromAccountId} masked={data.fromOwnerName} />
+                  )}{' '}
                   <span className="mono">{data.fromAccountNumber ?? data.fromAccountId}</span>
                   <LockControl data={data} side="from" locking={locking} onOpen={setLocking} />
                 </dd>
                 <dt>Người nhận</dt>
                 <dd>
-                  {data.toOwnerName}{' '}
+                  {data.toOwnerName && (
+                    <RevealName accountId={data.toAccountId} masked={data.toOwnerName} />
+                  )}{' '}
                   <span className="mono">{data.toAccountNumber ?? data.toAccountId}</span>
                   <LockControl data={data} side="to" locking={locking} onOpen={setLocking} />
                 </dd>

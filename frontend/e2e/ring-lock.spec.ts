@@ -127,7 +127,7 @@ test('TC-M10-P2-20 ring lock: a fund starts unticked, an unticked account stays 
   expect(reviews).toEqual([{ status: 'REVIEWED' }]);
 });
 
-test('TC-M10-P3-20 ring unlock: a REVIEWED ring unlocks every locked account, then reopens the alert once', async ({
+test('TC-M10-P3-20 ring unlock: a REVIEWED fraud ring files one unlock request per account and reopens nothing before approval', async ({
   page,
   request,
 }) => {
@@ -189,10 +189,11 @@ test('TC-M10-P3-20 ring unlock: a REVIEWED ring unlocks every locked account, th
   await page.getByRole('button', { name: /Mở khóa đường dây/ }).click();
   await expect(page.getByRole('heading', { name: 'Mở khóa 2 tài khoản' })).toBeVisible();
   await page.getByRole('button', { name: 'Xác nhận mở khóa' }).click();
-  await expect(page.getByTestId('ring-reopened')).toHaveText(
-    'Đã mở khóa 2 tài khoản · Mở lại 3 cờ',
+  // Maker-checker: a CONFIRMED_FRAUD lock is lifted by a second operator, so nothing reopens yet.
+  await expect(page.getByTestId('ring-unlock-pending')).toHaveText(
+    'Đã gửi 2 yêu cầu mở khóa, chờ nhân viên khác duyệt',
   );
-  expect(await statusOf(request, a)).toBe('ACTIVE');
-  expect(await statusOf(request, b)).toBe('ACTIVE');
-  expect(reopens).toEqual(['POST']);
+  expect(await statusOf(request, a)).toBe('LOCKED');
+  expect(await statusOf(request, b)).toBe('LOCKED');
+  expect(reopens).toEqual([]);
 });

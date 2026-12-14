@@ -139,7 +139,7 @@ describe('notification detail and read marks', () => {
         direction: 'DEBIT',
         amount: '250000',
         balanceAfter: '650000',
-        counterpartyName: 'Trần Nhận',
+        counterpartyName: 'Trần ••• Nhận',
         counterpartyAccountNumber: receiver.number,
       },
     });
@@ -151,7 +151,7 @@ describe('notification detail and read marks', () => {
         direction: 'CREDIT',
         amount: '250000',
         balanceAfter: '250000',
-        counterpartyName: 'Nguyễn Gửi',
+        counterpartyName: 'Nguyễn ••• Gửi',
         counterpartyAccountNumber: sender.number,
       },
     });

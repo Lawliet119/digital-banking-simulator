@@ -208,7 +208,7 @@ describe('graph layer G4: GraphAlertsHttpService (unit)', () => {
     expect(detail.nodes[0]).toMatchObject({
       accountId: 'acc-a',
       accountNumber: '100000000002',
-      ownerName: 'Nguyễn Văn An',
+      ownerName: 'Nguyễn ••• An',
       role: 'CYCLE_MEMBER',
       hasOpenFlag: true,
     });

@@ -15,6 +15,7 @@ import {
   RelatedGraphAlertDto,
   ReviewFraudDto,
 } from './fraud-http.dto';
+import { maskedOwner } from '@common/pii';
 import { buildListSql, cursorFor, type FraudQuery } from './fraud-http.query';
 import { CURRENT_REVIEW_JOIN } from './graph-alert-review.sql';
 
@@ -63,9 +64,9 @@ export class FraudHttpService {
     return rows.map(row => ({
       ...row,
       fromAccountNumber: holders.get(row.fromAccountId)?.accountNumber ?? null,
-      fromOwnerName: holders.get(row.fromAccountId)?.ownerName ?? null,
+      fromOwnerName: maskedOwner(holders.get(row.fromAccountId)?.ownerName),
       toAccountNumber: holders.get(row.toAccountId)?.accountNumber ?? null,
-      toOwnerName: holders.get(row.toAccountId)?.ownerName ?? null,
+      toOwnerName: maskedOwner(holders.get(row.toAccountId)?.ownerName),
     }));
   }
 

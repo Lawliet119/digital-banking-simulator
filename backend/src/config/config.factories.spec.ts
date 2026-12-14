@@ -88,6 +88,12 @@ describe('limitsConfig', () => {
     expect(transfer.perDay).toBe(200_000_000n);
   });
 
+  it('exposes the deposit cap and the maker-checker threshold as bigint, four-eyes unlock on', () => {
+    const { deposit, fourEyesUnlock } = limitsConfig();
+    expect(deposit).toEqual({ perTx: 2_000_000_000n, approvalThreshold: 100_000_000n });
+    expect(fourEyesUnlock).toBe(true);
+  });
+
   it('keeps full precision for amounts above 2^53', () => {
     process.env.TRANSFER_LIMIT_PER_TX = '9007199254740993';
     process.env.TRANSFER_LIMIT_PER_DAY = '9007199254740993';

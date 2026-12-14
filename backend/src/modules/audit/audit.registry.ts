@@ -39,12 +39,20 @@ export const AUDIT_ACTIONS = [
   'transaction_pin.locked',
   // Operator
   'operator.account.search',
+  // P3: an operator asked to see the full name the staff screens hide. Who, whose account; never the name.
+  'pii.reveal',
   'account.lock',
   'account.unlock',
   // ADR-17: an operator turns deferred credit (donation account) on or off.
   'account.deferred_credit.enable',
   'account.deferred_credit.disable',
   'deposit',
+  // Maker-checker: a deposit above the threshold or the unlock of an investigation lock waits for a
+  // second operator. The maker files (`approval.request`), another operator decides.
+  'approval.request',
+  'approval.approve',
+  'approval.reject',
+  'approval.list',
   'fraud_flag.search',
   'fraud_flag.view',
   'fraud_flag.review',
@@ -56,6 +64,11 @@ export const AUDIT_ACTIONS = [
   // Auditor and admin
   'audit.search',
   'risk_config.create',
+  // Maker-checker on a new risk configuration: an admin files it, another admin decides.
+  'risk_config.request',
+  'risk_config.approve',
+  'risk_config.reject',
+  'risk_config.approvals',
   // Workers (no logged-in user)
   'notification.sent',
   'fraud.flagged',
@@ -80,6 +93,7 @@ export type AuditActorRole = (typeof AUDIT_ACTOR_ROLES)[number] | `${Role},${str
 export const AUDIT_TARGET_TYPES = [
   'account',
   'account_search',
+  'approval_request',
   'audit_search',
   'customer',
   'fraud_flag',

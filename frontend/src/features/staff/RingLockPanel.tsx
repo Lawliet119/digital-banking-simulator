@@ -110,17 +110,22 @@ export function RingLockPanel({
 
   const lockedTargets = targets.filter(target => target.status === 'LOCKED');
   const [reopened, setReopened] = useState<{ unlocked: number; flags: number } | null>(null);
+  const [awaiting, setAwaiting] = useState<number | null>(null);
   const unlock = useMutation({
     mutationFn: async () => {
-      const outcome = await lockRing(lockedTargets, accountId =>
-        call(
+      let pending = 0;
+      const outcome = await lockRing(lockedTargets, async accountId => {
+        const answer = await call(
           api.POST('/v1/operator/accounts/{id}/unlock', {
             params: { path: { id: accountId } },
             body: { reason: 'OPERATOR_UNLOCK' },
           }),
-        ),
-      );
-      if (outcome.failed.length > 0) return { outcome, flags: null };
+        );
+        // Maker-checker: a fraud lock is lifted by a second operator; the ring reopens after that.
+        if ('approvalId' in answer) pending += 1;
+      });
+      setAwaiting(pending > 0 ? pending : null);
+      if (outcome.failed.length > 0 || pending > 0) return { outcome, flags: null };
       const done = await call(
         api.POST('/v1/operator/graph-alerts/{alertId}/reopen', {
           params: { path: { alertId: alert.id } },
@@ -130,6 +135,7 @@ export function RingLockPanel({
     },
     onSuccess: ({ outcome, flags }) => {
       setResult(outcome.failed.length > 0 ? outcome : null);
+      if (outcome.failed.length === 0 && flags === null) setMode('idle');
       if (flags !== null) {
         setReopened({ unlocked: outcome.locked.length, flags });
         setMode('idle');
@@ -187,6 +193,12 @@ export function RingLockPanel({
           </button>
         )}
       </div>
+
+      {awaiting !== null && mode === 'idle' && (
+        <p role="status" className="notice" data-testid="ring-unlock-pending">
+          Đã gửi {awaiting} yêu cầu mở khóa, chờ nhân viên khác duyệt
+        </p>
+      )}
 
       {reopened && mode === 'idle' && (
         <p role="status" className="notice" data-testid="ring-reopened">

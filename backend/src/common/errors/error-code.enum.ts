@@ -27,6 +27,14 @@ export enum ErrorCode {
   /** The source is a donation account still in its drive: it may pay out from `funds_available_at`. ADR-17. */
   FUND_NOT_AVAILABLE = 'FUND_NOT_AVAILABLE',
 
+  // ── Counter deposits and maker-checker (four eyes) ──
+  /** A counter deposit above `DEPOSIT_LIMIT_PER_TX` (HTTP 422). Nothing is written but the audit row. */
+  DEPOSIT_LIMIT_EXCEEDED = 'DEPOSIT_LIMIT_EXCEEDED',
+  /** The approval request was already approved or rejected (HTTP 409). */
+  APPROVAL_ALREADY_DECIDED = 'APPROVAL_ALREADY_DECIDED',
+  /** The operator who filed a request tried to approve or reject it (HTTP 422): four eyes. */
+  APPROVAL_SELF_DECISION = 'APPROVAL_SELF_DECISION',
+
   // ── Idempotency ──
   /** A transfer or deposit was sent without the `Idempotency-Key` header (HTTP 400). */
   IDEMPOTENCY_KEY_REQUIRED = 'IDEMPOTENCY_KEY_REQUIRED',

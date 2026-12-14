@@ -9,8 +9,11 @@ import {
   Post,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
@@ -27,7 +30,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser, type CurrentUserInfo, Roles } from '@modules/identity';
 import type { RequestWithCorrelationId } from '@common/middleware/correlation-id.middleware';
-import { OperatorAccountSearchDto } from './operator-account-search.dto';
+import { OperatorAccountSearchDto, OwnerNameRevealDto } from './operator-account-search.dto';
 import { SearchQueryPipe, type ParsedSearch } from './operator-account-search.query';
 import { OperatorAccountSearchService } from './operator-account-search.service';
 import {
@@ -36,6 +39,7 @@ import {
   OperatorAccountStatusResponseDto,
 } from './operator-account-status.dto';
 import { OperatorAccountStatusService } from './operator-account-status.service';
+import { PendingApprovalDto } from './approval-requests';
 import {
   OperatorDeferredCreditBodyDto,
   OperatorDeferredCreditResponseDto,
@@ -84,6 +88,32 @@ export class OperatorAccountsController {
     return this.search.search(user.userId, search, request.correlationId);
   }
 
+  @Get(':id/owner-name')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Operator: show the full name of an account owner (audited as pii.reveal)',
+    description:
+      'Every staff screen shows the name masked ("Nguyễn ••• Anh"). This returns the full name of one account and writes a fail-closed audit row (pii.reveal, the operator and the account, never the name) in the same transaction: no audit, no name.',
+  })
+  @ApiParam({ name: 'id', required: true, schema: { type: 'string', format: 'uuid' } })
+  @ApiOkResponse({ type: OwnerNameRevealDto })
+  @ApiBadRequestResponse({ description: 'Invalid account UUID' })
+  @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED or TOKEN_EXPIRED' })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN; the caller is not an operator' })
+  @ApiNotFoundResponse({ description: 'Account does not exist or is a SYSTEM account' })
+  @ApiInternalServerErrorResponse({ description: 'Internal server error; no data if audit fails' })
+  @ApiServiceUnavailableResponse({
+    description: 'SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds',
+  })
+  revealOwnerName(
+    @Param('id') id: string,
+    @CurrentUser() user: CurrentUserInfo,
+    @Req() request: RequestWithCorrelationId,
+  ): Promise<OwnerNameRevealDto> {
+    if (!request.correlationId) throw new Error('Missing server correlation context');
+    return this.search.reveal(user.userId, id, request.correlationId);
+  }
+
   @Post(':id/lock')
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
@@ -126,6 +156,11 @@ export class OperatorAccountsController {
   @ApiParam({ name: 'id', required: true, schema: { type: 'string', format: 'uuid' } })
   @ApiBody({ type: OperatorAccountStatusBodyDto })
   @ApiOkResponse({ type: OperatorAccountStatusResponseDto })
+  @ApiAcceptedResponse({
+    type: PendingApprovalDto,
+    description:
+      'Maker-checker: the account is locked for CONFIRMED_FRAUD, SUSPICIOUS_ACTIVITY or COMPLIANCE_HOLD, so the unlock waits for a second operator (POST /v1/operator/approvals/{id}/approve). The account is unchanged.',
+  })
   @ApiBadRequestResponse({ description: 'Invalid account UUID or invalid/missing reason' })
   @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED, TOKEN_EXPIRED, or SESSION_REVOKED' })
   @ApiForbiddenResponse({ description: 'FORBIDDEN; the caller is not an operator' })
@@ -136,14 +171,17 @@ export class OperatorAccountsController {
   @ApiServiceUnavailableResponse({
     description: 'SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds',
   })
-  unlock(
+  async unlock(
     @Param('id') id: string,
     @Body() body: OperatorAccountStatusBodyDto,
     @CurrentUser() user: CurrentUserInfo,
     @Req() request: RequestWithCorrelationId,
-  ): Promise<OperatorAccountStatusResponseDto> {
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<OperatorAccountStatusResponseDto | PendingApprovalDto> {
     if (!request.correlationId) throw new Error('Missing server correlation context');
-    return this.status.unlock(user.userId, id, body, request.correlationId);
+    const result = await this.status.unlock(user.userId, id, body, request.correlationId);
+    if ('approvalId' in result) response.status(HttpStatus.ACCEPTED);
+    return result;
   }
 
   @Post(':id/deferred-credit/enable')
