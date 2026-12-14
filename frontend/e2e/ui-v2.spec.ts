@@ -101,7 +101,7 @@ test('UI v2: both sides see amount and counterparty; summaries, limit and recent
   await other.goto('/notifications');
   const received = other.getByTestId('notification').first();
   await expect(received).toContainText('+250.000 ₫', ASYNC);
-  await expect(received).toContainText('Giang Gửi Tiền');
+  await expect(received).toContainText('Giang ••• Tiền');
 });
 
 test('UI v2: the flag list names both sides; the auditor opens one record', async ({
