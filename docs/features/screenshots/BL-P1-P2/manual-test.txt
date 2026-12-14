@@ -1,0 +1,68 @@
+Khách Trần Thị Mai: 100000000002 (c04590b6-4c53-475f-b584-cfb2c02c45d6)
+Khách Lê Văn Hùng: 100000000003
+
+== 1. Che tên khi tra cứu người nhận ==
+Hùng tra số tài khoản của Mai
+  -> 200 {"accountId":"c04590b6-4c53-475f-b584-cfb2c02c45d6","accountNumber":"100000000002","ownerName":"Trần ••• Mai","donationAccount":false,"fundsAvailableAt":null}
+Nhân viên tìm cùng số (vẫn thấy đủ tên)
+  -> 200 {"items":[{"id":"c04590b6-4c53-475f-b584-cfb2c02c45d6","accountNumber":"100000000002","type":"CHECKING","status":"ACTIVE","ownerName":"Trần Thị Mai","donationAccount":false,"fundsAvailableAt":null}]}
+
+== 2. Trần nạp tiền ==
+NV An nạp 50.000.000 (dưới ngưỡng)
+  -> 201 {"transferId":"18f6126c-d9b4-4bae-baca-90dfadb6198f","status":"COMPLETED"}
+NV An nạp 2.500.000.000 (trên trần 2 tỷ)
+  -> 422 {"errorCode":"DEPOSIT_LIMIT_EXCEEDED","type":"about:blank","title":"Unprocessable Entity","status":422,"detail":"Deposit amount is above the counter limit","correlationId":"5ee900e6-fa05-4659-a9e7-10dbc85f5c91"}
+
+== 3. Maker-checker nạp tiền lớn ==
+NV An nạp 300.000.000 (trên ngưỡng 100 triệu)
+  -> 202 {"status":"PENDING_APPROVAL","approvalId":"1f0d421a-b124-41b8-978f-e1da714bc0da"}
+NV An gửi lại cùng Idempotency-Key
+  -> 202 {"status":"PENDING_APPROVAL","approvalId":"1f0d421a-b124-41b8-978f-e1da714bc0da"}
+Số dư Mai lúc này
+  -> 200 {"id":"c04590b6-4c53-475f-b584-cfb2c02c45d6","accountNumber":"100000000002","type":"CHECKING","status":"ACTIVE","balance":"50000000","donationAccount":false,"fundsAvailableAt":null,"createdAt":"2026-12-14T15:09:46.145Z","updatedAt":"2026-12-14T15:09:46.274Z"}
+NV An tự duyệt
+  -> 422 {"errorCode":"APPROVAL_SELF_DECISION","type":"about:blank","title":"Unprocessable Entity","status":422,"detail":"The operator who filed a request cannot decide it","correlationId":"f67dfe15-ff82-46ed-8dec-f9a9cd769a52"}
+NV Bình duyệt
+  -> 200 {"approvalId":"1f0d421a-b124-41b8-978f-e1da714bc0da","status":"APPROVED","transferId":"91d3855e-7fe9-4083-8301-287a94e86229","rejectReason":null}
+NV Bình duyệt lần nữa
+  -> 409 {"errorCode":"APPROVAL_ALREADY_DECIDED","type":"about:blank","title":"Conflict","status":409,"detail":"This request was already decided","correlationId":"95c34739-a163-4846-bdcc-8bdefee3d788"}
+Số dư Mai sau duyệt
+  -> 200 {"id":"c04590b6-4c53-475f-b584-cfb2c02c45d6","accountNumber":"100000000002","type":"CHECKING","status":"ACTIVE","balance":"350000000","donationAccount":false,"fundsAvailableAt":null,"createdAt":"2026-12-14T15:09:46.145Z","updatedAt":"2026-12-14T15:09:46.380Z"}
+
+== 4. Maker-checker mở khóa vì gian lận ==
+NV An khóa Mai vì CONFIRMED_FRAUD
+  -> 200 {"id":"c04590b6-4c53-475f-b584-cfb2c02c45d6","type":"CHECKING","status":"LOCKED","updatedAt":"2026-12-14T15:09:46.429Z"}
+NV An mở khóa
+  -> 202 {"status":"PENDING_APPROVAL","approvalId":"0780cf94-92ca-4b52-ab39-f059b3a069ae"}
+Hàng chờ (NV Bình xem)
+  -> 200 {"items":[{"id":"0780cf94-92ca-4b52-ab39-f059b3a069ae","kind":"UNLOCK","status":"PENDING","accountId":"c04590b6-4c53-475f-b584-cfb2c02c45d6","accountNumber":"100000000002","ownerName":"Trần Thị Mai","amount":null,"reason":"Khách đã xác minh tại quầy","lockReason":"CONFIRMED_FRAUD","mine":false,"createdAt":"2026-12-14T15:09:46.449Z","decidedAt":null,"transferId":null},{"id":"1f0d421a-b124-41b8-978f-e1da714bc0da","kind":"DEPOSIT","status":"APPROVED","accountId":"c04590b6-4c53-475f-b584-cfb2c02c45d6","accountNumber":"100000000002","ownerName":"Trần Thị Mai","amount":"300000000","reason":null,"lockReason":null,"mine":false,"createdAt":"2026-12-14T15:09:46.307Z","decidedAt":"2026-12-14T15:09:46.386Z","transferId":"91d3855e-7fe9-4083-8301-287a94e86229"}]}
+NV Bình từ chối
+  -> 200 {"approvalId":"0780cf94-92ca-4b52-ab39-f059b3a069ae","status":"REJECTED","transferId":null,"rejectReason":null}
+NV An gửi lại yêu cầu mở khóa
+  -> 202 {"status":"PENDING_APPROVAL","approvalId":"e2631e6c-5c48-4625-8f28-2226765b1f17"}
+NV Bình duyệt
+  -> 200 {"approvalId":"e2631e6c-5c48-4625-8f28-2226765b1f17","status":"APPROVED","transferId":null,"rejectReason":null}
+Trạng thái tài khoản Mai (NV tìm)
+  -> 200 {"items":[{"id":"c04590b6-4c53-475f-b584-cfb2c02c45d6","accountNumber":"100000000002","type":"CHECKING","status":"ACTIVE","ownerName":"Trần Thị Mai","donationAccount":false,"fundsAvailableAt":null}]}
+
+MAI_ID=c04590b6-4c53-475f-b584-cfb2c02c45d6
+  kind   |  status  |  amount   | four_eyes | posted 
+---------+----------+-----------+-----------+--------
+ DEPOSIT | APPROVED | 300000000 | t         | t
+ UNLOCK  | REJECTED |           | t         | f
+ UNLOCK  | APPROVED |           | t         | f
+(3 rows)
+
+      action      | outcome | actor_role |                                      metadata                                      
+------------------+---------+------------+------------------------------------------------------------------------------------
+ deposit          | DENIED  | operator   | {"id": "c04590b6-4c53-475f-b584-cfb2c02c45d6", "reason": "DEPOSIT_LIMIT_EXCEEDED"}
+ approval.request | SUCCESS | operator   | {"id": "c04590b6-4c53-475f-b584-cfb2c02c45d6"}
+ approval.approve | SUCCESS | operator   | {"id": "c04590b6-4c53-475f-b584-cfb2c02c45d6"}
+ approval.request | SUCCESS | operator   | {"id": "c04590b6-4c53-475f-b584-cfb2c02c45d6", "reason": "OPERATOR_UNLOCK"}
+ approval.list    | SUCCESS | operator   | {"count": 2}
+ approval.reject  | SUCCESS | operator   | {"id": "c04590b6-4c53-475f-b584-cfb2c02c45d6"}
+ approval.request | SUCCESS | operator   | {"id": "c04590b6-4c53-475f-b584-cfb2c02c45d6", "reason": "OPERATOR_UNLOCK"}
+ approval.approve | SUCCESS | operator   | {"id": "c04590b6-4c53-475f-b584-cfb2c02c45d6"}
+(8 rows)
+
+{"status":"PASS","totals":{"debit":"350000000","credit":"350000000","balance":"0","inFlight":"0"},"violations":[]}

@@ -9,8 +9,11 @@ import {
   Post,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
@@ -36,6 +39,7 @@ import {
   OperatorAccountStatusResponseDto,
 } from './operator-account-status.dto';
 import { OperatorAccountStatusService } from './operator-account-status.service';
+import { PendingApprovalDto } from './approval-requests';
 import {
   OperatorDeferredCreditBodyDto,
   OperatorDeferredCreditResponseDto,
@@ -126,6 +130,11 @@ export class OperatorAccountsController {
   @ApiParam({ name: 'id', required: true, schema: { type: 'string', format: 'uuid' } })
   @ApiBody({ type: OperatorAccountStatusBodyDto })
   @ApiOkResponse({ type: OperatorAccountStatusResponseDto })
+  @ApiAcceptedResponse({
+    type: PendingApprovalDto,
+    description:
+      'Maker-checker: the account is locked for CONFIRMED_FRAUD, SUSPICIOUS_ACTIVITY or COMPLIANCE_HOLD, so the unlock waits for a second operator (POST /v1/operator/approvals/{id}/approve). The account is unchanged.',
+  })
   @ApiBadRequestResponse({ description: 'Invalid account UUID or invalid/missing reason' })
   @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED, TOKEN_EXPIRED, or SESSION_REVOKED' })
   @ApiForbiddenResponse({ description: 'FORBIDDEN; the caller is not an operator' })
@@ -136,14 +145,17 @@ export class OperatorAccountsController {
   @ApiServiceUnavailableResponse({
     description: 'SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds',
   })
-  unlock(
+  async unlock(
     @Param('id') id: string,
     @Body() body: OperatorAccountStatusBodyDto,
     @CurrentUser() user: CurrentUserInfo,
     @Req() request: RequestWithCorrelationId,
-  ): Promise<OperatorAccountStatusResponseDto> {
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<OperatorAccountStatusResponseDto | PendingApprovalDto> {
     if (!request.correlationId) throw new Error('Missing server correlation context');
-    return this.status.unlock(user.userId, id, body, request.correlationId);
+    const result = await this.status.unlock(user.userId, id, body, request.correlationId);
+    if ('approvalId' in result) response.status(HttpStatus.ACCEPTED);
+    return result;
   }
 
   @Post(':id/deferred-credit/enable')

@@ -14,6 +14,14 @@ export const limitsConfig = registerAs('limits', () => {
       /** Bulkhead: transfers in flight on one account row, per api task (AccountConcurrencyLimiter). */
       accountConcurrency: env.TRANSFER_ACCOUNT_CONCURRENCY,
     },
+    deposit: {
+      /** Hard cap of one counter deposit, in dong. */
+      perTx: parsePositiveMoney(env.DEPOSIT_LIMIT_PER_TX),
+      /** Maker-checker: a deposit strictly above this waits for a second operator. */
+      approvalThreshold: parsePositiveMoney(env.DEPOSIT_APPROVAL_THRESHOLD),
+    },
+    /** Maker-checker: unlocking an account locked for an investigation code needs a second operator. */
+    fourEyesUnlock: env.FOUR_EYES_UNLOCK,
     idempotencyKeyRetentionDays: env.IDEMPOTENCY_KEY_RETENTION_DAYS,
     outbox: {
       /** Published outbox rows older than this are deleted by the cleanup job (DBS-92). */

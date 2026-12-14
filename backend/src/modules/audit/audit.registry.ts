@@ -45,6 +45,12 @@ export const AUDIT_ACTIONS = [
   'account.deferred_credit.enable',
   'account.deferred_credit.disable',
   'deposit',
+  // Maker-checker: a deposit above the threshold or the unlock of an investigation lock waits for a
+  // second operator. The maker files (`approval.request`), another operator decides.
+  'approval.request',
+  'approval.approve',
+  'approval.reject',
+  'approval.list',
   'fraud_flag.search',
   'fraud_flag.view',
   'fraud_flag.review',
@@ -80,6 +86,7 @@ export type AuditActorRole = (typeof AUDIT_ACTOR_ROLES)[number] | `${Role},${str
 export const AUDIT_TARGET_TYPES = [
   'account',
   'account_search',
+  'approval_request',
   'audit_search',
   'customer',
   'fraud_flag',

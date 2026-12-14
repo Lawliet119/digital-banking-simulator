@@ -597,6 +597,11 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
       rateLimit: { transfersPerMinute: 10, requestsPerIpPerMinute: 100, lookupsPerMinute: 20 },
       reconciliationIntervalMs: 300_000,
       deferredCredit: { intervalMs: 1000, batchSize: 5000 },
+      deposit: {
+        perTx: parsePositiveMoney('2000000000'),
+        approvalThreshold: parsePositiveMoney('100000000'),
+      },
+      fourEyesUnlock: true,
     });
 
     const outcome = await reconciliation.reconcileOnce();

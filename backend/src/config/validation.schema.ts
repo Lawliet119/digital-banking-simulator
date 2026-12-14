@@ -68,12 +68,15 @@ export interface Env {
   COGNITO_ISSUER?: string;
   ID_CARD_HMAC_KEY?: string;
   TRANSACTION_PIN_ENFORCED: boolean;
+  FOUR_EYES_UNLOCK: boolean;
   AUTH_MODE: 'cognito' | 'local';
   AUTH_LOCAL_JWKS_PATH?: string;
   ACCESS_TOKEN_TTL_SECONDS: number;
   JWKS_REFETCH_COOLDOWN_MS: number;
 
   TRANSFER_LIMIT_PER_TX: string;
+  DEPOSIT_LIMIT_PER_TX: string;
+  DEPOSIT_APPROVAL_THRESHOLD: string;
   TRANSFER_LIMIT_PER_DAY: string;
   TRANSFER_ACCOUNT_CONCURRENCY: number;
   IDEMPOTENCY_KEY_RETENTION_DAYS: number;
@@ -258,8 +261,20 @@ export const validationSchema = Joi.object<Env>({
     otherwise: Joi.boolean().valid(true).default(true),
   }),
 
+  // Maker-checker for the unlock of an account locked for an investigation code. Like the PIN, only
+  // NODE_ENV=test may switch it off (suites that unlock as a side step); everywhere else it is on.
+  FOUR_EYES_UNLOCK: Joi.boolean().when('NODE_ENV', {
+    is: 'test',
+    then: Joi.boolean().default(true),
+    otherwise: Joi.boolean().valid(true).default(true),
+  }),
+
   TRANSFER_LIMIT_PER_TX: Joi.string().custom(validatePositiveMoneyString).default('50000000'),
   TRANSFER_LIMIT_PER_DAY: Joi.string().custom(validatePositiveMoneyString).default('200000000'),
+  // One counter deposit may not exceed this (422 DEPOSIT_LIMIT_EXCEEDED, nothing written but the audit).
+  DEPOSIT_LIMIT_PER_TX: Joi.string().custom(validatePositiveMoneyString).default('2000000000'),
+  // Maker-checker: a deposit above this waits for a second operator (202 PENDING_APPROVAL).
+  DEPOSIT_APPROVAL_THRESHOLD: Joi.string().custom(validatePositiveMoneyString).default('100000000'),
   // Bulkhead: transfers that may wait at once on the same account row, per api task. More are
   // refused with 503 at once, so one hot account cannot take the whole connection pool.
   TRANSFER_ACCOUNT_CONCURRENCY: Joi.number().integer().min(1).max(1000).default(4),
@@ -342,6 +357,13 @@ export const validationSchema = Joi.object<Env>({
     if (perTx > perDay) {
       return helpers.message({
         custom: 'TRANSFER_LIMIT_PER_TX must not be greater than TRANSFER_LIMIT_PER_DAY',
+      });
+    }
+    const depositCap = parsePositiveMoney(env.DEPOSIT_LIMIT_PER_TX);
+    const approvalAbove = parsePositiveMoney(env.DEPOSIT_APPROVAL_THRESHOLD);
+    if (approvalAbove > depositCap) {
+      return helpers.message({
+        custom: 'DEPOSIT_APPROVAL_THRESHOLD must not be greater than DEPOSIT_LIMIT_PER_TX',
       });
     }
   } catch (error) {

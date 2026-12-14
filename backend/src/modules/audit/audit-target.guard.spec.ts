@@ -10,6 +10,7 @@ const FINGERPRINT = 'a'.repeat(32);
 const VALID: Record<AuditTargetType, string[]> = {
   account: [UUID, UUID.toUpperCase(), 'invalid'],
   customer: [UUID],
+  approval_request: [UUID],
   fraud_flag: [UUID],
   transfer: [UUID],
   user: [UUID],
@@ -25,6 +26,7 @@ const VALID: Record<AuditTargetType, string[]> = {
 const INVALID: Record<AuditTargetType, string[]> = {
   account: ['', 'not-a-uuid', 'Nguyen Van A', `${UUID}x`, "' OR 1=1 --"],
   customer: ['invalid', '', UUID.slice(1)],
+  approval_request: ['invalid', '', 'Nguyen Van A'],
   fraud_flag: ['invalid', '1'],
   transfer: ['invalid', '', 'a@b.com'],
   user: ['', 'invalid'],

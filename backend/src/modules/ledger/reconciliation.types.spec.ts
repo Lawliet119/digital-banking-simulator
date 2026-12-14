@@ -258,6 +258,11 @@ describe('reconciliation.types & ReconciliationService lifecycle (DBS-117)', () 
         rateLimit: { transfersPerMinute: 10, requestsPerIpPerMinute: 100, lookupsPerMinute: 20 },
         reconciliationIntervalMs: 300_000,
         deferredCredit: { intervalMs: 1000, batchSize: 5000 },
+        deposit: {
+          perTx: parsePositiveMoney('2000000000'),
+          approvalThreshold: parsePositiveMoney('100000000'),
+        },
+        fourEyesUnlock: true,
       };
 
       process.env.APP_ROLE = 'api';

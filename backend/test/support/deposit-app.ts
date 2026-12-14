@@ -47,10 +47,17 @@ const settings = {
   corsOrigins: [],
   isProduction: false,
 };
+/** The largest amount a bigint column holds: "no cap" for the fixture default. */
+const NO_CAP = 2n ** 63n - 1n;
+
 /** Mutable on purpose: a test that moves more than the real limits allow raises them and restores. */
 export interface FixtureLimits {
   /** accountConcurrency: the bulkhead; the fixture default is 1000, so it never refuses by surprise. */
   transfer: { perTx: bigint; perDay: bigint; accountConcurrency: number };
+  /** Counter deposits: hard cap and maker-checker threshold (the env defaults). */
+  deposit: { perTx: bigint; approvalThreshold: bigint };
+  /** Maker-checker for unlocking an investigation lock; suites that unlock as a side step switch it off. */
+  fourEyesUnlock: boolean;
   rateLimit: {
     transfersPerMinute: number;
     requestsPerIpPerMinute: number;
@@ -148,6 +155,13 @@ export async function startDepositApp(
     accountConcurrency?: number;
     /** ADR-18: check the transaction PIN of every transfer. Default false here; see the config above. */
     pinEnforced?: boolean;
+    /**
+     * Counter deposit cap and maker-checker threshold. Default: no cap and no approval (like the PIN, the
+     * older suites deposit freely); `maker-checker.db-spec` passes the real values.
+     */
+    deposit?: { perTx: bigint; approvalThreshold: bigint };
+    /** Maker-checker for unlocking an investigation lock. Default false here, true in production. */
+    fourEyesUnlock?: boolean;
   } = {},
 ): Promise<DepositApp> {
   const issuer = await createDevTokenIssuer(),
@@ -161,6 +175,8 @@ export async function startDepositApp(
       perDay: 200_000_000n,
       accountConcurrency: options.accountConcurrency ?? 1000,
     },
+    deposit: options.deposit ?? { perTx: NO_CAP, approvalThreshold: NO_CAP },
+    fourEyesUnlock: options.fourEyesUnlock ?? false,
     rateLimit: {
       transfersPerMinute: options.rateLimit?.transfersPerMinute ?? 10,
       requestsPerIpPerMinute: options.rateLimit?.requestsPerIpPerMinute ?? 100,

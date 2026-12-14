@@ -19,7 +19,9 @@ const RECENT_MAX = 5;
 type Target = Schemas['OperatorAccountDto'];
 
 interface Done {
+  /** The transfer, or the approval request when the deposit waits for a second operator (202). */
   transferId: string;
+  pending: boolean;
   amount: string;
   ownerName: string;
   accountNumber: string;
@@ -84,8 +86,10 @@ export function DepositPage() {
       );
       status = 201;
       setUnknown(undefined);
+      const pending = 'approvalId' in data;
       const made = {
-        transferId: data.transferId,
+        transferId: pending ? data.approvalId : data.transferId,
+        pending,
         amount,
         ownerName: target.ownerName,
         accountNumber: target.accountNumber,
@@ -129,18 +133,22 @@ export function DepositPage() {
         {done ? (
           <section role="status" className="panel col" data-testid="deposit-done">
             <div className="center">
-              <span className="tile in">
-                <Icon name="check" />
+              <span className={done.pending ? 'tile info' : 'tile in'}>
+                <Icon name={done.pending ? 'shield' : 'check'} />
               </span>
-              <h2>Đã nạp {formatVnd(done.amount)}</h2>
+              <h2>
+                {done.pending ? 'Chờ duyệt' : 'Đã nạp'} {formatVnd(done.amount)}
+              </h2>
             </div>
             <dl className="facts">
               <dt>Người nhận</dt>
               <dd>{done.ownerName}</dd>
               <dt>Số tài khoản</dt>
               <dd className="mono">{done.accountNumber}</dd>
-              <dt>Mã giao dịch</dt>
-              <dd className="mono">{done.transferId}</dd>
+              <dt>{done.pending ? 'Mã yêu cầu' : 'Mã giao dịch'}</dt>
+              <dd className="mono" data-testid={done.pending ? 'deposit-pending' : undefined}>
+                {done.transferId}
+              </dd>
             </dl>
             <div className="row">
               <button type="button" onClick={() => again(false)}>
@@ -260,6 +268,7 @@ export function DepositPage() {
                       <b>{item.ownerName}</b>
                       <div className="muted mono">{item.accountNumber}</div>
                     </div>
+                    {item.pending && <Tag tone="warn">Chờ duyệt</Tag>}
                     <b className="money-in">{formatVnd(item.amount)}</b>
                   </li>
                 ))}

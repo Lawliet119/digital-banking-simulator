@@ -8,6 +8,10 @@ export type AuditOutcome = Schemas['AuditEntryDto']['outcome'];
 export const AUDIT_ACTION_LABEL: Record<string, string> = {
   transfer: 'Chuyển tiền',
   deposit: 'Nạp tiền',
+  'approval.request': 'Gửi yêu cầu duyệt',
+  'approval.approve': 'Duyệt yêu cầu',
+  'approval.reject': 'Từ chối yêu cầu',
+  'approval.list': 'Xem hàng chờ duyệt',
   'account.lock': 'Khóa tài khoản',
   'account.unlock': 'Mở khóa tài khoản',
   'fraud.flagged': 'Gắn cờ gian lận',
