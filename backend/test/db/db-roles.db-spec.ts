@@ -602,6 +602,7 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
         approvalThreshold: parsePositiveMoney('100000000'),
       },
       fourEyesUnlock: true,
+      fourEyesRiskConfig: true,
     });
 
     const outcome = await reconciliation.reconcileOnce();

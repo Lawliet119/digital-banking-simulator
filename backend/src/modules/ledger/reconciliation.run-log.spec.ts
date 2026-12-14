@@ -20,6 +20,7 @@ const config = {
     approvalThreshold: parsePositiveMoney('100000000'),
   },
   fourEyesUnlock: true,
+  fourEyesRiskConfig: true,
 };
 
 const SNAPSHOT_OK = {

@@ -21,7 +21,7 @@ test('stage F: the operator finds an account by number, locks it with a reason, 
 
   const row = page.getByTestId('operator-account-row');
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText('Ngô Bị Khóa');
+  await expect(row).toContainText('Ngô ••• Khóa');
   await expect(row.getByTestId('account-status')).toHaveText('Hoạt động');
   await row.getByRole('button', { name: 'Khóa' }).click();
   const panel = page.getByTestId('lock-panel');
@@ -47,7 +47,7 @@ test('stage F: the operator deposits at the counter and the customer sees the mo
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nạp tiền tại quầy');
   await page.getByLabel('Số tài khoản', { exact: true }).fill(owner.accountNumber);
   await page.getByRole('button', { name: 'Tìm' }).click();
-  await expect(page.getByTestId('deposit-owner')).toHaveText('Bùi Nhận Nạp');
+  await expect(page.getByTestId('deposit-owner')).toContainText('Bùi ••• Nạp');
   await page.getByLabel('Số tiền (đồng)').fill('3.000.000');
   await page.getByRole('button', { name: 'Nạp tiền' }).click();
   await expect(page.getByTestId('deposit-done')).toContainText('3.000.000 ₫');
@@ -161,10 +161,10 @@ test('stage F: the admin sees the version in force and the freeze warning on the
   await page.getByRole('link', { name: 'Tạo phiên bản mới' }).click();
   await expect(page.getByTestId('freeze-warning')).toContainText('đóng băng cấu hình');
   await page.getByLabel('Cấu hình (JSON)').fill('[1, 2]');
-  await page.getByRole('button', { name: 'Lưu phiên bản mới' }).click();
+  await page.getByRole('button', { name: 'Gửi duyệt' }).click();
   await expect(page.getByRole('alert')).toHaveText('Cấu hình phải là một object JSON.');
   await page.getByLabel('Cấu hình (JSON)').fill('{"notARule": true}');
-  await page.getByRole('button', { name: 'Lưu phiên bản mới' }).click();
+  await page.getByRole('button', { name: 'Gửi duyệt' }).click();
   // The server, not the screen, decides what a valid configuration is.
   await expect(page.getByRole('alert').first()).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/risk-config\/new$/);

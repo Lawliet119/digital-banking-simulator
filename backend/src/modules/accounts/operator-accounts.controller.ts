@@ -30,7 +30,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser, type CurrentUserInfo, Roles } from '@modules/identity';
 import type { RequestWithCorrelationId } from '@common/middleware/correlation-id.middleware';
-import { OperatorAccountSearchDto } from './operator-account-search.dto';
+import { OperatorAccountSearchDto, OwnerNameRevealDto } from './operator-account-search.dto';
 import { SearchQueryPipe, type ParsedSearch } from './operator-account-search.query';
 import { OperatorAccountSearchService } from './operator-account-search.service';
 import {
@@ -86,6 +86,32 @@ export class OperatorAccountsController {
   ): Promise<OperatorAccountSearchDto> {
     if (!request.correlationId) throw new Error('Missing server correlation context');
     return this.search.search(user.userId, search, request.correlationId);
+  }
+
+  @Get(':id/owner-name')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Operator: show the full name of an account owner (audited as pii.reveal)',
+    description:
+      'Every staff screen shows the name masked ("Nguyễn ••• Anh"). This returns the full name of one account and writes a fail-closed audit row (pii.reveal, the operator and the account, never the name) in the same transaction: no audit, no name.',
+  })
+  @ApiParam({ name: 'id', required: true, schema: { type: 'string', format: 'uuid' } })
+  @ApiOkResponse({ type: OwnerNameRevealDto })
+  @ApiBadRequestResponse({ description: 'Invalid account UUID' })
+  @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED or TOKEN_EXPIRED' })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN; the caller is not an operator' })
+  @ApiNotFoundResponse({ description: 'Account does not exist or is a SYSTEM account' })
+  @ApiInternalServerErrorResponse({ description: 'Internal server error; no data if audit fails' })
+  @ApiServiceUnavailableResponse({
+    description: 'SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds',
+  })
+  revealOwnerName(
+    @Param('id') id: string,
+    @CurrentUser() user: CurrentUserInfo,
+    @Req() request: RequestWithCorrelationId,
+  ): Promise<OwnerNameRevealDto> {
+    if (!request.correlationId) throw new Error('Missing server correlation context');
+    return this.search.reveal(user.userId, id, request.correlationId);
   }
 
   @Post(':id/lock')

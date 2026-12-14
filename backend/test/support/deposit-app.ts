@@ -58,6 +58,7 @@ export interface FixtureLimits {
   deposit: { perTx: bigint; approvalThreshold: bigint };
   /** Maker-checker for unlocking an investigation lock; suites that unlock as a side step switch it off. */
   fourEyesUnlock: boolean;
+  fourEyesRiskConfig: boolean;
   rateLimit: {
     transfersPerMinute: number;
     requestsPerIpPerMinute: number;
@@ -177,6 +178,7 @@ export async function startDepositApp(
     },
     deposit: options.deposit ?? { perTx: NO_CAP, approvalThreshold: NO_CAP },
     fourEyesUnlock: options.fourEyesUnlock ?? false,
+    fourEyesRiskConfig: false,
     rateLimit: {
       transfersPerMinute: options.rateLimit?.transfersPerMinute ?? 10,
       requestsPerIpPerMinute: options.rateLimit?.requestsPerIpPerMinute ?? 100,

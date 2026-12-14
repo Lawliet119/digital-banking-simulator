@@ -116,6 +116,7 @@ describe('DBS-118: intentional mismatch and concurrent transfers lifecycle', () 
         approvalThreshold: parsePositiveMoney('100000000'),
       },
       fourEyesUnlock: true,
+      fourEyesRiskConfig: true,
     });
 
     // 1. Initial setup: 2 customers, A funded 5,000,000 and transferred 1,500,000 to B
@@ -352,6 +353,7 @@ describe('DBS-118: boundary case - large signed integer precision', () => {
         approvalThreshold: parsePositiveMoney('100000000'),
       },
       fourEyesUnlock: true,
+      fourEyesRiskConfig: true,
     });
 
     const rowA = await seedDepositTarget(db.runner);

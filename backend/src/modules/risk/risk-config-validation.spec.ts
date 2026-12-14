@@ -1,4 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
+import type { limitsConfig } from '@config/limits.config';
+import type { ApprovalRequestStore } from '@modules/accounts';
 import type { DataSource } from 'typeorm';
 import type { TransactionService } from '@database/transaction.service';
 import type { AuditService } from '@modules/audit';
@@ -89,6 +92,8 @@ describe('BL-188 RiskConfigHttpService.create writes nothing for a refused confi
       {} as DataSource,
       { run } as unknown as TransactionService,
       {} as AuditService,
+      {} as ApprovalRequestStore,
+      { fourEyesRiskConfig: true } as ConfigType<typeof limitsConfig>,
     );
     const bad = config();
     bad.model.highThreshold = 'x';

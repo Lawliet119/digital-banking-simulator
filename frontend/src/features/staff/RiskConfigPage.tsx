@@ -73,6 +73,9 @@ export function RiskConfigPage() {
           )
         }
       >
+        <Link to="/admin/risk-config/approvals" className="button secondary">
+          <Icon name="check" size={18} /> Chờ duyệt
+        </Link>
         <Link to="/admin/risk-config/new" className="button">
           <Icon name="plus" size={18} /> Tạo phiên bản mới
         </Link>

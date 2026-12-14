@@ -9,6 +9,8 @@ export {
   ApprovalRequestStore,
   ApprovalListDto,
   ApprovalRequestDto,
+  RiskConfigApprovalDto,
+  RiskConfigApprovalListDto,
   PendingApprovalDto,
   parseApprovalId,
   type ApprovalKind,

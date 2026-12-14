@@ -60,6 +60,7 @@ describe('DBS-117 worker reconciliation job (real PostgreSQL)', () => {
         approvalThreshold: parsePositiveMoney('100000000'),
       },
       fourEyesUnlock: true,
+      fourEyesRiskConfig: true,
     });
   });
 

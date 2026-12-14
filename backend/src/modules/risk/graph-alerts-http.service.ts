@@ -8,6 +8,7 @@ import { TransactionService } from '@database/transaction.service';
 import { AccountHolderReader } from '@modules/accounts';
 import { AuditService } from '@modules/audit';
 import { closeOpenFlags, openFlagsOfAccountsWhere, reopenLockClosedFlags } from './flag-closing';
+import { maskedOwner } from '@common/pii';
 import { APPEND_REVIEW_SQL, CURRENT_REVIEW_JOIN } from './graph-alert-review.sql';
 import type {
   ReopenGraphAlertResultDto,
@@ -439,7 +440,7 @@ export class GraphAlertsHttpService {
         return {
           accountId: n.accountId,
           accountNumber: holder?.accountNumber ?? null,
-          ownerName: holder?.ownerName ?? null,
+          ownerName: maskedOwner(holder?.ownerName),
           role: n.role,
           inDegree: n.inDegree,
           outDegree: n.outDegree,
@@ -452,9 +453,9 @@ export class GraphAlertsHttpService {
       const linkedFlags: LinkedFraudFlagDto[] = linkedFlagRows.map(f => ({
         transferId: f.transfer_id,
         fromAccountNumber: holderMap.get(f.from_account_id)?.accountNumber ?? null,
-        fromOwnerName: holderMap.get(f.from_account_id)?.ownerName ?? null,
+        fromOwnerName: maskedOwner(holderMap.get(f.from_account_id)?.ownerName),
         toAccountNumber: holderMap.get(f.to_account_id)?.accountNumber ?? null,
-        toOwnerName: holderMap.get(f.to_account_id)?.ownerName ?? null,
+        toOwnerName: maskedOwner(holderMap.get(f.to_account_id)?.ownerName),
         amount: f.amount,
         score: f.score,
         riskLevel: f.risk_level,
@@ -550,7 +551,7 @@ export class GraphAlertsHttpService {
           return {
             accountId,
             accountNumber: holder?.accountNumber ?? null,
-            ownerName: holder?.ownerName ?? null,
+            ownerName: maskedOwner(holder?.ownerName),
             status: lockStates.get(accountId)!.status,
             fund: fundIds.has(accountId),
             sentOpenFlags: sent.length,

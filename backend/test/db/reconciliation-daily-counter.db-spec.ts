@@ -54,6 +54,7 @@ describe('BL-421 reconciliation checks the daily debit counter (real PostgreSQL)
         approvalThreshold: parsePositiveMoney('100000000'),
       },
       fourEyesUnlock: true,
+      fourEyesRiskConfig: true,
     });
   });
 

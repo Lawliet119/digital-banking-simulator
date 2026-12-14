@@ -206,7 +206,7 @@ describe('account number and recipient lookup', () => {
           accountNumber: number,
           type: 'CHECKING',
           status: 'ACTIVE',
-          ownerName: 'Đặng Quốc Bảo',
+          ownerName: 'Đặng ••• Bảo',
           donationAccount: false,
           fundsAvailableAt: null,
         },

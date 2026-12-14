@@ -50,7 +50,8 @@ export class ApprovalsService {
   ): Promise<ApprovalDecisionDto> {
     const checker = checkerId.toLowerCase();
     const kind = await this.tx.run(manager => this.store.kindOf(manager, approvalId));
-    if (!kind) throw new NotFoundException('Approval request not found');
+    // A risk configuration is decided by an admin, on the admin route: never through the operator queue.
+    if (!kind || kind === 'RISK_CONFIG') throw new NotFoundException('Approval request not found');
     if (kind === 'UNLOCK') {
       await this.status.decideUnlock(checker, approvalId, approve, correlationId);
       return {

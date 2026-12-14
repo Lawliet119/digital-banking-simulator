@@ -39,6 +39,8 @@ export const AUDIT_ACTIONS = [
   'transaction_pin.locked',
   // Operator
   'operator.account.search',
+  // P3: an operator asked to see the full name the staff screens hide. Who, whose account; never the name.
+  'pii.reveal',
   'account.lock',
   'account.unlock',
   // ADR-17: an operator turns deferred credit (donation account) on or off.
@@ -62,6 +64,11 @@ export const AUDIT_ACTIONS = [
   // Auditor and admin
   'audit.search',
   'risk_config.create',
+  // Maker-checker on a new risk configuration: an admin files it, another admin decides.
+  'risk_config.request',
+  'risk_config.approve',
+  'risk_config.reject',
+  'risk_config.approvals',
   // Workers (no logged-in user)
   'notification.sent',
   'fraud.flagged',

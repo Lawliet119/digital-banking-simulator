@@ -1,6 +1,6 @@
 import { randomUUID, randomInt } from 'node:crypto';
 /**
- * Manual test of ADR-22 (maker-checker, deposit cap, masked names) against a running backend.
+ * Manual test of ADR-22 (maker-checker, deposit cap, masked names, reveal, risk config approval) against a running backend.
  * Tokens: `npm run --silent auth:dev-token -- --role operator --sub nv-quay-an` (OPA), another operator
  * sub (OPB) and two customer subs (CUS, CUS2), passed as environment variables. Output: docs/features/
  * screenshots/BL-P1-P2/manual-test.txt.
@@ -22,14 +22,15 @@ async function onboard(token, name) {
   const a = await call(token, 'POST', '/accounts', { type: 'CHECKING' });
   return a.body;
 }
-const { OPA, OPB, CUS, CUS2 } = env;
+const { OPA, OPB, CUS, CUS2, ADA, ADB } = env;
 const mai = await onboard(CUS, 'Trần Thị Mai');
 const hung = await onboard(CUS2, 'Lê Văn Hùng');
 console.log(`Khách Trần Thị Mai: ${mai.accountNumber} (${mai.id})\nKhách Lê Văn Hùng: ${hung.accountNumber}`);
 
 console.log('\n== 1. Che tên khi tra cứu người nhận ==');
 show('Hùng tra số tài khoản của Mai', await call(CUS2, 'GET', `/accounts/lookup?accountNumber=${mai.accountNumber}`));
-show('Nhân viên tìm cùng số (vẫn thấy đủ tên)', await call(OPA, 'GET', `/operator/accounts?q=${mai.accountNumber}`));
+show('Nhân viên tìm cùng số (tên cũng được che)', await call(OPA, 'GET', `/operator/accounts?q=${mai.accountNumber}`));
+show('Nhân viên bấm "Hiện đầy đủ" (ghi audit pii.reveal)', await call(OPA, 'GET', `/operator/accounts/${mai.id}/owner-name`));
 
 console.log('\n== 2. Trần nạp tiền ==');
 show('NV An nạp 50.000.000 (dưới ngưỡng)', await call(OPA, 'POST', '/operator/deposits', { toAccountId: mai.id, amount: '50000000' }, randomUUID()));
@@ -57,3 +58,19 @@ show('NV An gửi lại yêu cầu mở khóa', unl2);
 show('NV Bình duyệt', await call(OPB, 'POST', `/operator/approvals/${unl2.body.approvalId}/approve`));
 show('Trạng thái tài khoản Mai (NV tìm)', await call(OPA, 'GET', `/operator/accounts?q=${mai.accountNumber}`));
 console.log(`\nMAI_ID=${mai.id}`);
+
+console.log('\n== 5. Maker-checker cho cấu hình rủi ro (ADA nộp, ADB duyệt) ==');
+const current = await call(ADA, 'GET', '/admin/risk-config');
+const config = current.body.config;
+delete config.rules;
+console.log(`Phiên bản đang hiệu lực: ${current.body.version}`);
+const filedCfg = await call(ADA, 'POST', '/admin/risk-config/versions', { config });
+show('ADA nộp cấu hình', filedCfg);
+show('ADA nộp lại đúng cấu hình đó (cùng approvalId)', await call(ADA, 'POST', '/admin/risk-config/versions', { config }));
+show('Phiên bản hiện hành chưa đổi', { status: 200, body: { version: (await call(ADA, 'GET', '/admin/risk-config')).body.version } });
+show('ADA tự duyệt', await call(ADA, 'POST', `/admin/risk-config/approvals/${filedCfg.body.approvalId}/approve`));
+show('Operator vào hàng chờ cấu hình', await call(OPA, 'GET', '/admin/risk-config/approvals'));
+show('Operator duyệt qua hàng chờ operator', await call(OPA, 'POST', `/operator/approvals/${filedCfg.body.approvalId}/approve`));
+show('ADB duyệt', await call(ADB, 'POST', `/admin/risk-config/approvals/${filedCfg.body.approvalId}/approve`));
+show('ADB duyệt lần nữa', await call(ADB, 'POST', `/admin/risk-config/approvals/${filedCfg.body.approvalId}/approve`));
+show('Phiên bản hiện hành sau khi duyệt', { status: 200, body: { version: (await call(ADA, 'GET', '/admin/risk-config')).body.version } });

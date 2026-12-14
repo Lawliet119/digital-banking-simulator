@@ -22,6 +22,7 @@ export const limitsConfig = registerAs('limits', () => {
     },
     /** Maker-checker: unlocking an account locked for an investigation code needs a second operator. */
     fourEyesUnlock: env.FOUR_EYES_UNLOCK,
+    fourEyesRiskConfig: env.FOUR_EYES_RISK_CONFIG,
     idempotencyKeyRetentionDays: env.IDEMPOTENCY_KEY_RETENTION_DAYS,
     outbox: {
       /** Published outbox rows older than this are deleted by the cleanup job (DBS-92). */

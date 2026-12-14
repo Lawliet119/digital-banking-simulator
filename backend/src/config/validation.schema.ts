@@ -69,6 +69,7 @@ export interface Env {
   ID_CARD_HMAC_KEY?: string;
   TRANSACTION_PIN_ENFORCED: boolean;
   FOUR_EYES_UNLOCK: boolean;
+  FOUR_EYES_RISK_CONFIG: boolean;
   AUTH_MODE: 'cognito' | 'local';
   AUTH_LOCAL_JWKS_PATH?: string;
   ACCESS_TOKEN_TTL_SECONDS: number;
@@ -264,6 +265,14 @@ export const validationSchema = Joi.object<Env>({
   // Maker-checker for the unlock of an account locked for an investigation code. Like the PIN, only
   // NODE_ENV=test may switch it off (suites that unlock as a side step); everywhere else it is on.
   FOUR_EYES_UNLOCK: Joi.boolean().when('NODE_ENV', {
+    is: 'test',
+    then: Joi.boolean().default(true),
+    otherwise: Joi.boolean().valid(true).default(true),
+  }),
+
+  // Maker-checker for a new risk configuration version: an admin files it, another admin approves.
+  // Same rule as above: only NODE_ENV=test may switch it off.
+  FOUR_EYES_RISK_CONFIG: Joi.boolean().when('NODE_ENV', {
     is: 'test',
     then: Joi.boolean().default(true),
     otherwise: Joi.boolean().valid(true).default(true),

@@ -1,4 +1,4 @@
-# ADR-22: Maker-checker cho thao tác nhạy cảm, trần nạp tiền, che tên khách
+# ADR-22: Maker-checker cho thao tác nhạy cảm và cấu hình rủi ro, trần nạp tiền, che tên khách
 
 - Trạng thái: Accepted
 - Ngày: 2026-12-14
@@ -36,6 +36,9 @@ Rà soát trước bảo vệ (gap P1, P2) tìm ra ba lỗ nghiệp vụ:
 - Audit: người tạo ghi `approval.request`, người duyệt ghi `approval.approve` hoặc `approval.reject`, cùng `target_type = approval_request`. Hai dòng audit tách người gửi và người duyệt mà không cần thêm khóa metadata.
 - Vai trò: giữ nhóm `operator`, các nhân viên duyệt chéo cho nhau. Không thêm nhóm Cognito mới, vì sẽ phải sửa Terraform và chạm vào user pool, mà pool hiện đang bị xóa.
 
+- **Cấu hình rủi ro** (`POST /v1/admin/risk-config/versions`): admin nộp, không ghi. Service kiểm cấu hình như cũ (`validateRiskConfig`), lưu vào `approval_requests` với `kind = RISK_CONFIG`, `payload` là cấu hình, rồi trả 202. Admin khác duyệt ở `POST /v1/admin/risk-config/approvals/{id}/approve`: kiểm lại cấu hình (luật có thể đổi từ lúc nộp), ghi `risk_rule_sets` cùng transaction với quyết định, `risk_rule_version` của yêu cầu trỏ về phiên bản vừa tạo. Tác giả phiên bản (`created_by`) là người nộp, actor của audit `risk_config.create` và `risk_config.approve` là người duyệt. Cùng admin gửi lại đúng cấu hình đó nhận lại yêu cầu đang chờ, không tạo yêu cầu thứ hai. Yêu cầu loại này không đi qua hàng chờ của operator: `/v1/operator/approvals/{id}/approve` trả 404 cho nó. Cờ `FOUR_EYES_RISK_CONFIG` luôn bật, chỉ `NODE_ENV=test` được tắt.
+  - Các CHECK mới: `approval_requests_target_shape` (RISK_CONFIG không có tài khoản, có payload; loại khác ngược lại) và `approval_requests_version_shape` (phiên bản chỉ có ở yêu cầu RISK_CONFIG đã duyệt).
+
 ### Trần nạp tiền
 
 - `DEPOSIT_LIMIT_PER_TX` (mặc định 2 tỷ): vượt thì trả 422 `DEPOSIT_LIMIT_EXCEEDED` và chỉ ghi dòng audit `deposit` `DENIED`. Không tạo dòng `transfers`, nên không phải mở rộng CHECK `transfers_reject_reason_check`.
@@ -45,11 +48,11 @@ Rà soát trước bảo vệ (gap P1, P2) tìm ra ba lỗ nghiệp vụ:
 
 - `maskName` chuyển sang `@common/pii`: giữ chữ đầu và chữ cuối, ví dụ `Phạm ••• Hồng`.
 - Áp cho mọi nơi một khách thấy tên của khách khác: tra cứu người nhận, người nhận gần đây, thông báo, trang quỹ.
-- Màn nhân viên vẫn thấy đủ tên, vì họ đối chiếu với giấy tờ của khách tại quầy.
+- **Màn nhân viên cũng che** (P3): tìm tài khoản, hàng chờ duyệt, danh sách và chi tiết cờ gian lận, đồ thị và cảnh báo vòng. Nhân viên cần tên đầy đủ thì bấm "Hiện đầy đủ", gọi `GET /v1/operator/accounts/{id}/owner-name`. Lời gọi ghi audit `pii.reveal` (người xem, tài khoản bị xem, không có tên) trong cùng transaction: audit lỗi thì không trả tên. Kiểm toán viên lọc `action = pii.reveal` để biết ai đã xem PII của tài khoản nào. Tên đầy đủ chỉ nằm trong state của component, không vào cache truy vấn.
 
 ### Cờ cấu hình
 
-`FOUR_EYES_UNLOCK` luôn bật. Giống `TRANSACTION_PIN_ENFORCED`, chỉ `NODE_ENV=test` được tắt, để các bộ test cũ (mở khóa như một bước phụ) không phải đổi.
+`FOUR_EYES_UNLOCK` và `FOUR_EYES_RISK_CONFIG` luôn bật. Giống `TRANSACTION_PIN_ENFORCED`, chỉ `NODE_ENV=test` được tắt, để các bộ test cũ (mở khóa như một bước phụ) không phải đổi.
 
 ## Phương án đã cân nhắc
 
@@ -58,7 +61,7 @@ Rà soát trước bảo vệ (gap P1, P2) tìm ra ba lỗ nghiệp vụ:
 | Nhóm Cognito `checker` riêng | Phải sửa Terraform và user pool (pool đang bị xóa). Duyệt chéo trong `operator` cùng CHECK ở DB đã đủ cho bốn mắt |
 | Lưu yêu cầu nạp tiền thành `transfers` trạng thái `PENDING` | `transfers` chỉ thêm, có khóa ngoại ghép với sổ cái và bất biến đối soát. Thêm trạng thái thứ ba làm thay đổi mọi truy vấn số dư |
 | Từ chối nạp vượt trần thành `transfers` `REJECTED` | Phải mở rộng CHECK lý do. Lệnh vượt trần không phải là một giao dịch đã xảy ra, nên chỉ cần audit |
-| Che tên cả ở màn nhân viên, kèm nút "xem đầy đủ" có audit | Đúng hướng (gap P3) nhưng cần thêm endpoint và giao diện. Để làm sau |
+| Giữ tên đầy đủ ở màn nhân viên "vì đối chiếu giấy tờ tại quầy" (bản đầu của ADR) | Mọi nhân viên thấy mọi tên, không dấu vết ai xem ai. Che mặc định cộng nút hiện có audit đạt mục đích đối chiếu mà vẫn truy được |
 
 ## Hệ quả
 

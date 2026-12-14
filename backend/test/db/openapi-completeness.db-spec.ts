@@ -63,6 +63,14 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
     '409': ['APPROVAL_ALREADY_DECIDED'],
     '422': ['APPROVAL_SELF_DECISION'],
   },
+  'POST /v1/admin/risk-config/approvals/{id}/approve': {
+    '409': ['APPROVAL_ALREADY_DECIDED'],
+    '422': ['APPROVAL_SELF_DECISION'],
+  },
+  'POST /v1/admin/risk-config/approvals/{id}/reject': {
+    '409': ['APPROVAL_ALREADY_DECIDED'],
+    '422': ['APPROVAL_SELF_DECISION'],
+  },
   'POST /v1/accounts': { '409': ['ACCOUNT_LIMIT_REACHED'] },
   'POST /v1/customers/me': {
     '409': ['ID_CARD_ALREADY_USED'],

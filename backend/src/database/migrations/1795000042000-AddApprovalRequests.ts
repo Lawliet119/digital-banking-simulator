@@ -5,7 +5,9 @@ const refuse = (message: string) => Object.assign(new Error(message), { code: '5
 /**
  * Maker-checker (four eyes) for the operator actions that move money or lift a fraud lock: a deposit
  * above `DEPOSIT_APPROVAL_THRESHOLD`, and the unlock of an account locked for an investigation code
- * (`CONFIRMED_FRAUD`, `SUSPICIOUS_ACTIVITY`, `COMPLIANCE_HOLD`). The maker files a request; another
+ * (`CONFIRMED_FRAUD`, `SUSPICIOUS_ACTIVITY`, `COMPLIANCE_HOLD`), and a new risk configuration version
+ * (`RISK_CONFIG`, filed by an admin, decided by another admin; `payload` is the validated configuration,
+ * `risk_rule_version` the version it became). The maker files a request; another
  * operator approves (the action runs in the same transaction) or rejects it.
  *
  * The database itself refuses what the service must never do:
@@ -28,8 +30,10 @@ export class AddApprovalRequests1795000042000 implements MigrationInterface {
     await queryRunner.query(`CREATE TABLE public.approval_requests (
       id uuid NOT NULL DEFAULT gen_random_uuid(),
       kind text NOT NULL,
-      account_id uuid NOT NULL,
+      account_id uuid,
       amount bigint,
+      payload jsonb,
+      risk_rule_version integer,
       reason text,
       status text NOT NULL DEFAULT 'PENDING',
       maker_user_id uuid NOT NULL,
@@ -46,7 +50,7 @@ export class AddApprovalRequests1795000042000 implements MigrationInterface {
         REFERENCES public.users (id) ON DELETE RESTRICT,
       CONSTRAINT approval_requests_transfer_fkey FOREIGN KEY (transfer_id)
         REFERENCES public.transfers (id) ON DELETE RESTRICT,
-      CONSTRAINT approval_requests_kind_check CHECK (kind IN ('DEPOSIT', 'UNLOCK')),
+      CONSTRAINT approval_requests_kind_check CHECK (kind IN ('DEPOSIT', 'UNLOCK', 'RISK_CONFIG')),
       CONSTRAINT approval_requests_status_check CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
       CONSTRAINT approval_requests_reason_check CHECK (
         reason IS NULL
@@ -54,7 +58,14 @@ export class AddApprovalRequests1795000042000 implements MigrationInterface {
       ),
       CONSTRAINT approval_requests_unlock_has_reason CHECK (kind <> 'UNLOCK' OR reason IS NOT NULL),
       CONSTRAINT approval_requests_amount_shape CHECK (
-        (kind = 'DEPOSIT' AND amount > 0) OR (kind = 'UNLOCK' AND amount IS NULL)
+        (kind = 'DEPOSIT' AND amount > 0) OR (kind <> 'DEPOSIT' AND amount IS NULL)
+      ),
+      CONSTRAINT approval_requests_target_shape CHECK (
+        (kind = 'RISK_CONFIG' AND account_id IS NULL AND payload IS NOT NULL AND reason IS NULL)
+        OR (kind <> 'RISK_CONFIG' AND account_id IS NOT NULL AND payload IS NULL)
+      ),
+      CONSTRAINT approval_requests_version_shape CHECK (
+        risk_rule_version IS NULL OR (kind = 'RISK_CONFIG' AND status = 'APPROVED')
       ),
       CONSTRAINT approval_requests_four_eyes CHECK (
         checker_user_id IS NULL OR checker_user_id <> maker_user_id
@@ -76,7 +87,8 @@ export class AddApprovalRequests1795000042000 implements MigrationInterface {
       LANGUAGE plpgsql AS $$
       BEGIN
         IF OLD.status <> 'PENDING'
-          OR NEW.id <> OLD.id OR NEW.kind <> OLD.kind OR NEW.account_id <> OLD.account_id
+          OR NEW.id <> OLD.id OR NEW.kind <> OLD.kind OR NEW.account_id IS DISTINCT FROM OLD.account_id
+          OR NEW.payload IS DISTINCT FROM OLD.payload
           OR NEW.amount IS DISTINCT FROM OLD.amount OR NEW.reason IS DISTINCT FROM OLD.reason
           OR NEW.maker_user_id <> OLD.maker_user_id OR NEW.created_at <> OLD.created_at THEN
           RAISE EXCEPTION 'approval request % is decided once', OLD.id USING ERRCODE = '42501';
@@ -98,12 +110,12 @@ export class AddApprovalRequests1795000042000 implements MigrationInterface {
       BEGIN
         IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'dbs_api') THEN
           GRANT SELECT, INSERT ON public.approval_requests TO dbs_api;
-          GRANT UPDATE (status, checker_user_id, decided_at, transfer_id)
+          GRANT UPDATE (status, checker_user_id, decided_at, transfer_id, risk_rule_version)
             ON public.approval_requests TO dbs_api;
         END IF;
         IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'dbs_readonly') THEN
           GRANT SELECT (id, kind, account_id, amount, status, maker_user_id, checker_user_id,
-                        decided_at, transfer_id, created_at)
+                        decided_at, transfer_id, risk_rule_version, created_at)
             ON public.approval_requests TO dbs_readonly;
         END IF;
       END $$`);

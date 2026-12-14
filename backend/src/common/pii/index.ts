@@ -1,1 +1,1 @@
-export { maskName } from './mask-name';
+export { maskName, maskedOwner } from './mask-name';

@@ -58,8 +58,10 @@ export interface paths {
     get: operations['RiskConfigHttpController_list_v1'];
     put?: never;
     /**
-     * Create a new version and audit it atomically
-     * @description Vai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * File a new version for a second admin to approve (four eyes)
+     * @description The configuration is validated and filed: 202 PENDING_APPROVAL with an approvalId, nothing in force changes. Another admin approves it at POST /v1/admin/risk-config/approvals/{id}/approve, which writes the version and audits it in one transaction. The same admin sending the same configuration again gets the same approvalId.
+     *
+     *     Vai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['RiskConfigHttpController_create_v1'];
     delete?: never;
@@ -88,7 +90,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/health/live': {
+  '/v1/admin/risk-config/approvals': {
     parameters: {
       query?: never;
       header?: never;
@@ -96,10 +98,12 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Liveness probe
-     * @description Vai trò: công khai.
+     * Configurations waiting for a second admin, then the latest decided ones
+     * @description At most 50. `mine` marks what the caller filed and may not decide. Audited.
+     *
+     *     Vai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
-    get: operations['HealthController_live'];
+    get: operations['RiskConfigHttpController_approvals_v1'];
     put?: never;
     post?: never;
     delete?: never;
@@ -108,40 +112,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/health/ready': {
+  '/v1/admin/risk-config/approvals/{id}/approve': {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    /**
-     * Readiness: PostgreSQL required, Redis informational (up/degraded)
-     * @description Vai trò: công khai.
-     */
-    get: operations['HealthController_ready'];
+    get?: never;
     put?: never;
-    post?: never;
+    /**
+     * Approve a configuration filed by another admin; the version is written now
+     * @description Vai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 APPROVAL_ALREADY_DECIDED; 422 APPROVAL_SELF_DECISION; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    post: operations['RiskConfigHttpController_approve_v1'];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  '/v1/identity/me': {
+  '/v1/admin/risk-config/approvals/{id}/reject': {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    /**
-     * Verified caller claims (smoke-test endpoint for JwtAuthGuard)
-     * @description Vai trò: mọi vai trò đã đăng nhập. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
-     */
-    get: operations['IdentityController_me_v1'];
+    get?: never;
     put?: never;
-    post?: never;
+    /**
+     * Reject a configuration filed by another admin; nothing is written
+     * @description Vai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 APPROVAL_ALREADY_DECIDED; 422 APPROVAL_SELF_DECISION; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    post: operations['RiskConfigHttpController_reject_v1'];
     delete?: never;
     options?: never;
     head?: never;
@@ -258,6 +262,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/operator/accounts/{id}/owner-name': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Operator: show the full name of an account owner (audited as pii.reveal)
+     * @description Every staff screen shows the name masked ("Nguyễn ••• Anh"). This returns the full name of one account and writes a fail-closed audit row (pii.reveal, the operator and the account, never the name) in the same transaction: no audit, no name.
+     *
+     *     Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['OperatorAccountsController_revealOwnerName_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/operator/accounts/{id}/lock': {
     parameters: {
       query?: never;
@@ -340,6 +366,66 @@ export interface paths {
      *     Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['OperatorAccountsController_disableDeferredCredit_v1'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/identity/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Verified caller claims (smoke-test endpoint for JwtAuthGuard)
+     * @description Vai trò: mọi vai trò đã đăng nhập. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['IdentityController_me_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health/live': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Liveness probe
+     * @description Vai trò: công khai.
+     */
+    get: operations['HealthController_live'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health/ready': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Readiness: PostgreSQL required, Redis informational (up/degraded)
+     * @description Vai trò: công khai.
+     */
+    get: operations['HealthController_ready'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -999,45 +1085,81 @@ export interface components {
         [key: string]: unknown;
       };
     };
-    IdentityMeDto: {
+    PendingApprovalDto: {
       /**
-       * @description Cognito subject of the token
-       * @example a3f1c2d4-5b6e-4f80-9a1b-2c3d4e5f6a7b
-       */
-      sub: string;
-      /**
-       * Format: uuid
-       * @description Internal users.id the guard resolved from the subject
-       * @example 3c1f3a9e-2d4b-4a57-8e0f-6b7d9c1a2e44
-       */
-      userId: string;
-      /**
-       * @description Cognito groups; empty means customer
-       * @example [
-       *       "customer"
-       *     ]
-       */
-      groups: string[];
-      /**
-       * @example access
+       * @example PENDING_APPROVAL
        * @enum {string}
        */
-      tokenUse: 'access';
+      status: 'PENDING_APPROVAL';
       /**
-       * @description Verified token claims
+       * Format: uuid
+       * @example 5b1f6c2e-8a3d-4e7f-9c21-0d4b6a8e1f37
+       */
+      approvalId: string;
+    };
+    RiskConfigApprovalDto: {
+      /**
+       * Format: uuid
+       * @example 5b1f6c2e-8a3d-4e7f-9c21-0d4b6a8e1f37
+       */
+      id: string;
+      /**
+       * @example PENDING
+       * @enum {string}
+       */
+      status: 'PENDING' | 'APPROVED' | 'REJECTED';
+      /**
        * @example {
-       *       "sub": "a3f1c2d4-5b6e-4f80-9a1b-2c3d4e5f6a7b",
-       *       "token_use": "access",
-       *       "cognito:groups": [
-       *         "customer"
-       *       ],
-       *       "iat": 1794300000,
-       *       "exp": 1794300900
+       *       "mode": "model_only",
+       *       "thresholds": {
+       *         "medium": 40,
+       *         "high": 70
+       *       }
        *     }
        */
-      claims: {
+      config: {
         [key: string]: unknown;
       };
+      /**
+       * @description The caller filed this request, so may not decide it
+       * @example false
+       */
+      mine: boolean;
+      /**
+       * Format: date-time
+       * @example 2026-12-14T02:30:00.000Z
+       */
+      createdAt: string;
+      /**
+       * Format: date-time
+       * @example null
+       */
+      decidedAt: string | null;
+      /**
+       * @description Approved only: the version it became
+       * @example null
+       */
+      version: number | null;
+    };
+    RiskConfigApprovalListDto: {
+      items: components['schemas']['RiskConfigApprovalDto'][];
+    };
+    RiskConfigDecisionDto: {
+      /**
+       * Format: uuid
+       * @example 5b1f6c2e-8a3d-4e7f-9c21-0d4b6a8e1f37
+       */
+      approvalId: string;
+      /**
+       * @example APPROVED
+       * @enum {string}
+       */
+      status: 'APPROVED' | 'REJECTED';
+      /**
+       * @description APPROVED: the version now in force
+       * @example 8
+       */
+      version: number | null;
     };
     CreateCustomerProfileDto: {
       /**
@@ -1257,7 +1379,7 @@ export interface components {
        * @enum {string}
        */
       status: 'ACTIVE' | 'LOCKED';
-      /** @example Nguyễn Minh Anh */
+      /** @example Nguyễn ••• Anh */
       ownerName: string;
       /**
        * @description Donation account (deferred credit, ADR-17)
@@ -1274,6 +1396,15 @@ export interface components {
     OperatorAccountSearchDto: {
       /** @description At most 20, ordered by owner name */
       items: components['schemas']['OperatorAccountDto'][];
+    };
+    OwnerNameRevealDto: {
+      /**
+       * Format: uuid
+       * @example 2e859a80-d4d0-471d-8cee-e9d0de9d4bc7
+       */
+      accountId: string;
+      /** @example Nguyễn Minh Anh */
+      ownerName: string;
     };
     OperatorAccountLockBodyDto: {
       /**
@@ -1316,18 +1447,6 @@ export interface components {
        */
       reason: string;
     };
-    PendingApprovalDto: {
-      /**
-       * @example PENDING_APPROVAL
-       * @enum {string}
-       */
-      status: 'PENDING_APPROVAL';
-      /**
-       * Format: uuid
-       * @example 5b1f6c2e-8a3d-4e7f-9c21-0d4b6a8e1f37
-       */
-      approvalId: string;
-    };
     OperatorDeferredCreditBodyDto: {
       /**
        * @description Reason code (CONFIRMED_FRAUD, SUSPICIOUS_ACTIVITY, CUSTOMER_REQUEST, COMPLIANCE_HOLD, OPERATOR_LOCK, OPERATOR_UNLOCK) or operator note (1..200 chars after NFC+trim, no control characters). Never exposed in outbox events or customer responses (BR-13).
@@ -1368,6 +1487,46 @@ export interface components {
        * @example 2026-11-29T05:10:00.123Z
        */
       updatedAt: string;
+    };
+    IdentityMeDto: {
+      /**
+       * @description Cognito subject of the token
+       * @example a3f1c2d4-5b6e-4f80-9a1b-2c3d4e5f6a7b
+       */
+      sub: string;
+      /**
+       * Format: uuid
+       * @description Internal users.id the guard resolved from the subject
+       * @example 3c1f3a9e-2d4b-4a57-8e0f-6b7d9c1a2e44
+       */
+      userId: string;
+      /**
+       * @description Cognito groups; empty means customer
+       * @example [
+       *       "customer"
+       *     ]
+       */
+      groups: string[];
+      /**
+       * @example access
+       * @enum {string}
+       */
+      tokenUse: 'access';
+      /**
+       * @description Verified token claims
+       * @example {
+       *       "sub": "a3f1c2d4-5b6e-4f80-9a1b-2c3d4e5f6a7b",
+       *       "token_use": "access",
+       *       "cognito:groups": [
+       *         "customer"
+       *       ],
+       *       "iat": 1794300000,
+       *       "exp": 1794300900
+       *     }
+       */
+      claims: {
+        [key: string]: unknown;
+      };
     };
     DepositDto: {
       /**
@@ -1416,7 +1575,7 @@ export interface components {
       accountId: string;
       /** @example 100000000001 */
       accountNumber: string | null;
-      /** @example Nguyễn Minh Anh */
+      /** @example Nguyễn ••• Anh */
       ownerName: string | null;
       /**
        * @description DEPOSIT only
@@ -2908,12 +3067,21 @@ export interface operations {
       };
     };
     responses: {
+      /** @description Only where four eyes is switched off (test environment) */
       201: {
         headers: {
           [name: string]: unknown;
         };
         content: {
           'application/json': components['schemas']['RiskConfigVersionDto'];
+        };
+      };
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PendingApprovalDto'];
         };
       };
       /** @description Invalid configuration, version or query */
@@ -3081,129 +3249,7 @@ export interface operations {
       };
     };
   };
-  HealthController_live: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description The process is up */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            /** @enum {string} */
-            status: 'ok';
-          };
-        };
-      };
-    };
-  };
-  HealthController_ready: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /**
-       * @description The Health Check is successful
-       *
-       *     PostgreSQL ready. Redis is informational and may be degraded without draining the task.
-       */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            /** @enum {string} */
-            status: 'ok';
-            /** @enum {string} */
-            redis: 'up' | 'degraded';
-            info: {
-              [key: string]: unknown;
-            };
-            error: {
-              [key: string]: unknown;
-            };
-            details: {
-              [key: string]: unknown;
-            };
-          };
-        };
-      };
-      /** @description The Health Check is not successful */
-      503: {
-        headers: {
-          /** @description Seconds to wait before retrying */
-          'Retry-After'?: number;
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            /** @example error */
-            status?: string;
-            /**
-             * @example {
-             *       "database": {
-             *         "status": "up"
-             *       }
-             *     }
-             */
-            info?: {
-              [key: string]: {
-                status: string;
-              } & {
-                [key: string]: unknown;
-              };
-            } | null;
-            /**
-             * @example {
-             *       "redis": {
-             *         "status": "down",
-             *         "message": "Could not connect"
-             *       }
-             *     }
-             */
-            error?: {
-              [key: string]: {
-                status: string;
-              } & {
-                [key: string]: unknown;
-              };
-            } | null;
-            /**
-             * @example {
-             *       "database": {
-             *         "status": "up"
-             *       },
-             *       "redis": {
-             *         "status": "down",
-             *         "message": "Could not connect"
-             *       }
-             *     }
-             */
-            details?: {
-              [key: string]: {
-                status: string;
-              } & {
-                [key: string]: unknown;
-              };
-            };
-          };
-        };
-      };
-    };
-  };
-  IdentityController_me_v1: {
+  RiskConfigHttpController_approvals_v1: {
     parameters: {
       query?: never;
       header?: never;
@@ -3217,11 +3263,33 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['IdentityMeDto'];
+          'application/json': components['schemas']['RiskConfigApprovalListDto'];
         };
       };
-      /** @description Missing/invalid token (errorCode UNAUTHENTICATED) or expired (TOKEN_EXPIRED) */
+      /** @description Invalid configuration, version or query */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /**
+       * @description The caller has none of the allowed roles (errorCode FORBIDDEN)
+       *
+       *     FORBIDDEN
+       */
+      403: {
         headers: {
           [name: string]: unknown;
         };
@@ -3240,7 +3308,236 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetailsDto'];
         };
       };
-      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      /** @description Unexpected failure; creation and audit are rolled back */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  RiskConfigHttpController_approve_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RiskConfigDecisionDto'];
+        };
+      };
+      /** @description Invalid configuration, version or query */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /**
+       * @description The caller has none of the allowed roles (errorCode FORBIDDEN)
+       *
+       *     FORBIDDEN
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description No such request */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Conflict (errorCode APPROVAL_ALREADY_DECIDED) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description APPROVAL_SELF_DECISION */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Unexpected failure; creation and audit are rolled back */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  RiskConfigHttpController_reject_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RiskConfigDecisionDto'];
+        };
+      };
+      /** @description Invalid configuration, version or query */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /**
+       * @description The caller has none of the allowed roles (errorCode FORBIDDEN)
+       *
+       *     FORBIDDEN
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description No such request */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Conflict (errorCode APPROVAL_ALREADY_DECIDED) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description APPROVAL_SELF_DECISION */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Unexpected failure; creation and audit are rolled back */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE */
       503: {
         headers: {
           /** @description Seconds to wait before retrying */
@@ -3853,6 +4150,94 @@ export interface operations {
       };
     };
   };
+  OperatorAccountsController_revealOwnerName_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerNameRevealDto'];
+        };
+      };
+      /** @description Invalid account UUID */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN; the caller is not an operator */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Account does not exist or is a SYSTEM account */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Internal server error; no data if audit fails */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
   OperatorAccountsController_lock_v1: {
     parameters: {
       query?: never;
@@ -4208,6 +4593,178 @@ export interface operations {
         };
         content: {
           'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  IdentityController_me_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IdentityMeDto'];
+        };
+      };
+      /** @description Missing/invalid token (errorCode UNAUTHENTICATED) or expired (TOKEN_EXPIRED) */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  HealthController_live: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The process is up */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            status: 'ok';
+          };
+        };
+      };
+    };
+  };
+  HealthController_ready: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /**
+       * @description The Health Check is successful
+       *
+       *     PostgreSQL ready. Redis is informational and may be degraded without draining the task.
+       */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            status: 'ok';
+            /** @enum {string} */
+            redis: 'up' | 'degraded';
+            info: {
+              [key: string]: unknown;
+            };
+            error: {
+              [key: string]: unknown;
+            };
+            details: {
+              [key: string]: unknown;
+            };
+          };
+        };
+      };
+      /** @description The Health Check is not successful */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @example error */
+            status?: string;
+            /**
+             * @example {
+             *       "database": {
+             *         "status": "up"
+             *       }
+             *     }
+             */
+            info?: {
+              [key: string]: {
+                status: string;
+              } & {
+                [key: string]: unknown;
+              };
+            } | null;
+            /**
+             * @example {
+             *       "redis": {
+             *         "status": "down",
+             *         "message": "Could not connect"
+             *       }
+             *     }
+             */
+            error?: {
+              [key: string]: {
+                status: string;
+              } & {
+                [key: string]: unknown;
+              };
+            } | null;
+            /**
+             * @example {
+             *       "database": {
+             *         "status": "up"
+             *       },
+             *       "redis": {
+             *         "status": "down",
+             *         "message": "Could not connect"
+             *       }
+             *     }
+             */
+            details?: {
+              [key: string]: {
+                status: string;
+              } & {
+                [key: string]: unknown;
+              };
+            };
+          };
         };
       };
     };

@@ -19,7 +19,7 @@ export class OperatorAccountDto {
   @ApiProperty({ enum: ['ACTIVE', 'LOCKED'], example: 'ACTIVE' })
   status!: 'ACTIVE' | 'LOCKED';
 
-  @ApiProperty({ type: String, example: 'Nguyễn Minh Anh' })
+  @ApiProperty({ type: String, example: 'Nguyễn ••• Anh' })
   ownerName!: string;
 
   @ApiProperty({ example: false, description: 'Donation account (deferred credit, ADR-17)' })
@@ -33,6 +33,15 @@ export class OperatorAccountDto {
       'Donation account only: end of the drive. Before it the account only receives, from it on only pays out; null when not set',
   })
   fundsAvailableAt!: string | null;
+}
+
+/** The full name of one account's owner, shown on request only (P3): the lookup is audited as `pii.reveal`. */
+export class OwnerNameRevealDto {
+  @ApiProperty({ format: 'uuid', example: '2e859a80-d4d0-471d-8cee-e9d0de9d4bc7' })
+  accountId!: string;
+
+  @ApiProperty({ type: String, example: 'Nguyễn Minh Anh' })
+  ownerName!: string;
 }
 
 export class OperatorAccountSearchDto {

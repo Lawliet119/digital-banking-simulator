@@ -7,17 +7,21 @@ import {
 import { ApiProperty } from '@nestjs/swagger';
 import type { EntityManager } from 'typeorm';
 import { ErrorCode } from '@common/errors/error-code.enum';
+import { maskedOwner } from '@common/pii';
 
-export type ApprovalKind = 'DEPOSIT' | 'UNLOCK';
+export type ApprovalKind = 'DEPOSIT' | 'UNLOCK' | 'RISK_CONFIG';
 export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 /** One row of `approval_requests` (maker-checker), as the service reads it under its row lock. */
 export interface ApprovalRow {
   id: string;
   kind: ApprovalKind;
+  /** `''` for a RISK_CONFIG request, which names no account (the column is NULL). */
   accountId: string;
   amount: string | null;
   reason: string | null;
+  /** RISK_CONFIG only: the validated configuration waiting to become a version. */
+  payload: unknown;
   status: ApprovalStatus;
   makerUserId: string;
   checkerUserId: string | null;
@@ -26,7 +30,7 @@ export interface ApprovalRow {
   createdAt: Date;
 }
 
-const COLUMNS = `id, kind, account_id AS "accountId", amount::text AS amount, reason, status,
+const COLUMNS = `id, kind, COALESCE(account_id::text, '') AS "accountId", amount::text AS amount, reason, payload, status,
   maker_user_id AS "makerUserId", checker_user_id AS "checkerUserId", decided_at AS "decidedAt",
   transfer_id AS "transferId", created_at AS "createdAt"`;
 
@@ -44,7 +48,7 @@ export class ApprovalRequestDto {
   accountId!: string;
   @ApiProperty({ type: String, nullable: true, pattern: '^[0-9]{12}$', example: '100000000001' })
   accountNumber!: string | null;
-  @ApiProperty({ type: String, nullable: true, example: 'Nguyễn Minh Anh' })
+  @ApiProperty({ type: String, nullable: true, example: 'Nguyễn ••• Anh' })
   ownerName!: string | null;
   @ApiProperty({ type: String, nullable: true, example: '150000000', description: 'DEPOSIT only' })
   amount!: string | null;
@@ -94,6 +98,41 @@ export class PendingApprovalDto {
   approvalId!: string;
 }
 
+/** A risk configuration waiting for, or decided by, a second admin. */
+export class RiskConfigApprovalDto {
+  @ApiProperty({ format: 'uuid', example: '5b1f6c2e-8a3d-4e7f-9c21-0d4b6a8e1f37' })
+  id!: string;
+  @ApiProperty({ enum: ['PENDING', 'APPROVED', 'REJECTED'], example: 'PENDING' })
+  status!: ApprovalStatus;
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: true,
+    example: { mode: 'model_only', thresholds: { medium: 40, high: 70 } },
+  })
+  config!: Record<string, unknown>;
+  @ApiProperty({
+    example: false,
+    description: 'The caller filed this request, so may not decide it',
+  })
+  mine!: boolean;
+  @ApiProperty({ type: String, format: 'date-time', example: '2026-12-14T02:30:00.000Z' })
+  createdAt!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true, example: null })
+  decidedAt!: string | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: null,
+    description: 'Approved only: the version it became',
+  })
+  version!: number | null;
+}
+
+export class RiskConfigApprovalListDto {
+  @ApiProperty({ type: [RiskConfigApprovalDto] })
+  items!: RiskConfigApprovalDto[];
+}
+
 export function parseApprovalId(raw: string): string {
   if (typeof raw !== 'string' || !UUID.test(raw.trim())) {
     throw new NotFoundException('Approval request not found');
@@ -123,6 +162,65 @@ export class ApprovalRequestStore {
       [request.kind, request.accountId, request.amount, request.reason, request.makerUserId],
     );
     return row;
+  }
+
+  /**
+   * A risk configuration waiting for a second admin. The same admin sending the same configuration again
+   * (a retry, a double click) gets the request already filed, not a second one.
+   */
+  async insertRiskConfig(
+    manager: EntityManager,
+    request: { payload: unknown; makerUserId: string },
+  ): Promise<{ id: string; created: boolean }> {
+    const json = JSON.stringify(request.payload);
+    const [existing]: { id: string }[] = await manager.query(
+      `SELECT id FROM approval_requests
+       WHERE kind = 'RISK_CONFIG' AND status = 'PENDING' AND maker_user_id = $1::uuid AND payload = $2::jsonb
+       LIMIT 1`,
+      [request.makerUserId, json],
+    );
+    if (existing) return { id: existing.id, created: false };
+    const [row]: { id: string }[] = await manager.query(
+      `INSERT INTO approval_requests (kind, payload, maker_user_id)
+       VALUES ('RISK_CONFIG', $1::jsonb, $2::uuid) RETURNING id`,
+      [json, request.makerUserId],
+    );
+    return { id: row.id, created: true };
+  }
+
+  /** Risk configuration requests, pending first (oldest first), then the latest decided ones. */
+  async listRiskConfig(
+    manager: EntityManager,
+    callerUserId: string,
+    limit = 50,
+  ): Promise<RiskConfigApprovalDto[]> {
+    const rows: {
+      id: string;
+      status: ApprovalStatus;
+      payload: Record<string, unknown>;
+      makerUserId: string;
+      createdAt: Date;
+      decidedAt: Date | null;
+      riskRuleVersion: number | null;
+    }[] = await manager.query(
+      `SELECT id, status, payload, maker_user_id AS "makerUserId", created_at AS "createdAt",
+              decided_at AS "decidedAt", risk_rule_version AS "riskRuleVersion"
+       FROM approval_requests WHERE kind = 'RISK_CONFIG'
+       ORDER BY (status = 'PENDING') DESC,
+                CASE WHEN status = 'PENDING' THEN created_at END ASC,
+                decided_at DESC NULLS LAST, id
+       LIMIT $1`,
+      [limit],
+    );
+    return rows.map(row => ({
+      id: row.id,
+      status: row.status,
+      config: row.payload,
+      mine: row.makerUserId.toLowerCase() === callerUserId.toLowerCase(),
+      createdAt: row.createdAt.toISOString(),
+      decidedAt: row.decidedAt?.toISOString() ?? null,
+      version: row.riskRuleVersion,
+    }));
   }
 
   /** The kind of a request, read without a lock (the decision locks it again). */
@@ -176,13 +274,25 @@ export class ApprovalRequestStore {
   async decide(
     manager: EntityManager,
     id: string,
-    decision: { status: 'APPROVED' | 'REJECTED'; checkerUserId: string; transferId?: string },
+    decision: {
+      status: 'APPROVED' | 'REJECTED';
+      checkerUserId: string;
+      transferId?: string;
+      riskRuleVersion?: number;
+    },
   ): Promise<Date> {
     const [rows]: [{ decidedAt: Date }[], number] = await manager.query(
       `UPDATE approval_requests
-       SET status = $2, checker_user_id = $3::uuid, decided_at = clock_timestamp(), transfer_id = $4::uuid
+       SET status = $2, checker_user_id = $3::uuid, decided_at = clock_timestamp(), transfer_id = $4::uuid,
+           risk_rule_version = $5::int
        WHERE id = $1::uuid RETURNING decided_at AS "decidedAt"`,
-      [id, decision.status, decision.checkerUserId, decision.transferId ?? null],
+      [
+        id,
+        decision.status,
+        decision.checkerUserId,
+        decision.transferId ?? null,
+        decision.riskRuleVersion ?? null,
+      ],
     );
     return rows[0].decidedAt;
   }
@@ -217,7 +327,7 @@ export class ApprovalRequestStore {
       status: row.status,
       accountId: row.accountId,
       accountNumber: row.accountNumber,
-      ownerName: row.ownerName,
+      ownerName: maskedOwner(row.ownerName),
       amount: row.amount,
       reason: row.reason,
       lockReason: row.kind === 'UNLOCK' ? row.lockReason : null,

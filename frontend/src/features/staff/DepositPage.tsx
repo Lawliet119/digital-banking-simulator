@@ -10,6 +10,7 @@ import { accountNumberError, cleanAccountNumber, isAccountNumber } from '../../l
 import { beginAttempt, endAttempt, isDefinite, settleAttempt } from '../../lib/idempotency';
 import { formatVnd, isPositive, parseVndInput } from '../../lib/money';
 import { ACCOUNT_STATUS, ACCOUNT_TYPE } from '../customer/labels';
+import { RevealName } from './RevealName';
 
 const FORM = 'deposit';
 const PRESETS = ['500000', '1000000', '5000000', '10000000'];
@@ -189,7 +190,9 @@ export function DepositPage() {
                 <div className="choice">
                   <span className="tile info">{initials(target.ownerName)}</span>
                   <div className="grow">
-                    <b data-testid="deposit-owner">{target.ownerName}</b>
+                    <b data-testid="deposit-owner">
+                      <RevealName accountId={target.id} masked={target.ownerName} />
+                    </b>
                     <div className="muted">
                       {ACCOUNT_TYPE[target.type]} ·{' '}
                       <span className="mono">{target.accountNumber}</span>
@@ -249,7 +252,9 @@ export function DepositPage() {
               <h2>Tóm tắt</h2>
               <dl className="facts">
                 <dt>Người nhận</dt>
-                <dd>{target.ownerName}</dd>
+                <dd>
+                  <RevealName accountId={target.id} masked={target.ownerName} />
+                </dd>
                 <dt>Số tài khoản</dt>
                 <dd className="mono">{target.accountNumber}</dd>
                 <dt>Số tiền</dt>

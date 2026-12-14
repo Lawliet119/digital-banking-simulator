@@ -118,7 +118,7 @@ test('UI v2: the flag list names both sides; the auditor opens one record', asyn
   await signIn(page, 'operator', freshSub('operator'));
   await page.goto('/operator/fraud-flags');
   const row = page.getByTestId('flag-row').filter({ hasText: sent.transferId.slice(0, 8) });
-  await expect(row).toContainText('Cờ Người Gửi → Cờ Người Nhận', ASYNC);
+  await expect(row).toContainText('Cờ ••• Gửi → Cờ ••• Nhận', ASYNC);
   await expect(row).toContainText('20.000.000 ₫');
   await expect(page.getByTestId('count-open')).toHaveText(/^[1-9]\d*$/);
   await row.getByRole('link').click();

@@ -263,6 +263,7 @@ describe('reconciliation.types & ReconciliationService lifecycle (DBS-117)', () 
           approvalThreshold: parsePositiveMoney('100000000'),
         },
         fourEyesUnlock: true,
+        fourEyesRiskConfig: true,
       };
 
       process.env.APP_ROLE = 'api';
