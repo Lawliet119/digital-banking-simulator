@@ -78,11 +78,11 @@ test('stage E: transfer by account number, confirm the name, see COMPLETED and t
   await page.getByRole('link', { name: 'Chuyển tiền' }).click();
   await page.getByLabel('Số tài khoản nhận').fill(receiver.accountNumber);
   await page.getByRole('button', { name: 'Kiểm tra' }).click();
-  await expect(page.getByTestId('recipient')).toContainText('Trần Thị Nhận');
+  await expect(page.getByTestId('recipient')).toContainText('Trần ••• Nhận');
   await page.getByLabel('Số tiền (đồng)').fill('250.000');
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
 
-  await expect(page.getByTestId('recipient-name')).toHaveText('Trần Thị Nhận');
+  await expect(page.getByTestId('recipient-name')).toHaveText('Trần ••• Nhận');
   await expect(page.getByTestId('confirm-amount')).toHaveText('250.000 ₫');
   await confirmWithPin(page);
 

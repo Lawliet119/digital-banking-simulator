@@ -68,7 +68,7 @@ describe('account number and recipient lookup', () => {
   });
 
   describe('GET /v1/accounts/lookup', () => {
-    it('TC-A-20 returns accountId, accountNumber and ownerName for a customer account, and audits it', async () => {
+    it('TC-A-20 returns accountId, accountNumber and the masked ownerName for a customer account, and audits it', async () => {
       const asker = await named('Lê Văn Khách');
       const target = await named('Phạm Thị Hồng');
       const number = await numberOf(target.accountId);
@@ -76,10 +76,12 @@ describe('account number and recipient lookup', () => {
       expect(res.body).toEqual({
         accountId: target.accountId,
         accountNumber: number,
-        ownerName: 'Phạm Thị Hồng',
+        ownerName: 'Phạm ••• Hồng',
         donationAccount: false,
         fundsAvailableAt: null,
       });
+      // PII: a customer who walks account numbers never learns a full name.
+      expect(JSON.stringify(res.body)).not.toContain('Thị');
       expect(
         await q(
           "SELECT actor_role, outcome, target_type, target_id, metadata FROM audit_log WHERE action='account.lookup' AND correlation_id=$1",

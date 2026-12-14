@@ -79,7 +79,7 @@ test('UI v2: both sides see amount and counterparty; summaries, limit and recent
   await page.getByRole('button', { name: 'Tiền ra' }).click();
   await expect(notices).toHaveCount(1);
   await expect(notices).toContainText('−250.000 ₫');
-  await expect(notices).toContainText('Quách Nhận Tiền');
+  await expect(notices).toContainText('Quách ••• Tiền');
   await expect(notices).toContainText(groupAccountNumber(receiver.accountNumber));
   await page.getByRole('button', { name: 'Tất cả' }).click();
   await expect(notices).toHaveCount(2);
@@ -88,9 +88,9 @@ test('UI v2: both sides see amount and counterparty; summaries, limit and recent
   await expect(page.getByRole('button', { name: 'Đánh dấu đã đọc' })).toBeDisabled();
 
   await page.goto('/transfer');
-  await expect(page.getByTestId('recent-recipient')).toContainText('Quách Nhận Tiền');
-  await page.getByRole('button', { name: 'Chọn Quách Nhận Tiền' }).click();
-  await expect(page.getByTestId('recipient')).toContainText('Quách Nhận Tiền');
+  await expect(page.getByTestId('recent-recipient')).toContainText('Quách ••• Tiền');
+  await page.getByRole('button', { name: 'Chọn Quách ••• Tiền' }).click();
+  await expect(page.getByTestId('recipient')).toContainText('Quách ••• Tiền');
   await page.getByRole('button', { name: '100.000 ₫', exact: true }).click();
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
   await expect(page.getByTestId('confirm-amount')).toHaveText('100.000 ₫');

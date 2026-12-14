@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { type ConfigType } from '@nestjs/config';
 import { limitsConfig } from '@config/limits.config';
 import { Clock } from '@common/clock';
+import { maskName } from '@common/pii';
 import { TransactionService } from '@database/transaction.service';
 import { AccountHolderReader, AccountsService } from '@modules/accounts';
 import { AuditService } from '@modules/audit';
@@ -160,7 +161,7 @@ export class CustomerInsightsService {
               {
                 accountId: row.accountId,
                 accountNumber: holder.accountNumber,
-                ownerName: holder.ownerName,
+                ownerName: maskName(holder.ownerName, 'Khách hàng'),
                 lastTransferAt: row.lastAt.toISOString(),
               },
             ]
