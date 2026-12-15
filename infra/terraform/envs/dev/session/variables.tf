@@ -16,7 +16,7 @@ variable "account_id" {
 variable "region" {
   description = "AWS region."
   type        = string
-  default     = "ap-southeast-1"
+  default     = "ap-southeast-2"
 }
 
 variable "image_tag" {
@@ -165,5 +165,17 @@ variable "api_extra_environment" {
       k == "COGNITO_CLIENT_ID" ? can(regex("^[0-9a-z]{1,128}$", v)) : can(regex("^[1-9][0-9]{0,8}$", v))
     ])
     error_message = "Rate limits must be positive integers (up to 9 digits) and COGNITO_CLIENT_ID lowercase letters and digits."
+  }
+}
+
+# X3 (BL-464 / A4): bật Container Insights trong phiên đo tải để tách CPU/RAM theo từng container (Neo4j vs worker).
+variable "container_insights" {
+  description = "Chế độ CloudWatch Container Insights của cluster ECS (disabled, enabled, enhanced). Mặc định disabled (0 USD); đặt enabled trong phiên đo tải v2 (BL-464)."
+  type        = string
+  default     = "disabled"
+
+  validation {
+    condition     = contains(["disabled", "enabled", "enhanced"], var.container_insights)
+    error_message = "container_insights must be disabled, enabled or enhanced."
   }
 }

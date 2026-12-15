@@ -65,7 +65,7 @@ Chạy trước khi viết code trên base `b8742a3`, Node `v24.15.0`, npm `11.1
 | `npm run test:e2e -- --runInBand` | Đạt: 8 suites, 57/57 tests, 0 skipped, exit 0 |
 | `npm run test:db -- --runInBand` | Đạt: 8 suites, 154/154 tests, 0 skipped, exit 0; PostgreSQL 17 Testcontainers thật |
 
-Output các lần chạy được lưu tại [baseline-phase1.txt](screenshots/DBS-69/baseline-phase1.txt). Đây là kiểm tra local của mã nền, chưa phải test cho DBS-69 hoặc GitHub CI. E2E có cảnh báo fixture không cấu hình `COGNITO_ISSUER`; 57 tests vẫn đạt, không coi kết quả này là kiểm chứng Cognito AWS thật.
+Output các lần chạy được lưu tại `baseline-phase1.txt` *(đã lưu lịch sử git)*. Đây là kiểm tra local của mã nền, chưa phải test cho DBS-69 hoặc GitHub CI. E2E có cảnh báo fixture không cấu hình `COGNITO_ISSUER`; 57 tests vẫn đạt, không coi kết quả này là kiểm chứng Cognito AWS thật.
 
 ### Ngoài phạm vi và backlog liên quan
 
@@ -253,14 +253,14 @@ Sau mọi lỗi, driver rollback/release, drop **chỉ** DB/role do nó tạo c�
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent mới, model `gpt-6-astra`, reasoning `xhigh`, ngày 2026-10-28. Vòng 1: 2 should-fix, 0 blocking, 0 minor, `Verdict: REVISE`; [raw reply vòng 1 nguyên văn](screenshots/DBS-69/domain-review-round-1.txt). Đã xử lý cả hai và gửi review lại các mục thay đổi. Vòng 2: **0 blocking, 0 should-fix, 0 minor**, **`Verdict: APPROVE`**; [raw reply cuối nguyên văn](screenshots/DBS-69/domain-review.md). Không còn finding mở. Hai khảo sát Phase 1 không tính là domain review.
+**Reviewer:** subagent mới, model `gpt-6-astra`, reasoning `xhigh`, ngày 2026-10-28. Vòng 1: 2 should-fix, 0 blocking, 0 minor, `Verdict: REVISE`; `raw reply vòng 1 nguyên văn` *(đã lưu lịch sử git)*. Đã xử lý cả hai và gửi review lại các mục thay đổi. Vòng 2: **0 blocking, 0 should-fix, 0 minor**, **`Verdict: APPROVE`**; `raw reply cuối nguyên văn` *(đã lưu lịch sử git)*. Không còn finding mở. Hai khảo sát Phase 1 không tính là domain review.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
 | 1 | should-fix | sslnegotiation=direct ghi đè SSL object, mất CA | Đã sửa §3.2: từ chối mọi key ssl* và uselibpqcompat; TC-69-16 kiểm parser pg thật bảo toàn CA/rejectUnauthorized |
 | 2 | should-fix | Thiếu test bút toán sai account dù cam kết kiểm nguồn/đích | Đã sửa TC-69-08 thành ba subcase riêng; hai ca sai nguồn/đích giữ các tổng và balance sạch, assert actual/expected IDs |
 
-Tự rà soát bổ sung từ `PostgresDriver.createPool`: handler lỗi pool mặc định log raw error; §3.2 và TC-69-17 nay yêu cầu handler riêng và lỗi pool không lộ nội dung gốc. [Probe TLS thư viện thật](screenshots/DBS-69/design-probes.txt) tái hiện mất CA với URL override và giữ CA/rejectUnauthorized khi URL không override, không mở kết nối DB. Probe cấu hình Joi trong thiết kế có 5 tình huống đúng kỳ vọng; đây không phải test checker đã triển khai.
+Tự rà soát bổ sung từ `PostgresDriver.createPool`: handler lỗi pool mặc định log raw error; §3.2 và TC-69-17 nay yêu cầu handler riêng và lỗi pool không lộ nội dung gốc. `Probe TLS thư viện thật` *(đã lưu lịch sử git)* tái hiện mất CA với URL override và giữ CA/rejectUnauthorized khi URL không override, không mở kết nối DB. Probe cấu hình Joi trong thiết kế có 5 tình huống đúng kỳ vọng; đây không phải test checker đã triển khai.
 
 **Quyết định ở G2 (2026-10-28):** người dùng trả lời «duyệt g2», chấp thuận thiết kế §2–§5 đã qua review, gồm các fixture nới CHECK/FK trong transaction database tạm rồi rollback. Không đổi hành vi/miền tiền, transaction helper, schema ứng dụng hoặc phạm vi đã duyệt. Chuyển sang lập kế hoạch G3, chưa viết code.
 
@@ -268,7 +268,7 @@ Tự rà soát bổ sung từ `PostgresDriver.createPool`: handler lỗi pool m�
 
 ### 7.1 Thứ tự thực hiện và test trước
 
-Các lệnh dưới đây chạy từ `backend/`, trừ lệnh được ghi từ root. Kế hoạch được G3 duyệt trước code; **kết quả thực** nay cập nhật ở §8 và [red-green.txt](screenshots/DBS-69/red-green.txt): core 20 đỏ → 20 xanh; sau đó thêm CLI có 18 đỏ/22 xanh → 40 xanh. Không viết checker/CLI trước test tương ứng. TC-69-19 chia phần SQL/hàm ở bước 1 và subprocess ở bước 3, không bỏ phần nào.
+Các lệnh dưới đây chạy từ `backend/`, trừ lệnh được ghi từ root. Kế hoạch được G3 duyệt trước code; **kết quả thực** nay cập nhật ở §8 và `red-green.txt` *(đã lưu lịch sử git)*: core 20 đỏ → 20 xanh; sau đó thêm CLI có 18 đỏ/22 xanh → 40 xanh. Không viết checker/CLI trước test tương ứng. TC-69-19 chia phần SQL/hàm ở bước 1 và subprocess ở bước 3, không bỏ phần nào.
 
 | Bước | File (§7.2) | Test viết trước | Kết quả đỏ (điền lệnh/exit thực khi chạy) | Lệnh chứng minh | Commit dự kiến, chỉ khi có quyền |
 |---|---|---|---|---|---|
@@ -325,7 +325,7 @@ Bằng chứng chỉ trong `docs/features/screenshots/DBS-69/`: các file đã c
 | Đồng thời và một snapshot | TC-69-11/12; writer và reader là kết nối thật, không sleep; kiểm query một statement | 1–2 |
 | TLS, read-only, không rò secret/PII | TC-69-14/16/17; M-69-03/07/08 | 1–4, 7 |
 
-Đã sweep ngày 2026-10-28 bằng đọc lại §1–§5, DoD, file thực tế và kiểm mapping tự động: **19/19 nhóm TC, 8/8 bước M, 19/19 file dự kiến** đều có bước thực hiện; đủ năm phép kiểm và DoD #2–#5. Lần đầu sweep yêu cầu nêu rõ `poolErrorHandler` trong bước 4; đã bổ sung, kết quả cuối **PASS**, không còn mapping thiếu. Mọi giới hạn có bước xử lý hoặc dòng ngoài phạm vi §7.4. [Kết quả sweep](screenshots/DBS-69/plan-sweep.txt) là bằng chứng rà kế hoạch, không phải code/test đã chạy.
+Đã sweep ngày 2026-10-28 bằng đọc lại §1–§5, DoD, file thực tế và kiểm mapping tự động: **19/19 nhóm TC, 8/8 bước M, 19/19 file dự kiến** đều có bước thực hiện; đủ năm phép kiểm và DoD #2–#5. Lần đầu sweep yêu cầu nêu rõ `poolErrorHandler` trong bước 4; đã bổ sung, kết quả cuối **PASS**, không còn mapping thiếu. Mọi giới hạn có bước xử lý hoặc dòng ngoài phạm vi §7.4. `Kết quả sweep` *(đã lưu lịch sử git)* là bằng chứng rà kế hoạch, không phải code/test đã chạy.
 
 ### 7.4 Giới hạn giữ nguyên và xử lý rủi ro
 
@@ -373,7 +373,7 @@ DB suite mới chạy trong `test:db` hiện hữu; CI đã thu toàn bộ `test
 
 SQL/hàm/CLI đã commit cục bộ tại `1d921ffbe12007304cb3e06c061f93da5455219b` (`feat(ledger): add SQL invariant checks and CLI (DBS-69)`). Npm script hoạt động, một SELECT cho năm bất biến, toàn bộ tiền/tổng/count giữ text chính xác. Commit chứa đúng sáu file F01–F06; tài liệu/bằng chứng commit riêng. Nhánh vẫn dựa trên `b8742a3`; đã push sau G4 và mở [Draft PR #35](https://github.com/Lawliet119/digital-banking-simulator/pull/35).
 
-Test trước đã thực hiện: thiếu module TS2307 → skeleton typed chạy được fixture → **20 test đỏ** vì checker chưa có/thiếu SQL → **20/20 xanh**. Thêm test CLI trước entrypoint/script: **18 đỏ, 22 xanh** → triển khai CLI → **40/40 xanh**, 0 skipped. Fixture UPDATE RETURNING và require dotenv từ cwd khác được sửa trong harness trước khi ghi nhận behavioral red; không nhận lỗi setup đó là bằng chứng checker sai. Output nguyên văn: [red-green.txt](screenshots/DBS-69/red-green.txt).
+Test trước đã thực hiện: thiếu module TS2307 → skeleton typed chạy được fixture → **20 test đỏ** vì checker chưa có/thiếu SQL → **20/20 xanh**. Thêm test CLI trước entrypoint/script: **18 đỏ, 22 xanh** → triển khai CLI → **40/40 xanh**, 0 skipped. Fixture UPDATE RETURNING và require dotenv từ cwd khác được sửa trong harness trước khi ghi nhận behavioral red; không nhận lỗi setup đó là bằng chứng checker sai. Output nguyên văn: `red-green.txt` *(đã lưu lịch sử git)*.
 
 | Kiểm tra toàn repo khi bàn giao local | Kết quả |
 |---|---|
@@ -384,7 +384,7 @@ Test trước đã thực hiện: thiếu module TS2307 → skeleton typed chạ
 | build | Đạt `nest build`, exit 0 |
 | docs / Mermaid | 135 file, 0 link hỏng; Mermaid CLI 12.0.0 render thành SVG qua Chrome headless, công cụ/cache ngoài repo |
 
-Sáu lệnh đã chạy lại ngày 2026-10-29 trước commit; sáu file code/test khớp SHA256 đã kiểm và được commit nguyên trạng tại `1d921ff`. Output lần kiểm lại và metadata render/manual: [verification.txt](screenshots/DBS-69/verification.txt). Các thông báo lỗi migration có chủ ý trong DB suite là ca kiểm rollback; tổng suite/test đều xanh. Test local không thay CI remote.
+Sáu lệnh đã chạy lại ngày 2026-10-29 trước commit; sáu file code/test khớp SHA256 đã kiểm và được commit nguyên trạng tại `1d921ff`. Output lần kiểm lại và metadata render/manual: `verification.txt` *(đã lưu lịch sử git)*. Các thông báo lỗi migration có chủ ý trong DB suite là ca kiểm rollback; tổng suite/test đều xanh. Test local không thay CI remote.
 
 ### 8.2 Đối chiếu test case
 
@@ -416,7 +416,7 @@ Tất cả tên dưới thuộc `backend/test/db/invariants.db-spec.ts`; lớp t
 
 ### 8.3 Manual trên SHA code cuối
 
-Lệnh đã chạy trong **Git Bash**: `node -r ts-node/register -r tsconfig-paths/register test/manual/invariants.manual.ts 2>&1 | tee ../docs/features/screenshots/DBS-69/manual-test.txt`. Driver chạy SQL/hàm/npm CLI thật, migrate PostgreSQL 17 riêng. [Transcript](screenshots/DBS-69/manual-test.txt) có SHA `1d921ffbe12007304cb3e06c061f93da5455219b` ở dòng đầu và `finalShaEvidence: true` ở cuối, exit 0. Code đổi thì chạy lại toàn bộ tám bước.
+Lệnh đã chạy trong **Git Bash**: `node -r ts-node/register -r tsconfig-paths/register test/manual/invariants.manual.ts 2>&1 | tee ../docs/features/screenshots/DBS-69/manual-test.txt`. Driver chạy SQL/hàm/npm CLI thật, migrate PostgreSQL 17 riêng. `Transcript` *(đã lưu lịch sử git)* có SHA `1d921ffbe12007304cb3e06c061f93da5455219b` ở dòng đầu và `finalShaEvidence: true` ở cuối, exit 0. Code đổi thì chạy lại toàn bộ tám bước.
 
 | Bước | Quan sát thực | Kết quả |
 |---|---|---|
@@ -454,7 +454,7 @@ Lệnh đã chạy trong **Git Bash**: `node -r ts-node/register -r tsconfig-pat
 
 Đã cập nhật feature doc, backend README, scripts README, ledger README, load-tests README, feature index và sáu dòng/nhóm dòng checker ở references của `.claude`/`.agents` đúng F07–F19. BACKLOG: BL-006 thêm nguồn; BL-126/054 mới; không xóa dòng nào. Các file code/test theo F01–F06 đã tạo/sửa.
 
-Bằng chứng: [baseline](screenshots/DBS-69/baseline-phase1.txt), [review vòng 1](screenshots/DBS-69/domain-review-round-1.txt), [review cuối](screenshots/DBS-69/domain-review.md), [probe TLS](screenshots/DBS-69/design-probes.txt), [plan sweep](screenshots/DBS-69/plan-sweep.txt), [red/green](screenshots/DBS-69/red-green.txt), [verification](screenshots/DBS-69/verification.txt), [manual final-SHA](screenshots/DBS-69/manual-test.txt) và năm ảnh §8.3.
+Bằng chứng: `baseline` *(đã lưu lịch sử git)*, `review vòng 1` *(đã lưu lịch sử git)*, `review cuối` *(đã lưu lịch sử git)*, `probe TLS` *(đã lưu lịch sử git)*, `plan sweep` *(đã lưu lịch sử git)*, `red/green` *(đã lưu lịch sử git)*, `verification` *(đã lưu lịch sử git)*, `manual final-SHA` *(đã lưu lịch sử git)* và năm ảnh §8.3.
 
 ## Checklist G4
 
@@ -586,7 +586,7 @@ Chạy lại toàn bộ M-69-01…08 trên commit cuối đổi code, cách ch�
 
 ### R6. Domain review (AI)
 
-**Reviewer:** subagent mới, model Opus 5.5 (`claude-opus-5-5`), ngày 2026-10-31 · **Lượt 1:** 9 phát hiện (blocking 1, should-fix 5, minor 3), verdict REVISE · [nguyên văn lượt 1](screenshots/DBS-69/domain-review-v2-round-1.md)
+**Reviewer:** subagent mới, model Opus 5.5 (`claude-opus-5-5`), ngày 2026-10-31 · **Lượt 1:** 9 phát hiện (blocking 1, should-fix 5, minor 3), verdict REVISE · `nguyên văn lượt 1` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -600,7 +600,7 @@ Chạy lại toàn bộ M-69-01…08 trên commit cuối đổi code, cách ch�
 | 8 | minor | Ca npm "khi có `npm_execpath`" là bỏ qua im lặng | đã sửa TC-69-15n: thiếu `npm_execpath` thì thất bại có thông báo; driver manual chạy npm một lần |
 | 9 | minor | `--help` chưa nêu `DB_*` | đã sửa R-3b và TC-69-16c |
 
-**Lượt 2:** 8 phát hiện (blocking 1, should-fix 3, minor 4), verdict REVISE · [nguyên văn lượt 2](screenshots/DBS-69/domain-review-v2-round-2.md). Reviewer xác nhận: ID BL-126…128 đúng (cao nhất trên `main` là BL-125), quy tắc rỗng của `composeDatabaseUrl` và dotenv đúng, `@config/compose-database-url` import được từ `test/`.
+**Lượt 2:** 8 phát hiện (blocking 1, should-fix 3, minor 4), verdict REVISE · `nguyên văn lượt 2` *(đã lưu lịch sử git)*. Reviewer xác nhận: ID BL-126…128 đúng (cao nhất trên `main` là BL-125), quy tắc rỗng của `composeDatabaseUrl` và dotenv đúng, `@config/compose-database-url` import được từ `test/`.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -613,7 +613,7 @@ Chạy lại toàn bộ M-69-01…08 trên commit cuối đổi code, cách ch�
 | v2-2 #7 | minor | Dấu `POOL_ERROR_EMITTED` ở stdout làm hỏng `JSON.parse` | đã sửa TC-69-20: ghi vào tệp tạm `DBS69_MARKER_FILE` |
 | v2-2 #8 | minor | Mục `§R8` không tồn tại; script đo thời gian bằng `time` | đã sửa R5: kết quả vào §R7, tự đo bằng `process.hrtime`, dùng `requireDatabaseUrl()` |
 
-**Lượt 3:** 7 phát hiện (blocking 0, should-fix 1, minor 6), verdict REVISE · [nguyên văn lượt 3](screenshots/DBS-69/domain-review-v2-round-3.md). Reviewer đã lần theo `runCli`: không có `await` giữa lúc `commitTransaction` trả về và lúc đặt `committed`, nên lỗi pool (một macrotask) không chen vào được; các đường còn lại khớp thiết kế.
+**Lượt 3:** 7 phát hiện (blocking 0, should-fix 1, minor 6), verdict REVISE · `nguyên văn lượt 3` *(đã lưu lịch sử git)*. Reviewer đã lần theo `runCli`: không có `await` giữa lúc `commitTransaction` trả về và lúc đặt `committed`, nên lỗi pool (một macrotask) không chen vào được; các đường còn lại khớp thiết kế.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -625,7 +625,7 @@ Chạy lại toàn bộ M-69-01…08 trên commit cuối đổi code, cách ch�
 | v2-3 #6 | minor | Script đo thử tự mâu thuẫn (`requireDatabaseUrl` nhưng "container riêng") | đã sửa R5: đòi `DATABASE_URL`, không tự dựng container |
 | v2-3 #7 | minor | R6 lượt 1 hàng 6 còn ghi §R8 | đã sửa thành §R7 |
 
-**Lượt 4:** 3 phát hiện (blocking 0, should-fix 1, minor 2), verdict REVISE · [nguyên văn lượt 4](screenshots/DBS-69/domain-review-v2-round-4.md). Reviewer đối chiếu bốn chỗ hợp đồng exit với tệp thật: đều có đúng cụm R3 nêu; luật (1) và TC-69-17d nhất quán; `spawnSync` với chuỗi cố định và script đo đòi `DATABASE_URL` đúng.
+**Lượt 4:** 3 phát hiện (blocking 0, should-fix 1, minor 2), verdict REVISE · `nguyên văn lượt 4` *(đã lưu lịch sử git)*. Reviewer đối chiếu bốn chỗ hợp đồng exit với tệp thật: đều có đúng cụm R3 nêu; luật (1) và TC-69-17d nhất quán; `spawnSync` với chuỗi cố định và script đo đòi `DATABASE_URL` đúng.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -633,7 +633,7 @@ Chạy lại toàn bộ M-69-01…08 trên commit cuối đổi code, cách ch�
 | v2-4 #2 | minor | Kiểm văn bản hai chiều phải giới hạn đúng đoạn; feature doc tự trích cụm cũ ở R3 | đã sửa TC-69-20(e): cắt §2.2 và README mục 9 trước khi kiểm |
 | v2-4 #3 | minor | Sơ đồ R3 mâu thuẫn luật (1) ở mũi tên cuối | đã sửa: tách ba kết cục |
 
-**Lượt 5:** 4 phát hiện (blocking 0, should-fix 1, minor 3), verdict REVISE · [nguyên văn lượt 5](screenshots/DBS-69/domain-review-v2-round-5.md). Reviewer đối chiếu TC-69-20(f) với `DataSource.js` và `PostgresDriver.js`: chỉ runner `runCli` tạo đi qua `DataSource.prototype.createQueryRunner`, `pool.end` vẫn chạy, đúng exit 1 (DB lệch) và 2 (DB sạch); các mốc §2.2/§2.3 của feature doc tồn tại đúng như tên.
+**Lượt 5:** 4 phát hiện (blocking 0, should-fix 1, minor 3), verdict REVISE · `nguyên văn lượt 5` *(đã lưu lịch sử git)*. Reviewer đối chiếu TC-69-20(f) với `DataSource.js` và `PostgresDriver.js`: chỉ runner `runCli` tạo đi qua `DataSource.prototype.createQueryRunner`, `pool.end` vẫn chạy, đúng exit 1 (DB lệch) và 2 (DB sạch); các mốc §2.2/§2.3 của feature doc tồn tại đúng như tên.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -642,14 +642,14 @@ Chạy lại toàn bộ M-69-01…08 trên commit cuối đổi code, cách ch�
 | v2-5 #3 | minor | "2 check error đơn thuần" không kiểm được | đã sửa: vắng `2 check error.` nguyên văn, có `exit code is authoritative` |
 | v2-5 #4 | minor | Số trong sơ đồ ngược với số luật R-2b | đã sửa: nhãn "luật R-2b (n)" |
 
-**Lượt 6:** 2 phát hiện (blocking 0, should-fix 1, minor 1), verdict REVISE · [nguyên văn lượt 6](screenshots/DBS-69/domain-review-v2-round-6.md). Reviewer đối chiếu với tệp thật: mốc README (`### 9. …` dòng 210, `\n## Docker` dòng 254, `| Exit | Ý nghĩa` dòng 230) và dòng bảng lệnh (đúng một dòng) duy nhất; bốn chuỗi cũ đều có nguyên văn hôm nay nên kiểm vắng mặt không rỗng; các chuỗi mới đều vắng hôm nay nên kiểm có mặt đỏ trước khi sửa; nhãn sơ đồ khớp luật R-2b.
+**Lượt 6:** 2 phát hiện (blocking 0, should-fix 1, minor 1), verdict REVISE · `nguyên văn lượt 6` *(đã lưu lịch sử git)*. Reviewer đối chiếu với tệp thật: mốc README (`### 9. …` dòng 210, `\n## Docker` dòng 254, `| Exit | Ý nghĩa` dòng 230) và dòng bảng lệnh (đúng một dòng) duy nhất; bốn chuỗi cũ đều có nguyên văn hôm nay nên kiểm vắng mặt không rỗng; các chuỗi mới đều vắng hôm nay nên kiểm có mặt đỏ trước khi sửa; nhãn sơ đồ khớp luật R-2b.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
 | v2-6 #1 | should-fix | Mốc `### 2.2`/`### 2.3` xuất hiện 3 lần vì chính đoạn đặc tả trích lại chúng (đã đếm: 3) | đã sửa TC-69-20(e)(i): dùng dòng tiêu đề đầy đủ `### 2.2 Hàm và CLI` và `### 2.3 Giới hạn vận hành`, lần đầu tiên, mốc cuối tìm sau mốc đầu |
 | v2-6 #2 | minor | Còn một câu cũ nói cắt README "đến tiêu đề kế tiếp", mâu thuẫn với câu mới | đã xóa câu cũ; bốn đoạn là quy tắc duy nhất |
 
-**Lượt 7:** 0 phát hiện, **verdict APPROVE** · [nguyên văn lượt 7](screenshots/DBS-69/domain-review-v2-round-7.md). Chỉ kiểm đoạn TC-69-20(e) vừa sửa ở lượt 6: hai mốc tiêu đề đầy đủ mỗi mốc đúng một lần trong tệp, không còn quy tắc mâu thuẫn, các mục (a)–(d), (f) không bị đụng. Lượt này được chạy nền và hoàn tất sau khi người dùng đề nghị dừng các vòng review; kết quả được ghi nhận như đã nhận.
+**Lượt 7:** 0 phát hiện, **verdict APPROVE** · `nguyên văn lượt 7` *(đã lưu lịch sử git)*. Chỉ kiểm đoạn TC-69-20(e) vừa sửa ở lượt 6: hai mốc tiêu đề đầy đủ mỗi mốc đúng một lần trong tệp, không còn quy tắc mâu thuẫn, các mục (a)–(d), (f) không bị đụng. Lượt này được chạy nền và hoàn tất sau khi người dùng đề nghị dừng các vòng review; kết quả được ghi nhận như đã nhận.
 
 **Quyết định ở G2 (vòng 2):** người dùng trả lời «duyệt» ngày 2026-10-31, chấp nhận R2–R6 và kết thúc review ở lượt 7 (APPROVE), đo thử 1 triệu dòng bằng script riêng bật bằng `DBS69_BULK_ROWS`, chụp lại 5 ảnh cũ và thêm `06-db-parts.png`.
 
@@ -697,7 +697,7 @@ Thứ tự migration → service → controller không áp dụng: không có mi
 
 ### R7. Kết quả vòng 2
 
-**Lệnh kiểm tra** trên code cuối `154c76c` (sau merge `origin/main` `0feedf7`), tại `backend/`. Output thô ở [verification.txt](screenshots/DBS-69/verification.txt), phần "Vòng 2".
+**Lệnh kiểm tra** trên code cuối `154c76c` (sau merge `origin/main` `0feedf7`), tại `backend/`. Output thô ở `verification.txt` *(đã lưu lịch sử git)*, phần "Vòng 2".
 
 | Lệnh | Kết quả |
 |---|---|
@@ -711,7 +711,7 @@ Thứ tự migration → service → controller không áp dụng: không có mi
 
 Không có `.skip`, `.only` hay `.todo` trong test của task. **Một test ngoài phạm vi đỏ không ổn định:** `src/modules/identity/jwks-verifier.service.spec.ts` (`refetches on key rotation…`) đỏ ở lượt unit đầu sau merge và xanh khi chạy lại (3 lượt riêng lẻ: 13/13, 1 đỏ, 13/13; rồi cả suite 576/576). PR này không đụng file identity nào. Đây là lỗi đã ghi ở BL-112, chưa được coi là đã sửa.
 
-**Đối chiếu test case vòng 2** (`test/db/invariants.db-spec.ts`). Đỏ/xanh từng bước ở [red-green.txt](screenshots/DBS-69/red-green.txt), phần "Vòng 2".
+**Đối chiếu test case vòng 2** (`test/db/invariants.db-spec.ts`). Đỏ/xanh từng bước ở `red-green.txt` *(đã lưu lịch sử git)*, phần "Vòng 2".
 
 | ID | Test | Đạt? |
 |---|---|---|
@@ -731,7 +731,7 @@ Không có `.skip`, `.only` hay `.todo` trong test của task. **Một test ngo�
 
 Đã tách mã con theo R-5, nên mỗi `it` có một mã duy nhất. 100% ca vòng 2 đạt đủ độ sâu, 0 đơn giản hóa. Hai ca xanh sẵn (17e, 20d) khóa hành vi đã có, nên không có bằng chứng đỏ; mình ghi rõ thay vì dựng một ca đỏ giả.
 
-**Test thủ công** trên commit `154c76c` (commit cuối có đổi code, SHA ở dòng đầu [manual-test.txt](screenshots/DBS-69/manual-test.txt)), `MANUAL RESULT {"passed":10,"total":10,"finalShaEvidence":true}`, exit 0, driver tự dựng và dọn container/DB/role:
+**Test thủ công** trên commit `154c76c` (commit cuối có đổi code, SHA ở dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*), `MANUAL RESULT {"passed":10,"total":10,"finalShaEvidence":true}`, exit 0, driver tự dựng và dọn container/DB/role:
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|
@@ -746,7 +746,7 @@ Không có `.skip`, `.only` hay `.todo` trong test của task. **Một test ngo�
 | M-69-09 | chỉ `DB_*` (không `DATABASE_URL`): PASS exit 0; `DB_PORT=abc`: `INVALID_CONFIG`, `invalid ["DB_PORT"]`, exit 2, không in giá trị | đạt |
 | M-69-10 | DB lệch +1: vẫn `FAIL` exit 1 (không thành ERROR); trả lại: PASS exit 0 | đạt |
 
-**Đo thử R-7** (tùy chọn, ngoài `manual-test.txt`, `DBS69_BULK_ROWS=1000000`, [verification.txt](screenshots/DBS-69/verification.txt)): 1 000 002 dòng `ledger_entries` (500 000 giao dịch COMPLETED cộng một cặp nạp) nạp trong 23,0 s, **CLI chạy 3,67 s, PASS exit 0**, DB tạm được drop. Với con số này, statement timeout 60 giây còn dư khoảng 16 lần, nên **không có lý do tối ưu SQL** và không mở dòng BACKLOG mới. Lưu ý: dữ liệu đo đã cân bằng (PASS); thời gian có thể khác khi có nhiều vi phạm hoặc bảng `transfers` lớn hơn, và máy đo là máy phát triển, không phải RDS.
+**Đo thử R-7** (tùy chọn, ngoài `manual-test.txt`, `DBS69_BULK_ROWS=1000000`, `verification.txt` *(đã lưu lịch sử git)*): 1 000 002 dòng `ledger_entries` (500 000 giao dịch COMPLETED cộng một cặp nạp) nạp trong 23,0 s, **CLI chạy 3,67 s, PASS exit 0**, DB tạm được drop. Với con số này, statement timeout 60 giây còn dư khoảng 16 lần, nên **không có lý do tối ưu SQL** và không mở dòng BACKLOG mới. Lưu ý: dữ liệu đo đã cân bằng (PASS); thời gian có thể khác khi có nhiều vi phạm hoặc bảng `transfers` lớn hơn, và máy đo là máy phát triển, không phải RDS.
 
 **Ảnh** (render từ `manual-test.txt` bằng Chrome headless, mỗi ảnh là một nhóm dòng của transcript, không sửa nội dung; thay năm ảnh vòng 1 và thêm ảnh 06):
 

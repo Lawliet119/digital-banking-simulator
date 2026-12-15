@@ -114,7 +114,7 @@ class VerifyClean(unittest.TestCase):
 
     def test_01_all_clean_exit_0_with_13_ok(self):
         # cluster ECS rỗng (miễn phí) không phải FAIL
-        e = self.env({"ecs list-clusters": "arn:aws:ecs:ap-southeast-1:000000000000:cluster/dbs-dev\n"})
+        e = self.env({"ecs list-clusters": "arn:aws:ecs:ap-southeast-2:000000000000:cluster/dbs-dev\n"})
         r = e.run()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         by = lines_by_name(r.stdout)
@@ -136,7 +136,7 @@ class VerifyClean(unittest.TestCase):
                 self.assertTrue(all(by[n].startswith("OK ") for n in others), r.stdout)
 
     def test_02b_ecs_service_and_task_leftovers(self):
-        cl = "arn:aws:ecs:ap-southeast-1:000000000000:cluster/dbs-dev"
+        cl = "arn:aws:ecs:ap-southeast-2:000000000000:cluster/dbs-dev"
         base = {"ecs list-clusters": cl + "\n"}
         # service desiredCount>0 -> FAIL
         e = self.env({**base, "ecs list-services": "arn:aws:ecs:x:0:service/dbs-dev/api\n",
@@ -203,7 +203,7 @@ class VerifyClean(unittest.TestCase):
             for bad in ("delete", "terminate", "release", "modify", "create", "put", "update", "run-", "stop", "start"):
                 self.assertNotIn(bad, c[1], c)
             self.assertIn("--region", c, c)
-            self.assertEqual(c[c.index("--region") + 1], "ap-southeast-1", c)
+            self.assertEqual(c[c.index("--region") + 1], "ap-southeast-2", c)
 
     def test_14_extra_leftover_kinds_and_stopped_instance(self):
         e = self.env({"ec2 describe-instances": "i-0stopped\n"})

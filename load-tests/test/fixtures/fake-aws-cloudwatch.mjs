@@ -30,7 +30,7 @@ const metric = (title, extra = {}) => ({
   height: 6,
   properties: {
     title,
-    region: "ap-southeast-1",
+    region: "ap-southeast-2",
     view: "timeSeries",
     period: 60,
     metrics: [["DBS/Backend", "http_requests_total", { stat: "Sum" }]],
@@ -49,7 +49,7 @@ const DEFAULT_BODY = {
       y: 2,
       width: 12,
       height: 6,
-      properties: { title: "Trạng thái alarm", alarms: ["arn:aws:cloudwatch:ap-southeast-1:123456789012:alarm:dbs-dev-x"] },
+      properties: { title: "Trạng thái alarm", alarms: ["arn:aws:cloudwatch:ap-southeast-2:123456789012:alarm:dbs-dev-x"] },
     },
     { ...metric("Lưu lượng: request mỗi giây"), y: 8 },
     { ...metric("Độ trễ (ms)"), x: 8, y: 8 },

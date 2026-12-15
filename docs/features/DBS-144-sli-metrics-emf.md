@@ -135,7 +135,7 @@ flowchart LR
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model opus (effort medium), 2026-11-09 · **Vòng 1:** 16 phát hiện (blocking 2, should-fix 7, minor 7), verdict REVISE · **Vòng 2** (reviewer mới, chạy lại trên các mục đã sửa): 8 phát hiện (blocking 1, should-fix 3, minor 4), verdict REVISE · cả hai vòng đã sửa hết trong §1–§5 (bảng dưới) · [trả lời nguyên văn cả hai vòng](screenshots/DBS-144/domain-review.md)
+**Reviewer:** subagent, model opus (effort medium), 2026-11-09 · **Vòng 1:** 16 phát hiện (blocking 2, should-fix 7, minor 7), verdict REVISE · **Vòng 2** (reviewer mới, chạy lại trên các mục đã sửa): 8 phát hiện (blocking 1, should-fix 3, minor 4), verdict REVISE · cả hai vòng đã sửa hết trong §1–§5 (bảng dưới) · `trả lời nguyên văn cả hai vòng` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -224,7 +224,7 @@ Vòng 2:
 | TC-144-13 | PR, CI, Dev review | quy trình, chờ PR |
 | TC-144-14 | `docs/components/observability/01-concept-brief.md` mục «Xuất metric» | đạt |
 
-- **Test thủ công** trên commit `c3dff10` (output thô: [manual-test.txt](screenshots/DBS-144/manual-test.txt)):
+- **Test thủ công** trên commit `c3dff10` (output thô: `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả |
 |---|---|

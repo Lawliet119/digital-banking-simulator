@@ -58,10 +58,60 @@ export const ML_V2_FEATURE_NAMES = [...ML_FEATURE_NAMES, ...ML_GRAPH_FEATURE_NAM
 
 export type MlV2FeatureName = (typeof ML_V2_FEATURE_NAMES)[number];
 
+/** Feature version 3 (ML M9): one model for t=0, 24 h and 168 h, so v2 plus the hours since the transfer. */
+export const ML_V3_FEATURE_VERSION = 3;
+
+/** The 21 features of the three-mark model: the 20 of v2 and `as_of_hours` (0, 24 or 168). */
+export const ML_V3_FEATURE_NAMES = [...ML_V2_FEATURE_NAMES, 'as_of_hours'] as const;
+
+export type MlV3FeatureName = (typeof ML_V3_FEATURE_NAMES)[number];
+
+/** Feature version 5 (ML M10 lap 5): version 4 and `reciprocal_transfers_30d`. */
+export const ML_V5_FEATURE_VERSION = 5;
+
+/** Feature version 4 (ML M10): one score, so the six hard rules become six raw columns of the model. */
+export const ML_V4_FEATURE_VERSION = 4;
+
+/**
+ * The six raw numbers the rules R1–R6 used to read (no threshold, no 0/1). Defined once, in
+ * `deriveRuleFeatures` (`ml-rule-features.ts`); the training table and the worker both call it.
+ * R1 `tx_count_10m`, R2 `amount_to_median_30d`, R3 `account_age_hours`, R4 `seconds_since_reverse`,
+ * R5 `new_recipients_1h`, R6 `amount_to_balance`.
+ */
+export const ML_RULE_FEATURE_NAMES = [
+  'tx_count_10m',
+  'new_recipients_1h',
+  'amount_to_median_30d',
+  'account_age_hours',
+  'amount_to_balance',
+  'seconds_since_reverse',
+] as const;
+
+export type MlRuleFeatureName = (typeof ML_RULE_FEATURE_NAMES)[number];
+
+/** The 27 features of the one-score model: v3 and the six raw rule columns. */
+export const ML_V4_FEATURE_NAMES = [...ML_V3_FEATURE_NAMES, ...ML_RULE_FEATURE_NAMES] as const;
+
+export type MlV4FeatureName = (typeof ML_V4_FEATURE_NAMES)[number];
+
+/**
+ * Lap 5: how many times the recipient sent money back to the sender in the 30 days before the transfer.
+ * A raw integer, no threshold. Defined once, in `deriveRuleFeatures`.
+ */
+export const ML_V5_EXTRA_FEATURE_NAMES = ['reciprocal_transfers_30d'] as const;
+
+/** The 28 features of lap 5: v4 and the reciprocal-transfer count. */
+export const ML_V5_FEATURE_NAMES = [...ML_V4_FEATURE_NAMES, ...ML_V5_EXTRA_FEATURE_NAMES] as const;
+
+export type MlV5FeatureName = (typeof ML_V5_FEATURE_NAMES)[number];
+
 /** Supported model feature versions -> exact ordered column lists. */
-export const ML_FEATURE_SETS: Readonly<Record<1 | 2, readonly string[]>> = {
+export const ML_FEATURE_SETS: Readonly<Record<1 | 2 | 3 | 4 | 5, readonly string[]>> = {
   1: ML_FEATURE_NAMES,
   2: ML_V2_FEATURE_NAMES,
+  3: ML_V3_FEATURE_NAMES,
+  4: ML_V4_FEATURE_NAMES,
+  5: ML_V5_FEATURE_NAMES,
 };
 
 /** One number per column. Money is a `number`: the model needs its magnitude, and sums stay far below 2^53. */
@@ -198,3 +248,63 @@ export function combineMlWithGraphFeatures(
 export function mlV2FeatureVector(features: MlV2Features): number[] {
   return ML_V2_FEATURE_NAMES.map(name => features[name]);
 }
+
+/**
+ * The 21-element vector of the three-mark model (`featureVersion: 3`) in `ML_V3_FEATURE_NAMES` order.
+ * `graph` is `null` at t = 0: the graph is not asked yet, so its five columns are NaN (the model was
+ * trained with that and sends them down the branch it learned). `asOfHours` is the NOMINAL mark (0, 24
+ * or 168), also when a demo compresses the clock.
+ */
+export function mlV3FeatureVector(
+  historical: MlFeatures,
+  graph: GraphFeatures | null,
+  asOfHours: number,
+): number[] {
+  const graphColumns = graph
+    ? [
+        graph.cycleLength,
+        graph.parallelMuleCount,
+        graph.dwellTimeMin,
+        graph.forwardedAmountMatch,
+        graph.receiverOnwardReach7d,
+      ]
+    : ML_GRAPH_FEATURE_NAMES.map(() => Number.NaN);
+  return [...ML_FEATURE_NAMES.map(name => historical[name]), ...graphColumns, asOfHours];
+}
+
+/**
+ * The 27-element vector of the one-score model (`featureVersion: 4`) in `ML_V4_FEATURE_NAMES` order:
+ * the 21 of `mlV3FeatureVector`, then the six rule columns (taken at t = 0 and reused at every mark).
+ */
+export function mlV4FeatureVector(
+  historical: MlFeatures,
+  graph: GraphFeatures | null,
+  asOfHours: number,
+  rule: MlRuleFeatures,
+): number[] {
+  return [
+    ...mlV3FeatureVector(historical, graph, asOfHours),
+    ...ML_RULE_FEATURE_NAMES.map(name => rule[name]),
+  ];
+}
+
+/**
+ * The 28-element vector of lap 5 (`featureVersion: 5`) in `ML_V5_FEATURE_NAMES` order: the 27 of
+ * `mlV4FeatureVector`, then `reciprocal_transfers_30d` (taken at t = 0 and reused at every mark).
+ */
+export function mlV5FeatureVector(
+  historical: MlFeatures,
+  graph: GraphFeatures | null,
+  asOfHours: number,
+  rule: MlRuleFeatures,
+): number[] {
+  return [
+    ...mlV4FeatureVector(historical, graph, asOfHours, rule),
+    ...ML_V5_EXTRA_FEATURE_NAMES.map(name => rule[name]),
+  ];
+}
+
+/** One number per rule column; `NaN` means "not available" (the model learned a branch for it). */
+export type MlRuleFeatures = Readonly<
+  Record<MlRuleFeatureName | 'reciprocal_transfers_30d', number>
+>;

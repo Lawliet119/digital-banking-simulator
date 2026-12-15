@@ -16,6 +16,8 @@
 # `dbs-worker`, container `worker`. `desiredCount` = 0 (mặc định của stack): vẫn đăng ký revision và update-service để
 # lần bật sau dùng image mới, nhưng không chờ. Service worker không ACTIVE (stack cũ chưa có) thì cảnh báo và bỏ qua.
 # `DEPLOY_WORKER=0` tắt bước này. Chờ bằng poll `describe-services` như api (không dùng `aws ecs wait`).
+# BL-460: sau worker là service `worker-graph` (family `dbs-worker-graph`, container `worker` cạnh `neo4j`), cùng hàm, cùng bước kiểm.
+# `DEPLOY_WORKER_GRAPH=0` chỉ tắt bước này; `DEPLOY_WORKER=0` tắt cả hai.
 #
 # BL-188 (không còn worker cũ): sau khi rollout worker COMPLETED, verify-worker-rollout.sh bảo đảm chỉ còn một deployment
 # PRIMARY ở revision mới, runningCount = desiredCount và không task nào chưa STOPPED còn ở revision cũ (kể cả đang
@@ -36,6 +38,9 @@ WORKER_SERVICE="${WORKER_SERVICE:-worker}"
 WORKER_FAMILY="${WORKER_FAMILY:-dbs-worker}"
 WORKER_CONTAINER="worker"
 DEPLOY_WORKER="${DEPLOY_WORKER:-1}"
+WORKER_GRAPH_SERVICE="${WORKER_GRAPH_SERVICE:-worker-graph}"
+WORKER_GRAPH_FAMILY="${WORKER_GRAPH_FAMILY:-dbs-worker-graph}"
+DEPLOY_WORKER_GRAPH="${DEPLOY_WORKER_GRAPH:-1}"
 TAG="${IMAGE_TAG:-}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -175,6 +180,7 @@ done
 
 # --- 8. Worker (BL-248): cùng image, family dbs-worker; chỉ chạy sau khi api đã COMPLETED và khỏe ---
 deploy_worker() {
+  local WORKER_SERVICE="$1" WORKER_FAMILY="$2"
   local rc=0 wstate wdesired wcurrent w_latest_arn w_latest_image w_new_image w_new_arn
   aws ecs describe-services --cluster "$CLUSTER" --services "$WORKER_SERVICE" --output json >"$TMP/wsvc.json" 2>"$TMP/err" || rc=$?
   if [ "$rc" -ne 0 ]; then
@@ -229,6 +235,12 @@ deploy_worker() {
   echo "Worker: chỉ còn $w_new_arn; có thể bật phiên bản luật mới (docs/runbooks/risk-config-rollout.md)."
 }
 if [ "$DEPLOY_WORKER" = "1" ]; then
-  deploy_worker
+  deploy_worker "$WORKER_SERVICE" "$WORKER_FAMILY"
+  # BL-460: service worker-graph (job graph và Neo4j), cùng image, lăn sau worker. Stack không bật graph thì chưa có service
+  # này: deploy_worker cảnh báo và bỏ qua. Cùng bước kiểm không còn task cũ như worker (BL-188): chấm lại theo mốc đọc
+  # bộ luật nên cũng không được chạy code cũ khi bật phiên bản luật mới.
+  if [ "$DEPLOY_WORKER_GRAPH" = "1" ]; then
+    deploy_worker "$WORKER_GRAPH_SERVICE" "$WORKER_GRAPH_FAMILY"
+  fi
 fi
 echo "Deploy ${TAG:0:7} xong."

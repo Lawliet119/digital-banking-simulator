@@ -12,7 +12,7 @@ const COUNTERS = [
   'risk_config_redis_fallback_total',
   'risk_config_freshness_exceeded_total',
   'risk_unsupported_mode_total',
-  'risk_rule_error_total',
+  'risk_ml_error_total',
   'risk_decision_total',
   'risk_flag_total',
   'reconciliation_runs_total',
@@ -227,23 +227,23 @@ describe('MetricsService', () => {
   });
 
   describe('risk and reconciliation counters (BL-204, BL-207, BL-046, BL-127)', () => {
-    it('TC-204-01 risk_rule_error_total, risk_decision_total and reconciliation_runs_total are written with Role and their one dimension', async () => {
-      const ruleErrors = counter('risk_rule_error_total', ['rule']);
+    it('TC-204-01 risk_ml_error_total, risk_decision_total and reconciliation_runs_total are written with Role and their one dimension', async () => {
+      const mlErrors = counter('risk_ml_error_total', ['reason']);
       const decisions = counter('risk_decision_total');
       const runs = counter('reconciliation_runs_total', ['status']);
       const { service, docs } = collect();
       await service.start(T0);
-      ruleErrors.inc({ rule: 'R3' }, 2);
+      mlErrors.inc({ reason: 'failed' }, 2);
       decisions.inc(6);
       runs.inc({ status: 'MISMATCH' });
       await service.flush(T0 + MINUTE);
 
       const line = (name: string) => docs.filter(d => names(d)[0] === name);
-      const [rule] = line('risk_rule_error_total');
-      expect(rule).toMatchObject({ Role: 'api', Rule: 'R3', risk_rule_error_total: 2 });
-      expect(rule._aws.CloudWatchMetrics[0].Dimensions).toEqual([['Role', 'Rule']]);
-      expect(rule._aws.CloudWatchMetrics[0].Metrics).toEqual([
-        { Name: 'risk_rule_error_total', Unit: 'Count' },
+      const [fault] = line('risk_ml_error_total');
+      expect(fault).toMatchObject({ Role: 'api', Reason: 'failed', risk_ml_error_total: 2 });
+      expect(fault._aws.CloudWatchMetrics[0].Dimensions).toEqual([['Role', 'Reason'], ['Role']]);
+      expect(fault._aws.CloudWatchMetrics[0].Metrics).toEqual([
+        { Name: 'risk_ml_error_total', Unit: 'Count' },
       ]);
       // DBS-187: no label, so one `[Role]` line: the denominator of the flag rate.
       const [decision] = line('risk_decision_total');
@@ -276,13 +276,13 @@ describe('MetricsService', () => {
     });
 
     it('TC-204-02 a label value that looks like an id or an e-mail is redacted, never written as it is', async () => {
-      const ruleErrors = counter('risk_rule_error_total', ['rule']);
+      const mlErrors = counter('risk_ml_error_total', ['reason']);
       const { service, docs } = collect();
       await service.start(T0);
-      ruleErrors.inc({ rule: '3f2b8c1e-9a4d-4e21-8c7a-1b2c3d4e5f60' });
-      ruleErrors.inc({ rule: 'an@example.com' });
+      mlErrors.inc({ reason: '3f2b8c1e-9a4d-4e21-8c7a-1b2c3d4e5f60' });
+      mlErrors.inc({ reason: 'an@example.com' });
       await service.flush(T0 + MINUTE);
-      expect(docs.map(d => d.Rule)).toEqual(['redacted', 'redacted']);
+      expect(docs.filter(d => d.Reason).map(d => d.Reason)).toEqual(['redacted', 'redacted']);
       expect(JSON.stringify(docs)).not.toMatch(/3f2b8c1e|example\.com/);
     });
   });

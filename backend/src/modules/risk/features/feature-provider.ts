@@ -28,6 +28,11 @@ export interface Features {
   readonly medianAmount30dTimes2: string | null;
   /** ISO UTC timestamp of the latest reverse transfer in the prior hour. */
   readonly reverseTransferOccurredAt: string | null;
+  /**
+   * Completed transfers from the RECIPIENT back to the sender in `[occurredAt - 30 days, occurredAt)`
+   * (ML M10 lap 5, the column `reciprocal_transfers_30d`). Strictly before the event, in milliseconds.
+   */
+  readonly reciprocalTransfers30d: number;
   /** Counts include the current transfer. */
   readonly newRecipients1h: number;
   readonly distinctRecipients24h: number;

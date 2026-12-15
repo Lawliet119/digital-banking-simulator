@@ -40,6 +40,8 @@ class FakeNeo4j implements GraphQueryRunner {
   failWrite = false;
   passThroughRows: Record<string, unknown>[] = [];
   edgeCount = 1;
+  /** Error code of the alert-rule reads (not the edge count), to act out a Neo4j timeout (BL-458). */
+  alertReadError?: string;
 
   runSchema(): Promise<void> {
     return Promise.resolve();
@@ -51,6 +53,8 @@ class FakeNeo4j implements GraphQueryRunner {
       return Promise.resolve({
         records: [{ get: () => this.edgeCount }],
       } as unknown as QueryResult<T>);
+    if (this.alertReadError && !cypher.includes('count('))
+      return Promise.reject(Object.assign(new Error('read failed'), { code: this.alertReadError }));
     const rows =
       cypher.includes('PASS_THROUGH') || cypher.includes('$maxMs') ? this.passThroughRows : [];
     return Promise.resolve({
@@ -172,6 +176,86 @@ describe('graph layer G4: GraphSyncConsumer (unit)', () => {
     expect(fakeNeo.writes).toHaveLength(2); // the reload, then the edge of this event
   });
 
+  describe('WORKER_JOBS (BL-460)', () => {
+    const OLD_ENV = { ...process.env };
+    afterEach(() => {
+      process.env = { ...OLD_ENV };
+    });
+
+    function startsPolling(jobs: string | undefined): boolean {
+      process.env.APP_ROLE = 'worker';
+      if (jobs === undefined) delete process.env.WORKER_JOBS;
+      else process.env.WORKER_JOBS = jobs;
+      const { consumer } = makeConsumer({ graphQueueUrl: 'http://q/graph' });
+      const loop = (consumer as unknown as { loop: { start: () => void } }).loop;
+      const start = jest.spyOn(loop, 'start').mockImplementation(() => undefined);
+      consumer.onApplicationBootstrap();
+      return start.mock.calls.length > 0;
+    }
+
+    it('TC-460-06 the graph consumer polls only in a worker that runs the graph job', () => {
+      expect(startsPolling('graph')).toBe(true);
+      expect(startsPolling('core,graph')).toBe(true);
+      expect(startsPolling(undefined)).toBe(true);
+      expect(startsPolling('core')).toBe(false);
+    });
+  });
+
+  it('TC-458-08 an alert rule stopped by the Neo4j read timeout skips the alerts, keeps the edge, does not redeliver', async () => {
+    const fakeNeo = new FakeNeo4j();
+    fakeNeo.alertReadError = 'Neo.ClientError.Transaction.TransactionTimedOutClientConfiguration';
+    const { consumer, neo } = makeConsumer({
+      graphQueueUrl: 'http://q/graph',
+      fakeNeo,
+      viewRows: [
+        {
+          transfer_id: TX_1,
+          from_account: A,
+          to_account: B,
+          amount: '1000000',
+          at_ms: '1767225600000',
+        },
+      ],
+    });
+    const event = baseTransferEvent();
+    const prepared = await (
+      consumer as unknown as { prepare(ev: TransferCompletedEvent): Promise<unknown> }
+    ).prepare(event);
+    expect(neo.writes).toHaveLength(1); // the edge is in the graph
+    expect(neo.closed).toBe(false);
+
+    const manager = { query: jest.fn().mockResolvedValue([]) } as unknown as EntityManager;
+    await (
+      consumer as unknown as {
+        apply(ev: TransferCompletedEvent, mgr: EntityManager, prep: unknown): Promise<void>;
+      }
+    ).apply(event, manager, prepared);
+    expect(manager.query).not.toHaveBeenCalled();
+  });
+
+  it('TC-458-09 any other alert read error still fails the event so it is redelivered', async () => {
+    const fakeNeo = new FakeNeo4j();
+    fakeNeo.alertReadError = 'ServiceUnavailable';
+    const { consumer } = makeConsumer({
+      graphQueueUrl: 'http://q/graph',
+      fakeNeo,
+      viewRows: [
+        {
+          transfer_id: TX_1,
+          from_account: A,
+          to_account: B,
+          amount: '1000000',
+          at_ms: '1767225600000',
+        },
+      ],
+    });
+    await expect(
+      (consumer as unknown as { prepare(ev: TransferCompletedEvent): Promise<unknown> }).prepare(
+        baseTransferEvent(),
+      ),
+    ).rejects.toThrow('read failed');
+  });
+
   it('TC-G4-U04 upserts valid edge to Neo4j and persists detected alerts in apply()', async () => {
     const fakeNeo = new FakeNeo4j();
     fakeNeo.passThroughRows = [
@@ -207,8 +291,12 @@ describe('graph layer G4: GraphSyncConsumer (unit)', () => {
       }
     ).apply(event, manager, prepared);
 
-    expect(manager.query).toHaveBeenCalledTimes(2); // the lock, then the alert
-    expect((manager.query as jest.Mock).mock.calls[1][1]).toEqual([
+    // One statement per alert, and no table-wide lock before it (BL-457).
+    expect(manager.query).toHaveBeenCalledTimes(1);
+    const [sql, params] = (manager.query as jest.Mock).mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain('ON CONFLICT DO NOTHING');
+    expect(sql).not.toContain('advisory');
+    expect(params).toEqual([
       'PASS_THROUGH',
       [A, B, C],
       [TX_1, '20000000-0000-4000-8000-000000000002'],
@@ -239,5 +327,59 @@ describe('graph layer G4: GraphSyncConsumer (unit)', () => {
       ),
     ).rejects.toThrow('Neo4j down');
     expect(fakeNeo.closed).toBe(true);
+  });
+
+  it('deduplicates concurrent getClient() calls across a batch so schema DDL never races', async () => {
+    const fakeNeo = new FakeNeo4j();
+    let schemaCalls = 0;
+    fakeNeo.runSchema = async () => {
+      schemaCalls += 1;
+      await new Promise(r => setTimeout(r, 15));
+    };
+    let connects = 0;
+    const db = {
+      query: jest.fn().mockResolvedValue([
+        {
+          transfer_id: TX_1,
+          from_account: A,
+          to_account: B,
+          amount: '1000000',
+          at_ms: '1767225600000',
+        },
+      ]),
+    } as unknown as DataSource;
+    const consumer = new GraphSyncConsumer(
+      tx,
+      sqs,
+      {
+        region: 'ap-southeast-1',
+        endpoint: undefined,
+        riskQueueUrl: 'http://q/risk',
+        notificationQueueUrl: 'http://q/notif',
+        graphQueueUrl: 'http://q/graph',
+      },
+      {
+        enabled: true,
+        uri: 'bolt://localhost:7687',
+        user: 'neo4j',
+        password: 'pw',
+        database: 'neo4j',
+      },
+      db,
+      async () => {
+        connects += 1;
+        await new Promise(r => setTimeout(r, 10));
+        return fakeNeo;
+      },
+    );
+    const prepare = (ev: TransferCompletedEvent) =>
+      (consumer as unknown as { prepare(e: TransferCompletedEvent): Promise<unknown> }).prepare(ev);
+    await Promise.all([
+      prepare(baseTransferEvent()),
+      prepare(baseTransferEvent()),
+      prepare(baseTransferEvent()),
+    ]);
+    expect(connects).toBe(1);
+    expect(schemaCalls).toBe(3); // exactly one ensureGraphSchema run (3 DDL statements), not 3x3
   });
 });

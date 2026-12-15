@@ -26,6 +26,7 @@ const NOT_COUNTERS: ReadonlySet<string> = new Set([
   'outbox_oldest_unpublished_age_seconds',
   'outbox_quarantined_events',
   'deferred_credit_oldest_pending_age_seconds',
+  'graph_delayed_oldest_due_age_seconds',
   ...DISTRIBUTION_METRICS,
 ]);
 
@@ -109,8 +110,8 @@ describe('alarm contract: dimensions of counters (BL-412)', () => {
         dimensions  = { Role = local.alarm_role_worker }
       }
       resource "aws_cloudwatch_metric_alarm" "y" {
-        metric_name = "risk_rule_error_total"
-        dimensions  = { Role = local.alarm_role_worker, Rule = "R3" }
+        metric_name = "risk_ml_error_total"
+        dimensions  = { Role = local.alarm_role_worker, Reason = "failed" }
       }
     `);
     expect(findDrift(alarms, emittedCounterDimensionSets())).toEqual([]);
@@ -120,9 +121,9 @@ describe('alarm contract: dimensions of counters (BL-412)', () => {
     expect(findDrift(alarms, noTotal)).toEqual([
       'risk_flag_total: alarm reads [Role] but the application writes [RiskLevel,Role]',
     ]);
-    // The application renames the Rule dimension.
+    // The application renames the Reason dimension.
     const renamed = new Map(emitted);
-    renamed.set('risk_rule_error_total', [['Role', 'Reason']]);
+    renamed.set('risk_ml_error_total', [['Role', 'Scope']]);
     expect(findDrift(alarms, renamed)).toHaveLength(1);
   });
 

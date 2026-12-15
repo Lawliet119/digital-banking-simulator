@@ -1,6 +1,6 @@
 # Components — Mục lục
 
-> **Status:** Draft · **Owner:** cả nhóm · **Verified against code:** một phần; phần code đã có của từng thành phần ghi ở dòng Status của concept brief tương ứng (outbox có writer và relay, notification có consumer ghi log; consumer và scoring của risk chưa có) · **Cập nhật:** 2026-11-07
+> **Status:** Implemented · **Owner:** cả nhóm · **Verified against code:** đã triển khai toàn bộ module nghiệp vụ, lớp đồ thị Neo4j, mô hình ML một điểm `lgbm-v5` (ADR-21) và bộ đo tải AWS v2 (Báo cáo 11) · **Cập nhật:** 2026-12-06
 
 Mỗi **component** (module code, hạ tầng, bộ dữ liệu, kịch bản test) có một thư mục. Dùng mục lục này để tìm nhanh component nào làm việc gì, rồi mở docs của nó.
 Khác biệt giữa component và module: xem [glossary](_shared/glossary.md).
@@ -12,11 +12,11 @@ Khác biệt giữa component và module: xem [glossary](_shared/glossary.md).
 | **`ledger`** | Nơi duy nhất được đổi số dư: nạp tiền, chuyển tiền, chống trùng, hạn mức, đối soát. | Bút toán kép, một transaction, idempotency theo user, khóa theo thứ tự id, sync guard, lưu REJECTED, đối soát. | Dev | [01](ledger/01-concept-brief.md) |
 | **`accounts`** | Hồ sơ khách hàng, tài khoản, trạng thái khóa. | Onboarding, mở tài khoản (tối đa 3), xem số dư, khóa/mở khóa kèm thu hồi phiên, lockForUpdate/applyBalanceChange cho ledger. | Dev | [01](accounts/01-concept-brief.md) |
 | **`identity`** | Ai đang gọi và được làm gì: JWT Cognito, vai trò, thu hồi phiên, rate limit. | Verify JWT bằng JWKS, guard theo nhóm customer/operator/auditor/admin, mốc thu hồi phiên, rate limit Redis fail-open. | Dev | [01](identity/01-concept-brief.md) |
-| **`risk`** | Phát hiện giao dịch đáng ngờ bằng 6 luật, gắn cờ có giải thích, nhân viên review. | 6 luật R1–R6 hàm thuần, chấm điểm bất đồng bộ, cờ + giải thích, review một lần, cấu hình luật có phiên bản. | #4 | [01](risk/01-concept-brief.md) · [02](risk/02-architecture.md) · [fraud guide](risk/FRAUD_DETECTION_GUIDE.md) · [số đo B0](risk/05-evaluation-b0-baseline.md) · [cổng AI](risk/06-evaluation-ai-gate.md) · [chỉnh luật](risk/07-tuning-rules.md) · [đóng băng cấu hình](risk/09-freeze-rule-config.md) · [đặc trưng ML](risk/10-ml-features.md) · [đánh giá model ML](risk/10-ml-evaluation.md) · [model chạy bóng](risk/11-ml-shadow.md) · [lớp đồ thị G0](risk/12-graph-layer-g0.md) |
+| **`risk`** | Phát hiện giao dịch đáng ngờ một điểm 0–100 (`lgbm-v5`, ADR-21) kết hợp lớp đồ thị Neo4j, chấm lại 3 mốc t=0 / 24h / 168h, nhân viên review. | Model `lgbm-v5` suy luận thuần TS, lớp đồ thị Neo4j tách service `worker-graph`, giải thích đóng góp đặc trưng, cấu hình có phiên bản, review một lần. | Dev | [01](risk/01-concept-brief.md) · [02](risk/02-architecture.md) · [fraud guide](risk/FRAUD_DETECTION_GUIDE.md) · [lớp đồ thị Neo4j](risk/13-graph-layer-neo4j.md) · [ML đồ thị M7](risk/14-ml-graph-m7.md) · [chấm lại 3 mốc](risk/15-delayed-ml-flags.md) |
 | **`audit`** | Nhật ký bất biến: ai làm gì, khi nào, trên đối tượng nào; tra cứu cho kiểm toán viên. | `AuditService.record` trong transaction, fail-closed, chỉ INSERT, tra cứu theo người/hành động/thời gian/correlationId. | Dev | [01](audit/01-concept-brief.md) |
 | **`outbox`** | Đưa sự kiện từ bảng outbox ra các queue, ít nhất một lần, kèm khung consumer idempotent. | Relay SKIP LOCKED, bảng định tuyến, mỗi consumer một queue + DLQ, processed_events, event contract. | Dev | [01](outbox/01-concept-brief.md), [Demo 3](../demos/demo-3-failure-recovery.md) |
 | **`notification`** | Nhận sự kiện và gửi thông báo; v1 chỉ ghi log (giả lập). | Consumer notification-events, idempotent, retry có backoff, circuit breaker, không lộ lý do gian lận. | Dev | [01](notification/01-concept-brief.md) |
-| **`health`** | Probe sức khỏe cho load balancer: `/health/live`, `/health/ready`. | Liveness, readiness kiểm tra PostgreSQL (đã có). Redis báo degraded chứ không down (chưa có, DBS-78). | Dev | [01](health/01-concept-brief.md) |
+| **`health`** | Probe sức khỏe cho load balancer: `/health/live`, `/health/ready`. | Liveness, readiness kiểm tra PostgreSQL; Redis lỗi báo `degraded` thay vì sập dịch vụ (fail-open). | Dev | [01](health/01-concept-brief.md) |
 
 ## Platform (hạ tầng, pipeline, quan sát)
 
@@ -31,7 +31,7 @@ Khác biệt giữa component và module: xem [glossary](_shared/glossary.md).
 | Component | Purpose | Key features | Owner | Docs |
 |---|---|---|---|---|
 | **`fraud-dataset`** | Generator dữ liệu giao dịch tổng hợp có nhãn gian lận để đánh giá các luật. | ~100k giao dịch, ~1% gian lận, hard negatives, 8 kịch bản (thêm 4 kịch bản rửa tiền theo cấu trúc khi `--structured`, [03](fraud-dataset/03-ml-dataset.md)), chia tune/holdout theo khách hàng. | Dev | [01](fraud-dataset/01-concept-brief.md) |
-| **`load-tests`** | Kịch bản k6 và kiểm tra bất biến để chứng minh hiệu năng và tính đúng. | baseline, hot-account, duplicate, stress, rate-limit; kiểm tra bất biến sau mỗi lần chạy. | #5 chạy, Dev viết script | [01](load-tests/01-concept-brief.md) |
+| **`load-tests`** | Kịch bản k6 v1/v2, chèn 6 mẫu gian lận thực và kiểm tra bất biến để chứng minh hiệu năng & tính đúng. | Warm-up, Baseline, Write-Heavy, Hot-Account, Duplicate, Rate-Limit, Spike, Sustained Stress & Recovery; kiểm bất biến sổ cái sau mỗi lượt. | Dev | [01](load-tests/01-concept-brief.md) · [Báo cáo 10 (M9)](load-tests/10-ket-qua-m9-2026-12-05.md) · [Báo cáo 11 (v2 & Right-Sizing)](load-tests/11-ket-qua-do-tai-v2-2026-12-06.md) |
 
 ## Dùng chung
 

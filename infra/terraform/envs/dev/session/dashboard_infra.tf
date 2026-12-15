@@ -15,10 +15,12 @@ locals {
   infra_cluster = aws_ecs_cluster.main.name
   infra_api     = aws_ecs_service.api.name
   infra_worker  = aws_ecs_service.worker.name
-  infra_alb     = aws_lb.main.arn_suffix
-  infra_tg      = aws_lb_target_group.api.arn_suffix
-  infra_db      = aws_db_instance.main.identifier
-  infra_redis   = "${aws_elasticache_replication_group.main.replication_group_id}-001"
+  # BL-460: service worker-graph chỉ có khi graph_enabled; không có thì widget chỉ vẽ api và worker.
+  infra_worker_graph = var.graph_enabled ? [aws_ecs_service.worker_graph[0].name] : []
+  infra_alb          = aws_lb.main.arn_suffix
+  infra_tg           = aws_lb_target_group.api.arn_suffix
+  infra_db           = aws_db_instance.main.identifier
+  infra_redis        = "${aws_elasticache_replication_group.main.replication_group_id}-001"
 
   infra_text = join("\n", [
     "## DBS dev: hạ tầng (ECS, ALB, RDS, Valkey)",
@@ -50,10 +52,10 @@ locals {
       region = local.dash_region
       view   = "timeSeries"
       period = 60
-      metrics = [
+      metrics = concat([
         ["AWS/ECS", "CPUUtilization", "ClusterName", local.infra_cluster, "ServiceName", local.infra_api, { stat = "Average", label = "api" }],
         ["AWS/ECS", "CPUUtilization", "ClusterName", local.infra_cluster, "ServiceName", local.infra_worker, { stat = "Average", label = "worker" }],
-      ]
+      ], [for n in local.infra_worker_graph : ["AWS/ECS", "CPUUtilization", "ClusterName", local.infra_cluster, "ServiceName", n, { stat = "Average", label = "worker-graph" }]])
       yAxis = { left = { min = 0, max = 100 } }
     }
   }
@@ -69,10 +71,10 @@ locals {
       region = local.dash_region
       view   = "timeSeries"
       period = 60
-      metrics = [
+      metrics = concat([
         ["AWS/ECS", "MemoryUtilization", "ClusterName", local.infra_cluster, "ServiceName", local.infra_api, { stat = "Average", label = "api" }],
         ["AWS/ECS", "MemoryUtilization", "ClusterName", local.infra_cluster, "ServiceName", local.infra_worker, { stat = "Average", label = "worker" }],
-      ]
+      ], [for n in local.infra_worker_graph : ["AWS/ECS", "MemoryUtilization", "ClusterName", local.infra_cluster, "ServiceName", n, { stat = "Average", label = "worker-graph" }]])
       yAxis = { left = { min = 0, max = 100 } }
     }
   }

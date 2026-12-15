@@ -38,15 +38,20 @@ export class OnlineFeatureProvider implements FeatureProvider {
     // several queries on one client, and PostgreSQL would execute them serially anyway.
     // `accountFacts` answers history (R2), velocity (R1) and outflow (R6) from one scan of the
     // account's transfers (DBS-173); R4 and R5 keep their own queries.
-    const [{ history, velocity: transfers, outflow }, recipients, reverseTransferOccurredAt] =
-      await this.facts.snapshot(
-        async facts =>
-          [
-            await facts.accountFacts(event.fromAccountId, event.transferId, occMs, this.perTxLimit),
-            await facts.newRecipientCount(event.fromAccountId, occMs),
-            await facts.reverseTransfer(event.fromAccountId, event.toAccountId, occMs),
-          ] as const,
-      );
+    const [
+      { history, velocity: transfers, outflow },
+      recipients,
+      reverseTransferOccurredAt,
+      reciprocalTransfers30d,
+    ] = await this.facts.snapshot(
+      async facts =>
+        [
+          await facts.accountFacts(event.fromAccountId, event.transferId, occMs, this.perTxLimit),
+          await facts.newRecipientCount(event.fromAccountId, occMs),
+          await facts.reverseTransfer(event.fromAccountId, event.toAccountId, occMs),
+          await facts.reciprocalTransfers(event.fromAccountId, event.toAccountId, occMs),
+        ] as const,
+    );
     // Preserve the reference R1 contract even when the current row is not visible.
     const current = transfers.includesCurrent ? 0 : 1;
     const txCount10m = transfers.tenMinutes + current;
@@ -57,6 +62,7 @@ export class OnlineFeatureProvider implements FeatureProvider {
       historyCount30d: history.count,
       medianAmount30dTimes2: history.count >= MIN_HISTORY_FOR_MEDIAN ? history.median2 : null,
       reverseTransferOccurredAt,
+      reciprocalTransfers30d,
       newRecipients1h: recipients,
       distinctRecipients24h: outflow.distinctRecipients,
       sumOut24h: outflow.sum,

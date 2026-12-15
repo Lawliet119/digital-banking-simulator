@@ -61,7 +61,7 @@ Thuật toán tổng khách tối đa100000; cần test hiệu năng và bộ nh
 
 Reviewer độc lập GPT-6 Astra (high). Vòng 1: 0 blocking, 2 should-fix (nối test vào CI và định danh CLI kiểm offline). Đã sửa §3/§5; tái review: `Verdict: APPROVE`. Review chỉ thiết kế, không phải Dev review PR.
 
-[Trả lời nguyên văn của lần tái review cuối](screenshots/DBS-127/domain-review.md); sau lựa chọn của user và rebase main, reviewer xác nhận không có finding mới.
+`Trả lời nguyên văn của lần tái review cuối` *(đã lưu lịch sử git)*; sau lựa chọn của user và rebase main, reviewer xác nhận không có finding mới.
 
 **Quyết định G2 (agent tự quyết):** qua; giữ giao thức CSV12 cột, hai cohort độc lập và không persist holdout khi chưa có nơi riêng.
 
@@ -78,7 +78,7 @@ Sweep: không thay generator/scenarios/inspector hiện có; không thêm depend
 
 **Gate phụ trước code (2026-11-09):** user chọn “Tạo hai nhóm khách độc lập 70/30” và xác nhận chưa có thư mục riêng. Thu hẹp §2–4: không cung cấp generic splitter cho CSV có sẵn; chỉ `generateSplitDataset` tạo cohort trước giao dịch, tránh phần subset-sum không cần cho lựa chọn đã chốt. TC04/05 trở thành kiểm biên count/seed và chứng minh không trùng cả hai đầu; không bỏ assertion disjoint/replay. Không persist holdout thật trong manual. Các kiểm CLI private dùng fixture tổng hợp nhỏ ở temp và xóa sau test, không phải artifact holdout dùng nghiệm thu. Không train/tune/scoring hay xác nhận thay #4.
 
-**Đồng bộ main:** rebase lên `9520b8b`; không sửa code backend/DBS-101 đã merge. Commit code cuối `c3c6ffbb4765295b55dfc676468063a5ffdad697`. Test đầu đỏ vì module split chưa tồn tại; sau triển khai9/9 xanh; thêm I/O boundary thành10/10, cùng60 test cũ thành70/70. Chạy lại đầy đủ sau rebase:70/70 xanh, skipped0. [Kết quả tự động](screenshots/DBS-127/automated-tests.txt) giữ command/summary; output verbose cũ giữ cục bộ để không công bố chi tiết oracle của generator.
+**Đồng bộ main:** rebase lên `9520b8b`; không sửa code backend/DBS-101 đã merge. Commit code cuối `c3c6ffbb4765295b55dfc676468063a5ffdad697`. Test đầu đỏ vì module split chưa tồn tại; sau triển khai9/9 xanh; thêm I/O boundary thành10/10, cùng60 test cũ thành70/70. Chạy lại đầy đủ sau rebase:70/70 xanh, skipped0. `Kết quả tự động` *(đã lưu lịch sử git)* giữ command/summary; output verbose cũ giữ cục bộ để không công bố chi tiết oracle của generator.
 
 | ID | Test thực tế trong `split.test.mjs` | Kết quả |
 |---|---|---|
@@ -91,7 +91,7 @@ Sweep: không thay generator/scenarios/inspector hiện có; không thêm depend
 | TC-127-09 | CLI hai timezone/output path và CSV-only verifier | đạt |
 | DoD2/3/4 quy trình | BL-171; PR #115 review và merge ngày 2026-11-09 | BL-171 còn mở |
 
-**Manual trên commit code cuối:** [output thô Git Bash](screenshots/DBS-127/manual-test.txt).
+**Manual trên commit code cuối:** `output thô Git Bash` *(đã lưu lịch sử git)*.
 
 **Sau [DBS-146](DBS-146-dataset-audit.md) (2026-11-15):** hash tune mặc định là `c387b43605d8a9be05dd8288490130295c6d8928c66fb2c16d2f9cbae36f1b01` (số dòng, số khách không đổi); DBS-146 đảo quyết định «không đổi bytes generator cũ» ở §2 vì tune chưa giao #4 (BL-171).
 

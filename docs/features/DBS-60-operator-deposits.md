@@ -141,14 +141,14 @@ Case tài khoản `funding` bị LOCKED (khác với "không tồn tại") chưa
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent kế thừa từ phiên trước (model Codex, không override), 2026-11-04 · **Vòng 1:** 2 should-fix, 0 blocking, verdict REVISE · [nguyên văn vòng 1](screenshots/DBS-60/domain-review-round1.md)
+**Reviewer:** subagent kế thừa từ phiên trước (model Codex, không override), 2026-11-04 · **Vòng 1:** 2 should-fix, 0 blocking, verdict REVISE · `nguyên văn vòng 1` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
 | 1 | should-fix | Đích LOCKED/SYSTEM lưu `to_account_id = NULL` nhưng audit metadata chỉ lưu lại transfer ID, không giữ UUID đích đã yêu cầu — mất khả năng tra lại đích gốc khi FK là NULL | Đã sửa §2.4/§2.7 ở trên và code: `metadata.id` luôn là UUID đích đã yêu cầu (chuẩn hóa), cho cả SUCCESS và REJECTED. Có test ở TC-60-03 |
 | 2 | should-fix | Thiếu test chứng minh rollback khi chính bước UPDATE cuối (`idempotency_keys`, lưu response) thất bại sau khi balance/ledger/audit/outbox đã ghi | Đã thêm TC-60-09b: trigger lỗi BEFORE UPDATE trên `idempotency_keys`, chứng minh rollback toàn bộ cho cả COMPLETED và REJECTED |
 
-**Vòng 2 (sau sửa):** 0 phát hiện còn mở, verdict **APPROVE** · [nguyên văn vòng 2](screenshots/DBS-60/domain-review.md)
+**Vòng 2 (sau sửa):** 0 phát hiện còn mở, verdict **APPROVE** · `nguyên văn vòng 2` *(đã lưu lịch sử git)*
 
 **Quyết định ở G2 (ghi lại, techlead duyệt retroactive 2026-11-06):** chấp nhận §2–§5 ở trên; cả hai should-fix của vòng 1 đã sửa đúng và được vòng 2 xác nhận.
 
@@ -187,7 +187,7 @@ Không `.skip`/`.only`/`.todo` trong test của task. Full `test:db` không ch�
 | TC-60-01…13, TC-60-09b | `test/db/operator-deposits.db-spec.ts` (16 test case Jest, bao gồm cả ma trận fault injection) | đạt |
 | Quy trình (DoD #6) | — | chưa làm (CI/Dev review/merge) — xem BL-149 |
 
-**Test thủ công:** chạy `node scripts/manual-dbs60.cjs` trên commit `5e026de` (commit cuối đổi code nghiệp vụ; `42d5d1d` sau đó chỉ đổi evidence, không đổi code). SHA đầu [manual-test.txt](screenshots/DBS-60/manual-test.txt) là `5e026deaa874b8fa3d26d7b55c1cd32b14ecfadb`.
+**Test thủ công:** chạy `node scripts/manual-dbs60.cjs` trên commit `5e026de` (commit cuối đổi code nghiệp vụ; `42d5d1d` sau đó chỉ đổi evidence, không đổi code). SHA đầu `manual-test.txt` *(đã lưu lịch sử git)* là `5e026deaa874b8fa3d26d7b55c1cd32b14ecfadb`.
 
 | Bước | Kết quả thật (rút gọn) | Kết quả |
 |---|---|---|
@@ -198,7 +198,7 @@ Không `.skip`/`.only`/`.todo` trong test của task. Full `test:db` không ch�
 | M-60-05 | 10 deposit song song key khác nhau đều 201; key trùng → 1 lần 201 còn 9 lần 409; nạp `9007199254740993` → 201 giữ đúng chuỗi; invariant PASS, tổng số dư = 0 | đạt |
 | M-60-06 | Đóng app, xóa thư mục JWKS tạm, drop DB tạm, dừng container | đạt |
 
-Full output thô: [manual-test.txt](screenshots/DBS-60/manual-test.txt).
+Full output thô: `manual-test.txt` *(đã lưu lịch sử git)*.
 
 **Phạm vi so với §7:** `git diff --stat main...HEAD` khớp danh sách file production/test ở §7, cộng các file docs/evidence liệt kê ở §9. Không có file lạ ngoài kế hoạch.
 
@@ -221,5 +221,5 @@ Full output thô: [manual-test.txt](screenshots/DBS-60/manual-test.txt).
 - `docs/03_HIGH_LEVEL_ARCHITECTURE.md` — dòng API `/v1/operator/deposits` trong bảng danh sách endpoint.
 - `docs/features/README.md` — thêm dòng DBS-60.
 - `docs/BACKLOG.md` — cập nhật BL-122 (nguồn), thêm BL-148, BL-149; xóa BL-002 (đã giải quyết bằng event deposit hợp lệ, có test TC-60-01/02).
-- `docs/features/screenshots/DBS-60/` — `domain-review-round1.md`, `domain-review.md`, `manual-test.txt`, `verification.txt`, `01-deposit-evidence.png`, [`pr-description.md`](screenshots/DBS-60/pr-description.md).
+- `docs/features/screenshots/DBS-60/` — `domain-review-round1.md`, `domain-review.md`, `manual-test.txt`, `verification.txt`, `01-deposit-evidence.png`, `pr-description.md` *(đã lưu lịch sử git)*.
 - Lượt sửa 2026-11-06 (viết lại tiếng Việt, không đổi code): file này (`DBS-60-operator-deposits.md`), `docs/BACKLOG.md` (viết lại BL-122/BL-148/BL-149 bằng tiếng Việt).

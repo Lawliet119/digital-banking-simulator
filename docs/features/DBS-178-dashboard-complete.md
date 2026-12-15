@@ -1,6 +1,6 @@
 # DBS-178 · Dashboard hoàn chỉnh và ảnh chụp lúc chạy tải
 
-> **Status:** Implemented · **Vai:** #5 Platform & Ops · **Cặp đôi review:** Dev khác (chưa chỉ định) · **Nhánh:** `feat/DBS-178-dashboard-complete` · **PR:** chưa mở (không push theo yêu cầu phiên; mô tả viết sẵn ở [pr-body.md](screenshots/DBS-178/pr-body.md)) · **Cập nhật:** 2026-11-22
+> **Status:** Implemented · **Vai:** #5 Platform & Ops · **Cặp đôi review:** Dev khác (chưa chỉ định) · **Nhánh:** `feat/DBS-178-dashboard-complete` · **PR:** chưa mở (không push theo yêu cầu phiên; mô tả viết sẵn ở `pr-body.md` *(đã lưu lịch sử git)*) · **Cập nhật:** 2026-11-22
 
 ## 1. Bối cảnh
 
@@ -164,7 +164,7 @@ Terraform: `infra/terraform/envs/dev/session/tests/dashboard.tftest.hcl` (mock p
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent mới mỗi vòng, read-only, model opus (effort high), 2026-11-22 · **2 vòng**: vòng 1 = 12 phát hiện (0 blocking, 5 should-fix, 7 minor), vòng 2 = 5 phát hiện (0 blocking, 2 should-fix, 3 minor) và xác nhận 12/12 phát hiện vòng 1 đã sửa · Verdict cả hai vòng **REVISE** vì còn should-fix; không có phát hiện blocking nào; theo giới hạn hai vòng, các mục vòng 2 được sửa trong doc, không chạy vòng 3 (ghi ở quyết định G2) · [trả lời nguyên văn hai vòng](screenshots/DBS-178/domain-review.md)
+**Reviewer:** subagent mới mỗi vòng, read-only, model opus (effort high), 2026-11-22 · **2 vòng**: vòng 1 = 12 phát hiện (0 blocking, 5 should-fix, 7 minor), vòng 2 = 5 phát hiện (0 blocking, 2 should-fix, 3 minor) và xác nhận 12/12 phát hiện vòng 1 đã sửa · Verdict cả hai vòng **REVISE** vì còn should-fix; không có phát hiện blocking nào; theo giới hạn hai vòng, các mục vòng 2 được sửa trong doc, không chạy vòng 3 (ghi ở quyết định G2) · `trả lời nguyên văn hai vòng` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện (tóm tắt) | Xử lý |
 |---|---|---|---|
@@ -201,7 +201,7 @@ Rủi ro và cách lùi: (a) widget `alarm` có thể hiện lỗi nếu một A
 
 **Tóm tắt trung thực:** DoD 1 đạt (dashboard 33 widget đã `apply` thật và hiển thị đủ chỉ số); DoD 2 đạt **ở dạng ảnh PNG dựng bằng API** ở 120 RPS, hai lượt (Redis bật và tắt), lưu ở `docs/components/observability/screenshots/` (**chưa có ảnh console AWS** của widget `alarm`, hai ô `singleValue` và bố cục: BL-262, BL-404 giữ); DoD 3 **chưa đạt về hình thức**: PR chưa mở (không `git push`, không `gh`), Dev review không có (techlead waiver, thay bằng domain review AI hai vòng).
 
-- **Lệnh kiểm tra** (chạy lại lúc bàn giao ở `c6651e68`; mã cuối đổi code là `dc44e19b`; output thô ở phần C của [manual-test.txt](screenshots/DBS-178/manual-test.txt)):
+- **Lệnh kiểm tra** (chạy lại lúc bàn giao ở `c6651e68`; mã cuối đổi code là `dc44e19b`; output thô ở phần C của `manual-test.txt` *(đã lưu lịch sử git)*):
   - `cd infra/terraform/envs/dev/session && terraform init -backend=false && terraform fmt -check -recursive && terraform validate && terraform test` → `init: ok`, `fmt -check -recursive: ok`, `Success! The configuration is valid.`, **`Success! 111 passed, 0 failed.`** (103 cũ + 8 run mới). `terraform fmt -check -recursive infra/terraform` (như CI): ok.
   - `node --test load-tests/test/dashboard-snapshot.test.mjs`: **23 tests, 23 pass, 0 fail, 0 skipped, 0 todo**; cùng kết quả khi chạy từ `backend/` như CI. Không có `.skip`/`.only`/`.todo` trong hai tệp test của task.
   - `node .claude/skills/dbs-delivering-task/scripts/check-doc-links.mjs` → `504 files checked, 0 broken link(s)`. `node .claude/skills/dbs-delivering-task/scripts/check-backlog.mjs` → `105 dòng, 0 lỗi` (đã sửa câu chữ BL-262 và BL-404, không xóa).
@@ -234,7 +234,7 @@ Rủi ro và cách lùi: (a) widget `alarm` có thể hiện lỗi nếu một A
 
   23 mã (kể cả TC-178-14b): **22 đạt, 0 đơn giản hóa, 1 quy trình chưa làm (TC-178-18)**.
 
-- **Test thủ công** (output thô: [manual-test.txt](screenshots/DBS-178/manual-test.txt), dòng đầu SHA `dc44e19b009045afe0d060372f089c1e8d77665e`; ID tài khoản AWS thay `<acct>`; không token, không `Authorization`; phần B ghi nguồn từng dòng):
+- **Test thủ công** (output thô: `manual-test.txt` *(đã lưu lịch sử git)*, dòng đầu SHA `dc44e19b009045afe0d060372f089c1e8d77665e`; ID tài khoản AWS thay `<acct>`; không token, không `Authorization`; phần B ghi nguồn từng dòng):
 
 | Bước | Kết quả |
 |---|---|

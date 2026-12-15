@@ -4,6 +4,7 @@ import { parse } from 'dotenv';
 import {
   ConfigValidationError,
   DEVELOPMENT_ID_CARD_HMAC_KEY,
+  DEVELOPMENT_PII_ENCRYPTION_KEY,
   validateEnv,
 } from './validation.schema';
 
@@ -27,6 +28,7 @@ const production = {
   COGNITO_CLIENT_ID: 'client-id',
   COGNITO_ISSUER: 'https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_abc',
   ID_CARD_HMAC_KEY: 'test-id-card-hmac-key-at-least-32-chars',
+  PII_ENCRYPTION_KEY: 'p'.repeat(32),
 };
 
 describe('validateEnv', () => {
@@ -243,6 +245,13 @@ describe('validateEnv', () => {
     it('rejects an unknown APP_ROLE', () => {
       expect(() => validateEnv({ ...base, APP_ROLE: 'apii' })).toThrow(/APP_ROLE/);
     });
+
+    it('TC-460-05 WORKER_JOBS defaults to both jobs, takes a list and rejects a typo (BL-460)', () => {
+      expect(validateEnv({ ...base }).WORKER_JOBS).toBe('core,graph');
+      expect(validateEnv({ ...base, WORKER_JOBS: 'graph' }).WORKER_JOBS).toBe('graph');
+      expect(validateEnv({ ...base, WORKER_JOBS: 'core, graph' }).WORKER_JOBS).toBe('core, graph');
+      expect(() => validateEnv({ ...base, WORKER_JOBS: 'grap' })).toThrow(/WORKER_JOBS/);
+    });
   });
 
   describe('APP_ROLE decides whether queues are required', () => {
@@ -295,6 +304,24 @@ describe('validateEnv', () => {
         SQS_NOTIFICATION_QUEUE_URL: 'https://sqs.test/notification',
       });
       expect(worker.ID_CARD_HMAC_KEY).toBeUndefined();
+    });
+
+    it('requires the PII encryption key on a deployed api, not on a deployed worker', () => {
+      const { PII_ENCRYPTION_KEY: _k, ...missing } = production;
+      expect(() => validateEnv(missing)).toThrow(/PII_ENCRYPTION_KEY/);
+      expect(() => validateEnv({ ...missing, APP_ROLE: 'api' })).toThrow(/PII_ENCRYPTION_KEY/);
+      expect(() => validateEnv({ ...production, PII_ENCRYPTION_KEY: 'too-short' })).toThrow(
+        /PII_ENCRYPTION_KEY/,
+      );
+      const worker = validateEnv({
+        ...missing,
+        APP_ROLE: 'worker',
+        SQS_RISK_QUEUE_URL: 'https://sqs.test/risk',
+        SQS_NOTIFICATION_QUEUE_URL: 'https://sqs.test/notification',
+      });
+      expect(worker.PII_ENCRYPTION_KEY).toBeUndefined();
+      expect(validateEnv(base).PII_ENCRYPTION_KEY).toBe(DEVELOPMENT_PII_ENCRYPTION_KEY);
+      expect(validateEnv({ ...base, PII_KMS_KEY_ID: '' }).PII_KMS_KEY_ID).toBe('');
     });
 
     it('uses the public development key outside a deployed environment', () => {

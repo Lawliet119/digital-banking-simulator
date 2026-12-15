@@ -27,8 +27,8 @@
 - **Task trước:** [DBS-22](DBS-22-common-money-type-dto-validator.md) đặt bootstrap JSON bigint ở mọi role; [DBS-39](DBS-39-testcontainers-postgres.md) có harness DB; [DBS-35](DBS-35-ci-github-actions.md) quy định sáu check CI. Không thay đổi các hành vi đó trong DBS-42.
 - **Code hiện có:** [main.ts](../../backend/src/main.ts) dùng `logLevels(...)` cho Nest Logger và ba chỗ `console.log`; [AppModule](../../backend/src/app.module.ts) chưa có logger JSON; [app.setup.ts](../../backend/src/app.setup.ts) gắn correlation middleware; [middleware](../../backend/src/common/middleware/correlation-id.middleware.ts) sinh UUID mới bằng randomUUID, không lấy X-Correlation-Id từ client. X-Request-Id của client được kiểm UUID và echo riêng.
 - [log-levels.ts](../../backend/src/common/utils/log-levels.ts) có thứ tự `fatal > error > warn > log > debug > verbose`, mặc định/fallback `log`, đã có ba test. [app.config.ts](../../backend/src/config/app.config.ts) có logLevel; [schema](../../backend/src/config/validation.schema.ts) chấp nhận sáu mức đó; [env example](../../backend/env/.env.example) đặt LOG_LEVEL=debug cho local. Đề xuất giữ biến và các giá trị hiện có, không thêm env var.
-- [ProblemDetailsFilter](../../backend/src/common/filters/problem-details.filter.ts) và [TransactionService](../../backend/src/database/transaction.service.ts) dùng Nest Logger; filter hiện nối raw request.url và error message/stack vào chuỗi. Đã gọi filter thật bằng driver với fixture HTTP host và token/password giả: giá trị giả xuất hiện trong log warn. Đây là tái hiện ở cấp filter, không phải request lỗi đi qua ứng dụng thật; [output đã che giá trị giả](screenshots/DBS-42/security-before.txt). Vì vậy chỉ cấu hình redact theo key sẽ chưa đủ cho các chuỗi log hiện có; đưa việc làm sạch các điểm log này vào phạm vi thiết kế.
-- **Đã chạy ứng dụng nguồn thật:** hai tiến trình riêng APP_ROLE=api và worker bằng ts-node; env lấy từ tệp example, API dùng port 33042; API live/ready đều 200 với PostgreSQL thật. Hai request gửi cùng client ID nhận hai server correlationId khác nhau, khác client ID. API có 16 dòng startup, worker có 9 dòng, **0 dòng JSON object** ở mỗi role. [Output trước thay đổi](screenshots/DBS-42/runtime-before.txt); đây là quan sát Phase 1, chưa phải manual-test.txt trên commit cuối. Hai tiến trình thử đã dừng; Compose vẫn chạy.
+- [ProblemDetailsFilter](../../backend/src/common/filters/problem-details.filter.ts) và [TransactionService](../../backend/src/database/transaction.service.ts) dùng Nest Logger; filter hiện nối raw request.url và error message/stack vào chuỗi. Đã gọi filter thật bằng driver với fixture HTTP host và token/password giả: giá trị giả xuất hiện trong log warn. Đây là tái hiện ở cấp filter, không phải request lỗi đi qua ứng dụng thật; `output đã che giá trị giả` *(đã lưu lịch sử git)*. Vì vậy chỉ cấu hình redact theo key sẽ chưa đủ cho các chuỗi log hiện có; đưa việc làm sạch các điểm log này vào phạm vi thiết kế.
+- **Đã chạy ứng dụng nguồn thật:** hai tiến trình riêng APP_ROLE=api và worker bằng ts-node; env lấy từ tệp example, API dùng port 33042; API live/ready đều 200 với PostgreSQL thật. Hai request gửi cùng client ID nhận hai server correlationId khác nhau, khác client ID. API có 16 dòng startup, worker có 9 dòng, **0 dòng JSON object** ở mỗi role. `Output trước thay đổi` *(đã lưu lịch sử git)*; đây là quan sát Phase 1, chưa phải manual-test.txt trên commit cuối. Hai tiến trình thử đã dừng; Compose vẫn chạy.
 - **Export/callers đã grep để chuẩn bị thiết kế:** logLevels gọi ở main.ts và log-levels.spec.ts; correlationIdMiddleware đăng ký trong app.setup.ts, kiểm ở correlation-id.middleware.spec.ts; configureHttpApp gọi từ main.ts, health.e2e-spec.ts, error-handling.e2e-spec.ts, money.e2e-spec.ts và test/support/money-driver.ts. Logger hiện có ở filter và TransactionService; error-handling.e2e-spec.ts kiểm lời gọi Logger. Nếu đổi exported symbol khác ở G2/G3 sẽ grep bổ sung.
 
 ### Baseline
@@ -46,7 +46,7 @@ Node 24.19.0, npm 11.17.0. Ban đầu chưa có node_modules, env local hoặc D
 | npm run build | Exit 0 |
 | node .claude/skills/dbs-delivering-task/scripts/check-doc-links.mjs | Trước khi thêm feature doc: 87 file, 0 link hỏng |
 
-[Output baseline](screenshots/DBS-42/baseline-phase1.txt). Đây là baseline local của mã nguồn main, không phải kết quả CI hoặc kết quả implementation DBS-42.
+`Output baseline` *(đã lưu lịch sử git)*. Đây là baseline local của mã nguồn main, không phải kết quả CI hoặc kết quả implementation DBS-42.
 
 ### Phạm vi đề xuất ở G1
 
@@ -169,13 +169,13 @@ M-42-04 có phần harness HTTP riêng cho đường lỗi vì ứng dụng prod
 
 ## 6. Domain review (AI)
 
-Reviewer độc lập **gpt-6-astra**: vòng thiết kế đầu có 1 blocking (bootstrap failure), 1 should-fix (request trả lời trước middleware logger), 1 minor (diễn đạt role both). Đã sửa thiết kế ở §3/§4, thêm TC-42-10/11 và review lại: **Verdict: APPROVE**. Nguyên văn: [vòng đầu](screenshots/DBS-42/domain-review.md), [vòng cuối](screenshots/DBS-42/domain-review-final.md).
+Reviewer độc lập **gpt-6-astra**: vòng thiết kế đầu có 1 blocking (bootstrap failure), 1 should-fix (request trả lời trước middleware logger), 1 minor (diễn đạt role both). Đã sửa thiết kế ở §3/§4, thêm TC-42-10/11 và review lại: **Verdict: APPROVE**. Nguyên văn: `vòng đầu` *(đã lưu lịch sử git)*, `vòng cuối` *(đã lưu lịch sử git)*.
 
-Review implementation phát hiện 3 lỗi privacy (interpolation, toJSON, serialized Error) và 1 lỗi envelope cho serialized Error ở root. Mỗi lỗi đều được tái hiện bằng test đỏ trước khi sửa, sau đó xanh. Hook hiện lọc tham số trước format và chuỗi cuối sau format; sanitizer loại function/symbol và giảm Error/plain error về allowlist; root error được bọc trước mixin. [Nguyên văn review implementation](screenshots/DBS-42/implementation-review.md), kết luận cuối **Verdict: APPROVE**. AI review không thay Dev review PR.
+Review implementation phát hiện 3 lỗi privacy (interpolation, toJSON, serialized Error) và 1 lỗi envelope cho serialized Error ở root. Mỗi lỗi đều được tái hiện bằng test đỏ trước khi sửa, sau đó xanh. Hook hiện lọc tham số trước format và chuỗi cuối sau format; sanitizer loại function/symbol và giảm Error/plain error về allowlist; root error được bọc trước mixin. `Nguyên văn review implementation` *(đã lưu lịch sử git)*, kết luận cuối **Verdict: APPROVE**. AI review không thay Dev review PR.
 
 ### Domain review của thiết kế sửa lỗi (2026-10-25)
 
-Reviewer độc lập **Opus 5.5, effort medium** (đúng yêu cầu của người dùng), subagent mới không đọc các review cũ. Vòng 1: 0 blocking, 4 should-fix, 5 minor, **Verdict: REVISE**. Nguyên văn: [domain-review-fixes.md](screenshots/DBS-42/domain-review-fixes.md). Cả 9 phát hiện đều có probe hoặc nguồn kiểm chứng và đều được sửa trong thiết kế:
+Reviewer độc lập **Opus 5.5, effort medium** (đúng yêu cầu của người dùng), subagent mới không đọc các review cũ. Vòng 1: 0 blocking, 4 should-fix, 5 minor, **Verdict: REVISE**. Nguyên văn: `domain-review-fixes.md` *(đã lưu lịch sử git)*. Cả 9 phát hiện đều có probe hoặc nguồn kiểm chứng và đều được sửa trong thiết kế:
 
 | # | Mức | Xử lý |
 |---|---|---|
@@ -193,7 +193,7 @@ Phần reviewer xác nhận đúng: thứ tự import không phá TC-22-25, cấ
 
 ### Vòng 2 (2026-10-25)
 
-Reviewer Opus 5.5, effort medium, subagent mới. 1 blocking, 4 should-fix, 3 minor, **Verdict: REVISE**. Nguyên văn: [domain-review-fixes-round2.md](screenshots/DBS-42/domain-review-fixes-round2.md).
+Reviewer Opus 5.5, effort medium, subagent mới. 1 blocking, 4 should-fix, 3 minor, **Verdict: REVISE**. Nguyên văn: `domain-review-fixes-round2.md` *(đã lưu lịch sử git)*.
 
 | # | Mức | Xử lý |
 |---|---|---|
@@ -210,7 +210,7 @@ Reviewer Opus 5.5, effort medium, subagent mới. 1 blocking, 4 should-fix, 3 mi
 
 ### Vòng 3 (2026-10-25)
 
-Reviewer Opus 5.5, effort medium, subagent mới. **0 blocking**, 4 should-fix, 4 minor, 1 hand-off, **Verdict: REVISE**. Nguyên văn: [domain-review-fixes-round3.md](screenshots/DBS-42/domain-review-fixes-round3.md). Reviewer xác nhận bằng probe: envelope đúng một lần ở logger gốc, request logger, completion GET/POST/500 và log của handler; `appRole` từ `base`; chi phí khoảng 4,4 µs mỗi lời gọi; fixture `sensitive-limit-fixture` dùng được làm canary; bản sửa vòng 2 chạy được trên pino 10.4.0.
+Reviewer Opus 5.5, effort medium, subagent mới. **0 blocking**, 4 should-fix, 4 minor, 1 hand-off, **Verdict: REVISE**. Nguyên văn: `domain-review-fixes-round3.md` *(đã lưu lịch sử git)*. Reviewer xác nhận bằng probe: envelope đúng một lần ở logger gốc, request logger, completion GET/POST/500 và log của handler; `appRole` từ `base`; chi phí khoảng 4,4 µs mỗi lời gọi; fixture `sensitive-limit-fixture` dùng được làm canary; bản sửa vòng 2 chạy được trên pino 10.4.0.
 
 | # | Mức | Xử lý |
 |---|---|---|
@@ -228,7 +228,7 @@ Reviewer Opus 5.5, effort medium, subagent mới. **0 blocking**, 4 should-fix, 
 
 ### Review implementation của bản sửa (2026-10-25)
 
-Reviewer độc lập **Opus 5.5, effort medium**, subagent mới không đọc các review cũ, review diff `65f2b94..fbfb38b` rồi `c8ae1fa` so với thiết kế đã duyệt. Skill chưa có prompt riêng cho bước này nên dùng prompt tự viết. Nguyên văn: [implementation-review-fixes.md](screenshots/DBS-42/implementation-review-fixes.md) và [implementation-review-fixes-round2.md](screenshots/DBS-42/implementation-review-fixes-round2.md).
+Reviewer độc lập **Opus 5.5, effort medium**, subagent mới không đọc các review cũ, review diff `65f2b94..fbfb38b` rồi `c8ae1fa` so với thiết kế đã duyệt. Skill chưa có prompt riêng cho bước này nên dùng prompt tự viết. Nguyên văn: `implementation-review-fixes.md` *(đã lưu lịch sử git)* và `implementation-review-fixes-round2.md` *(đã lưu lịch sử git)*.
 
 | Vòng | Kết quả | Xử lý |
 |---|---|---|
@@ -278,7 +278,7 @@ Mỗi bước: viết test trước, chạy và xác nhận đỏ đúng lý do,
 
 ### Code và kiểm tra tự động
 
-Commit cuối thay đổi code: **23ddfe3c4488596cb73a1be083bb549cefdac5ae** (`test(logging): cover failure and recovery in the manual driver`). Các commit sau chỉ có tài liệu và bằng chứng. Các commit code của lần rà soát (chồng lên `442e99b`, sau merge `b2606dc` từ `main`): `65f2b94`, `777c277`, `0844c9c`, `c128eb6`, `6ce77ec`, `b21bac6`, `fbfb38b`, `c8ae1fa`, `5458d01`, `23ddfe3`. [verification.txt](screenshots/DBS-42/verification.txt) là output thật của các lệnh dưới đây trên `23ddfe3`.
+Commit cuối thay đổi code: **23ddfe3c4488596cb73a1be083bb549cefdac5ae** (`test(logging): cover failure and recovery in the manual driver`). Các commit sau chỉ có tài liệu và bằng chứng. Các commit code của lần rà soát (chồng lên `442e99b`, sau merge `b2606dc` từ `main`): `65f2b94`, `777c277`, `0844c9c`, `c128eb6`, `6ce77ec`, `b21bac6`, `fbfb38b`, `c8ae1fa`, `5458d01`, `23ddfe3`. `verification.txt` *(đã lưu lịch sử git)* là output thật của các lệnh dưới đây trên `23ddfe3`.
 
 | Kiểm tra | `442e99b` (bản gốc) | Sau merge `main` | Cuối (`23ddfe3`) |
 |---|---|---|---|
@@ -316,7 +316,7 @@ DBS42_DATABASE_URL=<chuỗi kết nối tới PostgreSQL khác nếu cổng 5432
   node -r ts-node/register -r tsconfig-paths/register test/support/logging-driver.ts
 ```
 
-[manual-test.txt](screenshots/DBS-42/manual-test.txt) là output thật; dòng đầu là SHA `23ddfe3` của commit code cuối. Driver exit 0 với **137 dòng PASS**, không có FAIL. Trên máy này PostgreSQL native của Windows đang nghe cổng 5432 nên container Compose không tới được; tôi dùng một container `postgres:17-alpine` tạm ở cổng 55432 (mật khẩu ngẫu nhiên, đã xóa container sau khi chạy) qua `DBS42_DATABASE_URL`; dòng thứ ba của transcript ghi host đích, không ghi mật khẩu. Transcript không chứa mật khẩu, chuỗi kết nối hay fixture `sensitive-` (đã grep).
+`manual-test.txt` *(đã lưu lịch sử git)* là output thật; dòng đầu là SHA `23ddfe3` của commit code cuối. Driver exit 0 với **137 dòng PASS**, không có FAIL. Trên máy này PostgreSQL native của Windows đang nghe cổng 5432 nên container Compose không tới được; tôi dùng một container `postgres:17-alpine` tạm ở cổng 55432 (mật khẩu ngẫu nhiên, đã xóa container sau khi chạy) qua `DBS42_DATABASE_URL`; dòng thứ ba của transcript ghi host đích, không ghi mật khẩu. Transcript không chứa mật khẩu, chuỗi kết nối hay fixture `sensitive-` (đã grep).
 
 - **M-42-01:** API khởi động, `/health/ready` 200 trên PostgreSQL thật; UUID server khác ID client, xuất hiện trong JSON log; mọi dòng có trường chuẩn.
 - **M-42-02:** request có header/query/body giả đến route không tồn tại trả 404; stdout không có fixture, số tài khoản, URL hay body.

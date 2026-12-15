@@ -116,7 +116,7 @@ Mock: `mock_provider` sinh ARN không hợp lệ nên test module dùng `overrid
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent general-purpose, model opus (mạnh nhất có sẵn), ngày 2026-11-14 · **Kết quả:** 13 phát hiện (blocking 0, should-fix 6, minor 7), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-153/domain-review.md)
+**Reviewer:** subagent general-purpose, model opus (mạnh nhất có sẵn), ngày 2026-11-14 · **Kết quả:** 13 phát hiện (blocking 0, should-fix 6, minor 7), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -165,7 +165,7 @@ Rủi ro và cách lùi: WAF nằm trong module độc lập gắn qua `aws_wafv
   - **M-153-05:** Thêm `waf_rate_limit_exempt_cidrs = ["<TESTER_IP>/32"]` → `GET /health/live` hồi về **`200`**.
   - **M-153-06 & M-153-06b:** Bật `waf_managed_rules_count_only = true` → XSS qua WAF tới app (`404`); khôi phục mặc định (`rate_limit=1000`, `exempt=[]`, `count_only=false`) → XSS **`403`**, `/health/live` **`200`**.
   - **Lưu ý vận hành phát hiện thực tế:** Khi xóa `waf_rate_limit_exempt_cidrs` (từ có CIDR về `[]`), Terraform có thể gặp `WAFAssociatedItemException` nếu cố xóa `aws_wafv2_ip_set` trước khi Web ACL bỏ tham chiếu xong; xử lý bằng cách gỡ tham chiếu khỏi Web ACL rồi xóa IP set.
-- **Bằng chứng:** [manual-test.txt](screenshots/DBS-153/manual-test.txt).
+- **Bằng chứng:** `manual-test.txt` *(đã lưu lịch sử git)*.
 
 ### Đánh giá cải tiến WAF ngoài phạm vi (BL-293, 2026-11-21): không bật gì ở dev
 
@@ -182,5 +182,5 @@ Việc cho production được ghi vào dòng BL-281 (WAF riêng cho `envs/prod/
 ## 9. Tài liệu đã cập nhật
 
 - [docs/features/DBS-153-waf-alb.md](DBS-153-waf-alb.md) (kèm đánh giá BL-293 ở §8)
-- [docs/features/screenshots/DBS-153/manual-test.txt](screenshots/DBS-153/manual-test.txt)
+- `docs/features/screenshots/DBS-153/manual-test.txt` *(đã lưu lịch sử git)*
 - [infra/terraform/README.md](../../infra/terraform/README.md), [docs/03_HIGH_LEVEL_ARCHITECTURE.md](../03_HIGH_LEVEL_ARCHITECTURE.md), [docs/security/threat-model.md](../security/threat-model.md), [docs/components/platform-infra/01-concept-brief.md](../components/platform-infra/01-concept-brief.md), [docs/BACKLOG.md](../BACKLOG.md) (đã cập nhật ở commit trước).

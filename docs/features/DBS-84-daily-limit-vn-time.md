@@ -165,7 +165,7 @@ Rủi ro: đồng hồ app lệch DB (ghi BL). Lùi: `git revert`, không migrat
 
   8 ca/nhóm đạt, 0 đơn giản hóa. TC-84-01 đỏ khi dùng `clock_timestamp()` (đột biến); các test còn lại không đỏ riêng trước khi cài đặt vì `@common/clock` và `SENT_TODAY_SQL` chưa tồn tại (lỗi biên dịch `Cannot find module '@common/clock'`).
 
-- **Test thủ công** (output thô [manual-test.txt](screenshots/DBS-84/manual-test.txt)):
+- **Test thủ công** (output thô `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả thật | Kết quả |
 |---|---|---|
@@ -190,7 +190,7 @@ Rủi ro: đồng hồ app lệch DB (ghi BL). Lùi: `git revert`, không migrat
 Task Fargate một lần trong VPC (cùng mạng với api) gọi `SELECT clock_timestamp()` 50 lần trên RDS PostgreSQL 17 qua TLS và
 so với `Date.now()` hai đầu: RTT nhỏ nhất 0–1 ms, lệch ở mẫu RTT nhỏ nhất **0,48 ms**, trung vị 0,51 ms (mẫu lệch nhất
 −25,8 ms là mẫu có RTT lớn, nên là trễ mạng chứ không phải lệch đồng hồ). Dưới ngưỡng 100 ms của BL-177 nên giữ `Clock` của
-ứng dụng như quyết định §2. Bằng chứng: [manual-test DBS-139](screenshots/DBS-139/manual-test.txt).
+ứng dụng như quyết định §2. Bằng chứng: `manual-test DBS-139` *(đã lưu lịch sử git)*.
 
 ## 9. Tài liệu đã cập nhật
 

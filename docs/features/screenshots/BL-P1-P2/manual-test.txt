@@ -1,0 +1,71 @@
+Khách Trần Thị Mai: 100000000063 (e7e78c1a-bbb6-4bf9-b49c-5d74b9c1c4a2)
+Khách Lê Văn Hùng: 100000000064
+
+== 1. Che tên khi tra cứu người nhận ==
+Hùng tra số tài khoản của Mai
+  -> 200 {"accountId":"e7e78c1a-bbb6-4bf9-b49c-5d74b9c1c4a2","accountNumber":"100000000063","ownerName":"Trần ••• Mai","donationAccount":false,"fundsAvailableAt":null}
+Nhân viên tìm cùng số (tên cũng được che)
+  -> 200 {"items":[{"id":"e7e78c1a-bbb6-4bf9-b49c-5d74b9c1c4a2","accountNumber":"100000000063","type":"CHECKING","status":"ACTIVE","ownerName":"Trần ••• Mai","donationAccount":false,"fundsAvailableAt":null}]}
+Nhân viên bấm "Hiện đầy đủ" (ghi audit pii.reveal)
+  -> 200 {"accountId":"e7e78c1a-bbb6-4bf9-b49c-5d74b9c1c4a2","ownerName":"Trần Thị Mai"}
+
+== 2. Trần nạp tiền ==
+NV An nạp 50.000.000 (dưới ngưỡng)
+  -> 201 {"transferId":"8888fefd-5403-42d7-941a-287a02584001","status":"COMPLETED"}
+NV An nạp 2.500.000.000 (trên trần 2 tỷ)
+  -> 422 {"errorCode":"DEPOSIT_LIMIT_EXCEEDED","type":"about:blank","title":"Unprocessable Entity","status":422,"detail":"Deposit amount is above the counter limit","correlationId":"c038ce7e-966d-4e79-ad46-4724adc0758d"}
+
+== 3. Maker-checker nạp tiền lớn ==
+NV An nạp 300.000.000 (trên ngưỡng 100 triệu)
+  -> 202 {"status":"PENDING_APPROVAL","approvalId":"1f347106-872c-491c-b276-d2b0134c63a3"}
+NV An gửi lại cùng Idempotency-Key
+  -> 202 {"status":"PENDING_APPROVAL","approvalId":"1f347106-872c-491c-b276-d2b0134c63a3"}
+Số dư Mai lúc này
+  -> 200 {"id":"e7e78c1a-bbb6-4bf9-b49c-5d74b9c1c4a2","accountNumber":"100000000063","type":"CHECKING","status":"ACTIVE","balance":"50000000","donationAccount":false,"fundsAvailableAt":null,"createdAt":"2026-12-14T17:45:51.487Z","updatedAt":"2026-12-14T17:45:51.563Z"}
+NV An tự duyệt
+  -> 422 {"errorCode":"APPROVAL_SELF_DECISION","type":"about:blank","title":"Unprocessable Entity","status":422,"detail":"The operator who filed a request cannot decide it","correlationId":"00ab901e-98f9-4744-a6db-b7d8d4973114"}
+NV Bình duyệt
+  -> 200 {"approvalId":"1f347106-872c-491c-b276-d2b0134c63a3","status":"APPROVED","transferId":"e0cd8566-f133-4a52-a36d-76c1b153a32b","rejectReason":null}
+NV Bình duyệt lần nữa
+  -> 409 {"errorCode":"APPROVAL_ALREADY_DECIDED","type":"about:blank","title":"Conflict","status":409,"detail":"This request was already decided","correlationId":"b1621261-34d7-47c4-a8a1-974181cf0843"}
+Số dư Mai sau duyệt
+  -> 200 {"id":"e7e78c1a-bbb6-4bf9-b49c-5d74b9c1c4a2","accountNumber":"100000000063","type":"CHECKING","status":"ACTIVE","balance":"350000000","donationAccount":false,"fundsAvailableAt":null,"createdAt":"2026-12-14T17:45:51.487Z","updatedAt":"2026-12-14T17:45:51.632Z"}
+
+== 4. Maker-checker mở khóa vì gian lận ==
+NV An khóa Mai vì CONFIRMED_FRAUD
+  -> 200 {"id":"e7e78c1a-bbb6-4bf9-b49c-5d74b9c1c4a2","type":"CHECKING","status":"LOCKED","updatedAt":"2026-12-14T17:45:51.674Z"}
+NV An mở khóa
+  -> 202 {"status":"PENDING_APPROVAL","approvalId":"8f0cde6f-98f8-4600-96e9-a9d73c1d7d1f"}
+Hàng chờ (NV Bình xem)
+  -> 200 {"items":[{"id":"1f8c07e6-14df-4744-b840-d3eb824f7d7f","kind":"UNLOCK","status":"PENDING","accountId":"5e846137-9043-4a7b-9b9d-f70915d998bb","accountNumber":"100000000028","ownerName":"Lạc ••• Gian","amount":null,"reason":"Khách đã xác minh","lockReason":"CONFIRMED_FRAUD","mine":false,"createdAt":"2026-12-14T17:36:14.702Z","decidedAt":null,"transferId":null},{"id":"937562d9-5d86-4918-b7c0-6747d4acbd74","kind":"UNLOCK","status":"PENDING","accountId":"6b3216fa-ac7a-4d73-ad93-936265cc9f70","accountNumber":"100000000033","ownerName":"Đặng ••• Khóa","amount":null,"reason":"OPERATOR_UNLOCK","lockReason":"CONFIRMED_FRAUD","mine":false,"createdAt":"2026-12-14T17:37:24.015Z","decidedAt":null,"transferId":null},{"id":"d8df5b27-63df-4006-9640-d46c8a829fd0","kind":"UNLOCK","status":"PENDING","accountId":"0467f93b-258a-47f6-bd3f-f6ce301c8389","accountNumber":"100000000034","ownerName":"Quách ••• Khóa","amount":null,"reason":"OPERATOR_UNLOCK","lockReason":"CONFIRMED_FRAUD","mine":false,"createdAt":"2026-12-14T17:37:24.034Z","decidedAt":null,"transferId":null},{"id":"586b9ac2-74d2-48c5-98fe-778b251e3365","kind":"UNLOCK","status":"PENDING","accountId":"d125bb62-a913-4b67-b61b-90b1842ee26b","accountNumber":"100000000050","ownerName":"Lạc ••• Gian","amount":null,"reason":"Khách đã xác minh","lockReason":"CONFIRMED_FRAUD","mine":false,"createdAt":"2026-12-14T17:42:41.457Z","decidedAt":null,"transferId":null},{"id":"8f0cde6f-98f8-4600-96e9-a9d73c1d7d1f","kind":"UNLOCK","status":"PENDING","accountId":"e7e78c1a-bbb6-4bf9-b49c-5d74b9c1c4a2","accountNumber":"100000000063","ownerName":"Trần ••• Mai","amount":null,"reason":"Khách đã xác minh tại quầy","lockReason":"CONFIRMED_FRAUD","mine":false,"createdAt":"2026-12-14T17:45:51.686Z","decidedAt":null,"transferId":null},{"id":"1f347106-872c-491c-b276-d2b0134c63a3","kind":"DEPOSIT","status":"APPROVED","accountId":"e7e78c1a-bbb6-4bf9-b49c-5d74b9c1c4a2","accountNumber":"100000000063","ownerName":"Trần ••• Mai","amount":"300000000","reason":null,"lockReason":null,"mine":false,"createdAt":"2026-12-14T17:45:51.583Z","decidedAt":"2026-12-14T17:45:51.636Z","transferId":"e0cd8566-f133-4a52-a36d-76c1b153a32b"},{"id":"6362923c-764f-42f2-a354-ac995a6b6279","kind":"DEPOSIT","status":"APPROVED","accountId":"a6fe4892-2915-4ed0-8ee4-8f5934273007","accountNumber":"100000000049","ownerName":"Trịnh ••• Duyệt","amount":"150000000","reason":null,"lockReason":null,"mine":false,"createdAt":"2026-12-14T17:42:20.725Z","decidedAt":"2026-12-14T17:42:26.319Z","transferId":"e0653ebb-f643-4747-a110-bdc189601e47"},{"id":"de4ce9a3-4604-4ec7-9145-e1d672839f1c","kind":"DEPOSIT","status":"APPROVED","accountId":"65b523fd-fc2f-46be-9485-b503fe8c9f32","accountNumber":"100000000027","ownerName":"Trịnh ••• Duyệt","amount":"150000000","reason":null,"lockReason":null,"mine":false,"createdAt":"2026-12-14T17:35:54.263Z","decidedAt":"2026-12-14T17:35:59.745Z","transferId":"473086d8-889f-4fc9-b92a-527e5f17574a"}]}
+NV Bình từ chối
+  -> 200 {"approvalId":"8f0cde6f-98f8-4600-96e9-a9d73c1d7d1f","status":"REJECTED","transferId":null,"rejectReason":null}
+NV An gửi lại yêu cầu mở khóa
+  -> 202 {"status":"PENDING_APPROVAL","approvalId":"26c89fc2-597e-4e7a-ab31-9ac1de10eaab"}
+NV Bình duyệt
+  -> 200 {"approvalId":"26c89fc2-597e-4e7a-ab31-9ac1de10eaab","status":"APPROVED","transferId":null,"rejectReason":null}
+Trạng thái tài khoản Mai (NV tìm)
+  -> 200 {"items":[{"id":"e7e78c1a-bbb6-4bf9-b49c-5d74b9c1c4a2","accountNumber":"100000000063","type":"CHECKING","status":"ACTIVE","ownerName":"Trần ••• Mai","donationAccount":false,"fundsAvailableAt":null}]}
+
+MAI_ID=e7e78c1a-bbb6-4bf9-b49c-5d74b9c1c4a2
+
+== 5. Maker-checker cho cấu hình rủi ro (ADA nộp, ADB duyệt) ==
+Phiên bản đang hiệu lực: 9
+ADA nộp cấu hình
+  -> 202 {"status":"PENDING_APPROVAL","approvalId":"1609b54b-e413-414a-956b-d84f6a8e697e"}
+ADA nộp lại đúng cấu hình đó (cùng approvalId)
+  -> 202 {"status":"PENDING_APPROVAL","approvalId":"1609b54b-e413-414a-956b-d84f6a8e697e"}
+Phiên bản hiện hành chưa đổi
+  -> 200 {"version":9}
+ADA tự duyệt
+  -> 422 {"errorCode":"APPROVAL_SELF_DECISION","type":"about:blank","title":"Unprocessable Entity","status":422,"detail":"The operator who filed a request cannot decide it","correlationId":"6f9d83fe-ad09-4387-8c83-b0e9540e0d06"}
+Operator vào hàng chờ cấu hình
+  -> 403 {"errorCode":"FORBIDDEN","type":"about:blank","title":"Forbidden","status":403,"detail":"The caller's role is not allowed to use this endpoint.","correlationId":"9e4093f3-6924-4ac6-8789-48b523d26f48"}
+Operator duyệt qua hàng chờ operator
+  -> 404 {"type":"about:blank","title":"Not Found","status":404,"detail":"Approval request not found","correlationId":"9d56f11f-873f-4590-bdab-66151ad46a82"}
+ADB duyệt
+  -> 200 {"approvalId":"1609b54b-e413-414a-956b-d84f6a8e697e","status":"APPROVED","version":10}
+ADB duyệt lần nữa
+  -> 409 {"errorCode":"APPROVAL_ALREADY_DECIDED","type":"about:blank","title":"Conflict","status":409,"detail":"This request was already decided","correlationId":"1c3ab02f-e95e-4b65-9632-fe4d6a4aecfc"}
+Phiên bản hiện hành sau khi duyệt
+  -> 200 {"version":10}

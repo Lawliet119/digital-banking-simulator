@@ -7,9 +7,14 @@ import {
 import { TransactionService } from '@database/transaction.service';
 import { AccountHolderReader } from '@modules/accounts';
 import { AuditService } from '@modules/audit';
+import { closeOpenFlags, openFlagsOfAccountsWhere, reopenLockClosedFlags } from './flag-closing';
+import { maskedOwner } from '@common/pii';
+import { APPEND_REVIEW_SQL, CURRENT_REVIEW_JOIN } from './graph-alert-review.sql';
 import type {
+  ReopenGraphAlertResultDto,
   DelayedMlScoreDto,
   GraphAlertDetailDto,
+  GraphAlertLockPreviewDto,
   GraphAlertItemDto,
   GraphAlertListDto,
   GraphAlertPatternDto,
@@ -73,7 +78,6 @@ interface AlertRow {
   pattern: GraphAlertPatternDto;
   accounts: string[];
   transfer_ids: string[];
-  score: number;
   detected_at: Date | string;
   effective_status: GraphAlertStatus;
   reviewed_by: string | null;
@@ -105,17 +109,17 @@ interface LinkedFlagRow {
   score: number;
   risk_level: 'MEDIUM' | 'HIGH';
   review_status: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
-  ml_probability: number | null;
-  ml_threshold: number | null;
-  source: 'RULES' | 'DELAYED_ML_V2';
+  source: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
   created_at: Date | string;
 }
 
 interface DelayedScoreRow {
   transfer_id: string;
+  mark_hours: 24 | 168;
   model_id: string;
   probability: number;
   threshold: number;
+  score: number | null;
   would_flag: boolean;
   flag_outcome: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
   top_features: { label: string; contribution: number }[];
@@ -132,7 +136,6 @@ function mapAlertRow(row: AlertRow): GraphAlertItemDto {
     pattern: row.pattern,
     accounts: row.accounts,
     transferIds: row.transfer_ids,
-    score: row.score,
     detectedAt: toIso(row.detected_at),
     status: row.effective_status,
     reviewedBy: row.reviewed_by,
@@ -259,14 +262,13 @@ export class GraphAlertsHttpService {
                 a.pattern,
                 a.accounts,
                 a.transfer_ids,
-                a.score,
                 a.detected_at,
                 COALESCE(r.status, a.status) AS effective_status,
                 r.reviewed_by,
                 r.note AS review_note,
                 r.reviewed_at
            FROM public.graph_alerts a
-           LEFT JOIN public.graph_alert_reviews r ON r.alert_id = a.id
+           ${CURRENT_REVIEW_JOIN}
           WHERE ($1::text IS NULL OR COALESCE(r.status, a.status) = $1)
             AND ($2::text IS NULL OR a.pattern = $2)
           ORDER BY a.detected_at DESC, a.id DESC
@@ -279,7 +281,7 @@ export class GraphAlertsHttpService {
                 COUNT(*) FILTER (WHERE COALESCE(r.status, a.status) = 'REVIEWED')::int AS reviewed,
                 COUNT(*) FILTER (WHERE COALESCE(r.status, a.status) = 'DISMISSED')::int AS dismissed
            FROM public.graph_alerts a
-           LEFT JOIN public.graph_alert_reviews r ON r.alert_id = a.id`,
+           ${CURRENT_REVIEW_JOIN}`,
       );
 
       await this.audit.record(manager, {
@@ -311,14 +313,13 @@ export class GraphAlertsHttpService {
                 a.pattern,
                 a.accounts,
                 a.transfer_ids,
-                a.score,
                 a.detected_at,
                 COALESCE(r.status, a.status) AS effective_status,
                 r.reviewed_by,
                 r.note AS review_note,
                 r.reviewed_at
            FROM public.graph_alerts a
-           LEFT JOIN public.graph_alert_reviews r ON r.alert_id = a.id
+           ${CURRENT_REVIEW_JOIN}
           WHERE a.id = $1::bigint`,
         [alertId],
       );
@@ -385,14 +386,10 @@ export class GraphAlertsHttpService {
                 f.score,
                 f.risk_level,
                 f.review_status,
-                d.ml_probability,
-                (s.config #>> '{ml,threshold}')::float8 AS ml_threshold,
                 f.source,
                 f.created_at
            FROM public.fraud_flags f
            JOIN public.v_transfer_facts t ON t.id = f.transfer_id
-           LEFT JOIN public.risk_decisions d ON d.transfer_id = f.transfer_id
-           LEFT JOIN public.risk_rule_sets s ON s.version = d.rule_set_version
           WHERE f.transfer_id = ANY($1::uuid[])
              OR t.from_account_id = ANY($2::uuid[])
              OR t.to_account_id = ANY($2::uuid[])
@@ -403,9 +400,11 @@ export class GraphAlertsHttpService {
 
       const delayedRows: DelayedScoreRow[] = await manager.query(
         `SELECT transfer_id::text AS transfer_id,
+                mark_hours,
                 model_id,
                 probability,
                 threshold,
+                score,
                 would_flag,
                 flag_outcome,
                 top_features,
@@ -422,6 +421,10 @@ export class GraphAlertsHttpService {
         ...linkedFlagRows.flatMap(f => [f.from_account_id, f.to_account_id]),
       ];
       const holderMap = await this.holders.holdersOf(manager, allAccountIds);
+      const lockStates = await this.holders.lockStateOf(
+        manager,
+        classified.map(n => n.accountId),
+      );
 
       const openFlagAccounts = new Set<string>();
       for (const f of linkedFlagRows) {
@@ -433,38 +436,41 @@ export class GraphAlertsHttpService {
 
       const nodes: GraphNodeDto[] = classified.map(n => {
         const holder = holderMap.get(n.accountId);
+        const state = lockStates.get(n.accountId);
         return {
           accountId: n.accountId,
           accountNumber: holder?.accountNumber ?? null,
-          ownerName: holder?.ownerName ?? null,
+          ownerName: maskedOwner(holder?.ownerName),
           role: n.role,
           inDegree: n.inDegree,
           outDegree: n.outDegree,
           hasOpenFlag: openFlagAccounts.has(n.accountId),
+          // A SYSTEM account has no customer: the lock endpoint answers 404 for it, so no status here.
+          status: state?.customerId ? state.status : null,
         };
       });
 
       const linkedFlags: LinkedFraudFlagDto[] = linkedFlagRows.map(f => ({
         transferId: f.transfer_id,
         fromAccountNumber: holderMap.get(f.from_account_id)?.accountNumber ?? null,
-        fromOwnerName: holderMap.get(f.from_account_id)?.ownerName ?? null,
+        fromOwnerName: maskedOwner(holderMap.get(f.from_account_id)?.ownerName),
         toAccountNumber: holderMap.get(f.to_account_id)?.accountNumber ?? null,
-        toOwnerName: holderMap.get(f.to_account_id)?.ownerName ?? null,
+        toOwnerName: maskedOwner(holderMap.get(f.to_account_id)?.ownerName),
         amount: f.amount,
         score: f.score,
         riskLevel: f.risk_level,
         reviewStatus: f.review_status,
-        mlProbability: f.ml_probability,
-        mlThreshold: f.ml_threshold,
         source: f.source,
         createdAt: toIso(f.created_at),
       }));
 
       const delayedScores: DelayedMlScoreDto[] = delayedRows.map(r => ({
         transferId: r.transfer_id,
+        markHours: r.mark_hours,
         modelId: r.model_id,
         probability: r.probability,
         threshold: r.threshold,
+        score: r.score,
         wouldFlag: r.would_flag,
         flagOutcome: r.flag_outcome,
         topFeatures: (r.top_features ?? []).map(({ label, contribution }) => ({
@@ -487,6 +493,78 @@ export class GraphAlertsHttpService {
     });
   }
 
+  /**
+   * BL-469: what "Khóa đường dây" would do to each customer account of the alert, before anything is sent: its
+   * status, whether it is a donation fund, and the OPEN flags a lock for CONFIRMED_FRAUD closes (same predicate as
+   * `closeOpenFlags`), split by side. Read only; audited as a view of the alert.
+   */
+  async lockPreview(
+    alertId: string,
+    actor: string,
+    correlationId: string,
+  ): Promise<GraphAlertLockPreviewDto> {
+    return this.tx.run(async manager => {
+      const existing: { accounts: string[] }[] = await manager.query(
+        'SELECT accounts FROM public.graph_alerts WHERE id = $1::bigint',
+        [alertId],
+      );
+      if (existing.length === 0) {
+        throw new NotFoundException('Graph alert not found');
+      }
+      const ids = [...new Set(existing[0].accounts)];
+      const lockStates = await this.holders.lockStateOf(manager, ids);
+      const owned = ids.filter(id => lockStates.get(id)?.customerId);
+      const holderMap = await this.holders.holdersOf(manager, owned);
+      const funds: { id: string }[] = owned.length
+        ? await manager.query(
+            'SELECT id::text AS id FROM public.accounts WHERE id = ANY($1::uuid[]) AND deferred_credit',
+            [owned],
+          )
+        : [];
+      const fundIds = new Set(funds.map(row => row.id));
+      const flags: { transfer_id: string; from_id: string; to_id: string }[] = owned.length
+        ? await manager.query(
+            `SELECT f.transfer_id::text AS transfer_id, t.from_account_id::text AS from_id,
+                    t.to_account_id::text AS to_id
+               FROM public.fraud_flags f JOIN public.transfers t ON t.id = f.transfer_id
+              WHERE ${openFlagsOfAccountsWhere('= ANY($1::uuid[])')}
+              ORDER BY f.transfer_id`,
+            [owned],
+          )
+        : [];
+
+      await this.audit.record(manager, {
+        actor,
+        role: 'operator',
+        action: 'graph_alert.view',
+        outcome: 'SUCCESS',
+        target: { type: 'graph_alert', id: alertId },
+        correlationId,
+      });
+
+      return {
+        alertId,
+        accounts: owned.map(accountId => {
+          const sent = flags.filter(f => f.from_id === accountId);
+          const received = flags.filter(f => f.to_id === accountId);
+          const holder = holderMap.get(accountId);
+          return {
+            accountId,
+            accountNumber: holder?.accountNumber ?? null,
+            ownerName: maskedOwner(holder?.ownerName),
+            status: lockStates.get(accountId)!.status,
+            fund: fundIds.has(accountId),
+            sentOpenFlags: sent.length,
+            receivedOpenFlags: received.length,
+            openFlagTransferIds: [
+              ...new Set([...sent, ...received].map(f => f.transfer_id)),
+            ].sort(),
+          };
+        }),
+      };
+    });
+  }
+
   async review(
     alertId: string,
     body: ReviewGraphAlertDto,
@@ -494,21 +572,23 @@ export class GraphAlertsHttpService {
     correlationId: string,
   ): Promise<ReviewGraphAlertResultDto> {
     return this.tx.run(async manager => {
-      const existing: { id: string }[] = await manager.query(
-        'SELECT id::text AS id FROM public.graph_alerts WHERE id = $1::bigint',
+      const existing: { id: string; transfer_ids: string[] }[] = await manager.query(
+        'SELECT id::text AS id, transfer_ids FROM public.graph_alerts WHERE id = $1::bigint',
         [alertId],
       );
       if (existing.length === 0) {
         throw new NotFoundException('Graph alert not found');
       }
 
-      const inserted: { reviewed_at: Date | string }[] = await manager.query(
-        `INSERT INTO public.graph_alert_reviews(alert_id, status, reviewed_by, note)
-         VALUES ($1::bigint, $2, $3::uuid, $4)
-         ON CONFLICT (alert_id) DO NOTHING
-         RETURNING reviewed_at`,
-        [alertId, body.status, actor, body.note ?? null],
-      );
+      // BL-474: a conclusion is the next generation, allowed while the alert has none (never reviewed,
+      // or reopened). A concluded alert, or a concurrent conclusion, gives no row: 409.
+      const inserted: { reviewed_at: Date | string }[] = await manager.query(APPEND_REVIEW_SQL, [
+        alertId,
+        body.status,
+        actor,
+        body.note ?? null,
+        ['NONE', 'REOPENED'],
+      ]);
       if (inserted.length === 0) {
         throw new ConflictException('Graph alert already reviewed');
       }
@@ -522,10 +602,80 @@ export class GraphAlertsHttpService {
         correlationId,
       });
 
+      // ML M10: dismissing a ring says its transfers are normal, so their open flags close as false
+      // positives, each with its own review audit line. A flag already concluded stays as it is.
+      if (body.status === 'DISMISSED') {
+        await closeOpenFlags(
+          manager,
+          this.audit,
+          { transferIds: existing[0].transfer_ids },
+          {
+            decision: 'FALSE_POSITIVE',
+            closedBy: 'RING_DISMISS',
+            actor,
+            requestCorrelationId: correlationId,
+            note: body.note ?? null,
+          },
+        );
+      }
+
       return {
         alertId,
         status: body.status,
         reviewedAt: toIso(inserted[0].reviewed_at),
+      };
+    });
+  }
+
+  /**
+   * BL-474 ("Mở khóa đường dây"): ends the REVIEWED conclusion of an alert with an appended `REOPENED` row
+   * (the alert reads OPEN again) and reopens the flags the ring's fraud locks closed
+   * (`reopenLockClosedFlags`). The client unlocks the accounts first, through the account endpoint; a flag
+   * whose transfer still has an account locked for fraud stays closed. One transaction; audit
+   * `graph_alert.reopen` (`count` = flags reopened) and one `fraud_flag.reopen` per flag. 404 for an
+   * unknown alert, 409 unless the alert is REVIEWED (or when a concurrent reopen won).
+   */
+  async reopen(
+    alertId: string,
+    actor: string,
+    correlationId: string,
+  ): Promise<ReopenGraphAlertResultDto> {
+    return this.tx.run(async manager => {
+      const existing: { accounts: string[] }[] = await manager.query(
+        'SELECT accounts FROM public.graph_alerts WHERE id = $1::bigint',
+        [alertId],
+      );
+      if (existing.length === 0) {
+        throw new NotFoundException('Graph alert not found');
+      }
+      const inserted: { reviewed_at: Date | string }[] = await manager.query(APPEND_REVIEW_SQL, [
+        alertId,
+        'REOPENED',
+        actor,
+        null,
+        ['REVIEWED'],
+      ]);
+      if (inserted.length === 0) {
+        throw new ConflictException('Graph alert is not REVIEWED');
+      }
+      const reopened = await reopenLockClosedFlags(manager, this.audit, existing[0].accounts, {
+        actor,
+        correlationId,
+      });
+      await this.audit.record(manager, {
+        actor,
+        role: 'operator',
+        action: 'graph_alert.reopen',
+        outcome: 'SUCCESS',
+        target: { type: 'graph_alert', id: alertId },
+        correlationId,
+        metadata: { count: reopened.length },
+      });
+      return {
+        alertId,
+        status: 'OPEN',
+        reopenedFlagTransferIds: reopened,
+        reopenedAt: toIso(inserted[0].reviewed_at),
       };
     });
   }

@@ -128,7 +128,7 @@ Rủi ro: không có thay đổi production. Đột biến: tính theo ngày UTC
 
   6 ca/nhóm đạt, 0 đơn giản hóa. Các test không đỏ trước khi viết vì hành vi đã đúng từ DBS-84 (task là bổ sung bằng chứng); độ nhạy được chứng minh bằng ba đột biến ở trên.
 
-- **Test thủ công** (output thô [manual-test.txt](screenshots/DBS-85/manual-test.txt)):
+- **Test thủ công** (output thô `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả thật | Kết quả |
 |---|---|---|

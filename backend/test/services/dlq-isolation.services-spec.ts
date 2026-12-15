@@ -18,8 +18,8 @@ import { SqsClient, type BatchResult, type SqsMessage } from '@libs/sqs';
 import { NotificationConsumer } from '@modules/notification';
 import { OutboxRelayService } from '@modules/outbox';
 import { AuditService } from '@modules/audit';
+import { MlModelRegistry } from '@modules/risk/ml/ml-model-registry';
 import { RiskScoringConsumer } from '@modules/risk/risk-scoring.consumer';
-import { failR3ForRealTransfers } from '../support/failing-rule';
 import { checkLedgerInvariants } from '../support/invariants';
 import { startDepositApp } from '../support/deposit-app';
 import { startElasticMqContainer, type StartedElasticMq } from '../support/elasticmq.container';
@@ -51,9 +51,9 @@ class QuickRetryRisk extends CountingRisk {
   }
 }
 
-async function ruleErrors(rule: string): Promise<number> {
-  const values = (await register.getSingleMetric('risk_rule_error_total')?.get())?.values ?? [];
-  return values.find(v => v.labels.rule === rule)?.value ?? 0;
+async function modelErrors(reason: string): Promise<number> {
+  const values = (await register.getSingleMetric('risk_ml_error_total')?.get())?.values ?? [];
+  return values.find(v => v.labels.reason === reason)?.value ?? 0;
 }
 
 /**
@@ -202,15 +202,17 @@ describe('DBS-125 a failing consumer dead-letters alone; broken messages; redriv
       redis,
       sqs,
       queueUrl: riskUrl,
+      models: MlModelRegistry.load(),
       make: (...args) => new CountingRisk(...args),
     });
     return start(parts.consumer as CountingRisk);
   }
-  function quickRisk(): QuickRetryRisk {
+  function quickRisk(models = MlModelRegistry.load()): QuickRetryRisk {
     const parts = buildRiskConsumer(source, {
       redis,
       sqs,
       queueUrl: riskUrl,
+      models,
       make: (...args) => new QuickRetryRisk(...args),
     });
     return start(parts.consumer as QuickRetryRisk);
@@ -317,7 +319,7 @@ describe('DBS-125 a failing consumer dead-letters alone; broken messages; redriv
     expect(riskConsumer.handled.get(eventId)).toBe(1);
     expect(
       await q('SELECT score, risk_level FROM fraud_flags WHERE transfer_id = $1', [transferId]),
-    ).toEqual([{ score: 65, risk_level: 'MEDIUM' }]);
+    ).toEqual([{ score: 78, risk_level: 'MEDIUM' }]);
     expect(await n("processed_events WHERE consumer = 'risk' AND event_id = $1", [eventId])).toBe(
       1,
     );
@@ -358,13 +360,13 @@ describe('DBS-125 a failing consumer dead-letters alone; broken messages; redriv
     expect(await n('fraud_flags WHERE transfer_id = $1', [transferId])).toBe(1);
   });
 
-  it('TC-046-01 a rule that throws is received 5 times, writes nothing, counts risk_rule_error_total{R3} each time and ends in the risk DLQ (ADR-14, BL-046)', async () => {
+  it('TC-046-01 a model that cannot score is received 5 times, writes nothing, counts risk_ml_error_total{model_missing} each time and ends in the risk DLQ (ADR-14, BL-046)', async () => {
     relay();
-    const failing = quickRisk();
+    // A build without the model: deposits are never scored, so only the transfer reaches it.
+    const failing = quickRisk(MlModelRegistry.load('does-not-exist'));
     const healthy = notification();
-    const s = await ac91Source(); // deposits are never scored: the rule is only reached by the transfer
-    const before = await ruleErrors('R3');
-    const { spy: evaluate, realCalls } = failR3ForRealTransfers();
+    const s = await ac91Source();
+    const before = await modelErrors('model_missing');
     try {
       const transferId = await fx.transfer(s.token, s.from, s.to, '20000000');
       const eventId = String((await eventFor(db.runner, transferId)).eventId);
@@ -373,12 +375,11 @@ describe('DBS-125 a failing consumer dead-letters alone; broken messages; redriv
           (failing.handled.get(eventId) ?? 0) >= 5 &&
           (await onQueue(riskUrl)) === 0 &&
           (await onQueue(dlqUrlFor(riskUrl))) === 1,
-        'the failing rule to be dead-lettered',
+        'the failing model to be dead-lettered',
       );
 
       expect(failing.handled.get(eventId)).toBe(5);
-      expect(realCalls).toHaveLength(5);
-      expect(await ruleErrors('R3')).toBe(before + 5);
+      expect(await modelErrors('model_missing')).toBe(before + 5);
       const dead = (await peek(dlqUrlFor(riskUrl))).filter(m => m.body.includes(eventId));
       expect(dead).toHaveLength(1);
       // Rolled back every time: no claim, no decision, no flag, no audit row.
@@ -391,7 +392,7 @@ describe('DBS-125 a failing consumer dead-letters alone; broken messages; redriv
       expect(healthy.handled.get(eventId)).toBe(1);
       expect(await onQueue(dlqUrlFor(notificationUrl))).toBe(0);
     } finally {
-      evaluate.mockRestore();
+      jest.restoreAllMocks();
     }
   });
 

@@ -14,6 +14,7 @@ const TARGET_ID_FORMATS: Record<AuditTargetType, (id: string) => boolean> = {
   /** `AccountsService.getOwnedAccount` writes the literal `invalid` for a path value that is not a UUID. */
   account: id => UUID.test(id) || id === 'invalid',
   customer: id => UUID.test(id),
+  approval_request: id => UUID.test(id),
   fraud_flag: id => UUID.test(id),
   transfer: id => UUID.test(id),
   user: id => UUID.test(id),

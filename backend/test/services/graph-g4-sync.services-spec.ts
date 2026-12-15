@@ -211,9 +211,9 @@ describe('graph layer G4: graph-sync consumer and graph_alerts review (PostgreSQ
     expect(list1.items).toHaveLength(1);
     expect(list1.items[0]).toMatchObject({
       pattern: 'LAYERING_CYCLE',
-      score: 80,
       status: 'OPEN',
     });
+    expect(list1.items[0]).not.toHaveProperty('score');
     expect(list1.counts).toEqual({ open: 1, reviewed: 0, dismissed: 0 });
 
     // Re-delivering t3 with a new eventId does not duplicate the alert.

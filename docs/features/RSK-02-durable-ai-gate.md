@@ -66,7 +66,7 @@ Nếu cần khôi phục permit: tắt egress/admission và dừng mọi worker,
 | M-RSK02-03 | Giao lại event khác ID, kiểm audit và sổ cái | Một decision, một lần gọi provider synthetic, audit 1, bất biến ledger sạch |
 | M-RSK02-04 | `--live-openai` với dữ liệu giả, gọi provider thật qua gate; kiểm decision, cờ và review | Đạt: `gpt-6-luna`, xác suất 0,9, rule 65 + AI 45, một request, permit được nhả; operator 200, customer 403, review 200 rồi 409, replay không gọi lại |
 
-[Output loopback và SHA](screenshots/RSK-02/manual-test.txt); [output OpenAI thật và cùng SHA](screenshots/RSK-02/live-openai-test.txt). Cả hai là synthetic; kết quả một giao dịch không chứng minh precision/recall hoặc threshold vận hành.
+`Output loopback và SHA` *(đã lưu lịch sử git)*; `output OpenAI thật và cùng SHA` *(đã lưu lịch sử git)*. Cả hai là synthetic; kết quả một giao dịch không chứng minh precision/recall hoặc threshold vận hành.
 
 ![Swagger operator fraud](screenshots/RSK-02/01-swagger-fraud.png)
 ![Kết quả manual synthetic](screenshots/RSK-02/02-manual-output.png)
@@ -74,7 +74,7 @@ Nếu cần khôi phục permit: tắt egress/admission và dừng mọi worker,
 
 ## 6. Review độc lập
 
-Một reviewer AI kiểm adapter/gate/consumer phát hiện rollback `REPEATABLE READ` có thể xóa quota đã commit; test PostgreSQL trước sửa đỏ, sau sửa xanh. Re-review xác nhận không còn finding trong phạm vi thay đổi. [Bản review](screenshots/RSK-02/domain-review.md). [Reviewer thứ hai](screenshots/RSK-02/operator-review.md) phát hiện ORDER BY CASE không khớp index hàng đợi; đã sắp xếp theo `risk_level` và test cursor qua HIGH/MEDIUM; re-review không còn lỗi correctness. Chưa benchmark/index covering cho backlog lớn (BL-187).
+Một reviewer AI kiểm adapter/gate/consumer phát hiện rollback `REPEATABLE READ` có thể xóa quota đã commit; test PostgreSQL trước sửa đỏ, sau sửa xanh. Re-review xác nhận không còn finding trong phạm vi thay đổi. `Bản review` *(đã lưu lịch sử git)*. `Reviewer thứ hai` *(đã lưu lịch sử git)* phát hiện ORDER BY CASE không khớp index hàng đợi; đã sắp xếp theo `risk_level` và test cursor qua HIGH/MEDIUM; re-review không còn lỗi correctness. Chưa benchmark/index covering cho backlog lớn (BL-187).
 
 **G2 — tự quyết:** không thêm index thường trên bảng đang có dữ liệu vì migration của repo chạy trong transaction và không hỗ trợ `CREATE INDEX CONCURRENTLY`; bàn giao Ops đo/tạo theo kế hoạch riêng. Không mở rộng metadata audit tự do: thêm hai `AuditReason` cố định cho kết luận review. Đây là review AI, không thay Dev review PR.
 

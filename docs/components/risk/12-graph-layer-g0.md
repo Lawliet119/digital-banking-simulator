@@ -1,5 +1,7 @@
 # Lớp đồ thị, chặng G0: view nguồn sự thật, hai bảng kết quả, bộ mẫu và đáp án
 
+> **Lịch sử, đối chiếu 2026-12-07:** tài liệu này ghi lại một chặng của hành trình chấm điểm gian lận (sáu luật R1–R6, rồi model, rồi đồ thị). Từ [ADR-21](../../adr/0021-one-score.md) chỉ còn một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm; luật R1–R6, chạy bóng và các model cũ đã xóa khỏi mã. Số đo bên dưới giữ nguyên làm hồ sơ; thiết kế hiện hành ở [02-architecture](02-architecture.md).
+
 > **Status:** Implemented (chặng G0; G1 đến G5 là việc của người làm lớp đồ thị) · **Số liệu đo ngày:** 2026-12-03 trên Windows 16 GB, Node 24 · Chưa chạy trên AWS.
 
 Chặng này làm phần **phía hệ thống** của hợp đồng với phía đồ thị: dữ liệu để dựng đồ thị, nơi ghi kết quả, và một bộ mẫu kèm đáp án để nghiệm thu. **Chưa có Neo4j nào** và không có gì đọc hay ghi hai bảng mới. Chuyển tiền không đổi.
@@ -36,6 +38,22 @@ View chạy với quyền của chủ view (không `security_invoker`), như `v_
 `graph_features(transfer_id, as_of_ms, in_graph, cycle_length, parallel_mule_count, dwell_time_min, forwarded_amount_match, receiver_onward_reach_7d, computed_at)`: khóa chính `(transfer_id, as_of_ms)`, khóa ngoại tới `transfers`. Ràng buộc đúng miền của định nghĩa: `cycle_length` bằng 0 hoặc từ 2 đến 6; `parallel_mule_count` bằng 0 hoặc từ 2 trở lên; `dwell_time_min` từ −1; `forwarded_amount_match` là 0 hoặc 1; **ngoài đồ thị thì chỉ nhận đúng các giá trị thiếu** (`0, 0, −1, 0, 0`).
 
 `graph_alerts(id, pattern, accounts uuid[], transfer_ids uuid[], score, detected_at, status)`: `pattern` thuộc ba mẫu của kế hoạch, `score` từ 0 đến 100, `status` là `OPEN`, `REVIEWED` hoặc `DISMISSED`, mảng không rỗng và không có `NULL`.
+
+**Khóa chống trùng (từ migration `1795000036000-GraphAlertKeys`, BL-457):**
+- Trigger `graph_alerts_keys` tự tính ba cột khi thêm dòng; người ghi không tự đặt được giá trị:
+  - `transfer_ids_key`: SHA-256 của các transfer id đã sắp xếp, bỏ trùng;
+  - `accounts_key`: SHA-256 của các tài khoản đã sắp xếp, bỏ trùng;
+  - `window_day`: ngày UTC của `detected_at`.
+- Hai khóa UNIQUE:
+  - `(pattern, transfer_ids_key)`: cùng một cảnh báo chỉ ghi một lần;
+  - `(pattern, accounts_key, window_day)`: một nhóm tài khoản lặp cùng mẫu chỉ có **một cảnh báo mỗi ngày**, không phải một cảnh báo mỗi giao dịch.
+- graph-sync ghi bằng `ON CONFLICT DO NOTHING`, không khóa toàn bảng. Màn chi tiết cờ vẫn tìm thấy cảnh báo theo tài khoản.
+- Dòng ghi trước migration có khóa `NULL` và không chặn dòng mới.
+
+Lý do: đợt đo tải ngày 04/12 ([báo cáo 10](../load-tests/10-ket-qua-m9-2026-12-05.md) §4.2) ghi nhận ba vấn đề:
+- khóa advisory toàn cục cộng `NOT EXISTS` không có index làm consumer chờ quá `lock_timeout`;
+- hàng `graph-events` tồn hơn 100.000 tin;
+- bảng phình lên 185.389 dòng.
 
 **Cả hai chỉ thêm**: `UPDATE`, `DELETE` và `TRUNCATE` bị chặn bằng `forbid_mutation()`, như các bảng bằng chứng khác. Kế hoạch ghi «đổi `status` qua một đường riêng sẽ chốt ở G4»; vì vậy `status` hiện **không đổi được**, và G4 sẽ phải chọn cách (một bảng sự kiện đổi trạng thái, hoặc mở một cột có quyền riêng). Tôi không chọn thay G4.
 

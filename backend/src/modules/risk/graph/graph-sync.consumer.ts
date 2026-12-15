@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { type ConfigType } from '@nestjs/config';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { DomainEvent } from '@common/events';
+import type { WorkerJob } from '@common/app-role/app-role';
 import { ConsumerBase, type UnknownEventPolicy } from '@common/messaging';
 import { neo4jConfig } from '@config/neo4j.config';
 import { sqsConfig } from '@config/sqs.config';
@@ -10,7 +11,7 @@ import { SqsClient } from '@libs/sqs';
 import type { DetectedGraphAlert } from './graph-alerts';
 import type { GraphEdge } from './graph-features';
 import { detectNeo4jAlertsForTransfer } from './neo4j/neo4j-alerts';
-import { Neo4jGraphClient, type GraphQueryRunner } from './neo4j/neo4j-client';
+import { Neo4jGraphClient, isNeo4jTimeout, type GraphQueryRunner } from './neo4j/neo4j-client';
 import { countGraph, loadEdgesBatch, refillGraph } from './neo4j/neo4j-loader';
 import { ensureGraphSchema } from './neo4j/neo4j-schema';
 
@@ -38,16 +39,15 @@ SELECT transfer_id, from_account, to_account, amount::text AS amount, at_ms::tex
 `.trim();
 
 /**
- * Inserts an alert only if no identical `(pattern, transfer_ids)` row already exists.
+ * Inserts an alert unless the same one is already stored: same pattern and transfers, or same pattern
+ * and accounts on the same UTC day (unique keys of GraphAlertKeys1795000036000, filled by a trigger).
+ * No table lock: a conflicting insert waits only for the transaction that wrote the same key.
  * `graph_alerts` is append-only; `dbs_worker` holds SELECT and INSERT on it.
  */
-const INSERT_GRAPH_ALERT_SQL = `
+export const INSERT_GRAPH_ALERT_SQL = `
 INSERT INTO public.graph_alerts(pattern, accounts, transfer_ids, score)
-SELECT $1, $2::uuid[], $3::uuid[], $4
- WHERE NOT EXISTS (
-   SELECT 1 FROM public.graph_alerts g
-    WHERE g.pattern = $1 AND g.transfer_ids = $3::uuid[]
- )
+VALUES ($1, $2::uuid[], $3::uuid[], $4)
+ON CONFLICT DO NOTHING
 `.trim();
 
 export type GraphClientConnector = () => Promise<
@@ -72,6 +72,10 @@ export class GraphSyncConsumer extends ConsumerBase {
   private readonly logger = new Logger(GraphSyncConsumer.name);
   private client?: GraphQueryRunner & { close?: () => Promise<void> };
   private schemaEnsured = false;
+  /** Single-flight init/refill promise so concurrent SQS batch deliveries never race on Neo4j DDL. */
+  private initPromise?: Promise<GraphQueryRunner & { close?: () => Promise<void> }>;
+  /** Bound on driver.close() during error reset so a stuck socket cannot freeze PollingLoop. */
+  private readonly closeTimeoutMs = 5_000;
 
   constructor(
     tx: TransactionService,
@@ -93,6 +97,10 @@ export class GraphSyncConsumer extends ConsumerBase {
     return 'acknowledge';
   }
 
+  protected override get workerJob(): WorkerJob {
+    return 'graph';
+  }
+
   override onApplicationBootstrap(): void {
     if (!this.queueUrl()) return;
     super.onApplicationBootstrap();
@@ -104,46 +112,71 @@ export class GraphSyncConsumer extends ConsumerBase {
   }
 
   private async getClient(): Promise<GraphQueryRunner & { close?: () => Promise<void> }> {
-    if (!this.client) {
-      if (this.connectClient) {
-        this.client = await this.connectClient();
-      } else {
-        if (!this.neo4jCfg.uri || !this.neo4jCfg.password) {
-          throw new Error('Neo4j is not configured');
+    if (this.initPromise) return this.initPromise;
+    if (this.client && this.schemaEnsured) {
+      // Metadata check: if the sidecar Neo4j restarted without a volume, re-run single-flight init/refill.
+      const empty = (await countGraph(this.client)).edges === 0;
+      if (!empty) return this.client;
+    }
+    const run = (async () => {
+      if (!this.client) {
+        if (this.connectClient) {
+          this.client = await this.connectClient();
+        } else {
+          if (!this.neo4jCfg.uri || !this.neo4jCfg.password) {
+            throw new Error('Neo4j is not configured');
+          }
+          this.client = await Neo4jGraphClient.connect({
+            uri: this.neo4jCfg.uri,
+            user: this.neo4jCfg.user,
+            password: this.neo4jCfg.password,
+            database: this.neo4jCfg.database,
+            readTimeoutMs: this.neo4jCfg.readTimeoutMs,
+          });
         }
-        this.client = await Neo4jGraphClient.connect({
-          uri: this.neo4jCfg.uri,
-          user: this.neo4jCfg.user,
-          password: this.neo4jCfg.password,
-          database: this.neo4jCfg.database,
-        });
+        this.schemaEnsured = false;
       }
-      this.schemaEnsured = false;
+      const empty = (await countGraph(this.client)).edges === 0;
+      if (!this.schemaEnsured || empty) {
+        await ensureGraphSchema(this.client);
+        this.schemaEnsured = true;
+      }
+      if (empty) await refillGraph(this.client, (sql, params) => this.db.query(sql, params));
+      return this.client;
+    })();
+    this.initPromise = run;
+    try {
+      return await run;
+    } finally {
+      if (this.initPromise === run) this.initPromise = undefined;
     }
-    // Checked for every event, not once per connection: the driver reconnects by itself to a Neo4j that
-    // restarted without a volume, and the alert rules need the schema and the earlier transfers back.
-    // Reading the total is a metadata lookup in Neo4j, not a scan.
-    const empty = (await countGraph(this.client)).edges === 0;
-    if (!this.schemaEnsured || empty) {
-      await ensureGraphSchema(this.client);
-      this.schemaEnsured = true;
-    }
-    if (empty) await refillGraph(this.client, (sql, params) => this.db.query(sql, params));
-    return this.client;
   }
 
-  private async resetClient(): Promise<void> {
+  private async resetClient(
+    failedClient?: GraphQueryRunner & { close?: () => Promise<void> },
+  ): Promise<void> {
+    if (failedClient && this.client !== failedClient) return;
     const current = this.client;
     this.client = undefined;
     this.schemaEnsured = false;
+    this.initPromise = undefined;
     if (current?.close) {
+      let timer: NodeJS.Timeout | undefined;
       try {
-        await current.close();
+        await Promise.race([
+          current.close(),
+          new Promise<void>(resolve => {
+            timer = setTimeout(resolve, this.closeTimeoutMs);
+            timer.unref();
+          }),
+        ]);
       } catch (error) {
         this.logger.warn(
           { errorName: (error as Error).name },
           'Failed to close Neo4j client cleanly during reset',
         );
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     }
   }
@@ -172,14 +205,28 @@ export class GraphSyncConsumer extends ConsumerBase {
       atMs: Number(row.at_ms),
     };
 
+    let client: (GraphQueryRunner & { close?: () => Promise<void> }) | undefined;
     try {
-      const client = await this.getClient();
+      client = await this.getClient();
       await loadEdgesBatch(client, [edge], 1);
-      const alerts = await detectNeo4jAlertsForTransfer(client, edge.transferId);
+      let alerts: readonly DetectedGraphAlert[];
+      try {
+        alerts = await detectNeo4jAlertsForTransfer(client, edge.transferId);
+      } catch (error) {
+        // BL-458: the alert rules on a dense graph can run past the read timeout. The edge is in the graph
+        // (the features and the next transfers see it); only the alerts of this one transfer are skipped, so a
+        // too-expensive pattern never blocks the queue with redeliveries.
+        if (!isNeo4jTimeout(error)) throw error;
+        this.logger.warn(
+          { transferId: edge.transferId, timeoutMs: this.neo4jCfg.readTimeoutMs },
+          'Graph alert rules stopped by the Neo4j read timeout; alerts of this transfer skipped',
+        );
+        alerts = [];
+      }
       return { skip: false, edge, alerts };
     } catch (error) {
       // Reset cached driver on Neo4j error so the next delivery reconnects cleanly.
-      await this.resetClient();
+      await this.resetClient(client);
       throw error;
     }
   }
@@ -192,9 +239,6 @@ export class GraphSyncConsumer extends ConsumerBase {
     const data = prepared as PreparedGraphSync | undefined;
     if (!data || data.skip || !data.alerts || data.alerts.length === 0) return;
 
-    // Transfers of one pattern arrive together and find the same alert: one writer at a time, so the
-    // second sees the row of the first.
-    await manager.query("SELECT pg_advisory_xact_lock(hashtextextended('graph_alerts', 0))");
     for (const alert of data.alerts) {
       await manager.query(INSERT_GRAPH_ALERT_SQL, [
         alert.pattern,

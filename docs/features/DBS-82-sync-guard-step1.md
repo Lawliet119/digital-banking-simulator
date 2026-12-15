@@ -183,7 +183,7 @@ Rủi ro: client đang dựa vào `INSUFFICIENT_FUNDS` cho lệnh vượt hạn 
 
   12 ca/nhóm đạt đủ độ sâu, 0 đơn giản hóa. TC-82-01..08, 11 không đỏ riêng trước khi cài đặt vì `SyncGuardService` chưa tồn tại (lỗi biên dịch `Cannot find module`), nên "đỏ" là không chạy được; độ nhạy được chứng minh bằng ba đột biến.
 
-- **Test thủ công** (`node backend/scripts/manual-dbs82.cjs`; output thô [manual-test.txt](screenshots/DBS-82/manual-test.txt)):
+- **Test thủ công** (`node backend/scripts/manual-dbs82.cjs`; output thô `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả thật | Kết quả |
 |---|---|---|

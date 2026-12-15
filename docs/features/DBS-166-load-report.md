@@ -124,7 +124,7 @@ Bước nào không chạy được ghi **chưa chạy** kèm lý do; số trong
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent opus, effort high, 2026-11-21 · **Kết quả lượt 1:** 17 phát hiện (blocking 1, should-fix 7, minor 9), Verdict REVISE · [nguyên văn](screenshots/DBS-166/domain-review.md)
+**Reviewer:** subagent opus, effort high, 2026-11-21 · **Kết quả lượt 1:** 17 phát hiện (blocking 1, should-fix 7, minor 9), Verdict REVISE · `nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -146,7 +146,7 @@ Bước nào không chạy được ghi **chưa chạy** kèm lý do; số trong
 | 16 | minor | ràng buộc ngày WAF 2026-11-26 | đã sửa G1 QĐ 11 |
 | 17 | bàn giao | 429 hợp lệ ở `client.js` (DBS-165), hot-account một nguồn một đích, role DB chỉ-SELECT cho harness | chuyển sang §8 «Bàn giao» (BL mới) |
 
-**Lượt 2 (opus, effort high, 2026-11-21):** 8 phát hiện (blocking 0, should-fix 4, minor 4), Verdict REVISE; [nguyên văn](screenshots/DBS-166/domain-review-r2.md). Đã xác nhận 17 sửa của lượt 1 đúng (tên scenario `boundary`, nhóm `read_N`/`write_N`, Multi-AZ với 3 task, ngân sách 53,2 triệu).
+**Lượt 2 (opus, effort high, 2026-11-21):** 8 phát hiện (blocking 0, should-fix 4, minor 4), Verdict REVISE; `nguyên văn` *(đã lưu lịch sử git)*. Đã xác nhận 17 sửa của lượt 1 đúng (tên scenario `boundary`, nhóm `read_N`/`write_N`, Multi-AZ với 3 task, ngân sách 53,2 triệu).
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -181,7 +181,7 @@ Bước nào không chạy được ghi **chưa chạy** kèm lý do; số trong
 
 ## 8. Kết quả
 
-- **Lệnh kiểm tra (chạy lúc bàn giao, 2026-11-21):** `node --test load-tests/test/*.test.mjs`: 97 test đạt, 0 lỗi, 0 skipped (trước task: 81). `terraform fmt -check -recursive`, `validate` và `terraform test`: `envs/dev/loadgen` 5 đạt, `envs/dev/session` 102 đạt (trước: 97). `bash -n` hai script máy tải: sạch. `check-backlog.mjs`: 109 dòng, 0 lỗi. Smoke local `load-tests/test/smoke.cjs` (5 bài qua AppModule thật, checker thật, thêm ca âm Valkey và PostgreSQL dừng): thoát 0 ([output](screenshots/DBS-166/local-smoke-driver.txt)). Backend không đổi nên bốn lệnh backend do CI chạy.
+- **Lệnh kiểm tra (chạy lúc bàn giao, 2026-11-21):** `node --test load-tests/test/*.test.mjs`: 97 test đạt, 0 lỗi, 0 skipped (trước task: 81). `terraform fmt -check -recursive`, `validate` và `terraform test`: `envs/dev/loadgen` 5 đạt, `envs/dev/session` 102 đạt (trước: 97). `bash -n` hai script máy tải: sạch. `check-backlog.mjs`: 109 dòng, 0 lỗi. Smoke local `load-tests/test/smoke.cjs` (5 bài qua AppModule thật, checker thật, thêm ca âm Valkey và PostgreSQL dừng): thoát 0 (`output` *(đã lưu lịch sử git)*). Backend không đổi nên bốn lệnh backend do CI chạy.
 - **Đối chiếu test case:**
 
 | ID | Test | Đạt? |
@@ -196,7 +196,7 @@ Bước nào không chạy được ghi **chưa chạy** kèm lý do; số trong
 | `loadgen-run.sh` (exit.json, quiesce, prepare xóa token) | không có unit riêng | **đơn giản hóa**: kiểm bằng lượt chạy thật (M-166-04, 07) và `bash -n`, không bằng test tự động (reviewer #6) |
 | Quy trình DoD 5 | CI và squash merge | điền ở PR |
 
-- **Test thủ công (trên AWS ngày 2026-11-21; output thô ở [manual-test.txt](screenshots/DBS-166/manual-test.txt), SHA dòng đầu):**
+- **Test thủ công (trên AWS ngày 2026-11-21; output thô ở `manual-test.txt` *(đã lưu lịch sử git)*, SHA dòng đầu):**
 
 | Bước | Kết quả thật | Kết luận |
 |---|---|---|

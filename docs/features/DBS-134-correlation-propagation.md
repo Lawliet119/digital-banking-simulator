@@ -127,7 +127,7 @@ Security checklist: nội dung `message` của thông báo không đổi (BR-13,
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model opus (effort medium), 2026-11-09 · **Kết quả:** 15 phát hiện (blocking 2, should-fix 6, minor 5, bàn giao 2), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-134/domain-review.md)
+**Reviewer:** subagent, model opus (effort medium), 2026-11-09 · **Kết quả:** 15 phát hiện (blocking 2, should-fix 6, minor 5, bàn giao 2), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -194,7 +194,7 @@ Rủi ro và lùi: migration `ADD COLUMN` nullable không khóa lâu (PG17, khô
 | TC-134-15 | `test/db/db-roles.db-spec.ts` TC-119-01 + toàn bộ `test:db` | đạt |
 | TC-134-16 | quy trình | chờ PR |
 
-- **Test thủ công** (app thật `APP_ROLE=both`, ElasticMQ compose, Postgres 17; output thô ở [manual-test.txt](screenshots/DBS-134/manual-test.txt), dòng đầu là SHA code `9062f2d`). Chạy bằng Postgres tạm cổng 55433 thay cho Postgres compose vì kết nối từ host tới cổng 5432 báo lỗi xác thực mật khẩu; migration `1793750400000` đã chạy qua `npm run migration:run`.
+- **Test thủ công** (app thật `APP_ROLE=both`, ElasticMQ compose, Postgres 17; output thô ở `manual-test.txt` *(đã lưu lịch sử git)*, dòng đầu là SHA code `9062f2d`). Chạy bằng Postgres tạm cổng 55433 thay cho Postgres compose vì kết nối từ host tới cổng 5432 báo lỗi xác thực mật khẩu; migration `1793750400000` đã chạy qua `npm run migration:run`.
 
 | Bước | Kết quả thật | |
 |---|---|---|

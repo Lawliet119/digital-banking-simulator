@@ -1,6 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { TransactionService } from '@database/transaction.service';
-import { runsWorkers } from '@common/app-role/app-role';
+import { runsJob } from '@common/app-role/app-role';
 import { MetricsService } from '@common/metrics';
 
 export const OUTBOX_QUARANTINED_METRIC = 'outbox_quarantined_events';
@@ -32,7 +32,7 @@ export class OutboxQuarantineGauge implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    if (!runsWorkers()) return;
+    if (!runsJob('core')) return;
     this.metrics.registerGauge({
       name: OUTBOX_QUARANTINED_METRIC,
       unit: 'Count',

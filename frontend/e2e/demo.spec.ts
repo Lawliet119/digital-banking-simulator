@@ -45,7 +45,7 @@ async function transferThroughUi(page: Page, toNumber: string, amount: string) {
   };
 }
 
-/** A transfer the default rules flag: a new account sends most of a large balance (R3 + R6). */
+/** A transfer the model flags: a new account sends most of a large balance to another owner. */
 async function flaggedTransfer(page: Page, request: Parameters<typeof deposit>[0]) {
   const sender = await customerWithAccount(request, 'Tân Mở Mới');
   const receiver = await customerWithAccount(request, 'Khác Chủ Nhận');
@@ -126,7 +126,7 @@ test('G4 G6 G7: a flagged transfer reaches the operator, is reviewed once, and t
   }).toPass(ASYNC);
 });
 
-test('ML M5: the operator sees what the shadow model said about a real flagged transfer, and it is not part of the score', async ({
+test('ML M10: the operator sees one score, three reasons and one row per mark, the later marks still to come', async ({
   page,
   browser,
   request,
@@ -137,20 +137,18 @@ test('ML M5: the operator sees what the shadow model said about a real flagged t
   await signIn(operator, 'operator', freshSub('operator'));
   await operator.goto(`/operator/fraud-flags/${transferId}`);
   await expect(operator.getByTestId('flag-score')).toHaveText(/^\d+$/, ASYNC);
-  const score = await operator.getByTestId('flag-score').textContent();
+  const score = Number(await operator.getByTestId('flag-score').textContent());
+  expect(score).toBeGreaterThanOrEqual(50);
 
-  // The worker runs the model in shadow mode (rule set 3): the block is there with its three effects.
-  const panel = operator.getByTestId('flag-model');
-  await expect(panel).toBeVisible(ASYNC);
-  await expect(panel).toContainText('Điểm model (thử nghiệm)');
-  await expect(panel.getByTestId('flag-model-output')).toHaveText(/^\d+(,\d+)?%$/);
-  await expect(panel.getByTestId('flag-model-verdict')).toHaveText(
-    /Model (cũng sẽ|sẽ không) gắn cờ/,
-  );
-  await expect(panel.getByTestId('flag-model-feature')).toHaveCount(3);
-  // It does not change what the rules decided.
-  await expect(operator.getByTestId('flag-score')).toHaveText(score ?? '');
-  await expect(operator.getByTestId('flag-hit').first()).toBeVisible();
+  const rows = operator.getByTestId('flag-assessments').getByTestId('flag-assessment');
+  await expect(rows).toHaveCount(3, ASYNC);
+  await expect(rows.nth(0)).toContainText(`${score} điểm`);
+  await expect(rows.nth(1)).toContainText('Chưa đến mốc');
+  await expect(rows.nth(2)).toContainText('Chưa đến mốc');
+  await expect(operator.getByTestId('flag-case-state')).toHaveText('Hồ sơ đang theo dõi');
+  await expect(operator.getByTestId('flag-model-feature')).toHaveCount(3);
+  await expect(operator.getByTestId('flag-hit')).toHaveCount(0);
+  await expect(operator.getByTestId('flag-assessments')).not.toContainText('%');
 });
 
 test('G5: no customer screen says anything about fraud, flags, scores or AI', async ({
@@ -196,7 +194,8 @@ test("G10: the operator locks the customer's account; the customer's next action
   const row = operator.getByTestId('operator-account-row');
   await row.getByRole('button', { name: 'Khóa' }).click();
   const panel = operator.getByTestId('lock-panel');
-  await panel.getByLabel('Lý do').fill('Nghi ngờ bị chiếm tài khoản');
+  await panel.getByLabel('Lý do').selectOption('SUSPICIOUS_ACTIVITY');
+  await panel.getByLabel('Ghi chú').fill('Nghi ngờ bị chiếm tài khoản');
   await panel.getByRole('button', { name: 'Xác nhận khóa' }).click();
   await expect(row.getByTestId('account-status')).toHaveText('Bị khóa');
 

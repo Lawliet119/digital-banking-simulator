@@ -20,21 +20,21 @@ Biến của `session` (ghi vào một file `demo.tfvars` ngoài repo, **dùng l
 
 ```hcl
 account_id           = "<account-id>"
-state_bucket         = "dbs-tfstate-<account-id>-ap-southeast-1"
+state_bucket         = "dbs-tfstate-<account-id>-ap-southeast-2"
 image_tag            = "<sha-40-ky-tu>"
 desired_count        = 0      # bước 1d đổi thành 1
 worker_desired_count = 0      # bước 1d đổi thành 1
 web_enabled          = true
 waf_enabled          = false  # bắt buộc khi bật web: WAF đếm IP của CloudFront, không phải IP người dùng
-graph_enabled         = true   # Neo4j cạnh worker: cảnh báo đồ thị và cờ ML sau giao dịch
+graph_enabled         = true   # service worker-graph (Neo4j cạnh nó): cảnh báo đồ thị và cờ ML sau giao dịch
 graph_delayed_mark_ms = 180000 # chấm ML sau 3 phút thay vì 24 giờ, chỉ để demo
 ```
 
-`graph_enabled` cần queue `graph-events` ở stack `base`: lần đầu chạy `terraform apply` ở `envs/dev/base` trước (thêm 2 queue, 2 alarm và sửa policy SQS). Chỉ chạy đúng một worker. Task worker lớn hơn (1 vCPU, 3 GB), thêm khoảng 0,06 USD/giờ. Giao diện vẫn ghi «t+24h» cho cờ ML.
+`graph_enabled` cần queue `graph-events` ở stack `base`: lần đầu chạy `terraform apply` ở `envs/dev/base` trước (thêm 2 queue, 2 alarm và sửa policy SQS). Bật nó thêm một service `worker-graph` (đúng một task, 1 vCPU / 3 GB, Neo4j chạy cạnh; thêm khoảng 0,06 USD/giờ); service `worker` vẫn chạy được nhiều task. Sau lần `terraform apply` đầu, `deploy.sh` lăn cả hai service. Giao diện vẫn ghi «t+24h» cho cờ ML.
 
 RDS, Valkey để mặc định (`db.t4g.micro` Single-AZ, không replica): đủ cho demo, rẻ nhất. Không thêm `api_extra_environment` (chỉ dùng khi đo tải).
 
-- [ ] **1a.** Tài khoản và vùng đúng: `aws sts get-caller-identity`, `ap-southeast-1`.
+- [ ] **1a.** Tài khoản và vùng đúng: `aws sts get-caller-identity`, `ap-southeast-2`.
 - [ ] **1b.** `terraform -chdir=infra/terraform/envs/dev/session plan -var-file=<demo.tfvars> -out=demo.tfplan`, đọc kết quả: **75 thêm, 0 đổi, 0 xóa**, không có `aws_nat_gateway`, không VPC endpoint (4 giây); rồi `terraform … apply demo.tfplan` (**8 phút 52 giây**; RDS và Valkey lâu nhất).
 - [ ] **1c.** Role DB rồi migration: `bash infra/scripts/db-roles.sh` (**54 giây**, log «Đã đặt LOGIN và mật khẩu cho dbs_api, dbs_worker, dbs_migrator»), `IMAGE_TAG=<sha> bash .github/scripts/migrate.sh` (**53 giây**, «Migration xong»).
 - [ ] **1d.** Đổi `desired_count = 1`, `worker_desired_count = 1` trong `demo.tfvars`, `apply` lại (**10 giây**, 2 đổi); `/health/ready` qua ALB trả 200 sau **37 giây**. Service mới tạo ở phiên này dùng đúng `image_tag`, không cần `deploy.sh`.

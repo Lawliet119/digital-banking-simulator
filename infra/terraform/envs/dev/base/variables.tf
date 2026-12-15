@@ -11,13 +11,13 @@ variable "account_id" {
 variable "region" {
   description = "AWS region."
   type        = string
-  default     = "ap-southeast-1"
+  default     = "ap-southeast-2"
 }
 
 variable "azs" {
   description = "Two availability zones, in order."
   type        = list(string)
-  default     = ["ap-southeast-1a", "ap-southeast-1b"]
+  default     = ["ap-southeast-2a", "ap-southeast-2b"]
 
   validation {
     condition     = length(var.azs) == 2
@@ -90,4 +90,10 @@ variable "sqs_ops_principal_arns" {
     condition     = alltrue([for a in var.sqs_ops_principal_arns : can(regex("^arn:aws:iam::[0-9]{12}:(user|role)/.+$", a))])
     error_message = "sqs_ops_principal_arns must be IAM user or role ARNs (arn:aws:iam::<12 digits>:user|role/<name>); wildcards allowed in the name."
   }
+}
+
+variable "manage_cost_allocation_tags" {
+  description = "Bật project/env/owner trong Cost allocation tags (DBS-143). Đặt false trên account thành viên của một Organization: chỉ management account được đổi tag chi phí, nếu không apply lỗi AccessDeniedException."
+  type        = bool
+  default     = true
 }

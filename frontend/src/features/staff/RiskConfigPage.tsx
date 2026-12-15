@@ -6,11 +6,11 @@ import { ApiProblem } from '../../api/problem';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
-import { PageHead, Progress, Tag } from '../../components/ui';
+import { PageHead, Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
-import { formatModelOutput } from '../../lib/ml-contribution';
-import { readRules, readThresholds } from '../../lib/risk-config';
-import { RULE_NAME } from './labels';
+import { formatModelScore } from '../../lib/ml-contribution';
+import { readModel, readThresholds } from '../../lib/risk-config';
+import { MARK_LABEL } from './labels';
 
 /** The newest committed version, or `null` when none exists yet (404). */
 export function useLatestRiskConfig() {
@@ -57,30 +57,12 @@ export function RiskConfigPage() {
   const items = versions.data?.pages.flatMap(page => page.items) ?? [];
   const config = latest.data?.config;
   const thresholds = readThresholds(config);
-  const mlBlock =
-    config && typeof config.ml === 'object' && config.ml !== null
-      ? (config.ml as {
-          enabled?: unknown;
-          shadow?: unknown;
-          modelId?: unknown;
-          threshold?: unknown;
-        })
-      : null;
-  const delayedBlock =
-    config && typeof config.delayedMl === 'object' && config.delayedMl !== null
-      ? (config.delayedMl as {
-          enabled?: unknown;
-          shadow?: unknown;
-          modelId?: unknown;
-          threshold?: unknown;
-        })
-      : null;
-  const delayedOn = delayedBlock?.enabled === true && typeof delayedBlock.modelId === 'string';
+  const model = readModel(config);
 
   return (
     <>
       <PageHead
-        title="Cấu hình luật gian lận"
+        title="Cấu hình chấm điểm"
         sub={
           latest.data && (
             <>
@@ -91,6 +73,9 @@ export function RiskConfigPage() {
           )
         }
       >
+        <Link to="/admin/risk-config/approvals" className="button secondary">
+          <Icon name="check" size={18} /> Chờ duyệt
+        </Link>
         <Link to="/admin/risk-config/new" className="button">
           <Icon name="plus" size={18} /> Tạo phiên bản mới
         </Link>
@@ -99,25 +84,6 @@ export function RiskConfigPage() {
       {latest.data === null && <p className="panel">Chưa có phiên bản nào.</p>}
       <div className="split">
         <div className="col">
-          <div className="grid tight">
-            {readRules(config).map(rule => (
-              <section key={rule.id} className="panel" data-testid="rule-card">
-                <div className="row between">
-                  <span className="tile info">{rule.id}</span>
-                  <Tag tone={rule.enabled ? 'ok' : 'bad'}>{rule.enabled ? 'Bật' : 'Tắt'}</Tag>
-                </div>
-                <b>{RULE_NAME[rule.id]}</b>
-                <div className="row between">
-                  <span className="muted">Trọng số</span>
-                  <b>{rule.weight}</b>
-                </div>
-                <Progress
-                  percent={Math.min(100, Math.max(0, rule.weight))}
-                  label={`Trọng số ${rule.id}`}
-                />
-              </section>
-            ))}
-          </div>
           {config && (
             <details className="panel">
               <summary>Xem đầy đủ (JSON)</summary>
@@ -139,53 +105,40 @@ export function RiskConfigPage() {
               </div>
             </section>
           )}
-          {latest.data && (
-            <section className="panel" data-testid="risk-config-ml-summary">
+          {latest.data && model && (
+            <section className="panel" data-testid="risk-config-model-marks">
               <div className="row between">
-                <h2>Mô hình ML</h2>
-                <Tag tone={mlBlock?.enabled === true ? 'warn' : 'info'}>
-                  {mlBlock?.enabled === true ? 'Chạy bóng (t=0)' : 'Đang tắt'}
-                </Tag>
+                <h2>Model một điểm</h2>
+                <span className="mono">{model.modelId}</span>
               </div>
-              {mlBlock?.enabled === true && typeof mlBlock.modelId === 'string' ? (
+              {model.highThreshold !== undefined && (
                 <dl className="facts">
-                  <dt>Mã model</dt>
-                  <dd className="mono">{mlBlock.modelId}</dd>
-                  <dt>Ngưỡng tham khảo</dt>
-                  <dd className="mono">
-                    {typeof mlBlock.threshold === 'number'
-                      ? formatModelOutput(mlBlock.threshold)
-                      : '—'}
-                  </dd>
-                </dl>
-              ) : (
-                <p className="muted">Phiên bản này chỉ dùng 6 luật R1–R6.</p>
-              )}
-              <div className="row between">
-                <b>Sau giao dịch (t+24h)</b>
-                <Tag
-                  tone={!delayedOn ? 'info' : delayedBlock?.shadow === false ? 'bad' : 'warn'}
-                  data-testid="risk-config-delayed-status"
-                >
-                  {!delayedOn
-                    ? 'Đang tắt'
-                    : delayedBlock?.shadow === false
-                      ? 'Mở cờ thật'
-                      : 'Chạy bóng'}
-                </Tag>
-              </div>
-              {delayedOn && (
-                <dl className="facts">
-                  <dt>Mã model</dt>
-                  <dd className="mono">{String(delayedBlock?.modelId)}</dd>
-                  <dt>Ngưỡng</dt>
-                  <dd className="mono">
-                    {typeof delayedBlock?.threshold === 'number'
-                      ? formatModelOutput(delayedBlock.threshold)
-                      : '—'}
-                  </dd>
+                  <dt>Ngưỡng mức cao</dt>
+                  <dd className="mono">{formatModelScore(model.highThreshold)}</dd>
                 </dl>
               )}
+              <div className="scroll">
+                <table className="compact">
+                  <thead>
+                    <tr>
+                      <th>Mốc</th>
+                      <th>Ngưỡng mở cờ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {model.marks.map(mark => (
+                      <tr key={mark.hours} data-testid="risk-config-mark">
+                        <td className="mono">
+                          {MARK_LABEL[mark.hours as 0 | 24 | 168] ?? String(mark.hours)}
+                        </td>
+                        <td className="mono">
+                          {mark.threshold !== undefined ? formatModelScore(mark.threshold) : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               <Link to="/admin/ml-models" className="button secondary">
                 <Icon name="cpu" size={18} /> Xem danh sách mô hình
               </Link>

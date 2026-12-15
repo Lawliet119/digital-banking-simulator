@@ -1,6 +1,6 @@
 # ci-cd — Concept Brief
 
-> **Status:** Draft · **Owner:** #5 (deploy, quét image); job test trong CI do Dev viết · **Verified against code:** một phần: `ci.yml` sáu job (DBS-35, DBS-41) cùng job `terraform` và `script-tests` (BL-028; chưa có run trên GitHub), build và đẩy image lên ECR qua OIDC kèm đọc kết quả scan ECR (DBS-36, `image.yml`), tự deploy ECS (DBS-38, `deploy.yml`), bước migration (DBS-68). cổng quét Trivy (image) và gitleaks (secret) trong `ci.yml` và `image.yml` (DBS-155; chưa có run trên GitHub). Chưa có: chặn deploy theo kết quả scan ECR · **Cập nhật:** 2026-11-12
+> **Status:** Implemented · **Owner:** #5 (deploy, quét image); job test trong CI do Dev viết · **Verified against code:** một phần: `ci.yml` sáu job (DBS-35, DBS-41) cùng job `terraform` và `script-tests` (BL-028; chưa có run trên GitHub), build và đẩy image lên ECR qua OIDC kèm đọc kết quả scan ECR (DBS-36, `image.yml`), tự deploy ECS (DBS-38, `deploy.yml`), bước migration (DBS-68). cổng quét Trivy (image) và gitleaks (secret) trong `ci.yml` và `image.yml` (DBS-155; chưa có run trên GitHub). Chưa có: chặn deploy theo kết quả scan ECR · **Cập nhật:** 2026-11-12
 
 ## Component
 

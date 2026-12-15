@@ -104,7 +104,7 @@ flowchart LR
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent opus, effort high, 2026-11-22 · **Kết quả lượt 1:** 12 phát hiện (blocking 1, should-fix 6, minor 5), Verdict REVISE · [nguyên văn](screenshots/DBS-167/domain-review.md)
+**Reviewer:** subagent opus, effort high, 2026-11-22 · **Kết quả lượt 1:** 12 phát hiện (blocking 1, should-fix 6, minor 5), Verdict REVISE · `nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -153,10 +153,10 @@ flowchart LR
 | TC-167-05 | `redis-fault.test.mjs` (7 test: từ chối `P` ≥ 500 hoặc ≥ chu kỳ, `UNPAUSE` luôn chạy, bậc xung, `flush`, token chỉ ở môi trường, `enableOfflineQueue`, `probe`) | đạt |
 | TC-167-06 | `redis-fault-sh.test.mjs` (7 test, bash + `aws`, `curl`, công cụ Node giả) | đạt (đã chạy ở Git Bash; CI Linux chạy cùng file) |
 | TC-167-07, 08 | `loadgen.tftest.hcl` › `redis_fault_is_off_by_default`, `redis_fault_enabled_is_scoped` | đạt; đổi số luật NACL làm đỏ đúng test |
-| TC-167-09 | thủ công trên AWS, [manual-test.txt](screenshots/DBS-167/manual-test.txt) | đạt phần đã chạy (bảng dưới) |
+| TC-167-09 | thủ công trên AWS, `manual-test.txt` *(đã lưu lịch sử git)* | đạt phần đã chạy (bảng dưới) |
 | Quy trình DoD 4 | CI, Dev review | chờ PR; Dev review **chưa đạt về hình thức** (`Techlead waiver`) |
 
-- **Test thủ công** (AWS `ap-southeast-1`, 2026-11-22; SHA harness trên máy tải: nhánh tích hợp `96720c8d`, nội dung `load-tests`, `infra/scripts`, `infra/terraform` giống commit `45158823` của task này; output thô ở [manual-test.txt](screenshots/DBS-167/manual-test.txt)):
+- **Test thủ công** (AWS `ap-southeast-1`, 2026-11-22; SHA harness trên máy tải: nhánh tích hợp `96720c8d`, nội dung `load-tests`, `infra/scripts`, `infra/terraform` giống commit `45158823` của task này; output thô ở `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả thật | Kết luận |
 |---|---|---|

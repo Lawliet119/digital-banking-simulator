@@ -156,7 +156,7 @@ Thực hiện trên AWS thật (profile `dbs-admin`, `ap-southeast-1`), chi phí
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent mới, read-only, model opus, 2026-11-12 · **Lượt 1:** 13 phát hiện (blocking 1, should-fix 8, minor 4), verdict **REVISE** · [trả lời nguyên văn](screenshots/DBS-139/domain-review.md)
+**Reviewer:** subagent mới, read-only, model opus, 2026-11-12 · **Lượt 1:** 13 phát hiện (blocking 1, should-fix 8, minor 4), verdict **REVISE** · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -174,7 +174,7 @@ Thực hiện trên AWS thật (profile `dbs-admin`, `ap-southeast-1`), chi phí
 | 12 | minor | `--region` ở demo-token | đã sửa: §2.2; TC-139-07 |
 | 13 | minor | Lệnh M-139-01 đầy đủ, che id | đã sửa: M-139-01 |
 
-**Lượt 2** (sau sửa): 5 phát hiện (blocking 1, should-fix 2, minor 2), verdict **REVISE** · [nguyên văn](screenshots/DBS-139/domain-review.md#lượt-2)
+**Lượt 2** (sau sửa): 5 phát hiện (blocking 1, should-fix 2, minor 2), verdict **REVISE** · `nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -185,9 +185,9 @@ Thực hiện trên AWS thật (profile `dbs-admin`, `ap-southeast-1`), chi phí
 | 2.5 | minor | Quét cả tài khoản | đã sửa: §1 câu 10 |
 
 **Quyết định ở G2:** như §1 (agent tự duyệt, người dùng vắng). 
-**Lượt 3:** 4 phát hiện (should-fix 1, minor 3), REVISE · [nguyên văn](screenshots/DBS-139/domain-review.md#lượt-3): tham chiếu M-139-10 thành M-139-11 (đã sửa); M-139-05 dùng đúng lệnh của M-139-09 (đã sửa); số đếm lượt 1 thành 1/8/4 (đã sửa); §1 câu 1 ghi seed Cognito chỉ `--dry-run`, không đo (đã sửa).
+**Lượt 3:** 4 phát hiện (should-fix 1, minor 3), REVISE · `nguyên văn` *(đã lưu lịch sử git)*: tham chiếu M-139-10 thành M-139-11 (đã sửa); M-139-05 dùng đúng lệnh của M-139-09 (đã sửa); số đếm lượt 1 thành 1/8/4 (đã sửa); §1 câu 1 ghi seed Cognito chỉ `--dry-run`, không đo (đã sửa).
 
-**Lượt 4:** 1 phát hiện minor (§6 thiếu bản ghi lượt 3, đã thêm ở trên) · **Verdict: APPROVE** · [nguyên văn](screenshots/DBS-139/domain-review.md#lượt-4)
+**Lượt 4:** 1 phát hiện minor (§6 thiếu bản ghi lượt 3, đã thêm ở trên) · **Verdict: APPROVE** · `nguyên văn` *(đã lưu lịch sử git)*
 
 ## 7. Kế hoạch triển khai
 
@@ -235,7 +235,7 @@ Không có migration, service hay endpoint. Thứ tự: công cụ (test trướ
 
 14 đạt, 2 đơn giản hóa (TC-139-06, TC-139-12), 1 chưa làm (quy trình).
 
-- **Test thủ công** (trên 283ea1d, output thô ở [manual-test.txt](screenshots/DBS-139/manual-test.txt)):
+- **Test thủ công** (trên 283ea1d, output thô ở `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả thật | |
 |---|---|---|
@@ -253,7 +253,7 @@ Không có migration, service hay endpoint. Thứ tự: công cụ (test trướ
 
 - **Chi phí và dọn dẹp AWS:** bật 16:02 đến 16:18 UTC (≈ 16 phút, dưới trần 90 phút) × ≈ 0,09 USD/giờ ≈ **0,025 USD** (ước tính; số thật ở Cost Explorer ngày kế tiếp). Sạch: `verify-clean.sh` thoát 0, mọi `describe-*` đếm 0, state `session` rỗng. Phần `base` không đụng. Không `apply base`.
 - **Phạm vi so với §7:** `git diff --stat origin/feat/DBS-121-worker-service...HEAD`: 4 file công cụ và test (`verify-clean.sh`, `demo-token.sh`, hai test), `infra/terraform/README.md`, `docs/runbooks/demo-checklist.md`, docs/03 §13.3 (một dòng), `docs/BACKLOG.md`, `docs/features/README.md`, feature doc và `screenshots/DBS-139/`; khớp §7. Không `.tf`.
-- **Ảnh chụp:** không có. Không có công cụ chụp màn hình terminal trong phiên này; bằng chứng là output thô [manual-test.txt](screenshots/DBS-139/manual-test.txt) (đã che số tài khoản AWS; không có token, mật khẩu hay `Authorization`; `grep` xác nhận 0 chuỗi `eyJ` và 0 số tài khoản). Người dùng nhận từng ảnh thiếu khi duyệt G4 hoặc bổ sung `01-verify-clean.png`, `02-demo-token.png`, `03-destroy.png`.
+- **Ảnh chụp:** không có. Không có công cụ chụp màn hình terminal trong phiên này; bằng chứng là output thô `manual-test.txt` *(đã lưu lịch sử git)* (đã che số tài khoản AWS; không có token, mật khẩu hay `Authorization`; `grep` xác nhận 0 chuỗi `eyJ` và 0 số tài khoản). Người dùng nhận từng ảnh thiếu khi duyệt G4 hoặc bổ sung `01-verify-clean.png`, `02-demo-token.png`, `03-destroy.png`.
 - **Lệch so với kế hoạch** (quyết định agent tự duyệt, người dùng vắng): (1) `demo-token.sh` đổi cách gọi (`--auth-parameters`) sau khi test thủ công bắt được lỗi mà `aws` giả bỏ sót; `aws` giả và test đã được sửa theo hành vi thật; (2) apply/destroy thật không có «go-ahead trong hội thoại» của người dùng như `platform.md` đòi: dựa vào ủy quyền ghi ở §1 câu 5, **lệch có chủ ý, người dùng cần biết**; (3) lần destroy đầu thất bại vì scratchpad dùng chung; không có thiệt hại (không xóa gì, không chạm state của agent khác), đã chạy lại. 
 - **Bàn giao và DoD chưa đạt:** DoD 1 chưa đạt, chỉ đo phần Terraform → **BL-251**; seed cloud (TLS tự ký, token khách hàng, token trên argv) → **BL-252**; DoD 4 (merge, CI, Dev review, bảng đối chiếu), CI cho hai test Python → **BL-253**; `check:invariants` trên cloud → thêm nguồn vào **BL-128**; image trên ECR → thêm nguồn vào **BL-247**.
 

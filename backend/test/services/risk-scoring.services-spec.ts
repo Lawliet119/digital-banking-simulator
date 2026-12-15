@@ -207,15 +207,16 @@ describe('DBS-111 transfer → flag through the real relay and consumer loops', 
     const decisions = emf.filter(d => names(d).includes('risk_decision_total'));
     expect(decisions.reduce((sum, d) => sum + Number(d.risk_decision_total), 0)).toBe(SOURCES);
 
-    const rows = await q<{ score: number; risk_level: string; rules: string }>(
-      `SELECT f.score, f.risk_level, string_agg(h.rule_id, ',' ORDER BY h.rule_id) AS rules
-         FROM fraud_flags f JOIN fraud_rule_hits h ON h.transfer_id = f.transfer_id
-        WHERE f.transfer_id = ANY($1::uuid[]) GROUP BY f.transfer_id, f.score, f.risk_level`,
+    const rows = await q<{ score: number; risk_level: string; source: string; reasons: number }>(
+      `SELECT score, risk_level, source, jsonb_array_length(ml_top_features)::int AS reasons
+         FROM fraud_flags WHERE transfer_id = ANY($1::uuid[])`,
       [ids],
     );
     expect(rows).toHaveLength(SOURCES);
-    for (const row of rows)
-      expect(row).toEqual({ score: 65, risk_level: 'MEDIUM', rules: 'R3,R6' });
+    for (const row of rows) {
+      expect(row).toMatchObject({ risk_level: 'MEDIUM', source: 'MODEL', reasons: 3 });
+      expect(row.score).toBeGreaterThanOrEqual(50);
+    }
     const mismatched = await q(
       `SELECT t.id FROM transfers t
          LEFT JOIN audit_log a ON a.action = 'fraud.flagged' AND a.target_id = t.id::text

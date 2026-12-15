@@ -255,7 +255,7 @@ Chạy bằng Git Bash từ `backend/`, ứng dụng thật (`APP_ROLE=api`) tr�
 
 ## 6. Domain review (AI)
 
-**Vòng 1 · Reviewer:** subagent `general-purpose`, model `fable` (mạnh nhất có sẵn), 2026-11-02 · **Kết quả:** 12 phát hiện (blocking 0, should-fix 7, minor 5), verdict **REVISE** · [trả lời nguyên văn](screenshots/DBS-53/domain-review.md). Reviewer cũng xác nhận ba khẳng định nền tảng: image không thể mang `.auth-local/`; ECS chỉ truyền `NODE_ENV` là `staging` hoặc `production`; mặc định `AUTH_MODE=cognito` không làm hỏng test hay code nào đang đặt `COGNITO_*`.
+**Vòng 1 · Reviewer:** subagent `general-purpose`, model `fable` (mạnh nhất có sẵn), 2026-11-02 · **Kết quả:** 12 phát hiện (blocking 0, should-fix 7, minor 5), verdict **REVISE** · `trả lời nguyên văn` *(đã lưu lịch sử git)*. Reviewer cũng xác nhận ba khẳng định nền tảng: image không thể mang `.auth-local/`; ECS chỉ truyền `NODE_ENV` là `staging` hoặc `production`; mặc định `AUTH_MODE=cognito` không làm hỏng test hay code nào đang đặt `COGNITO_*`.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -272,7 +272,7 @@ Chạy bằng Git Bash từ `backend/`, ứng dụng thật (`APP_ROLE=api`) tr�
 | 11 | minor | `dev-auth.ts` vào `dist/` của image | đã sửa §3: loại khỏi `tsconfig.build.json`, TC-53-32 kiểm |
 | 12 | minor | CLI chỉ cấm `staging`/`production`, để lọt `prod` | đã sửa §2.3, §2.4: danh sách cho phép (`development`, `test`, vắng); TC-53-19 thêm ca `prod` |
 
-**Vòng 2 · Reviewer:** subagent mới, cùng model, 2026-11-02 · **Kết quả:** 3 phát hiện (blocking 0, should-fix 1, minor 2), **Verdict: APPROVE** · [nguyên văn](screenshots/DBS-53/domain-review.md) (nối sau vòng 1). Reviewer tự chạy joi 18 để kiểm từng dòng bảng §2.1 và chạy thật `main.ts` để kiểm đường `ConfigValidationError` ném từ constructor; các dòng khác đều khớp.
+**Vòng 2 · Reviewer:** subagent mới, cùng model, 2026-11-02 · **Kết quả:** 3 phát hiện (blocking 0, should-fix 1, minor 2), **Verdict: APPROVE** · `nguyên văn` *(đã lưu lịch sử git)* (nối sau vòng 1). Reviewer tự chạy joi 18 để kiểm từng dòng bảng §2.1 và chạy thật `main.ts` để kiểm đường `ConfigValidationError` ném từ constructor; các dòng khác đều khớp.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -335,7 +335,7 @@ Thứ tự: cấu hình (chặn trước) → khóa/token (thư viện) → CLI 
 
 ## 8. Kết quả
 
-- **Lệnh kiểm tra** (HEAD `374e9c0`, 2026-11-02, PostgreSQL 17 riêng ở cổng 55433; output thô: [verification.txt](screenshots/DBS-53/verification.txt)):
+- **Lệnh kiểm tra** (HEAD `374e9c0`, 2026-11-02, PostgreSQL 17 riêng ở cổng 55433; output thô: `verification.txt` *(đã lưu lịch sử git)*):
 
 ```
 npm run lint:check   exit=0
@@ -366,7 +366,7 @@ npm run test:db      16 suites, 325 tests passed (baseline: 325)
 | TC-53-33 | `dev-auth.spec.ts` › «the README tells a developer how to get a token for Swagger» (mục 10 có đủ lệnh, biến, bước chú thích `COGNITO_*`, `Authorize`, `/docs`, bốn vai, cảnh báo staging/production) | **đơn giản hóa**: chỉ kiểm nội dung có mặt; hướng dẫn chạy được do M-53-12 |
 | TC-53-34 | quy trình (merge PR, CI xanh, Dev review, bảng đối chiếu trong PR) | **chưa kiểm được**: PR chưa mở; `BL-135` |
 
-- **Test thủ công** (§5; Git Bash, `APP_ROLE=api` thật, PostgreSQL 17 cổng 55433; output thô và SHA ở [manual-test.txt](screenshots/DBS-53/manual-test.txt), dòng đầu `7c84c94`). Token và khóa không ghi vào file, chỉ ghi claim đã giải mã. Lần chạy đầu của M-53-04 hỏng vì **script giải mã của mình** tách token sai, không phải token (M-53-05/06 chứng minh app nhận token); đã chạy lại, cả hai lần đều nằm trong file.
+- **Test thủ công** (§5; Git Bash, `APP_ROLE=api` thật, PostgreSQL 17 cổng 55433; output thô và SHA ở `manual-test.txt` *(đã lưu lịch sử git)*, dòng đầu `7c84c94`). Token và khóa không ghi vào file, chỉ ghi claim đã giải mã. Lần chạy đầu của M-53-04 hỏng vì **script giải mã của mình** tách token sai, không phải token (M-53-05/06 chứng minh app nhận token); đã chạy lại, cả hai lần đều nằm trong file.
 
 | Bước | Kết quả thật | |
 |---|---|---|

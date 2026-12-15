@@ -73,7 +73,7 @@ Hai commit mã (test rồi triển khai, của bản đầu) và một commit s�
 
 ## 8. Kết quả
 
-- `npm test -- export-features`: 14 test đạt (TC-211-01..05e); `lint:check` và `typecheck` sạch. Số liệu chạy thủ công và SHA ở [manual-test.txt](screenshots/DBS-211/manual-test.txt).
+- `npm test -- export-features`: 14 test đạt (TC-211-01..05e); `lint:check` và `typecheck` sạch. Số liệu chạy thủ công và SHA ở `manual-test.txt` *(đã lưu lịch sử git)*.
 - **Chưa làm:** chạy trên tập tune thật của #4 (chưa có trong `main`; Dev giữ dataset giao theo DBS-127), ảnh chụp (đầu ra là văn bản; ảnh cũ chụp từ generator niêm phong đã bị xóa), TC-211-06 (quy trình).
 - **Bàn giao:** BL-236: chạy `export-features` trên tập tune thật khi Dev giữ dataset giao CSV, kiểm cột và số dòng; DoD 5 theo BL-160.
 

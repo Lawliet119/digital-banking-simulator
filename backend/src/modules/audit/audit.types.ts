@@ -28,6 +28,13 @@ export enum AuditReason {
 }
 
 /**
+ * How a fraud flag left OPEN (BL-467, `fraud_flags.closed_by_action`): reviewed from its own page, or closed
+ * with every open flag of an account locked for `CONFIRMED_FRAUD`, or of a dismissed graph alert.
+ */
+export const FLAG_CLOSED_BY = ['REVIEW', 'ACCOUNT_LOCK', 'RING_DISMISS'] as const;
+export type FlagClosedBy = (typeof FLAG_CLOSED_BY)[number];
+
+/**
  * Only id, a closed reason code and a count — never a free-text description, name or email.
  * `reason` is a closed registry (`ErrorCode` or `AuditReason`), not a string, so a caller cannot
  * smuggle PII through it the way a free-text field would allow.
@@ -36,6 +43,8 @@ export interface AuditMetadata {
   id?: string;
   reason?: ErrorCode | AuditReason;
   count?: number;
+  /** `fraud_flag.review` only: how the flag was closed. A closed set, like `reason`. */
+  closedBy?: FlagClosedBy;
 }
 
 export interface AuditRecordInput {

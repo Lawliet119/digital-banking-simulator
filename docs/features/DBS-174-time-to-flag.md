@@ -135,7 +135,7 @@ DoD 3 («ghi vào báo cáo tải») được chứng minh bằng báo cáo [06]
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model opus, effort high, 2026-11-22 · **Kết quả:** 15 phát hiện (1 blocking, 6 should-fix, 7 minor, 1 hand-off), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-174/domain-review.md)
+**Reviewer:** subagent, model opus, effort high, 2026-11-22 · **Kết quả:** 15 phát hiện (1 blocking, 6 should-fix, 7 minor, 1 hand-off), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -197,7 +197,7 @@ check-doc-links.mjs / check-backlog.mjs          0 liên kết hỏng; check-bac
 
 Test chạy trong CI: bước `node --test` của `load-tests/test/flag-latency.test.mjs` trong `ci.yml` và `test:db`. Không có `.skip`, `.only`, `.todo`. **TC viết cùng lúc với code, không có lượt «đỏ» trước** (waiver); độ sâu được kiểm bằng cách sửa lỗi review rồi chạy lại.
 
-- **Test thủ công** (đo trên AWS, B0; output ở [manual-test.txt](screenshots/DBS-174/manual-test.txt), số chi tiết ở [báo cáo 06](../components/load-tests/06-ket-qua-thoi-gian-toi-co-2026-11-22.md)):
+- **Test thủ công** (đo trên AWS, B0; output ở `manual-test.txt` *(đã lưu lịch sử git)*, số chi tiết ở [báo cáo 06](../components/load-tests/06-ket-qua-thoi-gian-toi-co-2026-11-22.md)):
 
 | Bước | Kết quả |
 |---|---|
@@ -209,7 +209,7 @@ Test chạy trong CI: bước `node --test` của `load-tests/test/flag-latency.
 | M-174-06 | **đạt**: `hot-account` 0 cờ, p95 quyết định 1.691 ms, nguồn 29.526 dòng, truy vấn đặc trưng 30,73 ms; `redis-fault` không cờ 120 RPS p95 2.567 ms |
 | M-174-07 | **đạt** (xem DBS-175) |
 | M-174-08 | **đạt**: hủy sạch (66 + 14 tài nguyên), `verify-clean.sh` thoát 0, chỉ còn `base`, tag ECR đã xóa, state tạm đã xóa |
-| M-174-09 | **đạt (phiên AWS thứ hai trong ngày, sau khi người dùng nạp khóa và cho phép tạo secret)**: B2 ở 12/60/120 RPS với dữ liệu tổng hợp ([báo cáo 07](../components/load-tests/07-ket-qua-b2-thoi-gian-toi-co-2026-11-22.md), [manual-test-b2.txt](screenshots/DBS-174/manual-test-b2.txt)): p95 tới cờ 3.744 ms ở 12 RPS (độ phủ AI 100%); 60 và 120 RPS không hội tụ (BL-441); phát hiện hàng `ai_gate_policy` không ai tạo (BL-442) và lý do `UNAVAILABLE` không quan sát được (BL-443) |
+| M-174-09 | **đạt (phiên AWS thứ hai trong ngày, sau khi người dùng nạp khóa và cho phép tạo secret)**: B2 ở 12/60/120 RPS với dữ liệu tổng hợp ([báo cáo 07](../components/load-tests/07-ket-qua-b2-thoi-gian-toi-co-2026-11-22.md), `manual-test-b2.txt` *(đã lưu lịch sử git)*): p95 tới cờ 3.744 ms ở 12 RPS (độ phủ AI 100%); 60 và 120 RPS không hội tụ (BL-441); phát hiện hàng `ai_gate_policy` không ai tạo (BL-442) và lý do `UNAVAILABLE` không quan sát được (BL-443) |
 
 - **Phạm vi so với §7:** `git diff --stat main...HEAD` của nhánh khớp §7: `load-tests/{flag-latency.cjs,lib/flag-latency.cjs,aggregate-raw.cjs}` và test, `backend/test/db/flag-latency.db-spec.ts`, `infra/scripts/loadgen-run.sh`, `docs/components/load-tests/results/cw-export.mjs` và kết quả thô, `.github/workflows/ci.yml`, README và tài liệu. File ngoài §7 ban đầu, mỗi cái có lý do: `aggregate-raw.cjs` + test (review #2, xuất mốc plateau thật), `ci.yml` (review #6), `loadgen-run.sh` (đã có ở §7).
 - **Ảnh chụp:** không áp dụng (đo và công cụ dòng lệnh, không có giao diện; không có ảnh console AWS). Bằng chứng: `manual-test.txt` và `results/dbs174-*`.

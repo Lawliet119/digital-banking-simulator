@@ -157,7 +157,7 @@ class DbRoles(unittest.TestCase):
         e = self.make()
         p = e.run()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertIn("dbs_api, dbs_worker, dbs_migrator", p.stdout)
+        self.assertIn("dbs_api, dbs_worker, dbs_migrator, dbs_readonly", p.stdout)
         run = self.call(e, "ecs run-task")
         self.assertEqual(run["files"]["--network-configuration"], {"awsvpcConfiguration": {
             "subnets": ["subnet-a", "subnet-b"], "securityGroups": ["sg-api"], "assignPublicIp": "ENABLED"}})

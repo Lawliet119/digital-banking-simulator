@@ -133,7 +133,7 @@ Thời gian: ALB và service sống khoảng 10–25 phút (tùy hết hạn pol
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model opus, 2026-10-26 · [trả lời nguyên văn](screenshots/DBS-38/domain-review.md)
+**Reviewer:** subagent, model opus, 2026-10-26 · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | Vòng | Phát hiện | Verdict |
 |---|---|---|
@@ -196,7 +196,7 @@ Rủi ro và cách lùi: role deploy ghi vào ECS: `deploy.yml` chỉ chạy tr�
 
 20 test case: 18 đạt, 2 chưa làm (TC-38-19 thủ công trên AWS, TC-38-20 quy trình).
 
-- **Test thủ công** ([manual-test.txt](screenshots/DBS-38/manual-test.txt), SHA code cuối `46c5943`): chỉ chạy phần không cần AWS: `deploy.sh` thật với `IMAGE_TAG=latest` và `IMAGE_TAG=abc` bị từ chối trước mọi lời gọi `aws` (đạt, mã 1); các bộ test ở trên chạy lại.
+- **Test thủ công** (`manual-test.txt` *(đã lưu lịch sử git)*, SHA code cuối `46c5943`): chỉ chạy phần không cần AWS: `deploy.sh` thật với `IMAGE_TAG=latest` và `IMAGE_TAG=abc` bị từ chối trước mọi lời gọi `aws` (đạt, mã 1); các bộ test ở trên chạy lại.
 
 | Bước | Kết quả |
 |---|---|

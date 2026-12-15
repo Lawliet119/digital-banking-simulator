@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { toFeatureSnapshot } from '@modules/risk/features/feature-snapshot';
-import { parseRuleSet } from '@modules/risk/config/rule-set';
 import { OnlineFeatureProvider } from '@modules/risk/features/online-feature-provider';
 import {
   OfflineFeatureProvider,
@@ -10,7 +9,7 @@ import {
 import { TransferFacts } from '@modules/risk/features/transfer-facts';
 import { OfflineMlFeatures } from '@modules/risk/ml/offline-ml-features';
 import type { TransferEvent } from '@modules/risk/features/feature-provider';
-import { ScoringService } from '@modules/risk/scoring.service';
+import { deriveRuleFeatures } from '@modules/risk/ml/ml-rule-features';
 import { TransferFixture } from '../support/transfer-facts-fixture';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 
@@ -19,44 +18,11 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const BASE_TIME = Date.parse('2026-10-01T12:00:00.000Z');
 const PER_TX_LIMIT = 500_000_000n;
-const SEED_V1 = {
-  mode: 'rule_only' as const,
-  thresholds: { medium: 40, high: 70 },
-  rules: {
-    R1: { enabled: true, weight: 30, maxTransfers: 5, windowMinutes: 10 },
-    R2: { enabled: true, weight: 25, medianMultiplier: 5, historyDays: 30, minHistory: 5 },
-    R3: {
-      enabled: true,
-      weight: 35,
-      maxAccountAgeHoursExclusive: 24,
-      minAmountExclusive: '10000000',
-    },
-    R4: { enabled: true, weight: 20, reverseWindowMinutes: 60 },
-    R5: {
-      enabled: true,
-      weight: 40,
-      minNewRecipients: 5,
-      windowMinutes: 60,
-      noveltyDays: 30,
-      sameOwnerExempt: true,
-    },
-    R6: {
-      enabled: true,
-      weight: 30,
-      minBalancePercent: 90,
-      minBalance: '1000000',
-      sameOwnerExempt: true,
-    },
-  },
-};
-
 describe('DBS-162 FeatureProvider parity (Online PostgreSQL vs Offline in-memory)', () => {
   let db: TempDatabase | undefined;
   let source: DataSource | undefined;
   let fixture: TransferFixture;
   let online: OnlineFeatureProvider;
-  const scoring = new ScoringService();
-  const ruleConfig = parseRuleSet(1, SEED_V1);
 
   beforeAll(async () => {
     db = await createTempDatabase();
@@ -172,9 +138,9 @@ describe('DBS-162 FeatureProvider parity (Online PostgreSQL vs Offline in-memory
     // 1. TC-162-01: All 9 Features must be exactly equal
     expect(onlineFeatures).toEqual(offlineFeatures);
 
-    // 2. TC-162-02: Rule scoring and hits must be exactly equal
-    const onlineScore = scoring.score(targetEvent, onlineFeatures, ruleConfig);
-    const offlineScore = scoring.score(targetEvent, offlineFeatures, ruleConfig);
+    // 2. TC-162-02: the raw rule columns the model reads (ML M10) must be exactly equal
+    const onlineScore = deriveRuleFeatures(targetEvent, onlineFeatures);
+    const offlineScore = deriveRuleFeatures(targetEvent, offlineFeatures);
     expect(onlineScore).toEqual(offlineScore);
 
     // 3. TC-162-03: FeatureInput 11-field projection must be exactly equal
@@ -271,8 +237,8 @@ describe('DBS-162 FeatureProvider parity (Online PostgreSQL vs Offline in-memory
       const offFeat = await offline.extract(event);
       expect(onFeat).toEqual(offFeat);
 
-      const onScore = scoring.score(event, onFeat, ruleConfig);
-      const offScore = scoring.score(event, offFeat, ruleConfig);
+      const onScore = deriveRuleFeatures(event, onFeat);
+      const offScore = deriveRuleFeatures(event, offFeat);
       expect(onScore).toEqual(offScore);
 
       const onAi = toFeatureSnapshot(event, onFeat);
@@ -342,17 +308,18 @@ describe('DBS-162 FeatureProvider parity (Online PostgreSQL vs Offline in-memory
       const onFeat = await online.extract(event);
       const offFeat = await offline.extract(event);
       expect([index, onFeat]).toEqual([index, offFeat]);
-      const onScore = scoring.score(event, onFeat, ruleConfig);
-      const offScore = scoring.score(event, offFeat, ruleConfig);
+      const onScore = deriveRuleFeatures(event, onFeat);
+      const offScore = deriveRuleFeatures(event, offFeat);
       expect([index, onScore]).toEqual([index, offScore]);
       expect([index, toFeatureSnapshot(event, onFeat)]).toEqual([
         index,
         await offline.extractAiInput(event),
       ]);
-      if (onScore !== null && onScore.hits.length > 0) withHits++;
+      // The history columns are really exercised: a burst in 10 minutes, or a reverse transfer seen.
+      if (onScore.tx_count_10m > 1 || Number.isFinite(onScore.seconds_since_reverse)) withHits++;
       if (offFeat.medianAmount30dTimes2 !== null) withMedian++;
     }
-    // The comparison is not vacuous: rules fire and the median is exercised on both sides.
+    // The comparison is not vacuous: bursts or reverse transfers occur and the median is exercised on both sides.
     expect(targets.size).toBeGreaterThan(400);
     expect(withHits).toBeGreaterThan(0);
     expect(withMedian).toBeGreaterThan(0);

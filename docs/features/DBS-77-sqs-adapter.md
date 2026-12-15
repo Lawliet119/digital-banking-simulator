@@ -74,7 +74,7 @@ Lệnh từ `backend`: `docker compose up -d elasticmq`; `npm run build`; `node 
 
 ## 6. Domain review
 
-Review độc lập (subagent) vòng 1: 1 should-fix (test thủ công cần bước/kỳ vọng cụ thể hơn) — đã sửa §5. Vòng cuối: APPROVE, không còn phát hiện treo. [Bản gốc](screenshots/DBS-77/domain-review.md).
+Review độc lập (subagent) vòng 1: 1 should-fix (test thủ công cần bước/kỳ vọng cụ thể hơn) — đã sửa §5. Vòng cuối: APPROVE, không còn phát hiện treo. `Bản gốc` *(đã lưu lịch sử git)*.
 
 **Code-review kỹ thuật (techlead yêu cầu, sau khi duyệt G1-G3 retroactive):** chạy skill `code-review` mức `high`, kết quả 5 phát hiện đã verify:
 
@@ -106,7 +106,7 @@ Code gốc `6db1e91` (implementation), `65b8468` (docs). Test-first: thiếu mod
 | JSON hỏng đi DLQ (BL-010) | TC-77-04 | Khớp phần adapter: DLQ-forward thật, giữ nguồn khi DLQ không tới được, và nhánh double-dead-letter vừa sửa; schema/`UNKNOWN_EVENT_TYPE` vẫn thuộc consumer, BL-010 chưa đóng hết |
 | CI/Dev review/merge | PR checks, BL-160 | PR #51 đã merge với CI xanh; chưa có Dev review (BL-160) |
 
-Test thủ công M-77-01..06 trên code cuối (sau khi sửa gap) đạt cả 6 bước, transcript tại [manual-test.txt](screenshots/DBS-77/manual-test.txt), ảnh output tại [01-manual-output.png](screenshots/DBS-77/01-manual-output.png). Driver dùng queue tạm, tên ngẫu nhiên, dọn sạch ở `finally`; không tạo tài nguyên AWS thật.
+Test thủ công M-77-01..06 trên code cuối (sau khi sửa gap) đạt cả 6 bước, transcript tại `manual-test.txt` *(đã lưu lịch sử git)*, ảnh output tại [01-manual-output.png](screenshots/DBS-77/01-manual-output.png). Driver dùng queue tạm, tên ngẫu nhiên, dọn sạch ở `finally`; không tạo tài nguyên AWS thật.
 
 ![Output test thủ công](screenshots/DBS-77/01-manual-output.png)
 

@@ -26,7 +26,7 @@ Bound 60 giây giả định Redis/primary là nội bộ đáng tin cậy, đ�
 và đồng hồ local không lùi hoặc chạy sai tốc độ, primary dùng READ COMMITTED, và UC-12 serialize
 version tăng **và thứ tự commit**. Không có các điều kiện này thì không hứa deadline thực.
 
-**Review thiết kế:** [review độc lập](screenshots/BUG-20261109-cache/design-review.md) phát hiện
+**Review thiết kế:** `review độc lập` *(đã lưu lịch sử git)* phát hiện
 key cũ trong lúc rollout có thể phá bảo đảm; test tái hiện đỏ và đã chuyển key như trên.
 Re-review không còn finding blocking trong các giả định đã ghi.
 
@@ -54,11 +54,11 @@ Re-review không còn finding blocking trong các giả định đã ghi.
   GitHub chạy.
 - Manual `npx ts-node -r tsconfig-paths/register test/manual/risk-config-freshness.manual.ts`
   dùng PostgreSQL và Valkey tạm, chạy lại trên commit code `7c575ff`: M-CACHE-01…04 đều đạt
-  ([output](screenshots/BUG-20261109-cache/manual-test.txt)); M-CACHE-03 chủ động rút TTL xuống
+  (`output` *(đã lưu lịch sử git)*); M-CACHE-03 chủ động rút TTL xuống
   100 ms để test hết hạn, không chờ đủ 60 giây. Không gọi OpenAI, không dùng dữ liệu khách.
 - Full DB suite trên nhánh cũ bị timeout 600 giây; ở nhánh sửa chỉ chạy bộ DB liên quan 4/4,
   không lấy nó làm bằng chứng toàn bộ DB suite đã xanh. Chưa test consumer vì chưa có consumer.
-- Review độc lập: [thiết kế](screenshots/BUG-20261109-cache/design-review.md); hai reviewer
+- Review độc lập: `thiết kế` *(đã lưu lịch sử git)*; hai reviewer
   implementation không phát hiện lỗi blocking trong giả định §2. Dev review và merge chưa có.
 
 ## 5. Bàn giao

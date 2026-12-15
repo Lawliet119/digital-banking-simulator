@@ -14,6 +14,7 @@ import { NestFactory } from '@nestjs/core';
 import { DataSource } from 'typeorm';
 import { appConfig } from '@config/app.config';
 import { authConfig } from '@config/auth.config';
+import { limitsConfig } from '@config/limits.config';
 import { LOCAL_CLIENT_ID, LOCAL_ISSUER } from '@config/auth-local';
 import { TransactionService } from '@database/transaction.service';
 import { ProblemDetailsFilter, type ProblemDetails } from '@common/filters/problem-details.filter';
@@ -96,10 +97,15 @@ export class OwnershipProbeDatabaseModule {
             accessTokenTtlSeconds: 900,
           },
         },
+        // AccountsModule reads the maker-checker switch of the unlock (OperatorAccountStatusService).
+        {
+          provide: limitsConfig.KEY,
+          useValue: { fourEyesUnlock: true, fourEyesRiskConfig: true },
+        },
         { provide: DataSource, useValue: source },
         { provide: TransactionService, useValue: ownershipTransactions(source) },
       ],
-      exports: [appConfig.KEY, authConfig.KEY, DataSource, TransactionService],
+      exports: [appConfig.KEY, authConfig.KEY, limitsConfig.KEY, DataSource, TransactionService],
     };
   }
 }

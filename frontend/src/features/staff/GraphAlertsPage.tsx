@@ -1,15 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { call, type Schemas } from '../../api/client';
-import { ApiProblem } from '../../api/problem';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon, type IconName } from '../../components/Icon';
 import { Pagination } from '../../components/Pagination';
 import { PageHead, Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
-import { formatModelOutput } from '../../lib/ml-contribution';
 import { clampPage, pageOfIndex, pageSlice } from '../../lib/pagination';
 import {
   GRAPH_ALERT_STATUS_LABEL,
@@ -22,11 +20,13 @@ import {
 import { formatVnd } from '../../lib/money';
 import { POLL_INTERVAL_MS } from '../../lib/polling';
 import { FlowGraphCanvas } from './FlowGraphCanvas';
+import { RingLockPanel } from './RingLockPanel';
 import {
   DELAYED_OUTCOME,
   DELAYED_OUTCOME_TONE,
   FLAG_SOURCE,
   FLAG_SOURCE_TONE,
+  MARK_LABEL,
   REVIEW_STATUS,
   REVIEW_TONE,
   RISK_LEVEL,
@@ -35,7 +35,6 @@ import {
 
 type PatternFilter = GraphPattern | '';
 type StatusFilter = GraphAlertStatus | '';
-type ReviewDecision = 'REVIEWED' | 'DISMISSED';
 type AlertItem = Schemas['GraphAlertItemDto'];
 
 const PATTERNS: [PatternFilter, string][] = [
@@ -58,11 +57,6 @@ const COUNTS: [keyof Schemas['GraphAlertCountsDto'], string, string, IconName][]
   ['dismissed', GRAPH_ALERT_STATUS_LABEL.DISMISSED, 'info', 'list'],
 ];
 
-const DECISIONS: [ReviewDecision, string][] = [
-  ['REVIEWED', 'Ghi nhận mẫu bất thường'],
-  ['DISMISSED', 'Giao dịch bình thường'],
-];
-
 type Detail = Schemas['GraphAlertDetailDto'];
 type DetailTab = 'graph' | 'edges' | 'flags' | 'delayed';
 
@@ -70,12 +64,14 @@ const DETAIL_TABS: [DetailTab, string][] = [
   ['graph', 'Sơ đồ'],
   ['edges', 'Chuỗi giao dịch'],
   ['flags', 'Cờ liên kết'],
-  ['delayed', 'ML sau 24 giờ'],
+  ['delayed', 'ML theo mốc'],
 ];
 
 const SOURCE_SHORT: Record<keyof typeof FLAG_SOURCE, string> = {
+  MODEL: 'Model',
   RULES: 'Luật t=0',
   DELAYED_ML_V2: 'ML t+24h',
+  DELAYED_ML_V3: 'ML theo mốc',
 };
 
 const STAT_LABEL: Record<DetailTab, string> = {
@@ -147,8 +143,6 @@ export function GraphAlertsPage() {
   const [pattern, setPattern] = useState<PatternFilter>('');
   const [status, setStatus] = useState<StatusFilter>(initialAlertId ? '' : 'OPEN');
   const [selectedId, setSelectedId] = useState<string | null>(initialAlertId);
-  const [decision, setDecision] = useState<ReviewDecision | ''>('');
-  const [note, setNote] = useState('');
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
   const detailRef = useRef<HTMLDivElement>(null);
@@ -202,24 +196,6 @@ export function GraphAlertsPage() {
       ),
   });
 
-  const review = useMutation({
-    mutationFn: ({ alertId, chosen }: { alertId: string; chosen: ReviewDecision }) =>
-      call(
-        api.POST('/v1/operator/graph-alerts/{alertId}/review', {
-          params: { path: { alertId } },
-          body: { status: chosen, ...(note.trim() ? { note: note.trim() } : {}) },
-        }),
-      ),
-    onSuccess: () => {
-      setDecision('');
-      setNote('');
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['operator', 'graph-alerts'] }),
-  });
-
-  const alreadyReviewed =
-    review.error instanceof ApiProblem && review.error.errorCode === 'ALERT_ALREADY_REVIEWED';
-
   const selectedAlert: AlertItem | null =
     detail.data?.alert ?? items.find(i => i.id === activeAlertId) ?? null;
 
@@ -231,10 +207,7 @@ export function GraphAlertsPage() {
       next.set('alertId', item.id);
       return next;
     });
-    setDecision('');
-    setNote('');
     setTab('graph');
-    review.reset();
   }
 
   function step(by: -1 | 1) {
@@ -255,12 +228,6 @@ export function GraphAlertsPage() {
       next.delete('alertId');
       return next;
     });
-  }
-
-  function submitReview(event: FormEvent) {
-    event.preventDefault();
-    if (!selectedAlert || !decision) return;
-    review.mutate({ alertId: selectedAlert.id, chosen: decision });
   }
 
   const detailId = selectedAlert?.id;
@@ -343,7 +310,6 @@ export function GraphAlertsPage() {
                   <th>Mã</th>
                   <th>Thời điểm</th>
                   <th>Mẫu</th>
-                  <th>Điểm</th>
                   <th>Quy mô</th>
                   <th>Trạng thái</th>
                   <th />
@@ -362,9 +328,6 @@ export function GraphAlertsPage() {
                       <Tag tone={GRAPH_PATTERN_TONE[item.pattern]}>
                         {GRAPH_PATTERN_LABEL[item.pattern]}
                       </Tag>
-                    </td>
-                    <td>
-                      <b>{item.score}</b>
                     </td>
                     <td>
                       {item.accounts.length} TK · {item.transferIds.length} GD
@@ -490,7 +453,7 @@ export function GraphAlertsPage() {
                       <th>Thời điểm</th>
                       <th>Từ → Đến</th>
                       <th className="num">Số tiền</th>
-                      <th>Cờ luật</th>
+                      <th>Cờ</th>
                     </tr>
                   }
                   row={edge => {
@@ -516,7 +479,7 @@ export function GraphAlertsPage() {
                               </Tag>
                             </Link>
                           ) : (
-                            <span className="muted">Không bật luật</span>
+                            <span className="muted">Không có cờ</span>
                           )}
                         </td>
                       </tr>
@@ -537,9 +500,8 @@ export function GraphAlertsPage() {
                     <tr>
                       <th>Từ → Đến</th>
                       <th className="num">Số tiền</th>
-                      <th>Nguồn</th>
-                      <th>Luật</th>
-                      <th>ML</th>
+                      <th>Căn cứ mở cờ</th>
+                      <th>Mức</th>
                       <th>Review</th>
                     </tr>
                   }
@@ -551,35 +513,17 @@ export function GraphAlertsPage() {
                         </Link>
                       </td>
                       <td className="num">{formatVnd(flag.amount)}</td>
-                      <td>
+                      <td data-testid="linked-flag-basis">
                         <Tag tone={FLAG_SOURCE_TONE[flag.source]}>
-                          <span title={FLAG_SOURCE[flag.source]}>{SOURCE_SHORT[flag.source]}</span>
-                        </Tag>
-                      </td>
-                      <td>
-                        <Tag tone={RISK_TONE[flag.riskLevel]}>
-                          {flag.score} · {RISK_LEVEL[flag.riskLevel]}
-                        </Tag>
-                      </td>
-                      <td>
-                        {flag.mlProbability !== null ? (
-                          <span
-                            className="mono"
-                            title={
-                              flag.mlThreshold !== null && flag.mlProbability >= flag.mlThreshold
-                                ? 'Vượt ngưỡng'
-                                : undefined
-                            }
-                          >
-                            {flag.mlThreshold !== null && flag.mlProbability >= flag.mlThreshold ? (
-                              <b>{formatModelOutput(flag.mlProbability)} ▲</b>
-                            ) : (
-                              formatModelOutput(flag.mlProbability)
-                            )}
+                          <span title={FLAG_SOURCE[flag.source]}>
+                            {flag.source === 'RULES' || flag.source === 'MODEL'
+                              ? `${SOURCE_SHORT[flag.source]} · ${flag.score} điểm`
+                              : `${SOURCE_SHORT[flag.source]} · vượt ngưỡng`}
                           </span>
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
+                        </Tag>
+                      </td>
+                      <td>
+                        <Tag tone={RISK_TONE[flag.riskLevel]}>{RISK_LEVEL[flag.riskLevel]}</Tag>
                       </td>
                       <td>
                         <Tag tone={REVIEW_TONE[flag.reviewStatus]}>
@@ -602,24 +546,21 @@ export function GraphAlertsPage() {
                   head={
                     <tr>
                       <th>Giao dịch</th>
-                      <th>Model</th>
-                      <th className="num">Đầu ra / ngưỡng</th>
+                      <th>Mốc</th>
+                      <th className="num">Điểm</th>
                       <th>Thời điểm chấm</th>
                       <th>Kết quả</th>
                     </tr>
                   }
                   row={score => (
-                    <tr key={`${score.transferId}-${score.modelId}`}>
+                    <tr key={`${score.transferId}-${score.markHours}-${score.modelId}`}>
                       <td>
                         <Link to={`/operator/fraud-flags/${score.transferId}`} className="mono">
                           {score.transferId.slice(0, 8)}…
                         </Link>
                       </td>
-                      <td className="mono">{score.modelId}</td>
-                      <td className="num mono">
-                        {formatModelOutput(score.probability)} /{' '}
-                        {formatModelOutput(score.threshold)}
-                      </td>
+                      <td className="mono">{MARK_LABEL[score.markHours]}</td>
+                      <td className="num">{score.score === null ? '–' : `${score.score} điểm`}</td>
                       <td>{formatDateTime(score.scoredAt)}</td>
                       <td>
                         <Tag tone={DELAYED_OUTCOME_TONE[score.flagOutcome]}>
@@ -635,10 +576,6 @@ export function GraphAlertsPage() {
             <section className="panel detail-side">
               <h2>Thông tin & kết luận</h2>
               <dl className="facts">
-                <dt>Điểm cảnh báo đồ thị</dt>
-                <dd>
-                  <b>{selectedAlert.score}</b> / 100
-                </dd>
                 <dt>Thời điểm phát hiện</dt>
                 <dd>{formatDateTime(selectedAlert.detectedAt)}</dd>
               </dl>
@@ -658,47 +595,20 @@ export function GraphAlertsPage() {
                   ))}
                 </div>
               )}
+              {detail.data && (
+                <RingLockPanel
+                  key={selectedAlert.id}
+                  alert={selectedAlert}
+                  nodes={detail.data.nodes}
+                  onChanged={() => queryClient.invalidateQueries({ queryKey: ['operator'] })}
+                />
+              )}
 
-              {selectedAlert.status !== 'OPEN' || alreadyReviewed ? (
+              {selectedAlert.status !== 'OPEN' && (
                 <p role="status" className="notice" data-testid="graph-review-closed">
-                  {alreadyReviewed
-                    ? 'Cảnh báo này đã được xử lý trước đó.'
-                    : `Đã xử lý: ${GRAPH_ALERT_STATUS_LABEL[selectedAlert.status]}`}
+                  {`Đã xử lý: ${GRAPH_ALERT_STATUS_LABEL[selectedAlert.status]}`}
                   {selectedAlert.reviewNote ? ` · ${selectedAlert.reviewNote}` : ''}
                 </p>
-              ) : (
-                <form className="col" onSubmit={submitReview}>
-                  <fieldset aria-label="Kết luận cảnh báo đồ thị">
-                    {DECISIONS.map(([option, hint]) => (
-                      <label key={option} className="choice">
-                        <input
-                          type="radio"
-                          name="graph-decision"
-                          checked={decision === option}
-                          onChange={() => setDecision(option)}
-                        />
-                        <span>
-                          <b>{GRAPH_ALERT_STATUS_LABEL[option]}</b>
-                          <span className="muted"> · {hint}</span>
-                        </span>
-                      </label>
-                    ))}
-                  </fieldset>
-                  <div className="field">
-                    <label htmlFor="graph-note">Ghi chú (không bắt buộc)</label>
-                    <textarea
-                      id="graph-note"
-                      rows={3}
-                      maxLength={500}
-                      value={note}
-                      onChange={event => setNote(event.target.value)}
-                    />
-                  </div>
-                  <ErrorBanner error={review.error} />
-                  <button type="submit" disabled={!decision || review.isPending}>
-                    Gửi kết luận
-                  </button>
-                </form>
               )}
             </section>
           </div>

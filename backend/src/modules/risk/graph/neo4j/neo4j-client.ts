@@ -5,6 +5,23 @@ export interface Neo4jConnectionOptions {
   readonly user: string;
   readonly password: string;
   readonly database?: string;
+  /** Timeout of every read transaction, sent to Neo4j, which terminates it (BL-458). Absent = none. */
+  readonly readTimeoutMs?: number;
+}
+
+/**
+ * Neo4j terminated the transaction because it ran past its timeout (the one the driver sent, or the server's
+ * `db.transaction.timeout`). The query is too expensive for this graph, not broken: callers skip the one
+ * item and go on instead of failing the batch or the connection.
+ */
+export function isNeo4jTimeout(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return (
+    typeof code === 'string' &&
+    (code.startsWith('Neo.ClientError.Transaction.TransactionTimedOut') ||
+      code === 'Neo.TransientError.Transaction.Terminated' ||
+      code === 'Neo.ClientError.Transaction.Terminated')
+  );
 }
 
 /** Minimal execution surface used by graph schema, loader, feature and alert modules. */
@@ -27,6 +44,7 @@ export class Neo4jGraphClient implements GraphQueryRunner {
   private constructor(
     private readonly driver: Driver,
     readonly database: string,
+    private readonly readTimeoutMs?: number,
   ) {}
 
   static async connect(options: Neo4jConnectionOptions): Promise<Neo4jGraphClient> {
@@ -39,7 +57,7 @@ export class Neo4jGraphClient implements GraphQueryRunner {
       await driver.close();
       throw error;
     }
-    return new Neo4jGraphClient(driver, options.database ?? 'neo4j');
+    return new Neo4jGraphClient(driver, options.database ?? 'neo4j', options.readTimeoutMs);
   }
 
   async runRead<T extends RecordShape = RecordShape>(
@@ -51,7 +69,10 @@ export class Neo4jGraphClient implements GraphQueryRunner {
       defaultAccessMode: neo4j.session.READ,
     });
     try {
-      return await session.executeRead(tx => tx.run<T>(cypher, params));
+      return await session.executeRead(
+        tx => tx.run<T>(cypher, params),
+        this.readTimeoutMs ? { timeout: this.readTimeoutMs } : undefined,
+      );
     } finally {
       await session.close();
     }

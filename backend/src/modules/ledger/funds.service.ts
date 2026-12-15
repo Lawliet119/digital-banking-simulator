@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { TransactionService } from '@database/transaction.service';
 import { Clock } from '@common/clock';
+import { maskName } from '@common/pii';
 import { FundDetailDto, FundListDto, FundMinuteDto, FundSummaryDto } from './funds.dto';
 
 /** How long one task serves the same answer: the pages poll every 5 s, thousands may watch. */
@@ -76,19 +77,8 @@ interface SummaryRow extends Omit<FundSummaryDto, 'opensAt' | 'availableAt'> {
   availableAt: Date | null;
 }
 
-/**
- * A name as the "Quỹ" pages show a donor: the first and the last word, the rest hidden
- * ("Nguyễn ••• Anh"). One word keeps only that word. Never the account number.
- */
 /** Shown instead of the masked name when the donor unticked "Hiện tên tôi" (`showName: false`). */
 export const ANONYMOUS_DONOR = 'Người ủng hộ ẩn danh';
-
-export function maskName(fullName: string | null): string {
-  const words = (fullName ?? '').trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return 'Người ủng hộ';
-  if (words.length === 1) return `${words[0]} •••`;
-  return `${words[0]} ••• ${words[words.length - 1]}`;
-}
 
 /** 30 one-minute buckets ending with the current minute, oldest first; minutes with none are 0. */
 export function fillMinutes(

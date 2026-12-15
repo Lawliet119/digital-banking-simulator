@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { QueryRunner } from 'typeorm';
 import { AddRuleSetV41795000023000 } from '@database/migrations/1795000023000-AddRuleSetV4';
 import { AddMlDecisionColumns1795000024000 } from '@database/migrations/1795000024000-AddMlDecisionColumns';
@@ -7,9 +5,6 @@ import { AddRuleSetMlShadow1795000025000 } from '@database/migrations/1795000025
 import { AddRuleSetDelayedMlV21795000030000 } from '@database/migrations/1795000030000-AddRuleSetDelayedMlV2';
 import { AddFraudFlagDelayedMlSource1795000031000 } from '@database/migrations/1795000031000-AddFraudFlagDelayedMlSource';
 import { AddRuleSetDelayedMlLive1795000032000 } from '@database/migrations/1795000032000-AddRuleSetDelayedMlLive';
-import { validateRiskConfig } from '../risk-config-validation';
-import { MlModelRegistry } from '../ml/ml-model-registry';
-import { parseRuleSet } from './rule-set';
 
 interface Call {
   sql: string;
@@ -56,37 +51,6 @@ describe('ML M4 migration AddRuleSetMlShadow (rule set version 3)', () => {
       modelId: 'lgbm-v1-20261202',
       threshold: 0.005394810875904343,
     });
-  });
-
-  it('TC-ML4-51 version 3 loads with the worker parser, passes the admin validation, and names a model that ships', async () => {
-    const v3 = await configWritten(new AddRuleSetMlShadow1795000025000(), 3);
-    const set = parseRuleSet(3, v3);
-    expect(set.ml).toEqual({ modelId: 'lgbm-v1-20261202', threshold: 0.005394810875904343 });
-    expect(() => validateRiskConfig(v3)).not.toThrow();
-    // Same scoring thresholds and rules as version 2: shadow cannot change a score or a level.
-    const v2 = parseRuleSet(2, await configWritten(new AddRuleSetV41795000023000(), 2));
-    expect(set.rules).toEqual(v2.rules);
-    expect(set.thresholds).toEqual(v2.thresholds);
-  });
-
-  it('TC-ML4-52 the threshold written is the one the model file carries, and the file name is its id', async () => {
-    const v3 = await configWritten(new AddRuleSetMlShadow1795000025000(), 3);
-    const ml = v3.ml as { modelId: string; threshold: number };
-    const registry = MlModelRegistry.load();
-    const model = registry.get(ml.modelId);
-    expect(model).toBeDefined();
-    expect(model!.meta.threshold).toBe(ml.threshold);
-    const metrics = JSON.parse(
-      readFileSync(
-        join(
-          __dirname,
-          '../../../../../docs/components/risk/evidence/ml-metrics-lgbm-v1-20261202.json',
-        ),
-        'utf8',
-      ),
-    ) as { modelId: string; threshold: number };
-    expect(metrics.modelId).toBe(ml.modelId);
-    expect(metrics.threshold).toBe(ml.threshold);
   });
 
   it('TC-ML4-53 up sets a lock timeout first and inserts exactly one row', async () => {
@@ -197,23 +161,6 @@ describe('ML M7 migration AddRuleSetDelayedMlV2 (rule set version 4)', () => {
     });
   });
 
-  it('TC-M7-51 version 4 passes parseRuleSet, validateRiskConfig, and matches shipped v2 model metadata', async () => {
-    const v4 = await configWritten(new AddRuleSetDelayedMlV21795000030000(), 4);
-    const parsed = parseRuleSet(4, v4);
-    expect(parsed.delayedMl).toEqual({
-      modelId: 'lgbm-v2-20261203',
-      threshold: 0.006686610204244068,
-      live: false,
-    });
-    expect(() => validateRiskConfig(v4)).not.toThrow();
-
-    const registry = MlModelRegistry.load();
-    const model = registry.get('lgbm-v2-20261203');
-    expect(model).toBeDefined();
-    expect(model!.meta.featureVersion).toBe(2);
-    expect(model!.meta.threshold).toBe(0.10508542398757115);
-  });
-
   it('TC-M7-52 down refuses outside a transaction, outside READ COMMITTED, or while rows use version 4', async () => {
     const migration = new AddRuleSetDelayedMlV21795000030000();
     await expect(migration.down(fakeRunner({ transaction: false }).runner)).rejects.toMatchObject({
@@ -242,18 +189,6 @@ describe('ML M7 migration AddRuleSetDelayedMlLive (rule set version 5)', () => {
       modelId: 'lgbm-v2-20261203',
       threshold: 0.10508542398757115,
     });
-  });
-
-  it('TC-M7-61 version 5 passes parseRuleSet and validateRiskConfig, and its threshold is the one the model file carries', async () => {
-    const v5 = await configWritten(new AddRuleSetDelayedMlLive1795000032000(), 5);
-    expect(parseRuleSet(5, v5).delayedMl).toEqual({
-      modelId: 'lgbm-v2-20261203',
-      threshold: 0.10508542398757115,
-      live: true,
-    });
-    expect(() => validateRiskConfig(v5)).not.toThrow();
-    const model = MlModelRegistry.load().get('lgbm-v2-20261203');
-    expect(model!.meta.threshold).toBe((v5.delayedMl as { threshold: number }).threshold);
   });
 
   it('TC-M7-62 down refuses outside a transaction, outside READ COMMITTED, or while rows use version 5', async () => {

@@ -4,7 +4,7 @@
 terraform {
   backend "s3" {
     key          = "dev/loadgen.tfstate"
-    region       = "ap-southeast-1"
+    region       = "ap-southeast-2"
     encrypt      = true
     use_lockfile = true
   }

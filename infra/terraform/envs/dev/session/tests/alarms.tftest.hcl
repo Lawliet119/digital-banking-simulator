@@ -3,7 +3,7 @@ mock_provider "aws" {}
 mock_provider "tls" {}
 
 variables {
-  state_bucket = "dbs-tfstate-123456789012-ap-southeast-1"
+  state_bucket = "dbs-tfstate-123456789012-ap-southeast-2"
   account_id   = "123456789012"
   image_tag    = "0000000000000000000000000000000000000000"
   # Ngày thật làm check "waf_off_date" báo lỗi; run nào kiểm cảnh báo thì tự đặt ngày đã qua.
@@ -14,7 +14,7 @@ variables {
 override_resource {
   target = aws_lb.main
   values = {
-    arn        = "arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:loadbalancer/app/dbs-dev/0123456789abcdef"
+    arn        = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:loadbalancer/app/dbs-dev/0123456789abcdef"
     arn_suffix = "app/dbs-dev/0123456789abcdef"
   }
 }
@@ -22,7 +22,7 @@ override_resource {
 override_resource {
   target = aws_lb_target_group.api
   values = {
-    arn        = "arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:targetgroup/dbs-dev-api/0123456789abcdef"
+    arn        = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:targetgroup/dbs-dev-api/0123456789abcdef"
     arn_suffix = "targetgroup/dbs-dev-api/0123456789abcdef"
   }
 }
@@ -30,7 +30,7 @@ override_resource {
 override_resource {
   target = aws_acm_certificate.dev
   values = {
-    arn = "arn:aws:acm:ap-southeast-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+    arn = "arn:aws:acm:ap-southeast-2:123456789012:certificate/00000000-0000-0000-0000-000000000000"
   }
 }
 
@@ -53,8 +53,8 @@ override_resource {
   target = aws_db_instance.main
   values = {
     master_user_secret = [{
-      secret_arn    = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
-      kms_key_id    = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      secret_arn    = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
+      kms_key_id    = "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
       secret_status = "active"
     }]
   }
@@ -66,31 +66,32 @@ override_data {
       vpc_id                  = "vpc-0abc"
       public_subnet_ids       = ["subnet-pub-a", "subnet-pub-b"]
       private_subnet_ids      = ["subnet-prv-a", "subnet-prv-b"]
-      ecr_repository_url      = "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/dbs-api"
-      ecr_repository_arn      = "arn:aws:ecr:ap-southeast-1:123456789012:repository/dbs-api"
+      ecr_repository_url      = "123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/dbs-api"
+      ecr_repository_arn      = "arn:aws:ecr:ap-southeast-2:123456789012:repository/dbs-api"
       alb_security_group_id   = "sg-alb"
       api_security_group_id   = "sg-api"
       api_log_group_name      = "/dbs/dev/api"
-      api_log_group_arn       = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/api"
-      cognito_user_pool_id    = "ap-southeast-1_ABCDEFGHI"
+      api_log_group_arn       = "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/api"
+      cognito_user_pool_id    = "ap-southeast-2_ABCDEFGHI"
       cognito_client_id       = "abcdefghij1234567890"
-      cognito_issuer          = "https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_ABCDEFGHI"
-      kms_key_arn             = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      cognito_issuer          = "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_ABCDEFGHI"
+      kms_key_arn             = "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
       db_subnet_group_name    = "dbs-dev"
       db_security_group_id    = "sg-db"
       redis_subnet_group_name = "dbs-dev"
       redis_security_group_id = "sg-redis"
-      redis_auth_secret_arn   = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
+      redis_auth_secret_arn   = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
       # DBS-120/121: output của base mà iam.tf và worker.tf đọc.
       worker_sqs_policy_arn      = "arn:aws:iam::123456789012:policy/dbs-dev-worker-sqs"
       worker_security_group_id   = "sg-worker"
       worker_log_group_name      = "/dbs/dev/worker"
-      worker_log_group_arn       = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/worker"
-      sqs_risk_queue_url         = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events"
-      sqs_notification_queue_url = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-notification-events"
+      worker_log_group_arn       = "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/worker"
+      sqs_risk_queue_url         = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-risk-events"
+      sqs_graph_queue_url        = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-graph-events"
+      sqs_notification_queue_url = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-notification-events"
       # DBS-145: dashboard đọc tên DLQ từ base.
       # BL-051: alarm của session gửi vào topic SNS của base.
-      alarm_topic_arn = "arn:aws:sns:ap-southeast-1:123456789012:dbs-dev-alarms"
+      alarm_topic_arn = "arn:aws:sns:ap-southeast-2:123456789012:dbs-dev-alarms"
       sqs_dlq_names = {
         risk         = "dbs-dev-risk-events-dlq"
         notification = "dbs-dev-notification-events-dlq"
@@ -112,7 +113,6 @@ run "all_alarms_notify_the_topic" {
           aws_cloudwatch_metric_alarm.outbox_age,
           aws_cloudwatch_metric_alarm.deferred_credit_age,
           aws_cloudwatch_metric_alarm.outbox_quarantined,
-          aws_cloudwatch_metric_alarm.risk_rule_error,
           aws_cloudwatch_metric_alarm.risk_flag_rate,
           aws_cloudwatch_metric_alarm.reconciliation,
           aws_cloudwatch_metric_alarm.redis_node_missing,
@@ -125,14 +125,14 @@ run "all_alarms_notify_the_topic" {
           aws_cloudwatch_metric_alarm.read_latency_p95,
           aws_cloudwatch_metric_alarm.transfer_to_flag_p95,
         ],
-      ) : a.alarm_actions == toset(["arn:aws:sns:ap-southeast-1:123456789012:dbs-dev-alarms"]) && a.ok_actions == toset(["arn:aws:sns:ap-southeast-1:123456789012:dbs-dev-alarms"])
+      ) : a.alarm_actions == toset(["arn:aws:sns:ap-southeast-2:123456789012:dbs-dev-alarms"]) && a.ok_actions == toset(["arn:aws:sns:ap-southeast-2:123456789012:dbs-dev-alarms"])
     ])
     error_message = "every session alarm must send ALARM and OK to the base SNS topic"
   }
 
   assert {
     condition     = length(aws_cloudwatch_metric_alarm.queue_age) == 2
-    error_message = "19 session alarms: 2 queue age + 17 others (23 with the 4 DLQ alarms of base)"
+    error_message = "18 session alarms: 2 queue age + 16 others (22 with the 4 DLQ alarms of base)"
   }
 }
 
@@ -179,6 +179,40 @@ run "deferred_credit_age_alarm" {
       aws_cloudwatch_metric_alarm.deferred_credit_age.treat_missing_data == "breaching"
     )
     error_message = "deferred credit age: DBS/Backend gauge, no dimension, Maximum > 30 s for 3 of 5 minutes, missing is breaching"
+  }
+}
+
+# TC-458-10 (BL-458, BL-460): giao dịch tới mốc chấm lại chưa chấm. Luôn có (graph tắt thì không có gauge, ở OK); Maximum > 300 giây
+# 3 trên 5 phút. Graph bật: chỉ worker-graph ghi gauge nên thiếu dữ liệu là vi phạm; graph tắt: không vi phạm.
+run "graph_delayed_due_age_alarm" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.alarm_name == "dbs-dev-graph-delayed-due-age" &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.namespace == "DBS/Backend" &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.metric_name == "graph_delayed_oldest_due_age_seconds" &&
+      length(coalesce(aws_cloudwatch_metric_alarm.graph_delayed_due_age.dimensions, {})) == 0 &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.statistic == "Maximum" &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.threshold == 300 &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.datapoints_to_alarm == 3 &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.evaluation_periods == 5 &&
+      aws_cloudwatch_metric_alarm.graph_delayed_due_age.treat_missing_data == "notBreaching"
+    )
+    error_message = "graph delayed due age: DBS/Backend gauge, no dimension, Maximum > 300 s for 3 of 5 minutes, missing is not breaching while the graph layer is off"
+  }
+}
+
+run "graph_delayed_due_age_alarm_breaching_when_graph_on" {
+  command = plan
+
+  variables {
+    graph_enabled = true
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.graph_delayed_due_age.treat_missing_data == "breaching"
+    error_message = "with the graph layer on, only worker-graph writes the gauge, so missing data means it is down"
   }
 }
 
@@ -247,44 +281,6 @@ run "outbox_quarantined_alarm" {
   assert {
     condition     = aws_cloudwatch_metric_alarm.outbox_quarantined.treat_missing_data == "ignore"
     error_message = "outbox quarantined: missing data keeps the current state (ignore), neither breaching nor notBreaching"
-  }
-}
-
-# TC-ALM-05 (BL-051): lỗi luật R1..R6, một alarm gộp sáu metric tường minh bằng SUM(METRICS())
-run "risk_rule_error_alarm" {
-  command = plan
-
-  assert {
-    condition = (
-      aws_cloudwatch_metric_alarm.risk_rule_error.threshold == 0 &&
-      aws_cloudwatch_metric_alarm.risk_rule_error.comparison_operator == "GreaterThanThreshold" &&
-      aws_cloudwatch_metric_alarm.risk_rule_error.evaluation_periods == 1 &&
-      aws_cloudwatch_metric_alarm.risk_rule_error.treat_missing_data == "notBreaching"
-    )
-    error_message = "rule error: > 0, 1 period, notBreaching"
-  }
-
-  assert {
-    condition = (
-      length([for q in aws_cloudwatch_metric_alarm.risk_rule_error.metric_query : q if q.return_data]) == 1 &&
-      one([for q in aws_cloudwatch_metric_alarm.risk_rule_error.metric_query : q.expression if q.return_data]) == "SUM(METRICS())"
-    )
-    error_message = "rule error: exactly one returned series, SUM(METRICS())"
-  }
-
-  assert {
-    condition = (
-      toset([for q in aws_cloudwatch_metric_alarm.risk_rule_error.metric_query : q.metric[0].dimensions["Rule"] if !q.return_data]) == toset(["R1", "R2", "R3", "R4", "R5", "R6"]) &&
-      alltrue([for q in aws_cloudwatch_metric_alarm.risk_rule_error.metric_query : (
-        q.metric[0].namespace == "DBS/Backend" &&
-        q.metric[0].metric_name == "risk_rule_error_total" &&
-        q.metric[0].dimensions["Role"] == "worker" &&
-        length(q.metric[0].dimensions) == 2 &&
-        q.metric[0].stat == "Sum" &&
-        q.metric[0].period == 300
-      ) if !q.return_data])
-    )
-    error_message = "rule error: risk_rule_error_total {Role=worker, Rule=R1..R6} Sum, 300 s"
   }
 }
 
@@ -477,7 +473,6 @@ run "alarms_follow_metrics_namespace" {
       aws_cloudwatch_metric_alarm.risk_config_freshness.namespace == "DBS/Backend-alm" &&
       alltrue([for q in aws_cloudwatch_metric_alarm.redis_fallback.metric_query : q.metric[0].namespace == "DBS/Backend-alm" if !q.return_data]) &&
       alltrue([for q in aws_cloudwatch_metric_alarm.reconciliation.metric_query : q.metric[0].namespace == "DBS/Backend-alm" if !q.return_data]) &&
-      alltrue([for q in aws_cloudwatch_metric_alarm.risk_rule_error.metric_query : q.metric[0].namespace == "DBS/Backend-alm" if !q.return_data]) &&
       alltrue([for q in aws_cloudwatch_metric_alarm.risk_flag_rate.metric_query : q.metric[0].namespace == "DBS/Backend-alm" if !q.return_data]) &&
       alltrue([for q in aws_cloudwatch_metric_alarm.rate_limited.metric_query : q.metric[0].namespace == "DBS/Backend-alm" if !q.return_data]) &&
       alltrue([for q in aws_cloudwatch_metric_alarm.api_5xx_rate.metric_query : q.metric[0].namespace == "DBS/Backend-alm" if !q.return_data]) &&

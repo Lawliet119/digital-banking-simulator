@@ -195,7 +195,7 @@ Thứ tự áp: mã đầu tiên khớp trong **T1, T3, T2, T4, L, H1, H2, H3, H
 | Người thật và quay video | 0 | 0 | 0 | 0 | 1 | 7 | 0 | 8 |
 | **Tổng** | 12 | 8 | 5 | 3 | 1 | 48 | 25 | 102 |
 
-Đầu ra thật của `check-backlog.mjs --summary` ở [manual-test.txt](screenshots/DBS-141/manual-test.txt).
+Đầu ra thật của `check-backlog.mjs --summary` ở `manual-test.txt` *(đã lưu lịch sử git)*.
 
 ## 3. Kiến trúc
 
@@ -255,7 +255,7 @@ Chưa có test tự động cho: kết quả chọn mã của từng dòng (là 
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent `opus`, effort `high` (theo yêu cầu của người dùng), ba lượt, 2026-11-20 · **Lượt 1:** 15 phát hiện (blocking 3, should-fix 8, minor 4), REVISE · **Lượt 2:** 12 phát hiện (blocking 0, should-fix 5, minor 7), REVISE · **Lượt 3:** 2 phát hiện minor, **Verdict: APPROVE**; cả hai đã sửa · [trả lời nguyên văn cả ba lượt](screenshots/DBS-141/domain-review.md)
+**Reviewer:** subagent `opus`, effort `high` (theo yêu cầu của người dùng), ba lượt, 2026-11-20 · **Lượt 1:** 15 phát hiện (blocking 3, should-fix 8, minor 4), REVISE · **Lượt 2:** 12 phát hiện (blocking 0, should-fix 5, minor 7), REVISE · **Lượt 3:** 2 phát hiện minor, **Verdict: APPROVE**; cả hai đã sửa · `trả lời nguyên văn cả ba lượt` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện (rút gọn) | Xử lý |
 |---|---|---|---|
@@ -315,7 +315,7 @@ node .claude/skills/dbs-delivering-task/scripts/check-doc-links.mjs          →
 
   Đơn giản hóa: kết quả chọn mã của từng dòng là phán đoán, **không** có test tự động; kiểm bằng ba lượt review độc lập và M-141-05 (đã chạy, xem dưới).
 
-- **Test thủ công** (cây sạch, commit `1a7ed64`; output thô [manual-test.txt](screenshots/DBS-141/manual-test.txt)):
+- **Test thủ công** (cây sạch, commit `1a7ed64`; output thô `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả |
 |---|---|
@@ -323,7 +323,7 @@ node .claude/skills/dbs-delivering-task/scripts/check-doc-links.mjs          →
 | M-141-02 | **đạt**: đổi `Cao` thành `Thấp` ở BL-104 (T1): thoát 1, «mã T1 chỉ cho Ưu tiên Cao, dòng ghi Thấp» |
 | M-141-03 | **đạt**: xóa ô cuối BL-121 → «cần 8 cột, có 7»; nhân đôi → «ID trùng»; đổi chỗ → «ID phải tăng dần»; cả ba thoát 1 |
 | M-141-04 | **đạt**: dòng mới 5 cột → thoát 1 «cần 8 cột, có 5»; thêm ba cột đúng → thoát 0 |
-| M-141-05 | **đạt có ghi nhận lệch:** subagent `opus` high mã hóa mù 20 dòng (seed 141) từ bản 5 cột và quy tắc ở đầu BACKLOG: khớp **mã 17/20 (85%)**, khớp **nhóm 18/20 (90%)**, ưu tiên 17/17 trên các dòng khớp mã, hạn của dòng nêu task 3/3. Ba dòng lệch mã: BL-215 (H4/H5), BL-362 (H4/T2), BL-398 (H4/T4), đều là dòng chính subagent nêu lưỡng lự, giữ nguyên và ghi lý do; một hạn đổi (BL-236 → «Sau BL-041»). Nguyên văn và so sánh ở [blind-recoding.md](screenshots/DBS-141/blind-recoding.md) |
+| M-141-05 | **đạt có ghi nhận lệch:** subagent `opus` high mã hóa mù 20 dòng (seed 141) từ bản 5 cột và quy tắc ở đầu BACKLOG: khớp **mã 17/20 (85%)**, khớp **nhóm 18/20 (90%)**, ưu tiên 17/17 trên các dòng khớp mã, hạn của dòng nêu task 3/3. Ba dòng lệch mã: BL-215 (H4/H5), BL-362 (H4/T2), BL-398 (H4/T4), đều là dòng chính subagent nêu lưỡng lự, giữ nguyên và ghi lý do; một hạn đổi (BL-236 → «Sau BL-041»). Nguyên văn và so sánh ở `blind-recoding.md` *(đã lưu lịch sử git)* |
 | M-141-06 | **đạt**: không xuống dòng cuối và CRLF đều thoát 0, 102 dòng |
 | M-141-07 | **đạt**: 486 file, 0 liên kết hỏng |
 

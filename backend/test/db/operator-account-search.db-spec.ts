@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { maskName } from '@common/pii';
 import { DataSource } from 'typeorm';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { buildSearchSql, parseSearchQuery } from '@modules/accounts/operator-account-search.query';
@@ -60,6 +61,8 @@ describe('DBS-88 operator account search', () => {
     }
     return { ...row, second };
   }
+  /** Staff screens show the masked name (P3): expectations are the masked form of the stored name. */
+  const masked = (list: string[]) => list.map(n => maskName(n));
   const names = (items: Item[]) => items.map(i => i.ownerName);
 
   beforeAll(async () => {
@@ -115,7 +118,7 @@ describe('DBS-88 operator account search', () => {
             accountNumber: expect.stringMatching(/^[0-9]{12}$/),
             type: 'CHECKING',
             status: 'ACTIVE',
-            ownerName: 'Trần Hoài Phương',
+            ownerName: 'Trần ••• Phương',
             donationAccount: false,
             fundsOpenAt: null,
             fundsAvailableAt: null,
@@ -154,7 +157,9 @@ describe('DBS-88 operator account search', () => {
     expect(lương.find(i => i.id === b.accountId)).toMatchObject({ status: 'LOCKED' });
     expect(lương.find(i => i.id === a.second)).toMatchObject({ type: 'SAVINGS' });
     for (const item of lương) expect(Object.keys(item).sort()).toEqual(KEYS);
-    expect(names((await search('Phạm Thu').expect(200)).body.items)).toEqual(['Phạm Thu Hà']);
+    expect(names((await search('Phạm Thu').expect(200)).body.items)).toEqual(
+      masked(['Phạm Thu Hà']),
+    );
     expect((await search('Không Có Ai').expect(200)).body).toEqual({ items: [] });
   });
 
@@ -164,7 +169,7 @@ describe('DBS-88 operator account search', () => {
     const first = (await search(base).expect(200)).body.items as Item[];
     expect(first).toHaveLength(20);
     expect(names(first)).toEqual(
-      Array.from({ length: 20 }, (_, i) => `${base} ${String(i).padStart(2, '0')}`),
+      masked(Array.from({ length: 20 }, (_, i) => `${base} ${String(i).padStart(2, '0')}`)),
     );
     expect(names((await search(base).expect(200)).body.items)).toEqual(names(first));
   });
@@ -180,13 +185,15 @@ describe('DBS-88 operator account search', () => {
     await customer('Lê_Hoa');
     await customer('Lê Hoa');
     await customer('Đường\\Ngang');
-    expect(names((await search('50%').expect(200)).body.items)).toEqual(['Giảm 50% Phí']);
-    expect(names((await search('Lê_').expect(200)).body.items)).toEqual(['Lê_Hoa']);
-    expect(names((await search('\\Ngang').expect(200)).body.items)).toEqual(['Đường\\Ngang']);
-    expect((await search('%').expect(200)).body.items.map((i: Item) => i.ownerName)).toEqual([
-      'Giảm 50% Phí',
-    ]);
-    expect(names((await search('_').expect(200)).body.items)).toEqual(['Lê_Hoa']);
+    expect(names((await search('50%').expect(200)).body.items)).toEqual(masked(['Giảm 50% Phí']));
+    expect(names((await search('Lê_').expect(200)).body.items)).toEqual(masked(['Lê_Hoa']));
+    expect(names((await search('\\Ngang').expect(200)).body.items)).toEqual(
+      masked(['Đường\\Ngang']),
+    );
+    expect((await search('%').expect(200)).body.items.map((i: Item) => i.ownerName)).toEqual(
+      masked(['Giảm 50% Phí']),
+    );
+    expect(names((await search('_').expect(200)).body.items)).toEqual(masked(['Lê_Hoa']));
   });
 
   it('TC-88-06 rejects a missing, blank, long or unclean term with 400', async () => {
@@ -272,7 +279,9 @@ describe('DBS-88 operator account search', () => {
       await q('DROP TRIGGER dbs88_fail_audit ON audit_log');
       await q('DROP FUNCTION dbs88_fail_audit()');
     }
-    expect(names((await search('Hồ Xuân').expect(200)).body.items)).toEqual(['Hồ Xuân Hương']);
+    expect(names((await search('Hồ Xuân').expect(200)).body.items)).toEqual(
+      masked(['Hồ Xuân Hương']),
+    );
   });
 
   it('TC-88-09 customers.full_name has no index (the decision of database-design §6.2)', async () => {
@@ -310,13 +319,13 @@ describe('DBS-88 operator account search', () => {
       const result = await found(term);
       expect({ term, result: result.filter(n => /^Nguy/.test(n)).sort() }).toEqual({
         term,
-        result: ['Nguyen Quốc Mixed', 'Nguyễn Thị B', 'Nguyễn Văn A'],
+        result: masked(['Nguyen Quốc Mixed', 'Nguyễn Thị B', 'Nguyễn Văn A']).sort(),
       });
     }
-    expect(await found('nguyen van')).toEqual(['Nguyễn Văn A']);
-    expect(await found('VAN A')).toEqual(['Nguyễn Văn A']);
-    expect(await found('văn a')).toEqual(['Nguyễn Văn A']);
-    expect(await found('quoc mixed')).toEqual(['Nguyen Quốc Mixed']);
+    expect(await found('nguyen van')).toEqual(masked(['Nguyễn Văn A']));
+    expect(await found('VAN A')).toEqual(masked(['Nguyễn Văn A']));
+    expect(await found('văn a')).toEqual(masked(['Nguyễn Văn A']));
+    expect(await found('quoc mixed')).toEqual(masked(['Nguyen Quốc Mixed']));
   });
 
   it('TC-88-14 BL-178 đ/Đ, ư/Ư and ơ/Ơ fold the same way whatever the case of name or term', async () => {
@@ -324,32 +333,32 @@ describe('DBS-88 operator account search', () => {
     await customer('đức anh rty');
     await customer('Ưng Ơn Uvw');
     await customer('ưng ơn xyz');
-    expect((await found('duc anh')).sort()).toEqual(['Đức Anh Qwx', 'đức anh rty']);
+    expect((await found('duc anh')).sort()).toEqual(masked(['Đức Anh Qwx', 'đức anh rty']).sort());
     for (const term of ['đức anh', 'ĐỨC ANH', 'Đức Anh', 'DUC ANH', 'đuc anh', 'Duc Anh'])
       expect({ term, result: (await found(term)).sort() }).toEqual({
         term,
-        result: ['Đức Anh Qwx', 'đức anh rty'],
+        result: masked(['Đức Anh Qwx', 'đức anh rty']).sort(),
       });
-    expect(await found('đức anh qwx')).toEqual(['Đức Anh Qwx']);
+    expect(await found('đức anh qwx')).toEqual(masked(['Đức Anh Qwx']));
     for (const term of ['ưng ơn', 'ƯNG ƠN', 'Ưng Ơn', 'ung on', 'UNG ON', 'ưng on', 'ung ơn'])
       expect({ term, result: (await found(term)).sort() }).toEqual({
         term,
-        result: ['Ưng Ơn Uvw', 'ưng ơn xyz'],
+        result: masked(['Ưng Ơn Uvw', 'ưng ơn xyz']).sort(),
       });
-    expect(await found('ƯNG ƠN UVW')).toEqual(['Ưng Ơn Uvw']);
-    expect(await found('ung on xyz')).toEqual(['ưng ơn xyz']);
+    expect(await found('ƯNG ƠN UVW')).toEqual(masked(['Ưng Ơn Uvw']));
+    expect(await found('ung on xyz')).toEqual(masked(['ưng ơn xyz']));
   });
 
   it('TC-88-15 BL-178 a name stored in decomposed form (NFD) is found like the composed one', async () => {
     const decomposed = 'Nguyễn Thị Nfd'.normalize('NFD');
     expect(decomposed).not.toBe('Nguyễn Thị Nfd');
     await customer(decomposed);
-    expect((await found('nguyen thi nfd')).map(n => n.normalize('NFC'))).toEqual([
-      'Nguyễn Thị Nfd',
-    ]);
-    expect((await found('nguyễn thị nfd')).map(n => n.normalize('NFC'))).toEqual([
-      'Nguyễn Thị Nfd',
-    ]);
+    expect((await found('nguyen thi nfd')).map(n => n.normalize('NFC'))).toEqual(
+      masked(['Nguyễn Thị Nfd']),
+    );
+    expect((await found('nguyễn thị nfd')).map(n => n.normalize('NFC'))).toEqual(
+      masked(['Nguyễn Thị Nfd']),
+    );
   });
 
   it('TC-88-16 BL-178 % _ and \\ stay literal after folding, and nothing folds into a wildcard', async () => {
@@ -357,23 +366,23 @@ describe('DBS-88 operator account search', () => {
     await customer('Giảm 99 Phí');
     await customer('Lê_Hân');
     await customer('Lê Hân');
-    expect(await found('giam 99%')).toEqual(['Giảm 99% Phí']);
-    expect(await found('GIẢM 99%')).toEqual(['Giảm 99% Phí']);
-    expect(await found('le_han')).toEqual(['Lê_Hân']);
-    expect(await found('le han')).toEqual(['Lê Hân']);
-    expect(await found('Phi%')).toEqual([]);
+    expect(await found('giam 99%')).toEqual(masked(['Giảm 99% Phí']));
+    expect(await found('GIẢM 99%')).toEqual(masked(['Giảm 99% Phí']));
+    expect(await found('le_han')).toEqual(masked(['Lê_Hân']));
+    expect(await found('le han')).toEqual(masked(['Lê Hân']));
+    expect(await found('Phi%')).toEqual(masked([]));
     // unaccent turns the full-width ％ (U+FF05) and ＿ (U+FF3F) into % and _. The escaping runs after
     // the folding, so even these are text and not wildcards.
     const folded = (await q("SELECT public.f_unaccent('％＿﹪') AS v"))[0].v;
     expect(folded).toBe('%_%');
-    expect(await found('99％')).toEqual(['Giảm 99% Phí']);
-    expect(await found('le＿han')).toEqual(['Lê_Hân']);
-    expect(await found('Phi＿')).toEqual([]);
-    expect(await found('＿')).toEqual(expect.arrayContaining(['Lê_Hân']));
+    expect(await found('99％')).toEqual(masked(['Giảm 99% Phí']));
+    expect(await found('le＿han')).toEqual(masked(['Lê_Hân']));
+    expect(await found('Phi＿')).toEqual(masked([]));
+    expect(await found('＿')).toEqual(expect.arrayContaining(masked(['Lê_Hân'])));
     expect((await found('＿')).every(n => n.includes('_'))).toBe(true);
     // A backslash typed by the operator is text, with or without accents around it.
-    expect(await found('\\Ngang')).toEqual(['Đường\\Ngang']);
-    expect(await found('duong\\ngang')).toEqual(['Đường\\Ngang']);
+    expect(await found('\\Ngang')).toEqual(masked(['Đường\\Ngang']));
+    expect(await found('duong\\ngang')).toEqual(masked(['Đường\\Ngang']));
   });
 
   it('TC-88-17 BL-178 the term is a bound parameter: SQL in it is searched for, never run', async () => {
@@ -482,7 +491,7 @@ describe('DBS-88 operator account search', () => {
       await migration.up(db.runner);
     }
     expect(await present()).toEqual({ ext: 1, fn: 1 });
-    expect(await found('nguyen van')).toEqual(['Nguyễn Văn A']);
+    expect(await found('nguyen van')).toEqual(masked(['Nguyễn Văn A']));
     // Running up() twice is harmless: the extension is IF NOT EXISTS, the wrapper OR REPLACE.
     await migration.up(db.runner);
     expect(await present()).toEqual({ ext: 1, fn: 1 });

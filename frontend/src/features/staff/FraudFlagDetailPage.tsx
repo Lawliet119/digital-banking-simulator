@@ -5,9 +5,9 @@ import { call, type Schemas } from '../../api/client';
 import { ApiProblem } from '../../api/problem';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
-import { Movement, PageHead, Progress, Tag } from '../../components/ui';
+import { Movement, PageHead, Progress, Tag, type Tone } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
-import { formatContribution, formatModelOutput, mlBars } from '../../lib/ml-contribution';
+import { formatContribution, mlBars } from '../../lib/ml-contribution';
 import {
   GRAPH_ALERT_STATUS_LABEL,
   GRAPH_ALERT_STATUS_TONE,
@@ -15,18 +15,23 @@ import {
   GRAPH_PATTERN_TONE,
 } from '../../lib/ml-models';
 import { formatVnd } from '../../lib/money';
-import { TRANSFER_TYPE } from '../customer/labels';
+import { ACCOUNT_STATUS, TRANSFER_TYPE } from '../customer/labels';
+import { AccountStatusPanel } from './AccountStatusPanel';
+import { FLAG_LOCK_REASON, lockableSides, type FlagSide } from './flag-lock';
 import {
-  DELAYED_OUTCOME,
-  DELAYED_OUTCOME_TONE,
+  CASE_STATE,
+  CLOSED_BY,
+  CASE_STATE_TONE,
   FLAG_SOURCE,
   FLAG_SOURCE_TONE,
+  MARK_LABEL,
+  MARK_STATE,
   REVIEW_STATUS,
   REVIEW_TONE,
   RISK_LEVEL,
   RISK_TONE,
-  RULE_NAME,
 } from './labels';
+import { RevealName } from './RevealName';
 
 type Decision = 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
 
@@ -73,10 +78,10 @@ function Gauge({ score, color }: { score: number; color: string }) {
   );
 }
 
-type Ml = Schemas['FraudMlDto'];
+type Detail = Schemas['FraudDetailDto'];
 
-/** The three features that moved the model's output the most, as bars. */
-function TopFeatures({ features }: { features: Ml['topFeatures'] }) {
+/** The reasons that moved the score the most, as bars. */
+function TopFeatures({ features }: { features: Detail['topFeatures'] }) {
   const bars = mlBars(features);
   return (
     <ul className="items">
@@ -97,41 +102,144 @@ function TopFeatures({ features }: { features: Ml['topFeatures'] }) {
   );
 }
 
+interface Assessment {
+  key: string;
+  at: string;
+  stage: string;
+  score: string;
+  result: string;
+  tone: Tone;
+}
+
+const LEVEL_TONE = { LOW: 'ok', MEDIUM: 'warn', HIGH: 'bad' } as const satisfies Record<
+  string,
+  Tone
+>;
+const LEVEL_NAME = { LOW: 'Thấp', MEDIUM: 'Trung bình', HIGH: 'Cao' } as const;
+
 /**
- * What the shadow model said about the transfer (ML M5). It is **not** part of the score above: the
- * flag, the level and the hits are the rules'. The number is the model's output, not a calibrated
- * probability, so it is shown next to the value at which the model would have flagged, and nothing here
- * says whether the transfer is fraud.
+ * The score of every mark, oldest first. A mark that has not come, or that the dossier closed before, says so;
+ * what was scored stays. A flag of an older rule set has no marks: its one score is the t=0 row.
  */
-function ModelPanel({ ml }: { ml: Ml }) {
-  const wouldFlag = ml.probability >= ml.threshold;
+export function assessmentsOf(data: Detail): Assessment[] {
+  if (data.marks.length === 0) {
+    return [
+      {
+        key: 'mark-0',
+        at: data.decidedAt,
+        stage: MARK_LABEL[0],
+        score: `${data.score} điểm`,
+        result: RISK_LEVEL[data.riskLevel],
+        tone: RISK_TONE[data.riskLevel],
+      },
+    ];
+  }
+  return data.marks.map(mark => {
+    if (mark.state !== 'DONE' || mark.score === null || mark.level === null) {
+      return {
+        key: `mark-${mark.hours}`,
+        at: '',
+        stage: MARK_LABEL[mark.hours],
+        score: '–',
+        result: MARK_STATE[mark.state === 'DONE' ? 'MISSING' : mark.state],
+        tone: 'info' as const,
+      };
+    }
+    return {
+      key: `mark-${mark.hours}`,
+      at: mark.scoredAt ?? data.decidedAt,
+      stage: MARK_LABEL[mark.hours],
+      score: `${mark.score} điểm`,
+      result: LEVEL_NAME[mark.level],
+      tone: LEVEL_TONE[mark.level],
+    };
+  });
+}
+
+function AssessmentsPanel({ data }: { data: Detail }) {
   return (
-    <section className="panel" data-testid="flag-model">
-      <h2>Điểm model (thử nghiệm)</h2>
-      <dl className="facts">
-        <dt>Đầu ra của model</dt>
-        <dd data-testid="flag-model-output">{formatModelOutput(ml.probability)}</dd>
-        <dt>Ngưỡng của model</dt>
-        <dd>{formatModelOutput(ml.threshold)}</dd>
-        <dt>Kết quả</dt>
-        <dd>
-          <Tag tone={wouldFlag ? 'warn' : 'ok'} data-testid="flag-model-verdict">
-            {wouldFlag ? 'Model cũng sẽ gắn cờ' : 'Model sẽ không gắn cờ'}
-          </Tag>
-        </dd>
-        <dt>Mã model</dt>
-        <dd className="mono">{ml.modelId}</dd>
-      </dl>
-      <h3>Ba yếu tố ảnh hưởng nhiều nhất</h3>
-      <TopFeatures features={ml.topFeatures} />
+    <section className="panel" data-testid="flag-assessments">
+      <h2>Điểm theo mốc</h2>
+      <div className="scroll">
+        <table className="compact">
+          <thead>
+            <tr>
+              <th>Mốc</th>
+              <th>Điểm</th>
+            </tr>
+          </thead>
+          <tbody>
+            {assessmentsOf(data).map(item => (
+              <tr key={item.key} data-testid="flag-assessment">
+                <td>
+                  <b className="mono">{item.stage}</b>
+                  <div className="muted">{item.at ? formatDateTime(item.at) : '–'}</div>
+                </td>
+                <td>
+                  <Tag tone={item.tone}>{item.result}</Tag>
+                  <div className="mono muted">{item.score}</div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
 
+const LOCK_LABEL: Record<FlagSide, string> = {
+  from: 'Khóa tài khoản gửi',
+  to: 'Khóa tài khoản nhận',
+};
+
 /**
- * `/operator/fraud-flags/:transferId`. The score is the server's `score` (the sum of the rules
- * that hit; BL-042: the UI never adds them up itself). A flag is reviewed once; afterwards the form
- * is read-only.
+ * The lock button of one side of a flag, or its state when the account is already locked. It only opens
+ * the lock box (reason `CONFIRMED_FRAUD` filled in): the staff still confirm there. Reviewing a flag never
+ * locks anything, because the receiver may be a victim who was used.
+ */
+function LockControl({
+  data,
+  side,
+  locking,
+  onOpen,
+}: {
+  data: Detail;
+  side: FlagSide;
+  locking: FlagSide | undefined;
+  onOpen: (side: FlagSide) => void;
+}) {
+  const status = side === 'from' ? data.fromAccountStatus : data.toAccountStatus;
+  if (status === 'LOCKED') {
+    return (
+      <>
+        {' '}
+        <Tag tone="bad" data-testid={`flag-${side}-locked`}>
+          {ACCOUNT_STATUS.LOCKED}
+        </Tag>
+      </>
+    );
+  }
+  if (!lockableSides(data).includes(side)) return null;
+  return (
+    <>
+      {' '}
+      <button
+        type="button"
+        className="chip"
+        data-testid={`flag-lock-${side}`}
+        aria-pressed={locking === side}
+        onClick={() => onOpen(side)}
+      >
+        {LOCK_LABEL[side]}
+      </button>
+    </>
+  );
+}
+
+/**
+ * `/operator/fraud-flags/:transferId`. The score is the server's `score` (0-100, from the model; BL-042: the
+ * UI never computes it). A flag is reviewed once; afterwards the form is read-only.
  */
 export function FraudFlagDetailPage() {
   const { transferId = '' } = useParams();
@@ -145,6 +253,7 @@ export function FraudFlagDetailPage() {
   });
   const [decision, setDecision] = useState<Decision | ''>('');
   const [note, setNote] = useState('');
+  const [locking, setLocking] = useState<FlagSide | undefined>();
   const review = useMutation({
     mutationFn: (chosen: Decision) =>
       call(
@@ -186,12 +295,12 @@ export function FraudFlagDetailPage() {
         <div className="split">
           <div className="col">
             <section className="panel">
-              <div className="row" style={{ gap: '1.75rem' }}>
+              <div className="row" style={{ gap: '1rem 1.75rem' }}>
                 <Gauge
                   score={data.score}
                   color={data.riskLevel === 'HIGH' ? '#dc2626' : '#f59e0b'}
                 />
-                <div className="col grow">
+                <div className="col grow" style={{ minWidth: '11rem' }}>
                   <Tag tone={RISK_TONE[data.riskLevel]}>Mức {RISK_LEVEL[data.riskLevel]}</Tag>
                   <div className="big">{formatVnd(data.amount)}</div>
                 </div>
@@ -199,13 +308,19 @@ export function FraudFlagDetailPage() {
               <dl className="facts">
                 <dt>Người gửi</dt>
                 <dd>
-                  {data.fromOwnerName}{' '}
+                  {data.fromOwnerName && (
+                    <RevealName accountId={data.fromAccountId} masked={data.fromOwnerName} />
+                  )}{' '}
                   <span className="mono">{data.fromAccountNumber ?? data.fromAccountId}</span>
+                  <LockControl data={data} side="from" locking={locking} onOpen={setLocking} />
                 </dd>
                 <dt>Người nhận</dt>
                 <dd>
-                  {data.toOwnerName}{' '}
+                  {data.toOwnerName && (
+                    <RevealName accountId={data.toAccountId} masked={data.toOwnerName} />
+                  )}{' '}
                   <span className="mono">{data.toAccountNumber ?? data.toAccountId}</span>
+                  <LockControl data={data} side="to" locking={locking} onOpen={setLocking} />
                 </dd>
                 <dt>Thời điểm</dt>
                 <dd>{formatDateTime(data.createdAt)}</dd>
@@ -217,69 +332,31 @@ export function FraudFlagDetailPage() {
                 </dd>
                 <dt>Phiên bản luật</dt>
                 <dd>{data.ruleSetVersion}</dd>
+                <dt>Hồ sơ</dt>
+                <dd>
+                  <Tag tone={CASE_STATE_TONE[data.caseState]} data-testid="flag-case-state">
+                    {CASE_STATE[data.caseState]}
+                  </Tag>
+                </dd>
                 <dt>Review</dt>
                 <dd>
                   <Tag tone={REVIEW_TONE[data.reviewStatus]} data-testid="flag-review-status">
                     {REVIEW_STATUS[data.reviewStatus]}
                   </Tag>
+                  {(data.closedByAction === 'ACCOUNT_LOCK' ||
+                    data.closedByAction === 'RING_DISMISS') && (
+                    <Tag tone="info" data-testid="flag-closed-by">
+                      {CLOSED_BY[data.closedByAction]}
+                    </Tag>
+                  )}
                 </dd>
               </dl>
             </section>
-            {data.source === 'RULES' && (
-              <section className="panel">
-                <h2>Luật trúng</h2>
-                {data.hits.length === 0 ? (
-                  <p className="muted">Không có luật nào trúng.</p>
-                ) : (
-                  <ul className="items">
-                    {data.hits.map(hit => (
-                      <li key={hit.ruleId} className="item" data-testid="flag-hit">
-                        <span className="tile warn">{hit.ruleId}</span>
-                        <div className="grow">
-                          <b>{RULE_NAME[hit.ruleId]}</b>
-                          <div className="muted">{hit.explanation}</div>
-                        </div>
-                        <b aria-label={`Trọng số ${hit.weight}`}>+{hit.weight}</b>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            )}
-            {data.ml && <ModelPanel ml={data.ml} />}
-            {data.delayedMl && (
-              <section className="panel" data-testid="flag-delayed-ml">
-                <h2>
-                  {data.source === 'DELAYED_ML_V2'
-                    ? 'Lý do model mở cờ (20 đặc trưng có đồ thị)'
-                    : 'Điểm ML sau 24 giờ (20 đặc trưng có đồ thị)'}
-                </h2>
-                <dl className="facts">
-                  <dt>Đầu ra / ngưỡng</dt>
-                  <dd className="mono">
-                    {formatModelOutput(data.delayedMl.probability)} /{' '}
-                    {formatModelOutput(data.delayedMl.threshold)}
-                  </dd>
-                  <dt>Kết quả</dt>
-                  <dd>
-                    <Tag
-                      tone={DELAYED_OUTCOME_TONE[data.delayedMl.flagOutcome]}
-                      data-testid="flag-delayed-outcome"
-                    >
-                      {DELAYED_OUTCOME[data.delayedMl.flagOutcome]}
-                    </Tag>
-                  </dd>
-                  <dt>Mã model</dt>
-                  <dd className="mono">{data.delayedMl.modelId}</dd>
-                  <dt>Thời điểm chấm</dt>
-                  <dd>{formatDateTime(data.delayedMl.scoredAt)}</dd>
-                </dl>
-                {data.delayedMl.flagOutcome !== 'NONE' && (
-                  <>
-                    <h3>Ba yếu tố ảnh hưởng nhiều nhất</h3>
-                    <TopFeatures features={data.delayedMl.topFeatures} />
-                  </>
-                )}
+            <AssessmentsPanel data={data} />
+            {data.topFeatures.length > 0 && (
+              <section className="panel" data-testid="flag-model">
+                <h2>Ba lý do chính</h2>
+                <TopFeatures features={data.topFeatures} />
               </section>
             )}
             <section className="panel" data-testid="flag-related-graph-alerts">
@@ -303,7 +380,6 @@ export function FraudFlagDetailPage() {
                           <Tag tone={GRAPH_ALERT_STATUS_TONE[alert.status]}>
                             {GRAPH_ALERT_STATUS_LABEL[alert.status]}
                           </Tag>
-                          <b>{alert.score} điểm</b>
                         </div>
                         <div className="muted">
                           #{alert.id} · {alert.accountCount} TK · {alert.transferCount} GD ·{' '}
@@ -344,49 +420,65 @@ export function FraudFlagDetailPage() {
               )}
             </section>
           </div>
-          <section className="panel">
-            <h2>Kết luận</h2>
-            {data.reviewStatus !== 'OPEN' || review.isSuccess || alreadyReviewed ? (
-              <p role="status" className="notice" data-testid="review-closed">
-                {alreadyReviewed ? 'Cờ này đã được review.' : 'Đã review: '}
-                {!alreadyReviewed && REVIEW_STATUS[data.reviewStatus]}
-              </p>
-            ) : (
-              <form className="col" onSubmit={submit}>
-                <fieldset aria-label="Kết luận">
-                  {DECISIONS.map(([option, hint]) => (
-                    <label key={option} className="choice">
-                      <input
-                        type="radio"
-                        name="decision"
-                        checked={decision === option}
-                        onChange={() => setDecision(option)}
-                      />
-                      <span>
-                        <b>{REVIEW_STATUS[option]}</b>
-                        <span className="muted"> · {hint}</span>
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
-                <div className="field">
-                  <label htmlFor="note">Ghi chú (không bắt buộc)</label>
-                  <textarea
-                    id="note"
-                    rows={3}
-                    maxLength={500}
-                    value={note}
-                    onChange={event => setNote(event.target.value)}
-                  />
-                </div>
-                <ErrorBanner error={review.error} />
-                <button type="submit" disabled={!decision || review.isPending}>
-                  Gửi review
-                </button>
-                <p className="muted">Mỗi cờ chỉ review được một lần.</p>
-              </form>
+          <div className="col">
+            {locking && (
+              <AccountStatusPanel
+                key={locking}
+                account={{
+                  id: locking === 'from' ? data.fromAccountId : data.toAccountId,
+                  status: 'ACTIVE',
+                  ownerName: locking === 'from' ? data.fromOwnerName : data.toOwnerName,
+                  accountNumber: locking === 'from' ? data.fromAccountNumber : data.toAccountNumber,
+                }}
+                initialReason={FLAG_LOCK_REASON}
+                onChanged={() => queryClient.invalidateQueries({ queryKey: ['operator'] })}
+                onClose={() => setLocking(undefined)}
+              />
             )}
-          </section>
+            <section className="panel">
+              <h2>Kết luận</h2>
+              {data.reviewStatus !== 'OPEN' || review.isSuccess || alreadyReviewed ? (
+                <p role="status" className="notice" data-testid="review-closed">
+                  {alreadyReviewed ? 'Cờ này đã được review.' : 'Đã review: '}
+                  {!alreadyReviewed && REVIEW_STATUS[data.reviewStatus]}
+                </p>
+              ) : (
+                <form className="col" onSubmit={submit}>
+                  <fieldset aria-label="Kết luận">
+                    {DECISIONS.map(([option, hint]) => (
+                      <label key={option} className="choice">
+                        <input
+                          type="radio"
+                          name="decision"
+                          checked={decision === option}
+                          onChange={() => setDecision(option)}
+                        />
+                        <span>
+                          <b>{REVIEW_STATUS[option]}</b>
+                          <span className="muted"> · {hint}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
+                  <div className="field">
+                    <label htmlFor="note">Ghi chú (không bắt buộc)</label>
+                    <textarea
+                      id="note"
+                      rows={3}
+                      maxLength={500}
+                      value={note}
+                      onChange={event => setNote(event.target.value)}
+                    />
+                  </div>
+                  <ErrorBanner error={review.error} />
+                  <button type="submit" disabled={!decision || review.isPending}>
+                    Gửi review
+                  </button>
+                  <p className="muted">Mỗi cờ chỉ review được một lần.</p>
+                </form>
+              )}
+            </section>
+          </div>
         </div>
       )}
     </>

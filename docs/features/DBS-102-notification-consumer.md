@@ -101,7 +101,7 @@ Rủi ro: backoff làm chậm retry trong test, nên test đặt `backoff = 0`. 
 | TC-102-06 | `notification-consumer.db-spec.ts` › TC-102-06 | đạt |
 | TC-102-07 | `consumer-base.services-spec.ts` › TC-101-09 | đạt |
 
-- **Test thủ công** (commit `114cde7`, output ở [manual-test.txt](screenshots/DBS-102/manual-test.txt)): M-102-01, M-102-02, M-102-03 đạt.
+- **Test thủ công** (commit `114cde7`, output ở `manual-test.txt` *(đã lưu lịch sử git)*): M-102-01, M-102-02, M-102-03 đạt.
 - **Ảnh chụp:** không có PNG; bằng chứng là output text (Techlead waiver).
 - **Lệch so với kế hoạch:** không có.
 - **Bàn giao:** quyền INSERT `notification_log` cho `dbs_worker` đã có trong `infra/scripts/db-roles.sql` (DBS-119, kiểm bằng TC-ROLE-03); phần còn lại là áp script cho task ECS; chưa có API đọc thông báo. Không thêm dòng BL mới.
@@ -114,7 +114,7 @@ Rủi ro: backoff làm chậm retry trong test, nên test đặt `backoff = 0`. 
 
 ### Domain review bằng subagent (bù sau merge, 2026-11-09)
 
-Reviewer: subagent `fable` (mô hình mạnh nhất có sẵn), prompt `prompts/domain-review.md` chỉnh cho code đã merge, đọc `main` ở `18f93dc`. [Phản hồi nguyên văn](screenshots/DBS-102/domain-review.md). Bước này lẽ ra chạy ở Phase 2; agent đã bỏ qua khi làm một mạch, vì suy diễn Techlead waiver rộng hơn lời dặn «không qua humangate» (chỉ miễn người duyệt gate). Chạy bù sau merge.
+Reviewer: subagent `fable` (mô hình mạnh nhất có sẵn), prompt `prompts/domain-review.md` chỉnh cho code đã merge, đọc `main` ở `18f93dc`. `Phản hồi nguyên văn` *(đã lưu lịch sử git)*. Bước này lẽ ra chạy ở Phase 2; agent đã bỏ qua khi làm một mạch, vì suy diễn Techlead waiver rộng hơn lời dặn «không qua humangate» (chỉ miễn người duyệt gate). Chạy bù sau merge.
 
 **Verdict: REVISE** (5 should-fix, 4 minor). Không có lỗi tiền hoặc idempotency trong code đã merge.
 

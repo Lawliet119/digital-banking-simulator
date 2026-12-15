@@ -172,7 +172,7 @@ Ghi ở `infra/terraform/README.md` mục "Báo cáo chi phí tuần":
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent general-purpose, model Opus (claude-opus-5-5), 2026-11-04, hai vòng · **Kết quả:** vòng 1: 17 phát hiện (blocking 0, should-fix 12, minor 5), verdict REVISE; vòng 2 trên bản sửa: cả 17 đã xử lý, 3 phát hiện mới (minor), verdict **APPROVE** · [trả lời nguyên văn](screenshots/DBS-143/domain-review.md)
+**Reviewer:** subagent general-purpose, model Opus (claude-opus-5-5), 2026-11-04, hai vòng · **Kết quả:** vòng 1: 17 phát hiện (blocking 0, should-fix 12, minor 5), verdict REVISE; vòng 2 trên bản sửa: cả 17 đã xử lý, 3 phát hiện mới (minor), verdict **APPROVE** · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -246,7 +246,7 @@ Ghi ở `infra/terraform/README.md` mục "Báo cáo chi phí tuần":
 | TC-143-13 | `cost_tags.tftest.hcl` › `cost_allocation_tags_active` | đạt (mock_provider) |
 | TC-143-14 | quy trình: [báo cáo đầu](../components/platform-infra/cost-reports/2026-11-04.md) có "Đề xuất cắt giảm"; README mục "Báo cáo chi phí tuần"; `test_summary_block_present` | đạt; gửi nhóm do người dùng làm |
 
-- **Test thủ công** (output thô: [manual-test.txt](screenshots/DBS-143/manual-test.txt), SHA `a6c34e3`, 2026-11-04). Ba lần chạy đầu tìm thấy ba lỗi, mỗi lỗi đưa về 4a:
+- **Test thủ công** (output thô: `manual-test.txt` *(đã lưu lịch sử git)*, SHA `a6c34e3`, 2026-11-04). Ba lần chạy đầu tìm thấy ba lỗi, mỗi lỗi đưa về 4a:
   - lần 1 (`0bc4dfb`): `ValueError` vì Cost Explorer trả một số nhóm chỉ có khóa `USAGE_TYPE`. Sửa ở `76e7143` + test `test_group_without_service_key`.
   - lần 2 (`76e7143`): mọi dòng rơi vào "(không rõ dịch vụ)". Nguyên nhân: AWS CLI chỉ giữ cờ `--group-by` cuối, nên lệnh chỉ nhóm theo `USAGE_TYPE`; `aws` giả cũ chấp nhận cách gọi sai. Sửa ở `d4f6acb`: hai nhóm sau một cờ, `aws` giả làm giống CLI thật, TC-143-02 kiểm một cờ.
   - lần 3 (`d4f6acb`): M-143-01…06 đạt. Người dùng đồng ý apply và backfill (2026-11-04); M-143-07, 08 chạy, rồi phát hiện `aws ce describe-cost-allocation-tag-backfill-history` không có trong CLI (lệnh đúng là `list-cost-allocation-tag-backfill-history`), nên báo cáo sẽ lỗi ngay khi tag `env` Active. Sửa ở `a6c34e3`: `aws` giả dùng tên lệnh thật nên hai test đỏ trước khi sửa script.

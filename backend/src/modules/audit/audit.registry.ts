@@ -31,26 +31,44 @@ export const AUDIT_ACTIONS = [
   'transfer',
   'ledger.transfer',
   'transfer.read',
+  // BL-468: a customer with a suspended app (SuspendedCustomerGuard) tried a write route. One line per user and
+  // minute; the route template only, never the body.
+  'customer.suspended_attempt',
   // ADR-18: a wrong transaction PIN, and the lock that follows too many of them. Never the PIN.
   'transaction_pin.rejected',
   'transaction_pin.locked',
   // Operator
   'operator.account.search',
+  // P3: an operator asked to see the full name the staff screens hide. Who, whose account; never the name.
+  'pii.reveal',
   'account.lock',
   'account.unlock',
   // ADR-17: an operator turns deferred credit (donation account) on or off.
   'account.deferred_credit.enable',
   'account.deferred_credit.disable',
   'deposit',
+  // Maker-checker: a deposit above the threshold or the unlock of an investigation lock waits for a
+  // second operator. The maker files (`approval.request`), another operator decides.
+  'approval.request',
+  'approval.approve',
+  'approval.reject',
+  'approval.list',
   'fraud_flag.search',
   'fraud_flag.view',
   'fraud_flag.review',
+  'fraud_flag.reopen',
   'graph_alert.list',
   'graph_alert.view',
   'graph_alert.review',
+  'graph_alert.reopen',
   // Auditor and admin
   'audit.search',
   'risk_config.create',
+  // Maker-checker on a new risk configuration: an admin files it, another admin decides.
+  'risk_config.request',
+  'risk_config.approve',
+  'risk_config.reject',
+  'risk_config.approvals',
   // Workers (no logged-in user)
   'notification.sent',
   'fraud.flagged',
@@ -75,6 +93,7 @@ export type AuditActorRole = (typeof AUDIT_ACTOR_ROLES)[number] | `${Role},${str
 export const AUDIT_TARGET_TYPES = [
   'account',
   'account_search',
+  'approval_request',
   'audit_search',
   'customer',
   'fraud_flag',

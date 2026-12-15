@@ -11,5 +11,5 @@ variable "account_id" {
 variable "region" {
   description = "AWS region of the state bucket."
   type        = string
-  default     = "ap-southeast-1"
+  default     = "ap-southeast-2"
 }

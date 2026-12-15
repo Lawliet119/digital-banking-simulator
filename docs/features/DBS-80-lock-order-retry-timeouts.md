@@ -167,7 +167,7 @@ Rủi ro: test dựa trên thời gian (TC-80-06, 07) có thể flaky trên CI c
 
   10 ca tự động đạt đủ độ sâu, 0 đơn giản hóa. **Giới hạn của TC-80-06:** độ trễ 1,2 s được chen vào giữa hai câu lệnh của luồng thật bằng `jest.spyOn(AuditService.record)`; transaction, kết nối và việc PostgreSQL đóng session là thật, nhưng điểm tạm dừng là do test đặt.
 
-- **Test thủ công** (`node backend/scripts/manual-dbs80.cjs` trên commit `9a7df4a`; output thô [manual-test.txt](screenshots/DBS-80/manual-test.txt); output **trước khi sửa** [manual-test-before-fix.txt](screenshots/DBS-80/manual-test-before-fix.txt)):
+- **Test thủ công** (`node backend/scripts/manual-dbs80.cjs` trên commit `9a7df4a`; output thô `manual-test.txt` *(đã lưu lịch sử git)*; output **trước khi sửa** `manual-test-before-fix.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả thật | Kết quả |
 |---|---|---|

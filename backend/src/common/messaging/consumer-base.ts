@@ -4,7 +4,7 @@ import {
   type OnApplicationBootstrap,
 } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { runsWorkers } from '@common/app-role/app-role';
+import { runsJob, type WorkerJob } from '@common/app-role/app-role';
 import { validateEvent, type DomainEvent } from '@common/events';
 import { runInLogContext } from '@common/logging/log-context';
 import { safeErrorMetadata } from '@common/logging/logging.options';
@@ -56,7 +56,7 @@ function receiveCountOf(message: SqsMessage | undefined): number {
  *   the queue has no redrive policy.
  * - **Isolation.** One queue and one DLQ per consumer; a failing consumer only loops on its own
  *   queue (the loop reports the error and waits), and never touches another consumer's messages.
- * - **Workers only.** Polling starts only when `runsWorkers()`; an `api` instance never polls.
+ * - **Workers only.** Polling starts only when `runsJob()` says this worker runs the consumer's job; an `api` instance never polls.
  * - **Correlation.** The event's `correlationId` is bound in the logging context (AsyncLocalStorage)
  *   around `apply`, so logs and `OutboxWriter` inside see it.
  * - **Visible failures (BL-209).** Every retry and every dead-letter decision is one log line
@@ -129,8 +129,13 @@ export abstract class ConsumerBase implements OnApplicationBootstrap, BeforeAppl
     return 'dead-letter';
   }
 
+  /** The worker job this consumer belongs to (`WORKER_JOBS`, BL-460); the graph consumer says `graph`. */
+  protected get workerJob(): WorkerJob {
+    return 'core';
+  }
+
   onApplicationBootstrap(): void {
-    if (!runsWorkers()) return;
+    if (!runsJob(this.workerJob)) return;
     this.pollAbort = new AbortController();
     this.loop.start();
   }

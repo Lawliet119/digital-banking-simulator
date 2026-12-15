@@ -37,9 +37,6 @@ export class GraphAlertItemDto {
   })
   transferIds!: string[];
 
-  @ApiProperty({ type: Number, example: 80 })
-  score!: number;
-
   @ApiProperty({ type: String, format: 'date-time', example: '2026-12-03T07:00:00.000Z' })
   detectedAt!: string;
 
@@ -98,6 +95,83 @@ export class ReviewGraphAlertResultDto {
   reviewedAt!: string;
 }
 
+/** Result of `POST /v1/operator/graph-alerts/{alertId}/reopen` (BL-474). */
+export class ReopenGraphAlertResultDto {
+  @ApiProperty({ type: String, example: '1' })
+  alertId!: string;
+
+  @ApiProperty({ enum: ['OPEN'], example: 'OPEN' })
+  status!: 'OPEN';
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    example: ['11111111-1111-4111-8111-111111111111'],
+    description:
+      'Transfer ids of the flags reopened: closed by an account lock (ACCOUNT_LOCK), touching an account of the alert, with no account of the transfer still locked for fraud.',
+  })
+  reopenedFlagTransferIds!: string[];
+
+  @ApiProperty({ type: String, format: 'date-time', example: '2026-12-06T07:05:00.000Z' })
+  reopenedAt!: string;
+}
+
+/** One customer account of a ring, as a lock would treat it (BL-469). */
+export class LockPreviewAccountDto {
+  @ApiProperty({ format: 'uuid', example: '10000000-0000-4000-8000-000000000001' })
+  accountId!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: '100000000002' })
+  accountNumber!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Nguyễn Văn An' })
+  ownerName!: string | null;
+
+  @ApiProperty({ enum: ['ACTIVE', 'LOCKED'], example: 'ACTIVE' })
+  status!: 'ACTIVE' | 'LOCKED';
+
+  @ApiProperty({
+    example: false,
+    description:
+      'Tài khoản nhận ủng hộ (deferred_credit, ADR-17). Form khóa bỏ chọn sẵn tài khoản này.',
+  })
+  fund!: boolean;
+
+  @ApiProperty({
+    type: 'integer',
+    example: 2,
+    description: 'Cờ OPEN trên giao dịch tài khoản này gửi',
+  })
+  sentOpenFlags!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    example: 1,
+    description: 'Cờ OPEN trên giao dịch tài khoản này nhận',
+  })
+  receivedOpenFlags!: number;
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    example: ['11111111-1111-4111-8111-111111111111'],
+    description:
+      'Mã giao dịch của mọi cờ OPEN mà khóa CONFIRMED_FRAUD tài khoản này sẽ đóng (gửi hoặc nhận, mọi thời điểm). Tổng cờ của nhiều tài khoản là hợp các tập này: một cờ giữa hai tài khoản đã chọn chỉ đếm một lần.',
+  })
+  openFlagTransferIds!: string[];
+}
+
+export class GraphAlertLockPreviewDto {
+  @ApiProperty({ type: String, example: '1' })
+  alertId!: string;
+
+  @ApiProperty({
+    type: [LockPreviewAccountDto],
+    description: 'Các tài khoản có chủ của alert (tài khoản hệ thống không khóa được nên không có)',
+  })
+  accounts!: LockPreviewAccountDto[];
+}
+
 export class GraphNodeDto {
   @ApiProperty({ format: 'uuid', example: '10000000-0000-4000-8000-000000000001' })
   accountId!: string;
@@ -122,6 +196,15 @@ export class GraphNodeDto {
 
   @ApiProperty({ type: Boolean, example: true })
   hasOpenFlag!: boolean;
+
+  @ApiProperty({
+    enum: ['ACTIVE', 'LOCKED'],
+    nullable: true,
+    example: 'ACTIVE',
+    description:
+      'Trạng thái hiện tại của tài khoản, để màn đồ thị biết khóa được tài khoản nào. null khi tài khoản không có chủ (tài khoản hệ thống, không khóa được).',
+  })
+  status!: 'ACTIVE' | 'LOCKED' | null;
 }
 
 export class GraphEdgeDto {
@@ -185,18 +268,13 @@ export class LinkedFraudFlagDto {
   @ApiProperty({ enum: ['OPEN', 'CONFIRMED_FRAUD', 'FALSE_POSITIVE'], example: 'OPEN' })
   reviewStatus!: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
 
-  @ApiProperty({ type: Number, nullable: true, example: 0.91 })
-  mlProbability!: number | null;
-
-  @ApiProperty({ type: Number, nullable: true, example: 0.0054 })
-  mlThreshold!: number | null;
-
   @ApiProperty({
-    enum: ['RULES', 'DELAYED_ML_V2'],
-    example: 'RULES',
-    description: 'RULES: cờ tức thì (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ.',
+    enum: ['MODEL', 'RULES', 'DELAYED_ML_V2', 'DELAYED_ML_V3'],
+    example: 'MODEL',
+    description:
+      'MODEL: cờ của model một điểm (bộ luật 7). Các giá trị còn lại là cờ cũ giữ làm lịch sử.',
   })
-  source!: 'RULES' | 'DELAYED_ML_V2';
+  source!: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
 
   @ApiProperty({ type: String, format: 'date-time', example: '2026-12-03T07:00:00.000Z' })
   createdAt!: string;
@@ -206,6 +284,13 @@ export class DelayedMlScoreDto {
   @ApiProperty({ format: 'uuid', example: '20000000-0000-4000-8000-000000000001' })
   transferId!: string;
 
+  @ApiProperty({
+    enum: [24, 168],
+    example: 24,
+    description: 'Mốc của lần chấm: 24 giờ (1 ngày) hoặc 168 giờ (7 ngày)',
+  })
+  markHours!: 24 | 168;
+
   @ApiProperty({ type: String, example: 'lgbm-v2-20261203' })
   modelId!: string;
 
@@ -214,6 +299,14 @@ export class DelayedMlScoreDto {
 
   @ApiProperty({ type: Number, example: 0.4 })
   threshold!: number;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 83,
+    description: 'Điểm 0-100 của mốc (một điểm, ADR-21); null với lần chấm trước bộ luật 7',
+  })
+  score!: number | null;
 
   @ApiProperty({ type: Boolean, example: true })
   wouldFlag!: boolean;

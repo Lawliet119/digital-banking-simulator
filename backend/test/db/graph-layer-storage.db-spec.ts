@@ -461,14 +461,16 @@ describe('graph layer G0: v_graph_edges, graph_features, graph_alerts', () => {
       [alert.id, user.id],
     );
 
-    // Duplicate review for the same alert is rejected by unique constraint.
+    // A second review of the same generation is rejected by the unique constraint (BL-474: one per generation).
     await expect(
       q(
         `INSERT INTO graph_alert_reviews(alert_id, status, reviewed_by)
          VALUES ($1::bigint, 'DISMISSED', $2::uuid)`,
         [alert.id, user.id],
       ),
-    ).rejects.toMatchObject({ driverError: { constraint: 'graph_alert_reviews_alert_id_key' } });
+    ).rejects.toMatchObject({
+      driverError: { constraint: 'graph_alert_reviews_alert_generation_key' },
+    });
 
     // Append-only: UPDATE, DELETE, TRUNCATE all fail.
     for (const sql of [

@@ -126,7 +126,7 @@ sequenceDiagram
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent general-purpose (model mặc định của phiên), 2026-10-26 · **Kết quả:** 16 phát hiện (blocking 2, should-fix 10, minor 4), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-68/domain-review.md)
+**Reviewer:** subagent general-purpose (model mặc định của phiên), 2026-10-26 · **Kết quả:** 16 phát hiện (blocking 2, should-fix 10, minor 4), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -192,7 +192,7 @@ Rủi ro và cách lùi: lùi bằng revert; không đổi schema, không đổi
 
 17 test case: 14 đạt, 1 đơn giản hóa (TC-68-07), 2 chưa làm (TC-68-15 quy trình, TC-68-17).
 
-- **Test thủ công** ([manual-test.txt](screenshots/DBS-68/manual-test.txt), SHA `ebeb1ca`, sau rebase là `76317b9`, id tài khoản AWS đã thay bằng `<account>`):
+- **Test thủ công** (`manual-test.txt` *(đã lưu lịch sử git)*, SHA `ebeb1ca`, sau rebase là `76317b9`, id tài khoản AWS đã thay bằng `<account>`):
 
 | Bước | Kết quả |
 |---|---|

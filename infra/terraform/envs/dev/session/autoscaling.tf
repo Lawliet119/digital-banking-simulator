@@ -49,8 +49,8 @@ variable "worker_max_count" {
   }
 
   validation {
-    condition     = !var.autoscaling_enabled || var.api_max_count + var.worker_max_count <= local.db_task_cap
-    error_message = "api_max_count + worker_max_count must not exceed the task cap of db_instance_class when autoscaling is enabled (connection pool limit, db_capacity.tf, docs/03 section 13.2)."
+    condition     = !var.autoscaling_enabled || var.api_max_count + var.worker_max_count + local.worker_graph_count <= local.db_task_cap
+    error_message = "api_max_count + worker_max_count (+ 1 worker-graph task when graph_enabled) must not exceed the task cap of db_instance_class when autoscaling is enabled (connection pool limit, db_capacity.tf, docs/03 section 13.2)."
   }
 }
 

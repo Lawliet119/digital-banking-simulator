@@ -4,6 +4,6 @@ data "terraform_remote_state" "base" {
   config = {
     bucket = var.state_bucket
     key    = "dev/base.tfstate"
-    region = "ap-southeast-1"
+    region = "ap-southeast-2"
   }
 }

@@ -94,7 +94,7 @@ DoD 2 (alarm ≤ 5 phút trên dev) được chứng minh bằng test thủ côn
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent mới (`general-purpose`, model opus), read-only, 2026-11-14 · **Lượt 1:** 8 phát hiện (blocking 1, should-fix 4, minor 3), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-123/domain-review.md). **Lượt 2** (chạy lại trên §1, §2, §4, §5, §7 đã sửa; trả lời không lưu riêng, nội dung các phát hiện xử lý ở dưới): 6 phát hiện (blocking 0, should-fix 1, minor 5), verdict REVISE vì còn should-fix, đã xử lý hết, không chạy lượt 3 (chỉ sửa chữ và thêm một bước kiểm đã thực hiện; ghi ở G2).
+**Reviewer:** subagent mới (`general-purpose`, model opus), read-only, 2026-11-14 · **Lượt 1:** 8 phát hiện (blocking 1, should-fix 4, minor 3), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*. **Lượt 2** (chạy lại trên §1, §2, §4, §5, §7 đã sửa; trả lời không lưu riêng, nội dung các phát hiện xử lý ở dưới): 6 phát hiện (blocking 0, should-fix 1, minor 5), verdict REVISE vì còn should-fix, đã xử lý hết, không chạy lượt 3 (chỉ sửa chữ và thêm một bước kiểm đã thực hiện; ghi ở G2).
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -139,7 +139,7 @@ Rủi ro và lùi: alarm `-target` **không** bị xóa ở cuối (chỉ đạo
 | TC-123-08 | quy trình | chưa làm (BL-279) |
 
   Mọi spec Jest ở đây dùng transaction giả (không Postgres): đơn giản hóa so với "Postgres thật" của skill, chấp nhận vì không đổi đường ghi tiền; BL-278.
-- **Test thủ công** (SHA đầu `manual-test.txt` f375224; commit đổi code cuối 6e97a54 chỉ đổi định dạng driver; raw: [manual-test.txt](screenshots/DBS-123/manual-test.txt)). Lần chạy đầu bị cắt sau trial 1 vì tiến trình bị kill; phần còn lại chạy lại từ cùng alarm, nên có hai stream `manual/DBS-123-…`.
+- **Test thủ công** (SHA đầu `manual-test.txt` f375224; commit đổi code cuối 6e97a54 chỉ đổi định dạng driver; raw: `manual-test.txt` *(đã lưu lịch sử git)*). Lần chạy đầu bị cắt sau trial 1 vì tiến trình bị kill; phần còn lại chạy lại từ cùng alarm, nên có hai stream `manual/DBS-123-…`.
 
 | Bước | Kết quả |
 |---|---|

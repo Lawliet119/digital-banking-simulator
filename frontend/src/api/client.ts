@@ -10,6 +10,23 @@ export interface ClientHooks {
   getToken(): Promise<string | null>;
   /** Any 401: the token is missing, expired or revoked. Signing in again is the only way on. */
   onUnauthorized(): void;
+  /** A 403 `ACCOUNT_SUSPENDED`: the customer has a locked account and may use nothing (ML M10). */
+  onSuspended(): void;
+}
+
+/** True when a 403 says the customer is suspended; the body is read from a copy, never consumed. */
+export async function isSuspension(response: Response): Promise<boolean> {
+  if (response.status !== 403) return false;
+  try {
+    const body: unknown = await response.clone().json();
+    return (
+      typeof body === 'object' &&
+      body !== null &&
+      (body as { errorCode?: unknown }).errorCode === 'ACCOUNT_SUSPENDED'
+    );
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -24,8 +41,9 @@ export function createApiClient(hooks: ClientHooks): ApiClient {
       if (token) request.headers.set('Authorization', `Bearer ${token}`);
       return request;
     },
-    onResponse({ response }) {
+    async onResponse({ response }) {
       if (response.status === 401) hooks.onUnauthorized();
+      if (await isSuspension(response)) hooks.onSuspended();
       return response;
     },
   });

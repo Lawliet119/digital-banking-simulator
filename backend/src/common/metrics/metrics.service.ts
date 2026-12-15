@@ -63,16 +63,13 @@ const COUNTERS: CounterSpec[] = [
   // BL-188: a rule-set selection discarded because the 60-second freshness bound could not be proven (slow SQL or an
   // inconsistent clock). No label: the dimension set is `[Role]`, which the alarm `dbs-dev-risk-config-freshness` watches.
   { name: 'risk_config_freshness_exceeded_total', labels: {} },
-  // BL-204/BL-207/BL-046: the scoring half of risk. Every label value is one of a fixed set (rule
-  // R1..R6, risk level MEDIUM or HIGH), enforced where the counter is incremented.
-  { name: 'risk_rule_error_total', labels: { rule: 'Rule' } },
+  // BL-204/BL-207/BL-046: the scoring half of risk. Every label value is one of a fixed set (risk level MEDIUM or HIGH),
+  // enforced where the counter is incremented.
   // DBS-187: no label, so the dimension set is `[Role]`: the denominator of flags per 1,000 transfers.
   { name: 'risk_decision_total', labels: {} },
   // DBS-187: one per fraud flag written. `[Role]` is the numerator for the alarm; `[Role, RiskLevel]` splits the dashboard by level.
   { name: 'risk_flag_total', labels: { risk_level: 'RiskLevel' }, roleTotal: true },
-  // ML M4: shadow mode. Times the model said "flag" for a transfer whose decision this worker recorded (no label: `[Role]`),
-  // and transfers that got no model result, by reason (model_missing or failed, checked where it is counted).
-  { name: 'risk_ml_shadow_would_flag_total', labels: {} },
+  // ML M10: a transfer the one score could not score, by reason (model_missing or failed, checked where it is counted).
   { name: 'risk_ml_error_total', labels: { reason: 'Reason' }, roleTotal: true },
   // BL-127: one increment per reconciliation run that was recorded; `status` is OK, MISMATCH or ERROR.
   { name: 'reconciliation_runs_total', labels: { status: 'Status' } },

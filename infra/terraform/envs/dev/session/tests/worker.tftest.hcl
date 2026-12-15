@@ -2,7 +2,7 @@ mock_provider "aws" {}
 mock_provider "tls" {}
 
 variables {
-  state_bucket = "dbs-tfstate-123456789012-ap-southeast-1"
+  state_bucket = "dbs-tfstate-123456789012-ap-southeast-2"
   account_id   = "123456789012"
   image_tag    = "0000000000000000000000000000000000000000"
   # Ngày thật làm check "waf_off_date" báo lỗi; run nào kiểm cảnh báo thì tự đặt ngày đã qua.
@@ -13,21 +13,21 @@ variables {
 override_resource {
   target = aws_lb.main
   values = {
-    arn = "arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:loadbalancer/app/dbs-dev/0123456789abcdef"
+    arn = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:loadbalancer/app/dbs-dev/0123456789abcdef"
   }
 }
 
 override_resource {
   target = aws_lb_target_group.api
   values = {
-    arn = "arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:targetgroup/dbs-dev-api/0123456789abcdef"
+    arn = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:targetgroup/dbs-dev-api/0123456789abcdef"
   }
 }
 
 override_resource {
   target = aws_acm_certificate.dev
   values = {
-    arn = "arn:aws:acm:ap-southeast-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+    arn = "arn:aws:acm:ap-southeast-2:123456789012:certificate/00000000-0000-0000-0000-000000000000"
   }
 }
 
@@ -83,7 +83,7 @@ override_resource {
 override_resource {
   target = module.waf[0].aws_wafv2_web_acl.main
   values = {
-    arn = "arn:aws:wafv2:ap-southeast-1:123456789012:regional/webacl/dbs-dev-waf/00000000-0000-0000-0000-000000000000"
+    arn = "arn:aws:wafv2:ap-southeast-2:123456789012:regional/webacl/dbs-dev-waf/00000000-0000-0000-0000-000000000000"
   }
 }
 
@@ -92,8 +92,8 @@ override_resource {
   target = aws_db_instance.main
   values = {
     master_user_secret = [{
-      secret_arn    = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
-      kms_key_id    = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      secret_arn    = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
+      kms_key_id    = "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
       secret_status = "active"
     }]
   }
@@ -106,31 +106,31 @@ override_data {
       vpc_id                     = "vpc-0abc"
       public_subnet_ids          = ["subnet-pub-a", "subnet-pub-b"]
       private_subnet_ids         = ["subnet-prv-a", "subnet-prv-b"]
-      ecr_repository_url         = "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/dbs-api"
-      ecr_repository_arn         = "arn:aws:ecr:ap-southeast-1:123456789012:repository/dbs-api"
+      ecr_repository_url         = "123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/dbs-api"
+      ecr_repository_arn         = "arn:aws:ecr:ap-southeast-2:123456789012:repository/dbs-api"
       alb_security_group_id      = "sg-alb"
       api_security_group_id      = "sg-api"
       api_log_group_name         = "/dbs/dev/api"
-      api_log_group_arn          = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/api"
-      cognito_user_pool_id       = "ap-southeast-1_ABCDEFGHI"
+      api_log_group_arn          = "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/api"
+      cognito_user_pool_id       = "ap-southeast-2_ABCDEFGHI"
       cognito_client_id          = "abcdefghij1234567890"
-      cognito_issuer             = "https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_ABCDEFGHI"
-      kms_key_arn                = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      cognito_issuer             = "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_ABCDEFGHI"
+      kms_key_arn                = "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
       db_subnet_group_name       = "dbs-dev"
       db_security_group_id       = "sg-db"
       redis_subnet_group_name    = "dbs-dev"
       redis_security_group_id    = "sg-redis"
-      redis_auth_secret_arn      = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
+      redis_auth_secret_arn      = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
       worker_sqs_policy_arn      = "arn:aws:iam::123456789012:policy/dbs-dev-worker-sqs"
       worker_security_group_id   = "sg-worker"
       worker_log_group_name      = "/dbs/dev/worker"
-      worker_log_group_arn       = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/worker"
-      sqs_risk_queue_url         = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events"
-      sqs_graph_queue_url        = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-graph-events"
-      sqs_notification_queue_url = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-notification-events"
+      worker_log_group_arn       = "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/worker"
+      sqs_risk_queue_url         = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-risk-events"
+      sqs_graph_queue_url        = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-graph-events"
+      sqs_notification_queue_url = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-notification-events"
       # DBS-145: dashboard đọc tên DLQ từ base.
       # BL-051: alarm của session gửi vào topic SNS của base.
-      alarm_topic_arn = "arn:aws:sns:ap-southeast-1:123456789012:dbs-dev-alarms"
+      alarm_topic_arn = "arn:aws:sns:ap-southeast-2:123456789012:dbs-dev-alarms"
       sqs_dlq_names = {
         risk         = "dbs-dev-risk-events-dlq"
         notification = "dbs-dev-notification-events-dlq"
@@ -161,7 +161,7 @@ run "worker_task_definition" {
       && !contains(keys(jsondecode(aws_ecs_task_definition.worker.container_definitions)[0]), "portMappings")
       && !contains(keys(jsondecode(aws_ecs_task_definition.worker.container_definitions)[0]), "healthCheck")
       && jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].stopTimeout >= 35
-      && jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].image == "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/dbs-api:0000000000000000000000000000000000000000"
+      && jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].image == "123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/dbs-api:0000000000000000000000000000000000000000"
     )
     error_message = "worker container: essential, no portMappings, no healthCheck (ADR-13), stopTimeout >= 35, same image as the api"
   }
@@ -170,8 +170,8 @@ run "worker_task_definition" {
   assert {
     condition = (
       { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["APP_ROLE"] == "worker"
-      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_RISK_QUEUE_URL"] == "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events"
-      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_NOTIFICATION_QUEUE_URL"] == "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-notification-events"
+      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_RISK_QUEUE_URL"] == "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-risk-events"
+      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_NOTIFICATION_QUEUE_URL"] == "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-notification-events"
       && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["DATABASE_SSL"] == "true"
       && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["NODE_ENV"] == "staging"
       && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["TRUST_PROXY_HOPS"] == "1"
@@ -183,7 +183,7 @@ run "worker_task_definition" {
     condition = (
       toset([for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name]) == toset([
         "NODE_ENV", "APP_ROLE", "TRUST_PROXY_HOPS", "AWS_REGION", "LOG_LEVEL", "COGNITO_USER_POOL_ID", "COGNITO_CLIENT_ID", "COGNITO_ISSUER",
-        "DB_HOST", "DB_PORT", "DB_NAME", "DATABASE_SSL", "DATABASE_SSL_CA_PATH", "REDIS_HOST", "REDIS_PORT", "SQS_RISK_QUEUE_URL", "SQS_NOTIFICATION_QUEUE_URL", "RECONCILIATION_INTERVAL_MS", "OUTBOX_RELAY_IDLE_DELAY_MS", "OUTBOX_RELAY_BATCH_SIZE",
+        "DB_HOST", "DB_PORT", "DB_NAME", "DATABASE_SSL", "DATABASE_SSL_CA_PATH", "REDIS_HOST", "REDIS_PORT", "SQS_RISK_QUEUE_URL", "SQS_NOTIFICATION_QUEUE_URL", "RECONCILIATION_INTERVAL_MS", "OUTBOX_RELAY_IDLE_DELAY_MS", "OUTBOX_RELAY_BATCH_SIZE", "WORKER_JOBS",
       ])
     )
     error_message = "worker env must be exactly the documented set: no SQS_ENDPOINT, no PORT, no secrets in plain text"
@@ -216,58 +216,169 @@ run "worker_task_definition" {
     condition = (
       jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].logConfiguration.logDriver == "awslogs"
       && jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].logConfiguration.options["awslogs-group"] == "/dbs/dev/worker"
-      && jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].logConfiguration.options["awslogs-region"] == "ap-southeast-1"
+      && jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].logConfiguration.options["awslogs-region"] == "ap-southeast-2"
       && jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].logConfiguration.options["awslogs-stream-prefix"] == "worker"
-      && contains([for st in jsondecode(aws_iam_role_policy.worker_execution.policy).Statement : st.Resource if contains(flatten([st.Action]), "logs:PutLogEvents")], "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/worker:*")
+      && contains([for st in jsondecode(aws_iam_role_policy.worker_execution.policy).Statement : st.Resource if contains(flatten([st.Action]), "logs:PutLogEvents")], "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/worker:*")
     )
     error_message = "worker logs go to /dbs/dev/worker with prefix worker, and the execution role may write exactly there"
   }
 }
 
-# Lớp đồ thị: Neo4j cạnh worker, chỉ nghe loopback, không essential
-run "worker_with_graph" {
+# BL-460: lớp đồ thị là service riêng worker-graph (WORKER_JOBS=graph) với Neo4j là container phụ chỉ nghe loopback.
+# Service worker (WORKER_JOBS=core) không có Neo4j nhưng vẫn có địa chỉ hàng đồ thị để relay gửi bản sao.
+run "worker_graph_service" {
   command = apply
 
   variables {
-    worker_desired_count  = 1
-    graph_enabled         = true
-    graph_delayed_mark_ms = 180000
-  }
-
-  assert {
-    condition     = aws_ecs_task_definition.worker.cpu == "1024" && aws_ecs_task_definition.worker.memory == "3072"
-    error_message = "the worker task needs 1 vCPU / 3 GB to hold Neo4j"
+    worker_desired_count      = 2
+    graph_enabled             = true
+    graph_delayed_mark_ms     = 180000
+    graph_delayed_mark_168_ms = 1260000
   }
 
   assert {
     condition = (
-      [for c in jsondecode(aws_ecs_task_definition.worker.container_definitions) : c.name] == ["worker", "neo4j"]
-      && jsondecode(aws_ecs_task_definition.worker.container_definitions)[1].essential == false
-      && !contains(keys(jsondecode(aws_ecs_task_definition.worker.container_definitions)[1]), "portMappings")
-      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[1].environment : e.name => e.value }["NEO4J_server_default__listen__address"] == "127.0.0.1"
+      aws_ecs_task_definition.worker_graph[0].family == "dbs-worker-graph"
+      && aws_ecs_task_definition.worker_graph[0].cpu == "1024" && aws_ecs_task_definition.worker_graph[0].memory == "3072"
+      && aws_ecs_service.worker_graph[0].name == "worker-graph"
+      && aws_ecs_service.worker_graph[0].desired_count == 1
+      && aws_ecs_service.worker_graph[0].deployment_minimum_healthy_percent == 0
+      && aws_ecs_service.worker_graph[0].deployment_maximum_percent == 100
     )
-    error_message = "neo4j is a non-essential sidecar that listens on loopback only"
+    error_message = "worker-graph is one task, 1 vCPU / 3 GB by default, rolled 0%/100%"
   }
 
   assert {
     condition = (
-      { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["NEO4J_URI"] == "bolt://127.0.0.1:7687"
-      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_GRAPH_QUEUE_URL"] == "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-graph-events"
-      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["GRAPH_DELAYED_MARK_MS"] == "180000"
+      [for c in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions) : c.name] == ["worker", "neo4j"]
+      && jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].essential == true
+      && jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[1].essential == false
+      && !contains(keys(jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[1]), "portMappings")
+      && { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[1].environment : e.name => e.value }["NEO4J_server_default__listen__address"] == "127.0.0.1"
     )
-    error_message = "the worker reads the graph queue, the sidecar and the configured mark"
+    error_message = "neo4j is a non-essential sidecar of worker-graph that listens on loopback only"
+  }
+
+  assert {
+    condition = (
+      { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }["WORKER_JOBS"] == "graph"
+      && { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }["NEO4J_URI"] == "bolt://127.0.0.1:7687"
+      && { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }["GRAPH_DELAYED_MARK_MS"] == "180000"
+      && { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }["GRAPH_DELAYED_MARK_168_MS"] == "1260000"
+      && { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }["NEO4J_READ_TIMEOUT_MS"] == "10000"
+    )
+    error_message = "worker-graph runs only the graph job, with the sidecar, the configured marks and the Neo4j read timeout"
+  }
+
+  # Joi bắt buộc cả hai URL hàng đợi cho mọi APP_ROLE=worker, kể cả task không đọc chúng.
+  assert {
+    condition = (
+      { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }["APP_ROLE"] == "worker"
+      && contains(keys({ for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }), "SQS_RISK_QUEUE_URL")
+      && contains(keys({ for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[0].environment : e.name => e.value }), "SQS_NOTIFICATION_QUEUE_URL")
+    )
+    error_message = "worker-graph still gets the risk and notification queue URLs, or the app refuses to boot"
+  }
+
+  assert {
+    condition = (
+      { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["WORKER_JOBS"] == "core"
+      && [for c in jsondecode(aws_ecs_task_definition.worker.container_definitions) : c.name] == ["worker"]
+      && !contains(keys({ for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }), "NEO4J_URI")
+    )
+    error_message = "the worker service runs the core job only and has no Neo4j"
+  }
+
+  # Relay là job core; không có biến này thì đồ thị không nhận cạnh mới và không có lỗi nào báo.
+  assert {
+    condition     = { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_GRAPH_QUEUE_URL"] == "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-graph-events"
+    error_message = "the core worker keeps SQS_GRAPH_QUEUE_URL so the outbox relay keeps copying transfers to the graph queue"
   }
 }
 
-run "graph_rejects_two_workers" {
+run "worker_without_graph_has_no_graph_service" {
   command = plan
+
+  variables {
+    worker_desired_count = 1
+  }
+
+  assert {
+    condition = (
+      length(aws_ecs_service.worker_graph) == 0
+      && length(aws_ecs_task_definition.worker_graph) == 0
+      && !contains(keys({ for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }), "SQS_GRAPH_QUEUE_URL")
+    )
+    error_message = "without graph_enabled there is no worker-graph and the worker has no graph queue"
+  }
+}
+
+# Cỡ worker-graph cho đợt đo tải bản 2 (ADR-20, BL-460): 4 vCPU / 12 GB, Neo4j heap 4g và page cache 2g.
+run "worker_graph_xlarge_profile" {
+  command = apply
 
   variables {
     worker_desired_count = 2
     graph_enabled        = true
+    worker_graph_profile = "xlarge"
   }
 
-  expect_failures = [var.graph_enabled]
+  assert {
+    condition     = aws_ecs_task_definition.worker_graph[0].cpu == "4096" && aws_ecs_task_definition.worker_graph[0].memory == "12288"
+    error_message = "the xlarge profile is 4 vCPU / 12 GB"
+  }
+
+  assert {
+    condition = (
+      { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[1].environment : e.name => e.value }["NEO4J_server_memory_heap_max__size"] == "4g"
+      && { for e in jsondecode(aws_ecs_task_definition.worker_graph[0].container_definitions)[1].environment : e.name => e.value }["NEO4J_server_memory_pagecache_size"] == "2g"
+    )
+    error_message = "neo4j gets 4g heap and 2g page cache with the xlarge profile"
+  }
+}
+
+run "worker_graph_profile_rejects_unknown" {
+  command = plan
+
+  variables {
+    graph_enabled        = true
+    worker_graph_profile = "huge"
+  }
+
+  expect_failures = [var.worker_graph_profile]
+}
+
+# Sau khi tách, worker core co giãn được cả khi graph bật; worker-graph không co giãn (một task).
+run "graph_allows_core_autoscaling" {
+  command = plan
+
+  variables {
+    desired_count        = 1
+    api_max_count        = 1
+    worker_desired_count = 2
+    worker_max_count     = 4
+    graph_enabled        = true
+    autoscaling_enabled  = true
+  }
+
+  assert {
+    condition     = aws_appautoscaling_target.worker.min_capacity == 2 && aws_appautoscaling_target.worker.max_capacity == 4
+    error_message = "the core worker scales 2..4 while the graph layer is on (1 api + 4 worker + 1 worker-graph = 6, the micro cap)"
+  }
+}
+
+# Trần kết nối RDS tính thêm một task worker-graph (docs/03 mục 13.2).
+run "graph_task_counts_toward_db_cap" {
+  command = plan
+
+  variables {
+    db_instance_class    = "db.t4g.micro"
+    desired_count        = 2
+    worker_desired_count = 4
+    graph_enabled        = true
+  }
+
+  expect_failures = [var.worker_desired_count]
 }
 
 # TC-121-06: service worker

@@ -145,7 +145,7 @@ flowchart LR
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent opus, effort medium, 2026-11-15 · **Vòng 1:** 16 phát hiện (3 blocking, 8 should-fix, 5 minor), REVISE · [nguyên văn (tệp trỏ)](screenshots/DBS-146/domain-review.md) · **Vòng 2:** 14 phát hiện (2 blocking, 7 should-fix, 5 minor), REVISE · [nguyên văn (tệp trỏ)](screenshots/DBS-146/domain-review.md)
+**Reviewer:** subagent opus, effort medium, 2026-11-15 · **Vòng 1:** 16 phát hiện (3 blocking, 8 should-fix, 5 minor), REVISE · `nguyên văn (tệp trỏ)` *(đã lưu lịch sử git)* · **Vòng 2:** 14 phát hiện (2 blocking, 7 should-fix, 5 minor), REVISE · `nguyên văn (tệp trỏ)` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -168,7 +168,7 @@ flowchart LR
 | 2.13 | minor | `--hits-out` thiếu luật đường dẫn | đã sửa §2, TC-146-14 |
 | 2.14 | minor | đường dẫn `verify-tune.mjs` | đã sửa |
 
-**Vòng 3:** 8 phát hiện (1 blocking, 4 should-fix, 3 minor), REVISE · [nguyên văn (tệp trỏ)](screenshots/DBS-146/domain-review.md)
+**Vòng 3:** 8 phát hiện (1 blocking, 4 should-fix, 3 minor), REVISE · `nguyên văn (tệp trỏ)` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -183,7 +183,7 @@ flowchart LR
 
 **Nguyên văn ba vòng review** chép lại cơ chế generator (vòng 1 #3 trích từ doc cũ), nên lưu ở thư mục kín `load-tests/fraud-dataset/reviews/DBS-146/`; `screenshots/DBS-146/domain-review.md` chỉ trỏ tới đó (quyết định gate phụ, §8).
 
-**Vòng 4:** 4 phát hiện (1 should-fix, 3 minor), REVISE kèm ghi chú «sửa #1 là không còn blocking hay should-fix, APPROVE không cần thêm vòng» · [nguyên văn (tệp trỏ)](screenshots/DBS-146/domain-review.md)
+**Vòng 4:** 4 phát hiện (1 should-fix, 3 minor), REVISE kèm ghi chú «sửa #1 là không còn blocking hay should-fix, APPROVE không cần thêm vòng» · `nguyên văn (tệp trỏ)` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -247,7 +247,7 @@ Baseline trước task 70/70; nay 83/83. Task không đổi backend nên không 
 | TC-146-14 | › TC-146-14 (symlink: junction trên Windows) | đạt |
 | Quy trình DoD 3, 4 | báo cáo, PR, link | xem §9 và PR; Dev review: không có (waiver) |
 
-**Test thủ công** (Git Bash; đầu ra công khai đã gộp, không có danh sách theo kịch bản: [manual-test.txt](screenshots/DBS-146/manual-test.txt); bản thô đầy đủ ở thư mục kín `load-tests/fraud-dataset/reviews/DBS-146/manual-test-raw.txt`):
+**Test thủ công** (Git Bash; đầu ra công khai đã gộp, không có danh sách theo kịch bản: `manual-test.txt` *(đã lưu lịch sử git)*; bản thô đầy đủ ở thư mục kín `load-tests/fraud-dataset/reviews/DBS-146/manual-test-raw.txt`):
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|

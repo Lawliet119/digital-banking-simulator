@@ -10,6 +10,7 @@ import { DataSource } from 'typeorm';
 import { appConfig } from '@config/app.config';
 import { authConfig } from '@config/auth.config';
 import { databaseConfig } from '@config/database.config';
+import { limitsConfig } from '@config/limits.config';
 import { TransactionService } from '@database/transaction.service';
 import { AccountsModule } from '@modules/accounts';
 import { AuditModule } from '@modules/audit';
@@ -35,6 +36,8 @@ class OnboardingFixtureConfig {
       providers: [
         { provide: appConfig.KEY, useValue: settings },
         { provide: authConfig.KEY, useValue: auth },
+        // AccountsModule reads the maker-checker switch of the unlock (OperatorAccountStatusService).
+        { provide: limitsConfig.KEY, useValue: { fourEyesUnlock: true, fourEyesRiskConfig: true } },
         {
           provide: databaseConfig.KEY,
           useValue: {
@@ -45,7 +48,13 @@ class OnboardingFixtureConfig {
         },
         TransactionService,
       ],
-      exports: [appConfig.KEY, authConfig.KEY, databaseConfig.KEY, TransactionService],
+      exports: [
+        appConfig.KEY,
+        authConfig.KEY,
+        databaseConfig.KEY,
+        limitsConfig.KEY,
+        TransactionService,
+      ],
     };
   }
 }

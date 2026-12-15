@@ -83,7 +83,7 @@ Cùng phiên AWS với DBS-174 (một stack, image dựng từ nhánh này; kh�
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model opus, effort high, 2026-11-22 · **Kết quả:** 14 phát hiện (2 blocking, 6 should-fix, 6 minor), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-175/domain-review.md)
+**Reviewer:** subagent, model opus, effort high, 2026-11-22 · **Kết quả:** 14 phát hiện (2 blocking, 6 should-fix, 6 minor), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -144,7 +144,7 @@ check-doc-links.mjs / check-backlog.mjs                   0 liên kết hỏng; 
 
 Không có `.skip`, `.only`, `.todo`. Test viết cùng lúc với code (waiver), không có lượt đỏ trước.
 
-- **Test thủ công** (AWS cùng phiên với DBS-174; [manual-test.txt](screenshots/DBS-175/manual-test.txt), số ở [báo cáo 06 §3.5 và §4](../components/load-tests/06-ket-qua-thoi-gian-toi-co-2026-11-22.md)):
+- **Test thủ công** (AWS cùng phiên với DBS-174; `manual-test.txt` *(đã lưu lịch sử git)*, số ở [báo cáo 06 §3.5 và §4](../components/load-tests/06-ket-qua-thoi-gian-toi-co-2026-11-22.md)):
 
 | Bước | Kết quả |
 |---|---|

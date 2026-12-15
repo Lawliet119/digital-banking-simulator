@@ -1,6 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { TransactionService } from '@database/transaction.service';
-import { runsWorkers } from '@common/app-role/app-role';
+import { runsJob } from '@common/app-role/app-role';
 import { MetricsService } from '@common/metrics';
 
 export const OUTBOX_AGE_METRIC = 'outbox_oldest_unpublished_age_seconds';
@@ -39,7 +39,7 @@ export class OutboxAgeGauge implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    if (!runsWorkers()) return;
+    if (!runsJob('core')) return;
     this.metrics.registerGauge({
       name: OUTBOX_AGE_METRIC,
       unit: 'Seconds',

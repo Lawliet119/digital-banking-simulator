@@ -27,6 +27,14 @@ export enum ErrorCode {
   /** The source is a donation account still in its drive: it may pay out from `funds_available_at`. ADR-17. */
   FUND_NOT_AVAILABLE = 'FUND_NOT_AVAILABLE',
 
+  // ── Counter deposits and maker-checker (four eyes) ──
+  /** A counter deposit above `DEPOSIT_LIMIT_PER_TX` (HTTP 422). Nothing is written but the audit row. */
+  DEPOSIT_LIMIT_EXCEEDED = 'DEPOSIT_LIMIT_EXCEEDED',
+  /** The approval request was already approved or rejected (HTTP 409). */
+  APPROVAL_ALREADY_DECIDED = 'APPROVAL_ALREADY_DECIDED',
+  /** The operator who filed a request tried to approve or reject it (HTTP 422): four eyes. */
+  APPROVAL_SELF_DECISION = 'APPROVAL_SELF_DECISION',
+
   // ── Idempotency ──
   /** A transfer or deposit was sent without the `Idempotency-Key` header (HTTP 400). */
   IDEMPOTENCY_KEY_REQUIRED = 'IDEMPOTENCY_KEY_REQUIRED',
@@ -63,6 +71,12 @@ export enum ErrorCode {
    * response never says which role was needed. Another user's resource is a 404, not this. DBS-51.
    */
   FORBIDDEN = 'FORBIDDEN',
+  /**
+   * The caller is a customer who has an account LOCKED by an operator (ML M10): every customer endpoint
+   * answers this (HTTP 403) until the lock is lifted. The client shows the suspension screen and signs
+   * out; it never says why the account was locked.
+   */
+  ACCOUNT_SUSPENDED = 'ACCOUNT_SUSPENDED',
 
   // ── Session ──
   /**

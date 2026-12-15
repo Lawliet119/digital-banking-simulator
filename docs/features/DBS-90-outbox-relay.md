@@ -97,7 +97,7 @@ Kịch bản sự cố (tắt ElasticMQ, kill worker) thuộc DBS-91.
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent general-purpose (model của phiên), 2026-11-08 · **Kết quả:** 12 phát hiện (blocking 0, should-fix 7, minor 5), verdict REVISE; đã sửa hoặc chuyển nơi nhận, không còn blocking · [trả lời nguyên văn](screenshots/DBS-90/domain-review.md)
+**Reviewer:** subagent general-purpose (model của phiên), 2026-11-08 · **Kết quả:** 12 phát hiện (blocking 0, should-fix 7, minor 5), verdict REVISE; đã sửa hoặc chuyển nơi nhận, không còn blocking · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -159,7 +159,7 @@ node .claude/skills/dbs-delivering-task/scripts/check-doc-links.mjs   -> 0 link 
 
   9/9 case đạt đủ độ sâu, 0 đơn giản hóa (ghi chú ở TC-90-04 là giới hạn của kỹ thuật, không phải rút gọn).
 
-- **Test thủ công** (api + **hai** worker là tiến trình `node dist/main.js` thật, PostgreSQL 17 và ElasticMQ của docker compose; chạy trên commit `0f3d249`, SHA ở dòng đầu [manual-test.txt](screenshots/DBS-90/manual-test.txt)):
+- **Test thủ công** (api + **hai** worker là tiến trình `node dist/main.js` thật, PostgreSQL 17 và ElasticMQ của docker compose; chạy trên commit `0f3d249`, SHA ở dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|

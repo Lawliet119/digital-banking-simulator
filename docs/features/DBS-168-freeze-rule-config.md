@@ -122,7 +122,7 @@ Không test nào mở `load-tests/fraud-dataset/` hay cần nhãn holdout (CSV t
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent `opus` effort `high`, fresh, 2026-11-21 · **Kết quả vòng 1:** 13 phát hiện (blocking 2, should-fix 6, minor 5), **Verdict: REVISE** · [trả lời nguyên văn](screenshots/DBS-168/domain-review.md). Reviewer đã tính lại mọi sha256 trong bản ghi (28 file engine, `v4`, `v4-ai-r4`, `v1`, `r4`, capture, `REVIEW_RUBRIC`) và khẳng định đều khớp; xác nhận không có gì trong thiết kế đọc nhãn holdout.
+**Reviewer:** subagent `opus` effort `high`, fresh, 2026-11-21 · **Kết quả vòng 1:** 13 phát hiện (blocking 2, should-fix 6, minor 5), **Verdict: REVISE** · `trả lời nguyên văn` *(đã lưu lịch sử git)*. Reviewer đã tính lại mọi sha256 trong bản ghi (28 file engine, `v4`, `v4-ai-r4`, `v1`, `r4`, capture, `REVIEW_RUBRIC`) và khẳng định đều khớp; xác nhận không có gì trong thiết kế đọc nhãn holdout.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -140,7 +140,7 @@ Không test nào mở `load-tests/fraud-dataset/` hay cần nhãn holdout (CSV t
 | 12 | minor | SHA squash merge không được ghi | đã sửa một phần: bản ghi §1 có hàng «Commit đóng băng»; điền ở PR docs ngay sau merge (BL-405 nếu chưa làm) |
 | 13 | minor | 07 dòng «Chỉnh rubric AI» nhắc quyết định ở DBS-168 | đã sửa: thêm vào danh sách cập nhật §3 và §9, và sửa 07 |
 
-**Vòng 2** (reviewer fresh, cùng prompt, soi lại các phần đã sửa; [nguyên văn](screenshots/DBS-168/domain-review.md), phần sau dấu `---`): 8 phát hiện (blocking 0, should-fix 2, minor 6), **Verdict: REVISE**, không có blocking. Reviewer xác nhận quyết định 9 (capture mọi giao dịch, `evaluate-rules` không dùng trọng số) là đúng, mọi hash tính lại khớp và không có gì đọc nhãn holdout.
+**Vòng 2** (reviewer fresh, cùng prompt, soi lại các phần đã sửa; `nguyên văn` *(đã lưu lịch sử git)*, phần sau dấu `---`): 8 phát hiện (blocking 0, should-fix 2, minor 6), **Verdict: REVISE**, không có blocking. Reviewer xác nhận quyết định 9 (capture mọi giao dịch, `evaluate-rules` không dùng trọng số) là đúng, mọi hash tính lại khớp và không có gì đọc nhãn holdout.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -196,7 +196,7 @@ Sau vòng 2 **không chạy vòng 3**: không còn blocking, mọi phát hiện 
 | TC-168-16 | quy trình | chờ PR merge, review của Dev và CI |
 | TC-168-17 | không áp dụng | có lý do ở §4 |
 
-- **Test thủ công** (SHA commit cuối đổi code: `984fec7`, dòng đầu [manual-test.txt](screenshots/DBS-168/manual-test.txt); đã bỏ mật khẩu DB cục bộ và màu ANSI; không có token, ARN hay id tài khoản AWS):
+- **Test thủ công** (SHA commit cuối đổi code: `984fec7`, dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*; đã bỏ mật khẩu DB cục bộ và màu ANSI; không có token, ARN hay id tài khoản AWS):
 
 | Bước | Lệnh | Kết quả thật (rút gọn) | |
 |---|---|---|---|
@@ -212,7 +212,7 @@ Sau vòng 2 **không chạy vòng 3**: không còn blocking, mọi phát hiện 
 | M-168-10 | `check-doc-links.mjs`, `check-backlog.mjs` | 488 file 0 liên kết hỏng; 107 dòng 0 lỗi | đạt |
 
 - **Phạm vi so với §7:** xem `git diff --stat main...HEAD` ở mô tả PR. File ngoài danh sách §7: không có, trừ `backend/src/scripts/README.md`, `docs/components/index.md`, `docs/features/README.md` (đã nêu ở §3 «Thay đổi cấp hệ thống»).
-- **Ảnh chụp:** không áp dụng. Không có giao diện; bằng chứng là output thô [manual-test.txt](screenshots/DBS-168/manual-test.txt) và [domain-review.md](screenshots/DBS-168/domain-review.md). Không ảnh nào thiếu.
+- **Ảnh chụp:** không áp dụng. Không có giao diện; bằng chứng là output thô `manual-test.txt` *(đã lưu lịch sử git)* và `domain-review.md` *(đã lưu lịch sử git)*. Không ảnh nào thiếu.
 - **Lệch so với kế hoạch (gate phụ, agent tự duyệt):**
   1. **Thứ tự pha.** Vì chạy tự động một mạch, mã (`freeze.ts`, test, CLI) đã được viết (test đỏ trước, rồi xanh) **trước khi** có kết quả domain review (G2) và G3. Hậu quả: hai phát hiện blocking của review (kiểm engine lẫn vào `npm test`; quy trình đo bằng mẫu thưa) làm đổi mã sau khi đã viết. Cách giảm: toàn bộ test được viết lại theo review rồi chạy lại; review vòng 2 (§6) soi lại các phần đã đổi và không còn blocking; không chạy vòng 3 (mọi thay đổi sau vòng 2 là cơ học, có test); Dev review PR xem lại thứ tự này.
   2. Kiểm mã engine chỉ ở CLI, không ở `npm test` (quyết định 8).

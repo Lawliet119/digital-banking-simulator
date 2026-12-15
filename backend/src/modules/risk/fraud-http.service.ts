@@ -6,31 +6,30 @@ import { AuditReason, AuditService } from '@modules/audit';
 import { buildHistorySql, transferCorrelationId, type TransactionItemDto } from '@modules/ledger';
 import { ErrorCode } from '@common/errors/error-code.enum';
 import {
-  FraudDelayedMlDto,
   FraudDetailDto,
   FraudFlagDto,
   FraudListDto,
-  FraudMlDto,
+  FraudMarkDto,
+  FraudMlFeatureDto,
   FraudSummaryDto,
   RelatedGraphAlertDto,
   ReviewFraudDto,
 } from './fraud-http.dto';
-import { cursorFor, type FraudQuery } from './fraud-http.query';
+import { maskedOwner } from '@common/pii';
+import { buildListSql, cursorFor, type FraudQuery } from './fraud-http.query';
+import { CURRENT_REVIEW_JOIN } from './graph-alert-review.sql';
 
 const PROJECTION = `f.transfer_id AS "transferId", t.from_account_id AS "fromAccountId",
  t.to_account_id AS "toAccountId", t.amount::text AS amount, f.score, f.risk_level AS "riskLevel",
  f.review_status AS "reviewStatus", f.rule_set_version AS "ruleSetVersion", f.source,
  to_char(f.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"`;
 
-/**
- * The model result of a decision (ML M4), as the staff see it. The three `ml_*` columns are all NULL or
- * all set (a CHECK), so one of them tells which; the threshold is the one of the rule set the decision
- * was made under, not the current one. Only what a reviewer needs is returned: no feature values.
- */
-const ML_SQL = `SELECT d.ml_model_id AS "modelId", d.ml_probability AS probability,
-  d.ml_top_features AS "topFeatures", (s.config #>> '{ml,threshold}')::float8 AS threshold
-  FROM risk_decisions d JOIN risk_rule_sets s ON s.version = d.rule_set_version
-  WHERE d.transfer_id = $1 AND d.ml_model_id IS NOT NULL`;
+/** The first rule set of the one score (ML M10): flags of older versions carry no marks. */
+const FIRST_ONE_SCORE_VERSION = 7;
+const MARK_HOURS = [0, 24, 168] as const;
+
+const levelOf = (score: number): 'MEDIUM' | 'HIGH' | 'LOW' =>
+  score >= 80 ? 'HIGH' : score >= 50 ? 'MEDIUM' : 'LOW';
 
 /** A flag as the SQL returns it, before the two accounts are named. */
 type FlagRow = Omit<
@@ -65,31 +64,69 @@ export class FraudHttpService {
     return rows.map(row => ({
       ...row,
       fromAccountNumber: holders.get(row.fromAccountId)?.accountNumber ?? null,
-      fromOwnerName: holders.get(row.fromAccountId)?.ownerName ?? null,
+      fromOwnerName: maskedOwner(holders.get(row.fromAccountId)?.ownerName),
       toAccountNumber: holders.get(row.toAccountId)?.accountNumber ?? null,
-      toOwnerName: holders.get(row.toAccountId)?.ownerName ?? null,
+      toOwnerName: maskedOwner(holders.get(row.toAccountId)?.ownerName),
     }));
   }
 
-  /** The shadow model's result for a transfer, or `null` when no model ran for it. */
-  private async mlOf(manager: EntityManager, transferId: string): Promise<FraudMlDto | null> {
-    const [row] = await manager.query<
-      {
-        modelId: string;
-        probability: number;
-        topFeatures: { label: string; contribution: number }[];
-        threshold: number | null;
-      }[]
-    >(ML_SQL, [transferId]);
-    // A decision with a model result under a rule set that has no `ml` block cannot be written by the
-    // worker; if a hand-written row ever looked like that, show nothing rather than a made-up threshold.
-    if (!row || row.threshold === null) return null;
-    return {
-      modelId: row.modelId,
-      probability: row.probability,
-      threshold: row.threshold,
-      topFeatures: row.topFeatures.map(({ label, contribution }) => ({ label, contribution })),
-    };
+  /**
+   * The score of every mark for one flag. Mark 0 is the decision's own score; 24 h and 168 h are in
+   * `delayed_risk_scores`. A mark with no stored result is PENDING while the flag is open and CLOSED once an
+   * operator reviewed it. The dossier closes by itself after the 168-hour mark, or on review; scores stay.
+   * Flags of rule sets older than 7 have no marks.
+   */
+  private async marksOf(
+    manager: EntityManager,
+    transferId: string,
+    flag: FlagRow & { decidedAt: string; decisionScore: number },
+  ): Promise<{ marks: FraudMarkDto[]; caseState: FraudDetailDto['caseState'] }> {
+    const stored = await manager.query<
+      { mark_hours: number; score: number | null; scored_at: Date | string }[]
+    >(
+      `SELECT mark_hours, score, scored_at
+         FROM public.delayed_risk_scores WHERE transfer_id = $1::uuid ORDER BY mark_hours`,
+      [transferId],
+    );
+    const iso = (value: Date | string) =>
+      (value instanceof Date ? value : new Date(value)).toISOString();
+    const closed = flag.reviewStatus !== 'OPEN';
+    const lastDone = stored.some(row => row.mark_hours === 168);
+    const caseState: FraudDetailDto['caseState'] = closed
+      ? 'CLOSED_REVIEWED'
+      : lastDone
+        ? 'CLOSED_AFTER_7_DAYS'
+        : 'OPEN';
+    if (flag.ruleSetVersion < FIRST_ONE_SCORE_VERSION) return { marks: [], caseState };
+    const marks = MARK_HOURS.map((hours): FraudMarkDto => {
+      if (hours === 0) {
+        return {
+          hours,
+          state: 'DONE',
+          score: flag.decisionScore,
+          level: levelOf(flag.decisionScore),
+          scoredAt: flag.decidedAt,
+        };
+      }
+      const row = stored.find(r => r.mark_hours === hours);
+      if (row && row.score !== null) {
+        return {
+          hours,
+          state: 'DONE',
+          score: row.score,
+          level: levelOf(row.score),
+          scoredAt: iso(row.scored_at),
+        };
+      }
+      return {
+        hours,
+        state: closed ? 'CLOSED' : 'PENDING',
+        score: null,
+        level: null,
+        scoredAt: null,
+      };
+    });
+    return { marks, caseState };
   }
 
   /** How many flags are in each review state. */
@@ -118,22 +155,8 @@ export class FraudHttpService {
 
   list(query: FraudQuery, actor: string, correlationId: string): Promise<FraudListDto> {
     return this.tx.run(async manager => {
-      const rows: FlagRow[] = await manager.query(
-        `SELECT ${PROJECTION}
-        FROM fraud_flags f JOIN v_transfer_facts t ON t.id = f.transfer_id
-        WHERE f.review_status = $1 AND ($2::text IS NULL OR f.risk_level = $2)
-        AND ($3::text IS NULL OR f.risk_level > $3 OR
-          (f.risk_level = $3 AND (f.created_at, f.transfer_id) < ($4::timestamptz, $5::uuid)))
-        ORDER BY f.risk_level, f.created_at DESC, f.transfer_id DESC LIMIT $6`,
-        [
-          query.status,
-          query.level,
-          query.after ? (query.after.rank === 0 ? 'HIGH' : 'MEDIUM') : null,
-          query.after?.time ?? null,
-          query.after?.id ?? null,
-          query.limit + 1,
-        ],
-      );
+      const page = buildListSql(query, PROJECTION);
+      const rows: FlagRow[] = await manager.query(page.sql, page.parameters);
       const items = await this.named(manager, rows.slice(0, query.limit));
       await this.audit.record(manager, {
         actor,
@@ -153,60 +176,38 @@ export class FraudHttpService {
 
   detail(id: string, actor: string, correlationId: string): Promise<FraudDetailDto> {
     return this.tx.run(async manager => {
-      const rows = await manager.query<FlagRow[]>(
-        `SELECT ${PROJECTION}
+      const rows = await manager.query<
+        (FlagRow & {
+          decidedAt: string;
+          decisionScore: number;
+          closedByAction: FraudDetailDto['closedByAction'];
+          reasons: { label: string; contribution: number }[] | null;
+        })[]
+      >(
+        `SELECT ${PROJECTION},
+        to_char(d.decided_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "decidedAt",
+        d.rule_score AS "decisionScore", f.ml_top_features AS reasons,
+        f.closed_by_action AS "closedByAction"
         FROM fraud_flags f JOIN risk_decisions d ON d.transfer_id = f.transfer_id
         JOIN v_transfer_facts t ON t.id = f.transfer_id WHERE f.transfer_id = $1`,
         [id],
       );
       if (!rows.length) throw new NotFoundException('Fraud flag not found');
-      const hits = await manager.query<FraudDetailDto['hits']>(
-        `SELECT rule_id AS "ruleId", weight, explanation
-        FROM fraud_rule_hits WHERE transfer_id = $1 ORDER BY rule_id`,
-        [id],
-      );
-      const ml = await this.mlOf(manager, id);
-      const [delayedRow] = await manager.query<
-        {
-          model_id: string;
-          probability: number;
-          threshold: number;
-          would_flag: boolean;
-          flag_outcome: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
-          top_features: { label: string; contribution: number }[];
-          scored_at: Date | string;
-        }[]
-      >(
-        `SELECT model_id, probability, threshold, would_flag, flag_outcome, top_features, scored_at
-           FROM public.delayed_risk_scores
-          WHERE transfer_id = $1::uuid
-          ORDER BY scored_at DESC
-          LIMIT 1`,
-        [id],
-      );
-      const delayedMl: FraudDelayedMlDto | null = delayedRow
-        ? {
-            modelId: delayedRow.model_id,
-            probability: delayedRow.probability,
-            threshold: delayedRow.threshold,
-            wouldFlag: delayedRow.would_flag,
-            flagOutcome: delayedRow.flag_outcome,
-            topFeatures: (delayedRow.top_features ?? []).map(({ label, contribution }) => ({
-              label,
-              contribution,
-            })),
-            scoredAt:
-              delayedRow.scored_at instanceof Date
-                ? delayedRow.scored_at.toISOString()
-                : new Date(delayedRow.scored_at).toISOString(),
-          }
-        : null;
+      const { decidedAt, decisionScore, reasons, closedByAction, ...flagRow } = rows[0];
+      const topFeatures: FraudMlFeatureDto[] = (reasons ?? []).map(({ label, contribution }) => ({
+        label,
+        contribution,
+      }));
+      const { marks, caseState } = await this.marksOf(manager, id, {
+        ...flagRow,
+        decidedAt,
+        decisionScore,
+      });
 
       const graphAlertRows = await manager.query<
         {
           id: string;
           pattern: 'LAYERING_CYCLE' | 'SMURF_GATHER' | 'PASS_THROUGH';
-          score: number;
           status: 'OPEN' | 'REVIEWED' | 'DISMISSED';
           detected_at: Date | string;
           account_count: number;
@@ -215,24 +216,22 @@ export class FraudHttpService {
       >(
         `SELECT a.id::text AS id,
                 a.pattern,
-                a.score,
                 COALESCE(r.status, a.status) AS status,
                 a.detected_at,
                 cardinality(a.accounts)::int AS account_count,
                 cardinality(a.transfer_ids)::int AS transfer_count
            FROM public.graph_alerts a
-           LEFT JOIN public.graph_alert_reviews r ON r.alert_id = a.id
+           ${CURRENT_REVIEW_JOIN}
           WHERE $1::uuid = ANY(a.transfer_ids)
              OR $2::uuid = ANY(a.accounts)
              OR $3::uuid = ANY(a.accounts)
-          ORDER BY a.score DESC, a.detected_at DESC
+          ORDER BY a.detected_at DESC, a.id DESC
           LIMIT 10`,
         [id, rows[0].fromAccountId, rows[0].toAccountId],
       );
       const relatedGraphAlerts: RelatedGraphAlertDto[] = graphAlertRows.map(g => ({
         id: g.id,
         pattern: g.pattern,
-        score: g.score,
         status: g.status,
         detectedAt:
           g.detected_at instanceof Date
@@ -285,8 +284,27 @@ export class FraudHttpService {
         correlationId: chainCode,
         metadata: { id: correlationId },
       });
-      const [flag] = await this.named(manager, rows);
-      return { ...flag, hits, ml, delayedMl, relatedGraphAlerts, recentTransactions };
+      const [flag] = await this.named(manager, [flagRow]);
+      const lockStates = await this.holders.lockStateOf(manager, [
+        flag.fromAccountId,
+        flag.toAccountId,
+      ]);
+      const fromState = lockStates.get(flag.fromAccountId);
+      const toState = lockStates.get(flag.toAccountId);
+      return {
+        ...flag,
+        // A SYSTEM account has no customer: the lock endpoint answers 404 for it, so no status here.
+        fromAccountStatus: fromState?.customerId ? fromState.status : null,
+        toAccountStatus: toState?.customerId ? toState.status : null,
+        sameOwner: !!fromState?.customerId && fromState.customerId === toState?.customerId,
+        decidedAt,
+        closedByAction,
+        topFeatures,
+        marks,
+        caseState,
+        relatedGraphAlerts,
+        recentTransactions,
+      };
     });
   }
 
@@ -300,7 +318,7 @@ export class FraudHttpService {
       // RETURNING is required: TypeORM PostgreSQL UPDATE returns [rows, affectedCount].
       const result = await manager.query<[Array<{ transfer_id: string }>, number]>(
         `UPDATE fraud_flags SET review_status = $2,
-        reviewed_by = $3, reviewed_at = clock_timestamp(), review_note = $4
+        reviewed_by = $3, reviewed_at = clock_timestamp(), review_note = $4, closed_by_action = 'REVIEW'
         WHERE transfer_id = $1 AND review_status = 'OPEN' RETURNING transfer_id`,
         [id, body.decision, actor, body.note ?? null],
       );
@@ -335,6 +353,7 @@ export class FraudHttpService {
               ? AuditReason.CONFIRMED_FRAUD
               : AuditReason.FRAUD_FALSE_POSITIVE,
           id: correlationId,
+          closedBy: 'REVIEW',
         },
       });
       return { transferId: id, reviewStatus: body.decision };

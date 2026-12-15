@@ -4,8 +4,8 @@
 # Mọi alarm gửi vào topic SNS của base (`alarm_topic_arn`), cả lúc báo (alarm_actions) và lúc hết (ok_actions).
 # Tag lấy từ default_tags của provider (locals.tags), alarm hỗ trợ tag nên không cần khai thêm.
 #
-# Chi phí: 16 alarm ở đây (+ 4 alarm DLQ ở base = 20). Alarm chuẩn 0,10 USD/alarm/tháng; alarm dùng biểu thức metric
-# (SUM(METRICS()) / MAX(METRICS()) / công thức tỉ lệ) bị tính theo số metric được tham chiếu: `risk_rule_error` 6 metric, `read_latency_p95` 3 metric, `reconciliation`, `redis_fallback`, `rate_limited`,
+# Chi phí: 15 alarm ở đây (+ 4 alarm DLQ ở base = 19). Alarm chuẩn 0,10 USD/alarm/tháng; alarm dùng biểu thức metric
+# (SUM(METRICS()) / MAX(METRICS()) / công thức tỉ lệ) bị tính theo số metric được tham chiếu: `read_latency_p95` 3 metric, `reconciliation`, `redis_fallback`, `rate_limited`,
 # `api_5xx_rate`, `risk_flag_rate` mỗi cái 2; còn lại 1 metric mỗi alarm. Tổng cỡ 3,9 USD/tháng nếu chạy cả tháng; tính theo giờ nên phiên ngắn rẻ hơn nhiều.
 #
 # Dimension: bộ đếm của ứng dụng (MetricsService.writeCounters) xuất ở bộ `[Role, ...nhãn]` và, với counter có `roleTotal`
@@ -30,7 +30,6 @@ locals {
   alarm_role_api    = "api"
 
   # Rule của risk (R1..R6, ADR-14).
-  risk_rules = ["R1", "R2", "R3", "R4", "R5", "R6"]
 
   # SLO cảnh báo gian lận (docs/03 §14, NFR-FRD-02, chốt 2026-10-11): <= 20 cờ trên 1.000 giao dịch, 24 giờ, chỉ khi có >= 1.000
   # giao dịch. Là hợp đồng đã chốt, không phải núm vặn nên là locals chứ không phải biến (DBS-188).
@@ -111,6 +110,31 @@ resource "aws_cloudwatch_metric_alarm" "deferred_credit_age" {
   ok_actions    = local.alarm_actions
 }
 
+# BL-458 (ADR-20): giao dịch đã tới mốc chấm lại (1 ngày, 7 ngày) mà chưa chấm. Đợt đo 04/12 vòng chấm lại dừng hẳn mà không
+# alarm nào kêu. Gauge chỉ của worker-graph (BL-460); 0 khi không có gì chờ. Ngưỡng 300 giây: mỗi lượt quét lấy tối đa một lô,
+# một giao dịch bị timeout Neo4j vào backoff 5 phút, nên chờ quá 5 phút trong 3 trên 5 phút là vòng không theo kịp.
+# Thiếu dữ liệu: sau khi tách worker, outbox_age chỉ đến từ service worker (core) nên KHÔNG báo được worker-graph chết. Chỉ
+# worker-graph ghi gauge này, nên khi graph bật, thiếu dữ liệu nghĩa là nó chết hoặc kẹt: vi phạm (`breaching`, như
+# deferred_credit_age). Khi graph tắt không có gauge và alarm phải đứng ở OK (dashboard.tf liệt kê tên cố định): `notBreaching`.
+resource "aws_cloudwatch_metric_alarm" "graph_delayed_due_age" {
+  alarm_name        = "dbs-dev-graph-delayed-due-age"
+  alarm_description = "Giao dịch tới mốc chấm lại (1 ngày / 7 ngày, ADR-20) chờ > 300 giây trong 3 trên 5 phút. Xem log DelayedGraphScoringService (code Neo.*, 'stopped by the Neo4j read timeout'), CPU worker và Neo4j (BL-458)."
+
+  namespace   = var.metrics_namespace
+  metric_name = "graph_delayed_oldest_due_age_seconds"
+
+  statistic           = "Maximum"
+  period              = 60
+  evaluation_periods  = 5
+  datapoints_to_alarm = 3
+  threshold           = 300
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = var.graph_enabled ? "breaching" : "notBreaching"
+
+  alarm_actions = local.alarm_actions
+  ok_actions    = local.alarm_actions
+}
+
 resource "aws_cloudwatch_metric_alarm" "outbox_age" {
   alarm_name        = "dbs-dev-outbox-age"
   alarm_description = "Tuổi outbox chưa gửi cũ nhất > 30 giây trong 3 trên 5 phút, hoặc không có số đo: relay hoặc worker kẹt/chết (SLO 10 giây, docs/03 §14). Một lô relay bình thường chỉ tới 25 giây. Xem service worker, log /dbs/dev/worker và lỗi UPDATE/COMMIT của relay (DBS-91)."
@@ -154,47 +178,6 @@ resource "aws_cloudwatch_metric_alarm" "outbox_quarantined" {
   threshold           = 0
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "ignore"
-
-  alarm_actions = local.alarm_actions
-  ok_actions    = local.alarm_actions
-}
-
-# --- Risk: lỗi luật (BL-188) -------------------------------------------------------------------------------------------
-# Lỗi mã luật hoặc truy vấn feature (ADR-14): rollback, không ack, retry rồi vào DLQ sau ≈ 150 giây (backoff 10, 20, 40, 80, BL-210). Một lỗi tất định đưa
-# MỌI event vào DLQ, nên alarm kêu sớm hơn alarm DLQ. Metric có dimension Rule (R1..R6): sáu metric khai tường minh gộp
-# bằng SUM(METRICS()) (bộ dimension `[Role, Rule]`, không có bộ tổng).
-resource "aws_cloudwatch_metric_alarm" "risk_rule_error" {
-  alarm_name        = "dbs-dev-risk-rule-error"
-  alarm_description = "Một luật risk (R1-R6) ném lỗi khi chấm điểm (risk_rule_error_total > 0): message bị rollback, retry, rồi vào DLQ risk-events-dlq. Xem log /dbs/dev/worker để biết Rule, sửa rồi redrive (docs/runbooks/dlq-redrive.md)."
-
-  threshold           = 0
-  comparison_operator = "GreaterThanThreshold"
-  evaluation_periods  = 1
-  treat_missing_data  = "notBreaching"
-
-  metric_query {
-    id          = "total"
-    expression  = "SUM(METRICS())"
-    label       = "Lỗi luật R1-R6"
-    return_data = true
-  }
-
-  dynamic "metric_query" {
-    for_each = local.risk_rules
-
-    content {
-      id          = lower(metric_query.value)
-      return_data = false
-
-      metric {
-        namespace   = var.metrics_namespace
-        metric_name = "risk_rule_error_total"
-        dimensions  = { Role = local.alarm_role_worker, Rule = metric_query.value }
-        period      = 300
-        stat        = "Sum"
-      }
-    }
-  }
 
   alarm_actions = local.alarm_actions
   ok_actions    = local.alarm_actions

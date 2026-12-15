@@ -58,8 +58,10 @@ export interface paths {
     get: operations['RiskConfigHttpController_list_v1'];
     put?: never;
     /**
-     * Create a new version and audit it atomically
-     * @description Vai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * File a new version for a second admin to approve (four eyes)
+     * @description The configuration is validated and filed: 202 PENDING_APPROVAL with an approvalId, nothing in force changes. Another admin approves it at POST /v1/admin/risk-config/approvals/{id}/approve, which writes the version and audits it in one transaction. The same admin sending the same configuration again gets the same approvalId.
+     *
+     *     Vai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['RiskConfigHttpController_create_v1'];
     delete?: never;
@@ -88,7 +90,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/health/live': {
+  '/v1/admin/risk-config/approvals': {
     parameters: {
       query?: never;
       header?: never;
@@ -96,10 +98,12 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Liveness probe
-     * @description Vai trò: công khai.
+     * Configurations waiting for a second admin, then the latest decided ones
+     * @description At most 50. `mine` marks what the caller filed and may not decide. Audited.
+     *
+     *     Vai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
-    get: operations['HealthController_live'];
+    get: operations['RiskConfigHttpController_approvals_v1'];
     put?: never;
     post?: never;
     delete?: never;
@@ -108,40 +112,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/health/ready': {
+  '/v1/admin/risk-config/approvals/{id}/approve': {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    /**
-     * Readiness: PostgreSQL required, Redis informational (up/degraded)
-     * @description Vai trò: công khai.
-     */
-    get: operations['HealthController_ready'];
+    get?: never;
     put?: never;
-    post?: never;
+    /**
+     * Approve a configuration filed by another admin; the version is written now
+     * @description Vai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 APPROVAL_ALREADY_DECIDED; 422 APPROVAL_SELF_DECISION; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    post: operations['RiskConfigHttpController_approve_v1'];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  '/v1/identity/me': {
+  '/v1/admin/risk-config/approvals/{id}/reject': {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    /**
-     * Verified caller claims (smoke-test endpoint for JwtAuthGuard)
-     * @description Vai trò: mọi vai trò đã đăng nhập. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
-     */
-    get: operations['IdentityController_me_v1'];
+    get?: never;
     put?: never;
-    post?: never;
+    /**
+     * Reject a configuration filed by another admin; nothing is written
+     * @description Vai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 APPROVAL_ALREADY_DECIDED; 422 APPROVAL_SELF_DECISION; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    post: operations['RiskConfigHttpController_reject_v1'];
     delete?: never;
     options?: never;
     head?: never;
@@ -157,13 +161,13 @@ export interface paths {
     };
     /**
      * Read own customer profile
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['CustomersController_get_v1'];
     put?: never;
     /**
      * Sign-up: create own profile from the ID card QR and the phone number, or return the existing profile unchanged
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID | TRANSACTION_PIN_WEAK; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 409 ID_CARD_ALREADY_USED; 422 ID_CARD_UNREADABLE | ID_CARD_INVALID | ID_CARD_UNDERAGE | PHONE_NUMBER_INVALID | TRANSACTION_PIN_WEAK; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['CustomersController_create_v1'];
     delete?: never;
@@ -181,13 +185,13 @@ export interface paths {
     };
     /**
      * Customer: list own accounts and committed PostgreSQL balances
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['AccountsController_list_v1'];
     put?: never;
     /**
      * Customer: open a CHECKING or SAVINGS account (maximum three)
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 ACCOUNT_LIMIT_REACHED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 409 ACCOUNT_LIMIT_REACHED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['AccountsController_open_v1'];
     delete?: never;
@@ -205,7 +209,7 @@ export interface paths {
     };
     /**
      * Customer: find the owner of an account number (confirm step of a transfer)
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 404 ACCOUNT_NOT_FOUND; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 404 ACCOUNT_NOT_FOUND; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['AccountsController_lookup_v1'];
     put?: never;
@@ -225,7 +229,7 @@ export interface paths {
     };
     /**
      * Customer: read one owned account and its committed balance
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['AccountsController_get_v1'];
     put?: never;
@@ -250,6 +254,28 @@ export interface paths {
      *     Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['OperatorAccountsController_find_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/operator/accounts/{id}/owner-name': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Operator: show the full name of an account owner (audited as pii.reveal)
+     * @description Every staff screen shows the name masked ("Nguyễn ••• Anh"). This returns the full name of one account and writes a fail-closed audit row (pii.reveal, the operator and the account, never the name) in the same transaction: no audit, no name.
+     *
+     *     Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['OperatorAccountsController_revealOwnerName_v1'];
     put?: never;
     post?: never;
     delete?: never;
@@ -346,6 +372,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/identity/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Verified caller claims (smoke-test endpoint for JwtAuthGuard)
+     * @description Vai trò: mọi vai trò đã đăng nhập. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['IdentityController_me_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health/live': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Liveness probe
+     * @description Vai trò: công khai.
+     */
+    get: operations['HealthController_live'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health/ready': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Readiness: PostgreSQL required, Redis informational (up/degraded)
+     * @description Vai trò: công khai.
+     */
+    get: operations['HealthController_ready'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/operator/deposits': {
     parameters: {
       query?: never;
@@ -357,11 +443,75 @@ export interface paths {
     put?: never;
     /**
      * Operator: deposit from SYSTEM funding with atomic double entry
-     * @description Idempotent: the same key with the same body returns the first answer without a second deposit; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED.
+     * @description Idempotent: the same key with the same body returns the first answer without a second deposit; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Above DEPOSIT_LIMIT_PER_TX the deposit is refused (422 DEPOSIT_LIMIT_EXCEEDED, nothing stored but the audit row). Above DEPOSIT_APPROVAL_THRESHOLD it waits for a second operator: 202 PENDING_APPROVAL with approvalId, no money moves until POST /v1/operator/approvals/{id}/approve.
      *
-     *     Vai trò: operator. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | IDEMPOTENCY_KEY_REUSED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: operator. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | DEPOSIT_LIMIT_EXCEEDED | IDEMPOTENCY_KEY_REUSED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['OperatorDepositsController_deposit_v1'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/operator/approvals': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Operator: requests waiting for a second operator, then the latest decided ones
+     * @description At most 50 rows: PENDING first (oldest first), then decided (newest first). `mine` marks the requests the caller filed, which the caller may not decide. Audited (approval.list).
+     *
+     *     Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['OperatorApprovalsController_list_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/operator/approvals/{id}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Operator: approve a request filed by another operator; the action runs now
+     * @description In one transaction with the decision: a DEPOSIT posts (checker as actor, double entry, audit, outbox); an UNLOCK sets the account ACTIVE. The maker may not approve (422 APPROVAL_SELF_DECISION, also refused by the database). A decided request answers 409 APPROVAL_ALREADY_DECIDED.
+     *
+     *     Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 APPROVAL_ALREADY_DECIDED; 422 APPROVAL_SELF_DECISION; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    post: operations['OperatorApprovalsController_approve_v1'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/operator/approvals/{id}/reject': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Operator: reject a request filed by another operator; nothing else changes
+     * @description Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 APPROVAL_ALREADY_DECIDED; 422 APPROVAL_SELF_DECISION; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    post: operations['OperatorApprovalsController_reject_v1'];
     delete?: never;
     options?: never;
     head?: never;
@@ -381,7 +531,7 @@ export interface paths {
      * Customer: transfer between distinct customer accounts with atomic double entry
      * @description Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, a donation account not paying out before its drive has ended (FUND_NOT_AVAILABLE), per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.
      *
-     *     Vai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['TransfersController_transfer_v1'];
     delete?: never;
@@ -401,7 +551,7 @@ export interface paths {
      * Customer: status of a transfer the caller sent or received
      * @description The sender sees any status; the recipient only a COMPLETED transfer. Anyone else, a transfer that does not exist and a malformed id are the same 404. A REJECTED transfer shows its reason but never a destination account.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['TransfersController_status_v1'];
     put?: never;
@@ -423,7 +573,7 @@ export interface paths {
      * Customer: the donation accounts (funds) and what they received
      * @description The ACTIVE accounts an operator made donation accounts (ADR-17), at most 50, ordered by name: number, owner name, total and count of completed transfers received, and how many in the last minute. Served from a 5-second cache per task. Not audited: public figures only.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['FundsController_list_v1'];
     put?: never;
@@ -445,7 +595,7 @@ export interface paths {
      * Customer: one fund, with its recent donations and payments
      * @description The figures of the list plus the balance, donations per minute for 30 minutes, the 20 latest donations (donor name masked as "First ••• Last", amount, time) and the 10 latest payments of the fund. 404 for an account that is not an ACTIVE donation account. Served from a 5-second cache per task.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['FundsController_detail_v1'];
     put?: never;
@@ -467,7 +617,7 @@ export interface paths {
      * Customer: transaction history of an owned account, newest first, keyset pagination
      * @description Completed transfers and deposits that moved money in or out of the account (one ledger line each). Rejected transfers are not part of the history: read them by transferId. No OFFSET: pass nextCursor back as cursor. A cursor only works with the filters it was issued for.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['AccountTransactionsController_transactions_v1'];
     put?: never;
@@ -487,7 +637,7 @@ export interface paths {
     };
     /**
      * Customer: transfer limits of an owned account and what is left today
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['CustomerInsightsController_limits_v1'];
     put?: never;
@@ -509,7 +659,7 @@ export interface paths {
      * Customer: money in and out today or over 30 days, per own account
      * @description Calendar days in Vietnam time, today included. The totals leave out transfers between the customer’s own accounts.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['CustomerInsightsController_summary_v1'];
     put?: never;
@@ -529,7 +679,7 @@ export interface paths {
     };
     /**
      * Customer: the last accounts the customer sent money to
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['CustomerInsightsController_recipients_v1'];
     put?: never;
@@ -682,6 +832,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/operator/graph-alerts/{alertId}/lock-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Preview a ring lock: each customer account of the alert with its status, donation-fund flag and the OPEN flags a CONFIRMED_FRAUD lock would close (BL-469)
+     * @description Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['GraphAlertsHttpController_lockPreview_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/operator/graph-alerts/{alertId}/review': {
     parameters: {
       query?: never;
@@ -702,6 +872,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/operator/graph-alerts/{alertId}/reopen': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reopen a REVIEWED graph alert after its ring was unlocked, and reopen the flags its fraud locks closed (BL-474)
+     * @description Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    post: operations['GraphAlertsHttpController_reopen_v1'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/notifications': {
     parameters: {
       query?: never;
@@ -713,7 +903,7 @@ export interface paths {
      * Customer: own notifications, newest first, keyset pagination
      * @description Ordered by the time the event happened. Pass nextCursor back as cursor; there is no OFFSET.
      *
-     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['NotificationsController_list_v1'];
     put?: never;
@@ -735,7 +925,7 @@ export interface paths {
     put?: never;
     /**
      * Customer: mark own notifications read, from upToId down in list order
-     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     * @description Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['NotificationsController_markRead_v1'];
     delete?: never;
@@ -775,28 +965,37 @@ export interface components {
       createdAt: string;
     };
     MlActiveConfigDto: {
-      /** @example 3 */
+      /** @example 7 */
       ruleSetVersion: number;
-      /** @example true */
-      enabled: boolean;
-      /** @example true */
-      shadow: boolean;
-      /** @example lgbm-v1-20261202 */
+      /** @example lgbm-v5-20261205-s20261206 */
       modelId: string;
-      /** @example 0.005395 */
+      /**
+       * @description Xác suất ứng với điểm 50: từ đó mở cờ
+       * @example 0.0031
+       */
       threshold: number;
+      /**
+       * @description Xác suất ứng với điểm 80: từ đó là mức cao
+       * @example 0.99998
+       */
+      highThreshold: number;
     };
-    MlShadowStatsDto: {
-      /** @example 1200 */
-      totalDecisions: number;
-      /** @example 1200 */
+    MlScoreStatsDto: {
+      /**
+       * @description Giao dịch đã chấm tại mốc 0
+       * @example 1200
+       */
       scoredDecisions: number;
-      /** @example 18 */
-      wouldFlagCount: number;
-      /** @example 0 */
-      delayedScoredCount: number;
-      /** @example 0 */
-      delayedWouldFlagCount: number;
+      /**
+       * @description Cờ do model mở, ở mọi mốc
+       * @example 18
+       */
+      modelFlagCount: number;
+      /**
+       * @description Lần chấm ở mốc 24 và 168 giờ
+       * @example 40
+       */
+      markScoreCount: number;
     };
     MlModelMetricsSummaryDto: {
       /** @example 0.993979 */
@@ -850,10 +1049,6 @@ export interface components {
       createdOn: string | null;
       /** @example true */
       active: boolean;
-      /** @example false */
-      activeDelayed: boolean;
-      /** @example true */
-      shadow: boolean;
       validation: components['schemas']['MlModelMetricsSummaryDto'] | null;
       holdout: components['schemas']['MlModelHoldoutDto'] | null;
     };
@@ -861,8 +1056,7 @@ export interface components {
       /** @example 3 */
       ruleSetVersion: number | null;
       active: components['schemas']['MlActiveConfigDto'] | null;
-      activeDelayed: components['schemas']['MlActiveConfigDto'] | null;
-      shadowStats: components['schemas']['MlShadowStatsDto'];
+      stats: components['schemas']['MlScoreStatsDto'];
       models: components['schemas']['MlModelCatalogItemDto'][];
     };
     RiskConfigListDto: {
@@ -891,45 +1085,81 @@ export interface components {
         [key: string]: unknown;
       };
     };
-    IdentityMeDto: {
+    PendingApprovalDto: {
       /**
-       * @description Cognito subject of the token
-       * @example a3f1c2d4-5b6e-4f80-9a1b-2c3d4e5f6a7b
-       */
-      sub: string;
-      /**
-       * Format: uuid
-       * @description Internal users.id the guard resolved from the subject
-       * @example 3c1f3a9e-2d4b-4a57-8e0f-6b7d9c1a2e44
-       */
-      userId: string;
-      /**
-       * @description Cognito groups; empty means customer
-       * @example [
-       *       "customer"
-       *     ]
-       */
-      groups: string[];
-      /**
-       * @example access
+       * @example PENDING_APPROVAL
        * @enum {string}
        */
-      tokenUse: 'access';
+      status: 'PENDING_APPROVAL';
       /**
-       * @description Verified token claims
+       * Format: uuid
+       * @example 5b1f6c2e-8a3d-4e7f-9c21-0d4b6a8e1f37
+       */
+      approvalId: string;
+    };
+    RiskConfigApprovalDto: {
+      /**
+       * Format: uuid
+       * @example 5b1f6c2e-8a3d-4e7f-9c21-0d4b6a8e1f37
+       */
+      id: string;
+      /**
+       * @example PENDING
+       * @enum {string}
+       */
+      status: 'PENDING' | 'APPROVED' | 'REJECTED';
+      /**
        * @example {
-       *       "sub": "a3f1c2d4-5b6e-4f80-9a1b-2c3d4e5f6a7b",
-       *       "token_use": "access",
-       *       "cognito:groups": [
-       *         "customer"
-       *       ],
-       *       "iat": 1794300000,
-       *       "exp": 1794300900
+       *       "mode": "model_only",
+       *       "thresholds": {
+       *         "medium": 40,
+       *         "high": 70
+       *       }
        *     }
        */
-      claims: {
+      config: {
         [key: string]: unknown;
       };
+      /**
+       * @description The caller filed this request, so may not decide it
+       * @example false
+       */
+      mine: boolean;
+      /**
+       * Format: date-time
+       * @example 2026-12-14T02:30:00.000Z
+       */
+      createdAt: string;
+      /**
+       * Format: date-time
+       * @example null
+       */
+      decidedAt: string | null;
+      /**
+       * @description Approved only: the version it became
+       * @example null
+       */
+      version: number | null;
+    };
+    RiskConfigApprovalListDto: {
+      items: components['schemas']['RiskConfigApprovalDto'][];
+    };
+    RiskConfigDecisionDto: {
+      /**
+       * Format: uuid
+       * @example 5b1f6c2e-8a3d-4e7f-9c21-0d4b6a8e1f37
+       */
+      approvalId: string;
+      /**
+       * @example APPROVED
+       * @enum {string}
+       */
+      status: 'APPROVED' | 'REJECTED';
+      /**
+       * @description APPROVED: the version now in force
+       * @example 8
+       */
+      version: number | null;
     };
     CreateCustomerProfileDto: {
       /**
@@ -1056,7 +1286,10 @@ export interface components {
       accountId: string;
       /** @example 100000000001 */
       accountNumber: string;
-      /** @example Nguyễn Minh Anh */
+      /**
+       * @description Masked owner name: first and last word only
+       * @example Nguyễn ••• Anh
+       */
       ownerName: string;
       /**
        * @description A donation account (ADR-17): shown as "Tài khoản nhận ủng hộ" and listed under Quỹ
@@ -1146,7 +1379,7 @@ export interface components {
        * @enum {string}
        */
       status: 'ACTIVE' | 'LOCKED';
-      /** @example Nguyễn Minh Anh */
+      /** @example Nguyễn ••• Anh */
       ownerName: string;
       /**
        * @description Donation account (deferred credit, ADR-17)
@@ -1170,12 +1403,26 @@ export interface components {
       /** @description At most 20, ordered by owner name */
       items: components['schemas']['OperatorAccountDto'][];
     };
-    OperatorAccountStatusBodyDto: {
+    OwnerNameRevealDto: {
+      /**
+       * Format: uuid
+       * @example 2e859a80-d4d0-471d-8cee-e9d0de9d4bc7
+       */
+      accountId: string;
+      /** @example Nguyễn Minh Anh */
+      ownerName: string;
+    };
+    OperatorAccountLockBodyDto: {
       /**
        * @description Reason code (CONFIRMED_FRAUD, SUSPICIOUS_ACTIVITY, CUSTOMER_REQUEST, COMPLIANCE_HOLD, OPERATOR_LOCK, OPERATOR_UNLOCK) or operator note (1..200 chars after NFC+trim, no control characters). Never exposed in outbox events or customer responses (BR-13).
        * @example CONFIRMED_FRAUD
        */
       reason: string;
+      /**
+       * @description Optional operator note (1..200 chars after NFC+trim, no control characters). Kept only in the audit fingerprint with the reason, never in clear (BR-13).
+       * @example Đường dây #7
+       */
+      note?: string;
     };
     OperatorAccountStatusResponseDto: {
       /**
@@ -1198,6 +1445,13 @@ export interface components {
        * @example 2026-11-08T05:10:00.123Z
        */
       updatedAt: string;
+    };
+    OperatorAccountStatusBodyDto: {
+      /**
+       * @description Reason code (CONFIRMED_FRAUD, SUSPICIOUS_ACTIVITY, CUSTOMER_REQUEST, COMPLIANCE_HOLD, OPERATOR_LOCK, OPERATOR_UNLOCK) or operator note (1..200 chars after NFC+trim, no control characters). Never exposed in outbox events or customer responses (BR-13).
+       * @example CONFIRMED_FRAUD
+       */
+      reason: string;
     };
     OperatorDeferredCreditBodyDto: {
       /**
@@ -1252,6 +1506,46 @@ export interface components {
        */
       updatedAt: string;
     };
+    IdentityMeDto: {
+      /**
+       * @description Cognito subject of the token
+       * @example a3f1c2d4-5b6e-4f80-9a1b-2c3d4e5f6a7b
+       */
+      sub: string;
+      /**
+       * Format: uuid
+       * @description Internal users.id the guard resolved from the subject
+       * @example 3c1f3a9e-2d4b-4a57-8e0f-6b7d9c1a2e44
+       */
+      userId: string;
+      /**
+       * @description Cognito groups; empty means customer
+       * @example [
+       *       "customer"
+       *     ]
+       */
+      groups: string[];
+      /**
+       * @example access
+       * @enum {string}
+       */
+      tokenUse: 'access';
+      /**
+       * @description Verified token claims
+       * @example {
+       *       "sub": "a3f1c2d4-5b6e-4f80-9a1b-2c3d4e5f6a7b",
+       *       "token_use": "access",
+       *       "cognito:groups": [
+       *         "customer"
+       *       ],
+       *       "iat": 1794300000,
+       *       "exp": 1794300900
+       *     }
+       */
+      claims: {
+        [key: string]: unknown;
+      };
+    };
     DepositDto: {
       /**
        * Format: uuid
@@ -1275,6 +1569,95 @@ export interface components {
        * @enum {string}
        */
       status: 'COMPLETED';
+    };
+    ApprovalRequestDto: {
+      /**
+       * Format: uuid
+       * @example 5b1f6c2e-8a3d-4e7f-9c21-0d4b6a8e1f37
+       */
+      id: string;
+      /**
+       * @example DEPOSIT
+       * @enum {string}
+       */
+      kind: 'DEPOSIT' | 'UNLOCK';
+      /**
+       * @example PENDING
+       * @enum {string}
+       */
+      status: 'PENDING' | 'APPROVED' | 'REJECTED';
+      /**
+       * Format: uuid
+       * @example 2e859a80-d4d0-471d-8cee-e9d0de9d4bc7
+       */
+      accountId: string;
+      /** @example 100000000001 */
+      accountNumber: string | null;
+      /** @example Nguyễn ••• Anh */
+      ownerName: string | null;
+      /**
+       * @description DEPOSIT only
+       * @example 150000000
+       */
+      amount: string | null;
+      /**
+       * @description UNLOCK only: the reason the maker typed
+       * @example null
+       */
+      reason: string | null;
+      /**
+       * @description UNLOCK only: the code of the current lock
+       * @example null
+       */
+      lockReason: string | null;
+      /**
+       * @description The caller filed this request, so the caller may not decide it
+       * @example false
+       */
+      mine: boolean;
+      /**
+       * Format: date-time
+       * @example 2026-12-14T02:30:00.000Z
+       */
+      createdAt: string;
+      /**
+       * Format: date-time
+       * @example null
+       */
+      decidedAt: string | null;
+      /**
+       * Format: uuid
+       * @description Approved deposit only
+       * @example null
+       */
+      transferId: string | null;
+    };
+    ApprovalListDto: {
+      items: components['schemas']['ApprovalRequestDto'][];
+    };
+    ApprovalDecisionDto: {
+      /**
+       * Format: uuid
+       * @example 5b1f6c2e-8a3d-4e7f-9c21-0d4b6a8e1f37
+       */
+      approvalId: string;
+      /**
+       * @example APPROVED
+       * @enum {string}
+       */
+      status: 'APPROVED' | 'REJECTED';
+      /**
+       * Format: uuid
+       * @description Approved deposit: the transfer that posted it
+       * @example 3c1f3a9e-2d4b-4a57-8e0f-6b7d9c1a2e44
+       */
+      transferId: string | null;
+      /**
+       * @description Approved deposit whose account is no longer ACTIVE: stored as a REJECTED transfer
+       * @example null
+       * @enum {string|null}
+       */
+      rejectReason: 'ACCOUNT_NOT_ACTIVE' | null;
     };
     TransferDto: {
       /**
@@ -1650,7 +2033,10 @@ export interface components {
       accountId: string;
       /** @example 100000000004 */
       accountNumber: string;
-      /** @example Trần Thu Hà */
+      /**
+       * @description Masked owner name: first and last word only
+       * @example Trần ••• Hà
+       */
       ownerName: string;
       /**
        * Format: date-time
@@ -1769,8 +2155,8 @@ export interface components {
       /** @example Phạm Thanh Bình */
       toOwnerName: string | null;
       /**
-       * @description Tổng trọng số các luật trúng (R1-R6)
-       * @example 45
+       * @description Điểm rủi ro từ 0 đến 100 do model chấm; cờ mở từ 50, mức cao từ 80
+       * @example 78
        */
       score: number;
       /**
@@ -1786,11 +2172,11 @@ export interface components {
       /** @example 2 */
       ruleSetVersion: number;
       /**
-       * @description RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (t+24h).
-       * @example RULES
+       * @description MODEL: cờ của model một điểm (bộ luật 7), mở ở mốc 0, 24 hoặc 168 giờ. Các giá trị còn lại là cờ cũ giữ làm lịch sử.
+       * @example MODEL
        * @enum {string}
        */
-      source: 'RULES' | 'DELAYED_ML_V2';
+      source: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
       /**
        * Format: date-time
        * @example 2026-11-10T10:00:00.123456Z
@@ -1813,17 +2199,6 @@ export interface components {
       /** @example 2 */
       falsePositive: number;
     };
-    FraudHitDto: {
-      /**
-       * @example R1
-       * @enum {string}
-       */
-      ruleId: 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6';
-      /** @example 30 */
-      weight: number;
-      /** @example 6 giao dịch trong 10 phút */
-      explanation: string;
-    };
     FraudMlFeatureDto: {
       /**
        * @description Vietnamese label of the feature
@@ -1836,43 +2211,34 @@ export interface components {
        */
       contribution: number;
     };
-    FraudMlDto: {
-      /** @example lgbm-v1-20261202 */
-      modelId: string;
+    FraudMarkDto: {
       /**
-       * @description Model output in [0, 1]. Not a calibrated probability of fraud: only compare it with threshold
-       * @example 0.0213
+       * @description Giờ kể từ giao dịch
+       * @example 24
+       * @enum {number}
        */
-      probability: number;
+      hours: 0 | 24 | 168;
       /**
-       * @description The value at or above which the model would have flagged (from the rule set)
-       * @example 0.0054
-       */
-      threshold: number;
-      /** @description Up to three, largest effect first */
-      topFeatures: components['schemas']['FraudMlFeatureDto'][];
-    };
-    FraudDelayedMlDto: {
-      /** @example lgbm-v2-20261203 */
-      modelId: string;
-      /** @example 0.87 */
-      probability: number;
-      /** @example 0.4 */
-      threshold: number;
-      /** @example true */
-      wouldFlag: boolean;
-      /**
-       * @description SHADOW: chỉ ghi nhận. NONE: dưới ngưỡng. OPENED: model mở cờ mới. CONFIRMED: cờ của luật đã có, model xác nhận thêm.
-       * @example OPENED
+       * @description DONE: đã chấm. PENDING: chưa đến mốc. CLOSED: hồ sơ đã đóng trước khi đến mốc (operator đã review). MISSING: mốc đáng lẽ có điểm nhưng không có.
+       * @example DONE
        * @enum {string}
        */
-      flagOutcome: 'SHADOW' | 'NONE' | 'OPENED' | 'CONFIRMED';
-      topFeatures: components['schemas']['FraudMlFeatureDto'][];
+      state: 'DONE' | 'PENDING' | 'CLOSED' | 'MISSING';
+      /**
+       * @description Điểm 0-100 của mốc
+       * @example 78
+       */
+      score: number | null;
+      /**
+       * @example MEDIUM
+       * @enum {string|null}
+       */
+      level: 'LOW' | 'MEDIUM' | 'HIGH' | null;
       /**
        * Format: date-time
-       * @example 2026-12-04T07:00:00.000Z
+       * @example 2026-12-05T07:00:00.000Z
        */
-      scoredAt: string;
+      scoredAt: string | null;
     };
     RelatedGraphAlertDto: {
       /** @example 1 */
@@ -1882,8 +2248,6 @@ export interface components {
        * @enum {string}
        */
       pattern: 'LAYERING_CYCLE' | 'SMURF_GATHER' | 'PASS_THROUGH';
-      /** @example 80 */
-      score: number;
       /**
        * @example OPEN
        * @enum {string}
@@ -1929,8 +2293,8 @@ export interface components {
       /** @example Phạm Thanh Bình */
       toOwnerName: string | null;
       /**
-       * @description Tổng trọng số các luật trúng (R1-R6)
-       * @example 45
+       * @description Điểm rủi ro từ 0 đến 100 do model chấm; cờ mở từ 50, mức cao từ 80
+       * @example 78
        */
       score: number;
       /**
@@ -1946,21 +2310,55 @@ export interface components {
       /** @example 2 */
       ruleSetVersion: number;
       /**
-       * @description RULES: cờ tức thì của sáu luật (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ (t+24h).
-       * @example RULES
+       * @description MODEL: cờ của model một điểm (bộ luật 7), mở ở mốc 0, 24 hoặc 168 giờ. Các giá trị còn lại là cờ cũ giữ làm lịch sử.
+       * @example MODEL
        * @enum {string}
        */
-      source: 'RULES' | 'DELAYED_ML_V2';
+      source: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
       /**
        * Format: date-time
        * @example 2026-11-10T10:00:00.123456Z
        */
       createdAt: string;
-      hits: components['schemas']['FraudHitDto'][];
-      /** @description Shadow model result (ML M4); null when no model ran for this transfer. It is not part of score */
-      ml: components['schemas']['FraudMlDto'] | null;
-      /** @description 24-hour delayed shadow ML result with graph features (M7), or null if not scored */
-      delayedMl: components['schemas']['FraudDelayedMlDto'] | null;
+      /**
+       * Format: date-time
+       * @description When the t = 0 assessment was made. For a flag opened at 24 or 168 hours createdAt is later
+       * @example 2026-12-03T07:00:00.000000Z
+       */
+      decidedAt: string;
+      /**
+       * @description Trạng thái hiện tại của tài khoản gửi, để màn chi tiết cờ biết có đưa nút khóa hay không. null khi tài khoản không có chủ (tài khoản hệ thống, không khóa được).
+       * @example ACTIVE
+       * @enum {string|null}
+       */
+      fromAccountStatus: 'ACTIVE' | 'LOCKED' | null;
+      /**
+       * @description Trạng thái hiện tại của tài khoản nhận; null như fromAccountStatus.
+       * @example ACTIVE
+       * @enum {string|null}
+       */
+      toAccountStatus: 'ACTIVE' | 'LOCKED' | null;
+      /**
+       * @description true khi tài khoản gửi và nhận cùng một khách (so khóa khách hàng, không so tên): chuyển nội bộ, nhận không phải nạn nhân nào khác.
+       * @example false
+       */
+      sameOwner: boolean;
+      /**
+       * @description Cờ đã đóng bằng cách nào (BL-467): REVIEW (review từ trang cờ), ACCOUNT_LOCK (khóa tài khoản vì CONFIRMED_FRAUD), RING_DISMISS (bỏ qua đường dây). null khi cờ còn OPEN hoặc đóng trước khi có cột này.
+       * @example null
+       * @enum {string|null}
+       */
+      closedByAction: 'REVIEW' | 'ACCOUNT_LOCK' | 'RING_DISMISS' | null;
+      /** @description Tối đa ba lý do làm điểm tăng nhiều nhất, của mốc đã mở cờ; lớn nhất trước */
+      topFeatures: components['schemas']['FraudMlFeatureDto'][];
+      /** @description Điểm của cả ba mốc (0, 24, 168 giờ), theo thứ tự thời gian. Mốc chưa đến là PENDING, hồ sơ đã đóng là CLOSED. */
+      marks: components['schemas']['FraudMarkDto'][];
+      /**
+       * @description Trạng thái hồ sơ theo dõi, suy ra từ dữ liệu sẵn có: OPEN (còn mốc chưa chấm), CLOSED_REVIEWED (operator đã review cờ), CLOSED_AFTER_7_DAYS (đã chấm xong mốc 168 giờ). Điểm và cờ giữ nguyên sau khi đóng.
+       * @example OPEN
+       * @enum {string}
+       */
+      caseState: 'OPEN' | 'CLOSED_REVIEWED' | 'CLOSED_AFTER_7_DAYS';
       /** @description Neo4j graph alerts involving this transfer or either participating account (unified dossier) */
       relatedGraphAlerts: components['schemas']['RelatedGraphAlertDto'][];
       /** @description Latest 10 movements of the sender account */
@@ -1999,8 +2397,6 @@ export interface components {
        *     ]
        */
       transferIds: string[];
-      /** @example 80 */
-      score: number;
       /**
        * Format: date-time
        * @example 2026-12-03T07:00:00.000Z
@@ -2057,6 +2453,12 @@ export interface components {
       outDegree: number;
       /** @example true */
       hasOpenFlag: boolean;
+      /**
+       * @description Trạng thái hiện tại của tài khoản, để màn đồ thị biết khóa được tài khoản nào. null khi tài khoản không có chủ (tài khoản hệ thống, không khóa được).
+       * @example ACTIVE
+       * @enum {string|null}
+       */
+      status: 'ACTIVE' | 'LOCKED' | null;
     };
     GraphEdgeDto: {
       /**
@@ -2124,16 +2526,12 @@ export interface components {
        * @enum {string}
        */
       reviewStatus: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
-      /** @example 0.91 */
-      mlProbability: number | null;
-      /** @example 0.0054 */
-      mlThreshold: number | null;
       /**
-       * @description RULES: cờ tức thì (t=0). DELAYED_ML_V2: cờ sau giao dịch của model mốc 24 giờ.
-       * @example RULES
+       * @description MODEL: cờ của model một điểm (bộ luật 7). Các giá trị còn lại là cờ cũ giữ làm lịch sử.
+       * @example MODEL
        * @enum {string}
        */
-      source: 'RULES' | 'DELAYED_ML_V2';
+      source: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
       /**
        * Format: date-time
        * @example 2026-12-03T07:00:00.000Z
@@ -2146,12 +2544,23 @@ export interface components {
        * @example 20000000-0000-4000-8000-000000000001
        */
       transferId: string;
+      /**
+       * @description Mốc của lần chấm: 24 giờ (1 ngày) hoặc 168 giờ (7 ngày)
+       * @example 24
+       * @enum {number}
+       */
+      markHours: 24 | 168;
       /** @example lgbm-v2-20261203 */
       modelId: string;
       /** @example 0.87 */
       probability: number;
       /** @example 0.4 */
       threshold: number;
+      /**
+       * @description Điểm 0-100 của mốc (một điểm, ADR-21); null với lần chấm trước bộ luật 7
+       * @example 83
+       */
+      score: number | null;
       /** @example true */
       wouldFlag: boolean;
       /**
@@ -2172,6 +2581,50 @@ export interface components {
       edges: components['schemas']['GraphEdgeDto'][];
       linkedFlags: components['schemas']['LinkedFraudFlagDto'][];
       delayedScores: components['schemas']['DelayedMlScoreDto'][];
+    };
+    LockPreviewAccountDto: {
+      /**
+       * Format: uuid
+       * @example 10000000-0000-4000-8000-000000000001
+       */
+      accountId: string;
+      /** @example 100000000002 */
+      accountNumber: string | null;
+      /** @example Nguyễn Văn An */
+      ownerName: string | null;
+      /**
+       * @example ACTIVE
+       * @enum {string}
+       */
+      status: 'ACTIVE' | 'LOCKED';
+      /**
+       * @description Tài khoản nhận ủng hộ (deferred_credit, ADR-17). Form khóa bỏ chọn sẵn tài khoản này.
+       * @example false
+       */
+      fund: boolean;
+      /**
+       * @description Cờ OPEN trên giao dịch tài khoản này gửi
+       * @example 2
+       */
+      sentOpenFlags: number;
+      /**
+       * @description Cờ OPEN trên giao dịch tài khoản này nhận
+       * @example 1
+       */
+      receivedOpenFlags: number;
+      /**
+       * @description Mã giao dịch của mọi cờ OPEN mà khóa CONFIRMED_FRAUD tài khoản này sẽ đóng (gửi hoặc nhận, mọi thời điểm). Tổng cờ của nhiều tài khoản là hợp các tập này: một cờ giữa hai tài khoản đã chọn chỉ đếm một lần.
+       * @example [
+       *       "11111111-1111-4111-8111-111111111111"
+       *     ]
+       */
+      openFlagTransferIds: string[];
+    };
+    GraphAlertLockPreviewDto: {
+      /** @example 1 */
+      alertId: string;
+      /** @description Các tài khoản có chủ của alert (tài khoản hệ thống không khóa được nên không có) */
+      accounts: components['schemas']['LockPreviewAccountDto'][];
     };
     ReviewGraphAlertDto: {
       /**
@@ -2196,6 +2649,27 @@ export interface components {
        */
       reviewedAt: string;
     };
+    ReopenGraphAlertResultDto: {
+      /** @example 1 */
+      alertId: string;
+      /**
+       * @example OPEN
+       * @enum {string}
+       */
+      status: 'OPEN';
+      /**
+       * @description Transfer ids of the flags reopened: closed by an account lock (ACCOUNT_LOCK), touching an account of the alert, with no account of the transfer still locked for fraud.
+       * @example [
+       *       "11111111-1111-4111-8111-111111111111"
+       *     ]
+       */
+      reopenedFlagTransferIds: string[];
+      /**
+       * Format: date-time
+       * @example 2026-12-06T07:05:00.000Z
+       */
+      reopenedAt: string;
+    };
     NotificationTransferDto: {
       /**
        * Format: uuid
@@ -2218,8 +2692,8 @@ export interface components {
        */
       balanceAfter: string;
       /**
-       * @description Null for a deposit
-       * @example Trần Thu Hà
+       * @description Masked: first and last word only. Null for a deposit
+       * @example Trần ••• Hà
        */
       counterpartyName: string | null;
       /**
@@ -2315,6 +2789,9 @@ export interface components {
         | 'INSUFFICIENT_FUNDS'
         | 'FUND_CLOSED'
         | 'FUND_NOT_AVAILABLE'
+        | 'DEPOSIT_LIMIT_EXCEEDED'
+        | 'APPROVAL_ALREADY_DECIDED'
+        | 'APPROVAL_SELF_DECISION'
         | 'IDEMPOTENCY_KEY_REQUIRED'
         | 'IDEMPOTENCY_KEY_REUSED'
         | 'ACCOUNT_LIMIT_REACHED'
@@ -2322,6 +2799,7 @@ export interface components {
         | 'UNAUTHENTICATED'
         | 'TOKEN_EXPIRED'
         | 'FORBIDDEN'
+        | 'ACCOUNT_SUSPENDED'
         | 'SESSION_REVOKED'
         | 'ID_CARD_UNREADABLE'
         | 'ID_CARD_INVALID'
@@ -2619,12 +3097,21 @@ export interface operations {
       };
     };
     responses: {
+      /** @description Only where four eyes is switched off (test environment) */
       201: {
         headers: {
           [name: string]: unknown;
         };
         content: {
           'application/json': components['schemas']['RiskConfigVersionDto'];
+        };
+      };
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PendingApprovalDto'];
         };
       };
       /** @description Invalid configuration, version or query */
@@ -2792,129 +3279,7 @@ export interface operations {
       };
     };
   };
-  HealthController_live: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description The process is up */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            /** @enum {string} */
-            status: 'ok';
-          };
-        };
-      };
-    };
-  };
-  HealthController_ready: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /**
-       * @description The Health Check is successful
-       *
-       *     PostgreSQL ready. Redis is informational and may be degraded without draining the task.
-       */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            /** @enum {string} */
-            status: 'ok';
-            /** @enum {string} */
-            redis: 'up' | 'degraded';
-            info: {
-              [key: string]: unknown;
-            };
-            error: {
-              [key: string]: unknown;
-            };
-            details: {
-              [key: string]: unknown;
-            };
-          };
-        };
-      };
-      /** @description The Health Check is not successful */
-      503: {
-        headers: {
-          /** @description Seconds to wait before retrying */
-          'Retry-After'?: number;
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            /** @example error */
-            status?: string;
-            /**
-             * @example {
-             *       "database": {
-             *         "status": "up"
-             *       }
-             *     }
-             */
-            info?: {
-              [key: string]: {
-                status: string;
-              } & {
-                [key: string]: unknown;
-              };
-            } | null;
-            /**
-             * @example {
-             *       "redis": {
-             *         "status": "down",
-             *         "message": "Could not connect"
-             *       }
-             *     }
-             */
-            error?: {
-              [key: string]: {
-                status: string;
-              } & {
-                [key: string]: unknown;
-              };
-            } | null;
-            /**
-             * @example {
-             *       "database": {
-             *         "status": "up"
-             *       },
-             *       "redis": {
-             *         "status": "down",
-             *         "message": "Could not connect"
-             *       }
-             *     }
-             */
-            details?: {
-              [key: string]: {
-                status: string;
-              } & {
-                [key: string]: unknown;
-              };
-            };
-          };
-        };
-      };
-    };
-  };
-  IdentityController_me_v1: {
+  RiskConfigHttpController_approvals_v1: {
     parameters: {
       query?: never;
       header?: never;
@@ -2928,11 +3293,33 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['IdentityMeDto'];
+          'application/json': components['schemas']['RiskConfigApprovalListDto'];
         };
       };
-      /** @description Missing/invalid token (errorCode UNAUTHENTICATED) or expired (TOKEN_EXPIRED) */
+      /** @description Invalid configuration, version or query */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /**
+       * @description The caller has none of the allowed roles (errorCode FORBIDDEN)
+       *
+       *     FORBIDDEN
+       */
+      403: {
         headers: {
           [name: string]: unknown;
         };
@@ -2951,7 +3338,236 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetailsDto'];
         };
       };
-      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      /** @description Unexpected failure; creation and audit are rolled back */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  RiskConfigHttpController_approve_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RiskConfigDecisionDto'];
+        };
+      };
+      /** @description Invalid configuration, version or query */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /**
+       * @description The caller has none of the allowed roles (errorCode FORBIDDEN)
+       *
+       *     FORBIDDEN
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description No such request */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Conflict (errorCode APPROVAL_ALREADY_DECIDED) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description APPROVAL_SELF_DECISION */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Unexpected failure; creation and audit are rolled back */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  RiskConfigHttpController_reject_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RiskConfigDecisionDto'];
+        };
+      };
+      /** @description Invalid configuration, version or query */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /**
+       * @description The caller has none of the allowed roles (errorCode FORBIDDEN)
+       *
+       *     FORBIDDEN
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description No such request */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Conflict (errorCode APPROVAL_ALREADY_DECIDED) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description APPROVAL_SELF_DECISION */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Unexpected failure; creation and audit are rolled back */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE */
       503: {
         headers: {
           /** @description Seconds to wait before retrying */
@@ -3564,6 +4180,94 @@ export interface operations {
       };
     };
   };
+  OperatorAccountsController_revealOwnerName_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerNameRevealDto'];
+        };
+      };
+      /** @description Invalid account UUID */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN; the caller is not an operator */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Account does not exist or is a SYSTEM account */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Internal server error; no data if audit fails */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
   OperatorAccountsController_lock_v1: {
     parameters: {
       query?: never;
@@ -3575,7 +4279,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['OperatorAccountStatusBodyDto'];
+        'application/json': components['schemas']['OperatorAccountLockBodyDto'];
       };
     };
     responses: {
@@ -3677,6 +4381,15 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['OperatorAccountStatusResponseDto'];
+        };
+      };
+      /** @description Maker-checker: the account is locked for CONFIRMED_FRAUD, SUSPICIOUS_ACTIVITY or COMPLIANCE_HOLD, so the unlock waits for a second operator (POST /v1/operator/approvals/{id}/approve). The account is unchanged. */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PendingApprovalDto'];
         };
       };
       /** @description Invalid account UUID or invalid/missing reason */
@@ -3914,6 +4627,178 @@ export interface operations {
       };
     };
   };
+  IdentityController_me_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IdentityMeDto'];
+        };
+      };
+      /** @description Missing/invalid token (errorCode UNAUTHENTICATED) or expired (TOKEN_EXPIRED) */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  HealthController_live: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The process is up */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            status: 'ok';
+          };
+        };
+      };
+    };
+  };
+  HealthController_ready: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /**
+       * @description The Health Check is successful
+       *
+       *     PostgreSQL ready. Redis is informational and may be degraded without draining the task.
+       */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            status: 'ok';
+            /** @enum {string} */
+            redis: 'up' | 'degraded';
+            info: {
+              [key: string]: unknown;
+            };
+            error: {
+              [key: string]: unknown;
+            };
+            details: {
+              [key: string]: unknown;
+            };
+          };
+        };
+      };
+      /** @description The Health Check is not successful */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @example error */
+            status?: string;
+            /**
+             * @example {
+             *       "database": {
+             *         "status": "up"
+             *       }
+             *     }
+             */
+            info?: {
+              [key: string]: {
+                status: string;
+              } & {
+                [key: string]: unknown;
+              };
+            } | null;
+            /**
+             * @example {
+             *       "redis": {
+             *         "status": "down",
+             *         "message": "Could not connect"
+             *       }
+             *     }
+             */
+            error?: {
+              [key: string]: {
+                status: string;
+              } & {
+                [key: string]: unknown;
+              };
+            } | null;
+            /**
+             * @example {
+             *       "database": {
+             *         "status": "up"
+             *       },
+             *       "redis": {
+             *         "status": "down",
+             *         "message": "Could not connect"
+             *       }
+             *     }
+             */
+            details?: {
+              [key: string]: {
+                status: string;
+              } & {
+                [key: string]: unknown;
+              };
+            };
+          };
+        };
+      };
+    };
+  };
   OperatorDepositsController_deposit_v1: {
     parameters: {
       query?: never;
@@ -3935,6 +4820,15 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['DepositResultDto'];
+        };
+      };
+      /** @description Maker-checker: above DEPOSIT_APPROVAL_THRESHOLD, filed for a second operator */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PendingApprovalDto'];
         };
       };
       /** @description IDEMPOTENCY_KEY_REQUIRED or invalid DTO/key length */
@@ -3964,7 +4858,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetailsDto'];
         };
       };
-      /** @description ACCOUNT_NOT_ACTIVE with persisted transferId, or IDEMPOTENCY_KEY_REUSED */
+      /** @description ACCOUNT_NOT_ACTIVE with persisted transferId, DEPOSIT_LIMIT_EXCEEDED, or IDEMPOTENCY_KEY_REUSED */
       422: {
         headers: {
           [name: string]: unknown;
@@ -3994,6 +4888,241 @@ export interface operations {
         };
       };
       /** @description SERVICE_TEMPORARILY_UNAVAILABLE; retry same key after Retry-After */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  OperatorApprovalsController_list_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApprovalListDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  OperatorApprovalsController_approve_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApprovalDecisionDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description No such request */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description APPROVAL_ALREADY_DECIDED */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description APPROVAL_SELF_DECISION */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  OperatorApprovalsController_reject_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApprovalDecisionDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description No such request */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description APPROVAL_ALREADY_DECIDED */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description APPROVAL_SELF_DECISION */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
       503: {
         headers: {
           /** @description Seconds to wait before retrying */
@@ -4750,6 +5879,19 @@ export interface operations {
       query?: {
         cursor?: string;
         limit?: number;
+        /** @description Id of a graph alert: only flags on one of the transfers of that alert */
+        graph_alert?: string;
+        /** @description Digits: part of (or the whole 12-digit) account number; otherwise part of the owner name, accent and case insensitive. Matches the sender or the recipient of the flagged transfer. */
+        q?: string;
+        /** @description Largest amount of the flagged transfer, whole VND; not below min_amount */
+        max_amount?: string;
+        /** @description Smallest amount of the flagged transfer, whole VND */
+        min_amount?: string;
+        source?: 'MODEL' | 'RULES' | 'DELAYED_ML_V2' | 'DELAYED_ML_V3';
+        /** @description Last day (YYYY-MM-DD, Vietnam time UTC+7), the whole day included; not before from */
+        to?: string;
+        /** @description First day (YYYY-MM-DD, Vietnam time UTC+7), the whole day included */
+        from?: string;
         level?: 'MEDIUM' | 'HIGH';
         review_status?: 'OPEN' | 'CONFIRMED_FRAUD' | 'FALSE_POSITIVE';
       };
@@ -5291,6 +6433,98 @@ export interface operations {
       };
     };
   };
+  GraphAlertsHttpController_lockPreview_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        alertId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['GraphAlertLockPreviewDto'];
+        };
+      };
+      /** @description Malformed query, alert id or body */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /**
+       * @description The caller has none of the allowed roles (errorCode FORBIDDEN)
+       *
+       *     FORBIDDEN
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Graph alert not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Internal server error; audit failure returns no data and rolls back review */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
   GraphAlertsHttpController_review_v1: {
     parameters: {
       query?: never;
@@ -5355,6 +6589,107 @@ export interface operations {
         };
       };
       /** @description Graph alert already reviewed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Internal server error; audit failure returns no data and rolls back review */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  GraphAlertsHttpController_reopen_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        alertId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReopenGraphAlertResultDto'];
+        };
+      };
+      /** @description Malformed query, alert id or body */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /**
+       * @description The caller has none of the allowed roles (errorCode FORBIDDEN)
+       *
+       *     FORBIDDEN
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Graph alert not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Graph alert is not REVIEWED */
       409: {
         headers: {
           [name: string]: unknown;

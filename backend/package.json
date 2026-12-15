@@ -10,7 +10,6 @@
   "scripts": {
     "openapi:export": "ts-node -r tsconfig-paths/register src/scripts/export-openapi.ts",
     "export-features": "ts-node -r tsconfig-paths/register src/scripts/export-features.ts",
-    "evaluate-rules": "ts-node -r tsconfig-paths/register src/scripts/evaluate-rules.ts",
     "graph:load": "ts-node -r tsconfig-paths/register src/scripts/graph-load.ts",
     "graph:features": "ts-node -r tsconfig-paths/register src/scripts/graph-features.ts",
     "graph:bench": "ts-node -r tsconfig-paths/register src/scripts/graph-bench.ts",
@@ -47,6 +46,7 @@
     "migration:run:prod": "node ./node_modules/typeorm/cli.js -d dist/database/data-source.js migration:run"
   },
   "dependencies": {
+    "@aws-sdk/client-kms": "^3.1157.0",
     "@aws-sdk/client-sqs": "^3.1156.0",
     "@nestjs/common": "^11.2.7",
     "@nestjs/config": "^4.0.4",

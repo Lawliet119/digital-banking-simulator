@@ -58,6 +58,7 @@ describe('DBS-128 offline event-time facts', () => {
       distinctRecipients24h: 4,
       sumOut24h: '118',
       smallTxCount24h: 4,
+      reciprocalTransfers30d: 1, // the recipient sent back exactly once, one hour earlier
     });
     const even = fact('even', 1, '7');
     const half = new OfflineFeatureProvider(
@@ -68,6 +69,26 @@ describe('DBS-128 offline event-time facts', () => {
     const ai = await half.extractAiInput(event(even));
     expect(ai.medianAmount30d).toBe('3.5');
     expect(Object.keys(ai)).toHaveLength(11);
+  });
+
+  it('counts transfers the recipient sent back in [t - 30 days, t): the 30-day edge in, the same millisecond out', async () => {
+    const current = fact('now', 0, '10', 'r');
+    const back = (id: string, offset: number): ReturnType<typeof fact> => ({
+      ...fact(id, offset),
+      fromAccountId: 'r',
+      toAccountId: 'a',
+    });
+    const rows = [
+      back('too-old', -30 * DAY - 1),
+      back('edge', -30 * DAY),
+      back('mid', -2 * DAY),
+      back('same-ms', 0),
+      back('later', 1),
+      { ...back('other-way', -1000), toAccountId: 'someone-else' },
+      current,
+    ];
+    const provider = new OfflineFeatureProvider(rows, 100n);
+    expect((await provider.extract(event(current))).reciprocalTransfers30d).toBe(2);
   });
 
   it('uses first-in-hour novelty, not current-recipient novelty; excludes same-ms history', async () => {
@@ -102,6 +123,7 @@ describe('DBS-128 offline event-time facts', () => {
     expect(await provider.extract(event(current))).toMatchObject({
       medianAmount30dTimes2: '18014398509481988',
       smallTxCount24h: 0,
+      reciprocalTransfers30d: 0,
       sumOut24h: '54043195528445964',
       reverseTransferOccurredAt: null,
       newRecipients1h: 5,

@@ -1,14 +1,6 @@
-import { fillMinutes, maskName } from './funds.service';
+import { fillMinutes } from './funds.service';
 
 describe('funds (ADR-17 UI) helpers', () => {
-  it('maskName keeps the first and the last word only', () => {
-    expect(maskName('Nguyễn Thị Minh Anh')).toBe('Nguyễn ••• Anh');
-    expect(maskName('  Trần   Hà ')).toBe('Trần ••• Hà');
-    expect(maskName('Bảo')).toBe('Bảo •••');
-    expect(maskName('')).toBe('Người ủng hộ');
-    expect(maskName(null)).toBe('Người ủng hộ');
-  });
-
   it('fillMinutes gives 30 buckets ending with the current minute, zeros where none', () => {
     const now = new Date('2026-11-29T10:43:27.000Z');
     const at = (iso: string) => new Date(iso);

@@ -230,7 +230,7 @@ M-22-07 chỉ chứng minh không hỏng khởi động; việc `worker` thật 
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent Claude Opus 5.5, effort medium, 2026-10-17 · **Vòng 1:** 9 phát hiện (blocking 1, should-fix 4, minor 4), verdict **REVISE** · [trả lời nguyên văn](screenshots/DBS-22/domain-review.md)
+**Reviewer:** subagent Claude Opus 5.5, effort medium, 2026-10-17 · **Vòng 1:** 9 phát hiện (blocking 1, should-fix 4, minor 4), verdict **REVISE** · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -244,7 +244,7 @@ M-22-07 chỉ chứng minh không hỏng khởi động; việc `worker` thật 
 | 8 | minor | M-22-06 grep `dist` không chứng minh alias được viết lại vì code import tương đối | **đã sửa** §3: `app.setup.ts` và `main.ts` import bằng `@common/money`, M-22-06 grep `require` tương đối ở `dist` |
 | 9 | minor | "> 0" chỉ ở decorator, worker hay lời gọi nội bộ để `0` lọt xuống `CHECK (amount > 0)` thành 500 | **đã sửa** thêm `parsePositiveMoney` (service dùng) và lý do `NOT_POSITIVE`; TC-22-08 |
 
-**Vòng 2** (cùng reviewer, trên §1–§6 đã sửa; xác nhận #1–#5, #9 của vòng 1 đã sửa đúng, #6–#8 mới sửa một phần): 10 phát hiện (blocking 0, should-fix 3, minor 7), verdict **REVISE**. Trả lời nguyên văn ở cuối cùng [file trên](screenshots/DBS-22/domain-review.md).
+**Vòng 2** (cùng reviewer, trên §1–§6 đã sửa; xác nhận #1–#5, #9 của vòng 1 đã sửa đúng, #6–#8 mới sửa một phần): 10 phát hiện (blocking 0, should-fix 3, minor 7), verdict **REVISE**. Trả lời nguyên văn ở cuối cùng `file trên` *(đã lưu lịch sử git)*.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -259,7 +259,7 @@ M-22-07 chỉ chứng minh không hỏng khởi động; việc `worker` thật 
 | 9 | minor | danh sách ca dùng chung chưa có tên file; để trong `src/` sẽ vào `dist/` | **đã sửa** `backend/test/support/money-cases.ts` (§3, §4) |
 | 10 | minor | hand-off: DBS-24 (`common/events`) phải coi `fromBalanceBefore` là `Balance` | **chuyển sang §8 Bàn giao**: đã ghi ở §3, Phase 5 thêm vào BL-002 |
 
-**Vòng 3** (cùng reviewer): xác nhận cả 10 phát hiện vòng 2 đã sửa đúng; 4 phát hiện mới, **đều minor**, verdict **APPROVE** (reviewer nói sửa trong doc, không cần vòng nữa). Trả lời nguyên văn cuối [file trên](screenshots/DBS-22/domain-review.md).
+**Vòng 3** (cùng reviewer): xác nhận cả 10 phát hiện vòng 2 đã sửa đúng; 4 phát hiện mới, **đều minor**, verdict **APPROVE** (reviewer nói sửa trong doc, không cần vòng nữa). Trả lời nguyên văn cuối `file trên` *(đã lưu lịch sử git)*.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -350,7 +350,7 @@ npm run test:db      Test Suites: 3 passed, 3 total · Tests: 49 passed, 49 tota
 | TC-22-31 | `backend/README.md` §7 (cách dùng, bảng, năm điều cấm); `check-doc-links.mjs`: 79 file, 0 liên kết hỏng | đạt (người duyệt đọc ở G4) |
 | TC-22-32 | PR merge, CI xanh, Dev review, bảng "Đối chiếu test case" | **chưa kiểm được**: repo chưa có CI (BL-001); chờ Dev review |
 
-- **Test thủ công** (trên `b25b5de`; SHA ở dòng đầu [manual-test.txt](screenshots/DBS-22/manual-test.txt); không có bước "chưa chạy"):
+- **Test thủ công** (trên `b25b5de`; SHA ở dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*; không có bước "chưa chạy"):
 
 | Bước | Kết quả | Ghi chú |
 |---|---|---|

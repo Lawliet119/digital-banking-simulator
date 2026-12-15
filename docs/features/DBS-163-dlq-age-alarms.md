@@ -108,10 +108,10 @@ Phần "từ chối" (`alarm_email` sai định dạng bị validation chặn) �
   - **M-163-07:** Xóa message khỏi queue → alarm về `OK` sau **`+113 s`**.
   - **M-163-08:** Đã hủy subscription và xóa queue tạm `dbs-163-probe`, khôi phục `worker` `desiredCount = 1`.
 - **Chưa chạy:** Xác nhận email thật tới hộp thư (vì `alarm_email` để trống trên dev) và trường hợp queue idle > 6 giờ.
-- **Bằng chứng:** [manual-test.txt](screenshots/DBS-163/manual-test.txt).
+- **Bằng chứng:** `manual-test.txt` *(đã lưu lịch sử git)*.
 
 ## 9. Tài liệu đã cập nhật
 
 - [docs/features/DBS-163-dlq-age-alarms.md](DBS-163-dlq-age-alarms.md)
 - [docs/runbooks/dlq-redrive.md](../runbooks/dlq-redrive.md)
-- [docs/features/screenshots/DBS-163/manual-test.txt](screenshots/DBS-163/manual-test.txt)
+- `docs/features/screenshots/DBS-163/manual-test.txt` *(đã lưu lịch sử git)*

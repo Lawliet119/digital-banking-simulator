@@ -3,7 +3,7 @@ mock_provider "aws" {}
 mock_provider "tls" {}
 
 variables {
-  state_bucket = "dbs-tfstate-123456789012-ap-southeast-1"
+  state_bucket = "dbs-tfstate-123456789012-ap-southeast-2"
   account_id   = "123456789012"
   image_tag    = "0000000000000000000000000000000000000000"
   # Ngày thật làm check "waf_off_date" báo lỗi; run nào kiểm cảnh báo thì tự đặt ngày đã qua.
@@ -15,7 +15,7 @@ override_resource {
   target          = aws_lb.main
   override_during = plan
   values = {
-    arn        = "arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:loadbalancer/app/dbs-dev/0123456789abcdef"
+    arn        = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:loadbalancer/app/dbs-dev/0123456789abcdef"
     arn_suffix = "app/dbs-dev/0123456789abcdef"
   }
 }
@@ -24,7 +24,7 @@ override_resource {
   target          = aws_lb_target_group.api
   override_during = plan
   values = {
-    arn        = "arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:targetgroup/dbs-dev-api/0123456789abcdef"
+    arn        = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:targetgroup/dbs-dev-api/0123456789abcdef"
     arn_suffix = "targetgroup/dbs-dev-api/0123456789abcdef"
   }
 }
@@ -32,7 +32,7 @@ override_resource {
 override_resource {
   target = aws_acm_certificate.dev
   values = {
-    arn = "arn:aws:acm:ap-southeast-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+    arn = "arn:aws:acm:ap-southeast-2:123456789012:certificate/00000000-0000-0000-0000-000000000000"
   }
 }
 
@@ -55,8 +55,8 @@ override_resource {
   target = aws_db_instance.main
   values = {
     master_user_secret = [{
-      secret_arn    = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
-      kms_key_id    = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      secret_arn    = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
+      kms_key_id    = "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
       secret_status = "active"
     }]
   }
@@ -68,31 +68,32 @@ override_data {
       vpc_id                  = "vpc-0abc"
       public_subnet_ids       = ["subnet-pub-a", "subnet-pub-b"]
       private_subnet_ids      = ["subnet-prv-a", "subnet-prv-b"]
-      ecr_repository_url      = "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/dbs-api"
-      ecr_repository_arn      = "arn:aws:ecr:ap-southeast-1:123456789012:repository/dbs-api"
+      ecr_repository_url      = "123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/dbs-api"
+      ecr_repository_arn      = "arn:aws:ecr:ap-southeast-2:123456789012:repository/dbs-api"
       alb_security_group_id   = "sg-alb"
       api_security_group_id   = "sg-api"
       api_log_group_name      = "/dbs/dev/api"
-      api_log_group_arn       = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/api"
-      cognito_user_pool_id    = "ap-southeast-1_ABCDEFGHI"
+      api_log_group_arn       = "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/api"
+      cognito_user_pool_id    = "ap-southeast-2_ABCDEFGHI"
       cognito_client_id       = "abcdefghij1234567890"
-      cognito_issuer          = "https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_ABCDEFGHI"
-      kms_key_arn             = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      cognito_issuer          = "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_ABCDEFGHI"
+      kms_key_arn             = "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
       db_subnet_group_name    = "dbs-dev"
       db_security_group_id    = "sg-db"
       redis_subnet_group_name = "dbs-dev"
       redis_security_group_id = "sg-redis"
-      redis_auth_secret_arn   = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
+      redis_auth_secret_arn   = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
       # DBS-120/121: output của base mà iam.tf và worker.tf đọc.
       worker_sqs_policy_arn      = "arn:aws:iam::123456789012:policy/dbs-dev-worker-sqs"
       worker_security_group_id   = "sg-worker"
       worker_log_group_name      = "/dbs/dev/worker"
-      worker_log_group_arn       = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/worker"
-      sqs_risk_queue_url         = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events"
-      sqs_notification_queue_url = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-notification-events"
+      worker_log_group_arn       = "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/worker"
+      sqs_risk_queue_url         = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-risk-events"
+      sqs_notification_queue_url = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-notification-events"
+      sqs_graph_queue_url        = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-graph-events"
       # DBS-145: dashboard đọc tên DLQ từ base.
       # BL-051: alarm của session gửi vào topic SNS của base.
-      alarm_topic_arn = "arn:aws:sns:ap-southeast-1:123456789012:dbs-dev-alarms"
+      alarm_topic_arn = "arn:aws:sns:ap-southeast-2:123456789012:dbs-dev-alarms"
       sqs_dlq_names = {
         risk         = "dbs-dev-risk-events-dlq"
         notification = "dbs-dev-notification-events-dlq"
@@ -111,17 +112,17 @@ run "dashboard_shape" {
   }
 
   assert {
-    condition     = length(jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets) == 32
-    error_message = "32 widgets (DBS-178): 7 text (intro, 5 group headings, how to read) + 1 alarm + 25 metric"
+    condition     = length(jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets) == 31
+    error_message = "31 widgets (DBS-178, ML M10): 7 text (intro, 5 group headings, how to read) + 1 alarm + 23 metric"
   }
 
   assert {
     condition = (
-      length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "metric"]) == 24 &&
+      length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "metric"]) == 23 &&
       length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "text"]) == 7 &&
       length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "alarm"]) == 1
     )
-    error_message = "25 metric widgets, 7 text widgets and 1 alarm widget"
+    error_message = "23 metric widgets, 7 text widgets and 1 alarm widget"
   }
 
   # DBS-178 TC-178-01: no two widgets overlap (a layout that overlaps is silently moved by the console).
@@ -141,7 +142,7 @@ run "dashboard_shape" {
   }
 
   assert {
-    condition     = alltrue([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w.properties.region == "ap-southeast-1" if w.type == "metric"])
+    condition     = alltrue([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w.properties.region == "ap-southeast-2" if w.type == "metric"])
     error_message = "every metric widget must pin the region"
   }
 
@@ -161,7 +162,7 @@ run "dashboard_has_every_metric" {
         "http_request_duration_ms", "http_requests_total", "http_5xx_total", "http_aborted_total",
         "redis_fallback_total", "rate_limited_total",
         "risk_config_redis_fallback_total", "outbox_oldest_unpublished_age_seconds",
-        "reconciliation_runs_total", "risk_decision_total", "risk_flag_total", "risk_rule_error_total", "risk_transfer_to_flag_ms",
+        "reconciliation_runs_total", "risk_decision_total", "risk_flag_total", "risk_transfer_to_flag_ms",
         "consumer_message_total", "ApproximateNumberOfMessagesNotVisible",
         "ApproximateNumberOfMessagesVisible", "ApproximateAgeOfOldestMessage",
       ] : strcontains(aws_cloudwatch_dashboard.overview.dashboard_body, "\"${name}\"") || strcontains(aws_cloudwatch_dashboard.overview.dashboard_body, "MetricName=\\\"${name}\\\"")
@@ -301,7 +302,7 @@ run "dashboard_outputs" {
   command = plan
 
   assert {
-    condition     = output.dashboard_name == "dbs-dev-overview" && strcontains(output.dashboard_url, "ap-southeast-1") && strcontains(output.dashboard_url, "dbs-dev-overview")
+    condition     = output.dashboard_name == "dbs-dev-overview" && strcontains(output.dashboard_url, "ap-southeast-2") && strcontains(output.dashboard_url, "dbs-dev-overview")
     error_message = "dashboard outputs"
   }
 }
@@ -356,13 +357,6 @@ run "dashboard_reconciliation_and_risk_widgets" {
       alltrue([for m in [for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Đối soát sổ cái: số lần chạy theo kết quả"][0].properties.metrics : m[2] == "Role" && m[3] == "worker" && m[4] == "Status"])
     )
     error_message = "reconciliation widget: reconciliation_runs_total [Role=worker, Status] for OK, MISMATCH, ERROR"
-  }
-
-  assert {
-    condition = (
-      strcontains(jsonencode([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == "Risk: lỗi luật"][0].properties.metrics), "risk_rule_error_total")
-    )
-    error_message = "risk health widget: risk_rule_error_total"
   }
 
   assert {
@@ -446,7 +440,7 @@ run "infra_dashboard_shape" {
   }
 
   assert {
-    condition     = alltrue([for w in jsondecode(aws_cloudwatch_dashboard.infra.dashboard_body).widgets : w.properties.region == "ap-southeast-1" if w.type == "metric"])
+    condition     = alltrue([for w in jsondecode(aws_cloudwatch_dashboard.infra.dashboard_body).widgets : w.properties.region == "ap-southeast-2" if w.type == "metric"])
     error_message = "every infra metric widget must pin the region"
   }
 
@@ -546,7 +540,7 @@ run "dashboard_alarm_status_widget" {
   assert {
     condition = alltrue([
       for a in [for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "alarm"][0].properties.alarms :
-      startswith(a, "arn:aws:cloudwatch:ap-southeast-1:123456789012:alarm:dbs-dev-")
+      startswith(a, "arn:aws:cloudwatch:ap-southeast-2:123456789012:alarm:dbs-dev-")
     ])
     error_message = "every alarm ARN is arn:aws:cloudwatch:<region>:<account>:alarm:dbs-dev-..."
   }
@@ -562,9 +556,9 @@ run "dashboard_alarm_status_widget" {
       toset(concat(
         [
           aws_cloudwatch_metric_alarm.deferred_credit_age.alarm_name,
+          aws_cloudwatch_metric_alarm.graph_delayed_due_age.alarm_name,
           aws_cloudwatch_metric_alarm.outbox_age.alarm_name,
           aws_cloudwatch_metric_alarm.outbox_quarantined.alarm_name,
-          aws_cloudwatch_metric_alarm.risk_rule_error.alarm_name,
           aws_cloudwatch_metric_alarm.risk_flag_rate.alarm_name,
           aws_cloudwatch_metric_alarm.reconciliation.alarm_name,
           aws_cloudwatch_metric_alarm.redis_node_missing.alarm_name,
@@ -601,7 +595,7 @@ run "dashboard_alarm_arns_follow_account" {
   assert {
     condition = alltrue([
       for a in [for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "alarm"][0].properties.alarms :
-      startswith(a, "arn:aws:cloudwatch:ap-southeast-1:210987654321:alarm:")
+      startswith(a, "arn:aws:cloudwatch:ap-southeast-2:210987654321:alarm:")
     ])
     error_message = "alarm ARNs follow var.account_id and the region"
   }
@@ -705,7 +699,7 @@ run "dashboard_risk_decisions_and_consumer_widgets" {
       for t in [
         "Cờ / 1.000 giao dịch, 1 giờ gần nhất", "Cờ / 1.000 giao dịch, 24 giờ gần nhất",
         "Cờ / 1.000 giao dịch: xu hướng (period 3600)", "Cờ theo risk_level",
-        "Thời gian giao dịch tới cờ: p95 (ms)", "Risk: lỗi luật",
+        "Thời gian giao dịch tới cờ: p95 (ms)",
       ] : length([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if try(w.properties.title, "") == t]) == 1
     ])
     error_message = "the fraud widgets of DBS-145 and DBS-187 are kept"
@@ -768,5 +762,34 @@ run "dashboard_layout_and_notes" {
       strcontains([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w.properties.markdown if w.type == "text" && w.height > 1 && w.y > 0][0], "ping")
     )
     error_message = "the how-to-read note is the last widget and explains /health/ready (200 redis degraded), the probe ping in redis_fallback_total"
+  }
+}
+
+# TC-460-11 (BL-460): dashboard hạ tầng vẽ thêm worker-graph (CPU và bộ nhớ) khi graph_enabled, và chỉ khi đó.
+run "infra_dashboard_worker_graph_lines" {
+  command = plan
+
+  variables {
+    graph_enabled = true
+  }
+
+  assert {
+    condition = alltrue([
+      for title in ["ECS: CPU (%)", "ECS: bộ nhớ (%)"] :
+      length([for m in [for w in jsondecode(aws_cloudwatch_dashboard.infra.dashboard_body).widgets : w if try(w.properties.title, "") == title][0].properties.metrics : m if m[5] == "worker-graph"]) == 1
+    ])
+    error_message = "worker-graph has one CPU line and one memory line when the graph layer is on"
+  }
+}
+
+run "infra_dashboard_without_worker_graph_lines" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for title in ["ECS: CPU (%)", "ECS: bộ nhớ (%)"] :
+      length([for m in [for w in jsondecode(aws_cloudwatch_dashboard.infra.dashboard_body).widgets : w if try(w.properties.title, "") == title][0].properties.metrics : m if m[5] == "worker-graph"]) == 0
+    ])
+    error_message = "no worker-graph line when the graph layer is off"
   }
 }

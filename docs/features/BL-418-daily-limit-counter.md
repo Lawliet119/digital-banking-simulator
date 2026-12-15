@@ -168,7 +168,7 @@ Bảo mật (`references/testing.md`): quyền (TC-418-11); SQL tham số hóa (
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model `opus` (effort high), 2026-11-21 · **Kết quả:** lượt 1: 11 phát hiện (blocking 0, should-fix 7, minor 4), REVISE · lượt 2: 7 phát hiện (0, 3, 4), REVISE · lượt 3 (chỉ các mục đã đổi): 2 minor, **APPROVE** · [lượt 1](screenshots/BL-418/domain-review.md), [lượt 2](screenshots/BL-418/domain-review-r2.md), [lượt 3](screenshots/BL-418/domain-review-r3.md) (nguyên văn) (các ký tự `<` `>` trong bảng đã giải mã từ thực thể HTML của thông báo).
+**Reviewer:** subagent, model `opus` (effort high), 2026-11-21 · **Kết quả:** lượt 1: 11 phát hiện (blocking 0, should-fix 7, minor 4), REVISE · lượt 2: 7 phát hiện (0, 3, 4), REVISE · lượt 3 (chỉ các mục đã đổi): 2 minor, **APPROVE** · `lượt 1` *(đã lưu lịch sử git)*, `lượt 2` *(đã lưu lịch sử git)*, `lượt 3` *(đã lưu lịch sử git)* (nguyên văn) (các ký tự `<` `>` trong bảng đã giải mã từ thực thể HTML của thông báo).
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -194,7 +194,7 @@ Lượt 2 và 3, đã xử lý: UPDATE thiếu `WHERE sent_day <= d` (sửa §2.
 2. **Đường lùi `SENT_TODAY_SQL` giữ lại (agent tự quyết).** Khi `sent_day > today` guard dùng `SUM` như cũ: kết quả giống hệt bản cũ ở mọi ca, nên các test DBS-84/85 không đổi ý nghĩa; TC-84-01 vẫn khẳng định plan của câu SQL này.
 3. **Đối soát định kỳ (finding #2) chuyển BL-421, quyền `INSERT` cấp bảng (finding #8) chuyển BL-422 (agent tự quyết).** Reviewer lượt 2 xác nhận để ngoài task là chấp nhận được, với điều kiện hai dòng BACKLOG tồn tại: đã thêm, `check-backlog.mjs` sạch (108 dòng, 0 lỗi).
 4. **Gate phụ (schema module `accounts`, ngoại lệ quy tắc ghi `accounts`):** quyết định (1) là quyết định gate phụ; hệ quả và tài liệu phải sửa ở §3.3. Không đổi ADR nào ngoài addendum ADR-04, không đổi `ErrorCode`, env var hay hợp đồng sự kiện.
-5. **Lượt review thứ hai (agent tự quyết).** Verdict lượt 1 và 2 đều REVISE (0 blocking); các phát hiện lượt 2 đã sửa, nên chạy lượt 3 trên các mục đã đổi trước khi qua G2 ([lượt 1](screenshots/BL-418/domain-review.md), [lượt 2](screenshots/BL-418/domain-review-r2.md)).
+5. **Lượt review thứ hai (agent tự quyết).** Verdict lượt 1 và 2 đều REVISE (0 blocking); các phát hiện lượt 2 đã sửa, nên chạy lượt 3 trên các mục đã đổi trước khi qua G2 (`lượt 1` *(đã lưu lịch sử git)*, `lượt 2` *(đã lưu lịch sử git)*).
 
 ## 7. Kế hoạch triển khai
 
@@ -228,7 +228,7 @@ Thứ tự migration → service → kiểm đối chiếu → test hành vi →
 
 **Tóm lại (trung thực):** thời gian giữ khóa **đã đo và đã giảm** cả cục bộ (§8.1) lẫn **trên AWS thật** (§8.3: chờ khóa 22,4 → 9,8 ms, `SUM` không còn, p95 `baseline` plateau 120 262 → 92 ms), AC-5.6 và NFR-COR-03 giữ nguyên. Điều kiện đóng thứ 4, **p95 chuyển < 300 ms ở TỪNG phút**, **chưa đạt trọn**: 13 trên 15 khung đủ mẫu dưới 300 ms (trước 11 trên 16), 2 khung vượt (442 và 377 ms) do đuôi 1 đến 2 giây **chưa giải thích được** (không đến từ `SUM`; cùng dạng BL-419). `baseline` plateau 120 còn 9 lỗi timeout trong một phút và 1 dropped iteration, nên `meetsDoD3` sai (trước đạt). Báo cáo: [04](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md).
 
-- **Lệnh kiểm tra** (HEAD `d343484b`, Node 24.22.2; output ở [final-checks.txt](screenshots/BL-418/final-checks.txt)): `npm run lint:check` thoát 0; `npm run typecheck` thoát 0; `npm test` **142 suite / 2.410 test** xanh (baseline 2.404, thêm 6); `npm run test:e2e` **18 suite / 182 test** xanh ở lượt song song cuối (84 s, như CI chạy) và ở lượt `-i`. Hai lượt song song đầu có 1 đến 3 test đỏ `spawnSync ETIMEDOUT` ở các suite sinh tiến trình con (`fraud-ai-cli`, `dev-auth-bootstrap`) khi máy chỉ còn ≈ 1,3 GB RAM; từng suite chạy riêng xanh (7/7 và 4/4, `fraud-ai-cli` cũng xanh ở checkout không có BL-418). Spec db ([db-specs-final.txt](screenshots/BL-418/db-specs-final.txt), từng spec một, `DATABASE_URL` unset, `-i`): `daily-debit-counter` 8, `daily-debit-guard` 3, `daily-debit-counter-flow` 3, `daily-debit-counter-roles` 6, `invariants` 60 (57 cũ + 3), `transfer-concurrency` 13, `midnight-boundary` 11, `money-flow` 8, `customer-transfers` 37, `daily-limit` 3, `sync-guard` 18, `idempotency-rollback` 4, `resource-ownership` 35, `accounts-service` 45, `rejected-transfers` 7; cộng đợt trước đó `account-opening` 11, `account-reads` 10, `accounts-schema` 15, `audit.service` 13, `operator-deposits` 18, `operator-account-status` 12, `operator-account-search` 20, `seed` 3, `seed-rerun` 3, `transaction-history` 9, `migration-run-twice` 2, `migration-revert` 3, `ledger-schema` 32, `db-role-permissions` 13, `db-roles` 12, `ledger-invariants-helper` 2, `reconciliation-intentional-mismatch` 4, `reconciliation-job` 9. Đợt quét đầu bị hệ thống dừng giữa chừng vì RAM ([db-specs-sweep.txt](screenshots/BL-418/db-specs-sweep.txt)); 15 spec còn lại chạy ở lượt sau, tất cả xanh ([db-specs-sweep-2.txt](screenshots/BL-418/db-specs-sweep-2.txt)): `transaction-history-plan` 3, `transfer-status` 6, `transfers-autovacuum` 3, `outbox-writer` 34, `openapi-completeness` 8, `openapi-export` 1, `denied-load` 1, `dedup-cleanup` 11, `notification-consumer` 15, `risk-decisions` 14, `reconciliation-schema` 98, `migration-owner-role` 4, `append-only` 25, `customer-onboarding` 7, `migration-cli-reduced-env` 2. Không có `.skip`, `.only`, `.todo` trong test của task.
+- **Lệnh kiểm tra** (HEAD `d343484b`, Node 24.22.2; output ở `final-checks.txt` *(đã lưu lịch sử git)*): `npm run lint:check` thoát 0; `npm run typecheck` thoát 0; `npm test` **142 suite / 2.410 test** xanh (baseline 2.404, thêm 6); `npm run test:e2e` **18 suite / 182 test** xanh ở lượt song song cuối (84 s, như CI chạy) và ở lượt `-i`. Hai lượt song song đầu có 1 đến 3 test đỏ `spawnSync ETIMEDOUT` ở các suite sinh tiến trình con (`fraud-ai-cli`, `dev-auth-bootstrap`) khi máy chỉ còn ≈ 1,3 GB RAM; từng suite chạy riêng xanh (7/7 và 4/4, `fraud-ai-cli` cũng xanh ở checkout không có BL-418). Spec db (`db-specs-final.txt` *(đã lưu lịch sử git)*, từng spec một, `DATABASE_URL` unset, `-i`): `daily-debit-counter` 8, `daily-debit-guard` 3, `daily-debit-counter-flow` 3, `daily-debit-counter-roles` 6, `invariants` 60 (57 cũ + 3), `transfer-concurrency` 13, `midnight-boundary` 11, `money-flow` 8, `customer-transfers` 37, `daily-limit` 3, `sync-guard` 18, `idempotency-rollback` 4, `resource-ownership` 35, `accounts-service` 45, `rejected-transfers` 7; cộng đợt trước đó `account-opening` 11, `account-reads` 10, `accounts-schema` 15, `audit.service` 13, `operator-deposits` 18, `operator-account-status` 12, `operator-account-search` 20, `seed` 3, `seed-rerun` 3, `transaction-history` 9, `migration-run-twice` 2, `migration-revert` 3, `ledger-schema` 32, `db-role-permissions` 13, `db-roles` 12, `ledger-invariants-helper` 2, `reconciliation-intentional-mismatch` 4, `reconciliation-job` 9. Đợt quét đầu bị hệ thống dừng giữa chừng vì RAM (`db-specs-sweep.txt` *(đã lưu lịch sử git)*); 15 spec còn lại chạy ở lượt sau, tất cả xanh (`db-specs-sweep-2.txt` *(đã lưu lịch sử git)*): `transaction-history-plan` 3, `transfer-status` 6, `transfers-autovacuum` 3, `outbox-writer` 34, `openapi-completeness` 8, `openapi-export` 1, `denied-load` 1, `dedup-cleanup` 11, `notification-consumer` 15, `risk-decisions` 14, `reconciliation-schema` 98, `migration-owner-role` 4, `append-only` 25, `customer-onboarding` 7, `migration-cli-reduced-env` 2. Không có `.skip`, `.only`, `.todo` trong test của task.
 - **Đối chiếu test case:**
 
 | ID | Test | Đạt? |
@@ -248,9 +248,9 @@ Thứ tự migration → service → kiểm đối chiếu → test hành vi →
 | TC-418-13 | M-418-07 (driver «sau» đủ 5 cấu hình) | đạt |
 | TC-418-14 | k6 `baseline` và `stress` trên AWS: [báo cáo 04](../components/load-tests/04-ket-qua-bl-418-2026-11-22.md) | **đạt một phần**: đã chạy thật (invariant PASS, 6 kiểm); điều kiện «từng phút < 300 ms» không đạt trọn (2/15 khung vượt) |
 | TC-418-15 | `daily-debit-counter.db-spec` › TC-418-15 (a) `55P03` và (b) giao dịch dở commit trong lúc migration chờ | đạt |
-| TC-418-16 | [tc-84-01-time.txt](screenshots/BL-418/tc-84-01-time.txt): suite `daily-limit` 26,9 s trước, 24,7 s sau (cache ấm) | đạt |
+| TC-418-16 | `tc-84-01-time.txt` *(đã lưu lịch sử git)*: suite `daily-limit` 26,9 s trước, 24,7 s sau (cache ấm) | đạt |
 
-Kiểm đột biến ([mutation-checks.txt](screenshots/BL-418/mutation-checks.txt)): bỏ `CREATE TRIGGER` làm 6/6 test hành vi đỏ (flow 3, guard 3); bỏ điều kiện `sent_day <= d` làm 2 test đỏ (TC-418-02 và TC-418-05).
+Kiểm đột biến (`mutation-checks.txt` *(đã lưu lịch sử git)*): bỏ `CREATE TRIGGER` làm 6/6 test hành vi đỏ (flow 3, guard 3); bỏ điều kiện `sent_day <= d` làm 2 test đỏ (TC-418-02 và TC-418-05).
 
 ### 8.1 Số đo thời gian giữ khóa, trước và sau (cục bộ)
 
@@ -270,7 +270,7 @@ Cùng driver, cùng máy, 3 tài khoản, mỗi lệnh khóa 2, 60 giây, `pool`
 
 ### 8.2 Test thủ công
 
-Output thô ở [manual-test.txt](screenshots/BL-418/manual-test.txt) (dòng đầu: SHA `c49790a8`, commit cuối đổi code). API thật `nest start` (role api) nối Postgres 17 và Valkey 8 trong Docker, token bằng `auth:dev-token`, kết nối bằng superuser của container (không phải `dbs_api`; vai `dbs_api` được kiểm ở TC-418-11).
+Output thô ở `manual-test.txt` *(đã lưu lịch sử git)* (dòng đầu: SHA `c49790a8`, commit cuối đổi code). API thật `nest start` (role api) nối Postgres 17 và Valkey 8 trong Docker, token bằng `auth:dev-token`, kết nối bằng superuser của container (không phải `dbs_api`; vai `dbs_api` được kiểm ở TC-418-11).
 
 | Bước | Kết quả |
 |---|---|

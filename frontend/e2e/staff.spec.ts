@@ -21,12 +21,13 @@ test('stage F: the operator finds an account by number, locks it with a reason, 
 
   const row = page.getByTestId('operator-account-row');
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText('Ngô Bị Khóa');
+  await expect(row).toContainText('Ngô ••• Khóa');
   await expect(row.getByTestId('account-status')).toHaveText('Hoạt động');
   await row.getByRole('button', { name: 'Khóa' }).click();
   const panel = page.getByTestId('lock-panel');
   await expect(panel.getByRole('button', { name: 'Xác nhận khóa' })).toBeDisabled();
-  await panel.getByLabel('Lý do').fill('Khách báo mất điện thoại');
+  await panel.getByLabel('Lý do').selectOption('CUSTOMER_REQUEST');
+  await panel.getByLabel('Ghi chú').fill('Khách báo mất điện thoại');
   await panel.getByRole('button', { name: 'Xác nhận khóa' }).click();
   await expect(row.getByTestId('account-status')).toHaveText('Bị khóa');
 
@@ -46,7 +47,7 @@ test('stage F: the operator deposits at the counter and the customer sees the mo
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nạp tiền tại quầy');
   await page.getByLabel('Số tài khoản', { exact: true }).fill(owner.accountNumber);
   await page.getByRole('button', { name: 'Tìm' }).click();
-  await expect(page.getByTestId('deposit-owner')).toHaveText('Bùi Nhận Nạp');
+  await expect(page.getByTestId('deposit-owner')).toContainText('Bùi ••• Nạp');
   await page.getByLabel('Số tiền (đồng)').fill('3.000.000');
   await page.getByRole('button', { name: 'Nạp tiền' }).click();
   await expect(page.getByTestId('deposit-done')).toContainText('3.000.000 ₫');
@@ -156,14 +157,14 @@ test('stage F: the admin sees the version in force and the freeze warning on the
 }) => {
   await signIn(page, 'admin', freshSub('admin'));
   await expect(page).toHaveURL(/\/admin\/risk-config$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cấu hình luật gian lận');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cấu hình chấm điểm');
   await page.getByRole('link', { name: 'Tạo phiên bản mới' }).click();
   await expect(page.getByTestId('freeze-warning')).toContainText('đóng băng cấu hình');
   await page.getByLabel('Cấu hình (JSON)').fill('[1, 2]');
-  await page.getByRole('button', { name: 'Lưu phiên bản mới' }).click();
+  await page.getByRole('button', { name: 'Gửi duyệt' }).click();
   await expect(page.getByRole('alert')).toHaveText('Cấu hình phải là một object JSON.');
   await page.getByLabel('Cấu hình (JSON)').fill('{"notARule": true}');
-  await page.getByRole('button', { name: 'Lưu phiên bản mới' }).click();
+  await page.getByRole('button', { name: 'Gửi duyệt' }).click();
   // The server, not the screen, decides what a valid configuration is.
   await expect(page.getByRole('alert').first()).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/risk-config\/new$/);
@@ -187,21 +188,21 @@ test('stage F: the fraud flag list loads for an operator and is blocked for a cu
   expect((await api.get('/v1/admin/risk-config/ml-models')).status()).toBe(403);
 });
 
-test('ML M5: admin views bundled ML models and shadow status (read-only), operator views graph alerts', async ({
+test('ML M10: admin views the bundled models and the one in use (read-only), operator views graph alerts', async ({
   page,
 }) => {
   await signIn(page, 'admin', freshSub('admin'));
-  await expect(page.getByTestId('risk-config-ml-summary')).toBeVisible();
+  await expect(page.getByTestId('risk-config-model-marks')).toBeVisible();
   await page.getByRole('link', { name: 'Mô hình ML' }).click();
   await expect(page).toHaveURL(/\/admin\/ml-models$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mô hình ML rủi ro');
-  await expect(page.getByTestId('active-model-id')).toContainText('lgbm-v1-20261202');
-  const card = page.getByTestId('ml-model-card').first();
-  await expect(card.getByTestId('ml-model-id')).toHaveText('lgbm-v1-20261202');
+  await expect(page.getByTestId('active-model-id')).toContainText('lgbm-v5-20261205-s20261206');
+  const card = page.getByTestId('ml-model-card').filter({
+    has: page.getByTestId('ml-model-id').filter({ hasText: 'lgbm-v5-20261205-s20261206' }),
+  });
   await expect(card.getByTestId('ml-model-active')).toBeVisible();
-  await expect(card.getByTestId('ml-model-shadow')).toBeVisible();
-  await expect(card.getByTestId('ml-model-holdout')).toContainText('NO-GO');
-  await expect(page.getByTestId('ml-readonly-notice')).toContainText('không có nút chuyển đổi');
+  // The one-time holdout of this model (dbs-ml-v5) has not been run yet (BL-462): no holdout block.
+  await expect(card.getByTestId('ml-model-holdout')).toHaveCount(0);
   // Read-only: no switch/activate button on the ML models screen.
   await expect(page.getByRole('button', { name: /Chuyển|Kích hoạt|Bật|Đổi/ })).toHaveCount(0);
 
@@ -213,4 +214,73 @@ test('ML M5: admin views bundled ML models and shadow status (read-only), operat
   await expect(
     page.getByText('Không có cảnh báo').or(page.getByTestId('graph-alert-row').first()),
   ).toBeVisible();
+});
+
+test('flag queue filters: the boxes send their values, a bad value is refused in the page, clearing resets', async ({
+  page,
+}) => {
+  const seen: URLSearchParams[] = [];
+  await page.route('**/v1/operator/fraud-flags/summary', route =>
+    route.fulfill({ json: { open: 7, confirmedFraud: 2, falsePositive: 3 } }),
+  );
+  await page.route('**/v1/operator/graph-alerts?**', route =>
+    route.fulfill({
+      json: { items: [], nextCursor: null, counts: { open: 4, reviewed: 0, dismissed: 0 } },
+    }),
+  );
+  await page.route('**/v1/operator/fraud-flags?**', route => {
+    seen.push(new URL(route.request().url()).searchParams);
+    return route.fulfill({ json: { items: [], nextCursor: null } });
+  });
+  await signIn(page, 'operator', freshSub('operator'));
+  await page.goto('/operator/fraud-flags');
+  await expect(page.getByText('Không có cờ nào.')).toBeVisible();
+  expect([...(seen[0]?.keys() ?? [])].sort()).toEqual(['limit', 'review_status']);
+
+  await page.getByLabel('Từ ngày').fill('2026-12-01');
+  await page.getByLabel('Đến ngày').fill('2026-12-05');
+  await page.getByLabel('Nguồn').selectOption('DELAYED_ML_V3');
+  await page.getByLabel('Từ số tiền').fill('1.000.000');
+  await page.getByLabel('Đến số tiền').fill('50000000');
+  await page.getByLabel('Tài khoản hoặc tên').fill('1000 0000 0006');
+  // Nothing is sent until the filter is applied.
+  expect(seen).toHaveLength(1);
+  const request = page.waitForRequest(r => r.url().includes('min_amount='));
+  await page.getByRole('button', { name: 'Lọc', exact: true }).click();
+  const query = new URL((await request).url()).searchParams;
+  expect(Object.fromEntries(query)).toMatchObject({
+    from: '2026-12-01',
+    to: '2026-12-05',
+    source: 'DELAYED_ML_V3',
+    min_amount: '1000000',
+    max_amount: '50000000',
+    q: '100000000006',
+    review_status: 'OPEN',
+  });
+  // The four counts are the ones of the whole system, not of the filter.
+  await expect(page.getByTestId('count-open')).toHaveText('7');
+  await expect(page.getByTestId('count-graph-open')).toHaveText('4');
+
+  // A wrong value is refused in the page and nothing more is sent.
+  const sent = seen.length;
+  await page.getByLabel('Từ số tiền').fill('1,5');
+  await page.getByRole('button', { name: 'Lọc', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Số tiền không hợp lệ.');
+  await page.getByLabel('Từ số tiền').fill('60000000');
+  await page.getByRole('button', { name: 'Lọc', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('không được lớn hơn');
+  await page.getByLabel('Từ số tiền').fill('');
+  await page.getByLabel('Đến ngày').fill('2026-11-30');
+  await page.getByRole('button', { name: 'Lọc', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Từ ngày');
+  expect(seen).toHaveLength(sent);
+
+  // Clearing empties every box and goes back to the plain list.
+  await page.getByRole('button', { name: 'Xóa lọc' }).click();
+  await expect(page.getByLabel('Tài khoản hoặc tên')).toHaveValue('');
+  await expect(page.getByLabel('Nguồn')).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Xóa lọc' })).toHaveCount(0);
+  await expect
+    .poll(() => [...(seen[seen.length - 1]?.keys() ?? [])].sort())
+    .toEqual(['limit', 'review_status']);
 });

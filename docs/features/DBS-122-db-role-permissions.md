@@ -98,7 +98,7 @@ Sau source commit chạy suite từ clean clone local, dùng junction node_modul
 
 ## 6. Domain review và G2
 
-Reviewer độc lập `dbs122_design_review`, model kế thừa GPT-6, 2026-11-09: 0 blocking, 0 should-fix, 0 minor. **Verdict: APPROVE**. [Trả lời nguyên văn](screenshots/DBS-122/domain-review.md).
+Reviewer độc lập `dbs122_design_review`, model kế thừa GPT-6, 2026-11-09: 0 blocking, 0 should-fix, 0 minor. **Verdict: APPROVE**. `Trả lời nguyên văn` *(đã lưu lịch sử git)*.
 
 **G2 qua — agent tự quyết:** giữ thiết kế container riêng/actual LOGIN và valid-input control; đã đối chiếu TC01–08/M01–06 với toàn bộ DoD, database-design8 và CONTRIBUTING5/5b. Không có câu hỏi mở.
 
@@ -146,7 +146,7 @@ Rủi ro: lẫn admin với runtime, input constraint che lỗi permission, test
 | TC-122-08 |`injected unavailable Docker fails clearly` |đạt; chỉ mô phỏng runtime getter |
 | DoD3/4 quy trình |CI trên HEAD, Dev review/merge |kết quả CI cập nhật trực tiếp trong PR; Dev review/merge: PR #112, đã review và merge ngày 2026-11-09 |
 
-**Test tay:** lệnh `node scripts/manual-dbs122.cjs`, raw [manual-test.txt](screenshots/DBS-122/manual-test.txt), dòng đầu SHA source ở trên. Không SQL seed tiền. Flag/audit INSERT là INPUT của phép thử ACL, không nhận là RiskConsumer output.
+**Test tay:** lệnh `node scripts/manual-dbs122.cjs`, raw `manual-test.txt` *(đã lưu lịch sử git)*, dòng đầu SHA source ở trên. Không SQL seed tiền. Flag/audit INSERT là INPUT của phép thử ACL, không nhận là RiskConsumer output.
 
 | Bước | Phản hồi thật | Kết quả |
 |---|---|---|
@@ -172,7 +172,7 @@ Sơ đồ §3 đã render bằng mermaid-cli và mở kiểm [ảnh render](scre
 
 ### Tự kiểm G4
 
-- [x]13/13 case đạt đủ độ sâu,0 đơn giản hóa; toàn bộ DB815/unit1657/e2e153 xanh. [Bản ghi kiểm tra](screenshots/DBS-122/verification.txt).
+- [x]13/13 case đạt đủ độ sâu,0 đơn giản hóa; toàn bộ DB815/unit1657/e2e153 xanh. `Bản ghi kiểm tra` *(đã lưu lịch sử git)*.
 - [x]Manual6/6 từ Git Bash trên commit cuối đổi code953ac54, SHA dòng đầu raw; đủ thành công/từ chối/phục hồi.
 - [x]Đủ2ảnh output và raw UTF8; đã quét, không token/Authorization/password/AWS id/ARN. Ảnh sơ đồ bổ sung đã render/visual QA.
 - [x]Diff nguồn từ main và diff toàn bộ working tree khớp §7; không file lạ, không sửa production/workflow.
@@ -188,4 +188,4 @@ Sơ đồ §3 đã render bằng mermaid-cli và mở kiểm [ảnh render](scre
 
 ## 10. Bổ sung sau bàn giao: chạy khi Docker không với tới được (BL-215, 2026-11-21)
 
-Đã chạy `db-role-permissions.db-spec.ts` với `DOCKER_HOST=tcp://127.0.0.1:1` chỉ trong process con của lệnh (không tắt Docker Desktop, không đụng container nào). Đây **mô phỏng** daemon không với tới được qua cấu hình `DOCKER_HOST`, không phải daemon tắt thật. Harness dừng ở `globalSetup` với thông báo `[Testcontainers] Docker is not running or unreachable...` và exit 1; không suite nào chạy, không skip thành xanh. Raw: [docker-unavailable.txt](screenshots/DBS-122/docker-unavailable.txt). TC-122-08 (inject lỗi runtime-getter) vẫn là kiểm đơn vị. Điều kiện đóng của BL-215 («Docker không khả dụng trong môi trường riêng; không skip thành xanh») đã thỏa; dòng đã xóa khỏi BACKLOG.
+Đã chạy `db-role-permissions.db-spec.ts` với `DOCKER_HOST=tcp://127.0.0.1:1` chỉ trong process con của lệnh (không tắt Docker Desktop, không đụng container nào). Đây **mô phỏng** daemon không với tới được qua cấu hình `DOCKER_HOST`, không phải daemon tắt thật. Harness dừng ở `globalSetup` với thông báo `[Testcontainers] Docker is not running or unreachable...` và exit 1; không suite nào chạy, không skip thành xanh. Raw: `docker-unavailable.txt` *(đã lưu lịch sử git)*. TC-122-08 (inject lỗi runtime-getter) vẫn là kiểm đơn vị. Điều kiện đóng của BL-215 («Docker không khả dụng trong môi trường riêng; không skip thành xanh») đã thỏa; dòng đã xóa khỏi BACKLOG.

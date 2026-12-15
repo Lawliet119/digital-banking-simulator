@@ -1,6 +1,6 @@
 # docs — Bản đồ tài liệu
 
-> **Status:** Active · **Owner:** cả nhóm · **Verified against code:** n/a · **Cập nhật:** 2026-10-12
+> **Status:** Active · **Owner:** cả nhóm · **Verified against code:** đã đối chiếu code tới ML M10 (ADR-21) và Báo cáo đo tải 11 · **Cập nhật:** 2026-12-06
 
 ## Đọc gì trước
 
@@ -18,10 +18,11 @@ docs/
 ├── BRD.md                                 Nghiệp vụ, yêu cầu, mô hình miền (3 phần)     (cấp hệ thống)
 ├── 03_HIGH_LEVEL_ARCHITECTURE.md          Kiến trúc tổng thể và chi tiết từng module    (cấp hệ thống)
 ├── BACKLOG.md                             Việc còn tồn mà các task đã chuyển cho người/task khác
-├── adr/                                   14 quyết định kiến trúc đã chốt (ADR-01…14), kèm lý do
+├── adr/                                   21 quyết định kiến trúc (ADR-01…21), kèm lý do và lịch sử thay thế
 ├── security/                              Threat model STRIDE (P3)
-├── features/                              Một file cho mỗi task implement + screenshots/ (ảnh tính năng)
-├── components/                            Concept brief từng component + thiết kế dùng chung
+├── features/                              Một file cho mỗi task implement + screenshots/ (ảnh chụp tính năng)
+├── plans/                                 Đặc tả các đợt đo tải và đánh giá rủi ro theo mốc
+├── components/                            Concept brief từng component + thiết kế dùng chung + báo cáo đo tải & ML
 │   ├── index.md   _shared/ (api-design, database-design, event-contract, glossary)
 │   └── ledger/  accounts/  identity/  risk/  audit/  outbox/  notification/  health/
 │       platform-infra/  ci-cd/  observability/  fraud-dataset/  load-tests/

@@ -257,7 +257,7 @@ Script tự động hóa hoàn toàn việc khởi chạy NestJS application (va
 ## 6. Domain review (AI)
 
 - **Reviewer:** Subagent `research` độc lập (`conversationId: 5422637f-40ed-40f2-9a3a-7355517a07bd`, model `inherit` — mạnh nhất hiện có, không chia sẻ ngữ cảnh).
-- **Bản lưu nguyên văn:** [`docs/features/screenshots/DBS-118/domain-review.md`](screenshots/DBS-118/domain-review.md).
+- **Bản lưu nguyên văn:** `docs/features/screenshots/DBS-118/domain-review.md` *(đã lưu lịch sử git)*.
 - **Tóm tắt các vòng review:**
   - **Round 1 (`Verdict: REVISE` — 0 blocking, 2 should-fix, 4 minor):**
     1. `should-fix` (§3.2): Kiểu dữ liệu không khớp source code (`ReconciliationRunResult` vs `ReconciliationOutcome`, `ReconciliationMismatchDetail` vs `MismatchedAccountDetail`) → **Đã sửa:** dùng đúng kiểu từ `@modules/ledger`.
@@ -359,7 +359,7 @@ Script tự động hóa hoàn toàn việc khởi chạy NestJS application (va
 | `TC-118-04` | [`reconciliation-intentional-mismatch.db-spec.ts`](../../backend/test/db/reconciliation-intentional-mismatch.db-spec.ts) › `TC-118-04` | đạt trên commit `8e3feea` |
 | `Quy trình` | DoD #4: PR đã merge vào `main` (CI xanh); Dev review; bảng «Đối chiếu test case» trong PR điền đủ | Cập nhật 2026-11-14 (kiểm bằng `gh`): [PR #88](https://github.com/Lawliet119/digital-banking-simulator/pull/88) đã merge vào `main` ngày 2026-11-09, 6 job CI xanh; GitHub không có review của người khác tác giả. Dev khác review còn mở, theo dõi tại `BL-197`. (Ghi chú trước đó: chờ mở PR sau G4.) |
 
-- **Test thủ công:** chạy trên commit code cuối `f86ac8de2f8f6675154cc1b2f134e8f5c36e97d2` qua [`backend/scripts/manual-dbs118.cjs`](../../backend/scripts/manual-dbs118.cjs), toàn bộ 4 bước thành công:
+- **Test thủ công:** chạy trên commit code cuối `f86ac8de2f8f6675154cc1b2f134e8f5c36e97d2` qua `backend/scripts/manual-dbs118.cjs` *(đã lưu lịch sử git)*, toàn bộ 4 bước thành công:
 
 | Bước | Việc làm (lệnh hoặc thao tác) | Kết quả quan sát | Đánh giá |
 |---|---|---|---|
@@ -368,7 +368,7 @@ Script tự động hóa hoàn toàn việc khởi chạy NestJS application (va
 | **M-118-03** | Trên cùng DB đó, tạo thêm 3 tài khoản khách hàng mới, nạp tiền và kích hoạt 50 luồng chuyển tiền chéo đồng thời (gồm tài khoản nóng nhận nhiều lệnh) với `limited(tasks, 10)`; sau tải gọi `reconcileOnce()` | Trả `executed: true, status: "OK"`, `totalDebit = totalCredit = "52500000"`, `totalBalance: "0"`, `mismatchedAccounts: 0`, `details: []`; `checkLedgerInvariants` trả `status: "PASS"` (0 vi phạm) | **Đạt** |
 | **M-118-04** | Cố ý sửa lệch số dư của tài khoản nóng (-50.000); gọi `reconcileOnce()`; sau đó khôi phục và gọi `reconcileOnce()`; dọn dẹp sạch sẽ | Lần chạy khi lệch phát hiện `status: "MISMATCH"`, `mismatchedAccounts: 1`, `details` chỉ đích danh tài khoản nóng; lần chạy sau khôi phục trả `status: "OK"`, `mismatchedAccounts: 0`, `details: []`; `checkLedgerInvariants` trả `PASS`; cleanup hoàn tất sạch sẽ | **Đạt** |
 
-Output nguyên văn được lưu tại [`docs/features/screenshots/DBS-118/manual-test.txt`](screenshots/DBS-118/manual-test.txt) với SHA commit code cuối `f86ac8de2f8f6675154cc1b2f134e8f5c36e97d2` ở dòng đầu tiên.
+Output nguyên văn được lưu tại `docs/features/screenshots/DBS-118/manual-test.txt` *(đã lưu lịch sử git)* với SHA commit code cuối `f86ac8de2f8f6675154cc1b2f134e8f5c36e97d2` ở dòng đầu tiên.
 
 - **Ảnh chụp:**
 

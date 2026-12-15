@@ -1,6 +1,10 @@
 # Mô hình ML 20 đặc trưng và chấm điểm trễ mốc 24 giờ (ML M7)
 
+> **Lịch sử, đối chiếu 2026-12-07:** tài liệu này ghi lại một chặng của hành trình chấm điểm gian lận (sáu luật R1–R6, rồi model, rồi đồ thị). Từ [ADR-21](../../adr/0021-one-score.md) chỉ còn một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm; luật R1–R6, chạy bóng và các model cũ đã xóa khỏi mã. Số đo bên dưới giữ nguyên làm hồ sơ; thiết kế hiện hành ở [02-architecture](02-architecture.md).
+
 > **Status:** Implemented (pipeline 20 đặc trưng, hỗ trợ model `featureVersion: 2` trong worker, xuất `--ml-graph`, notebook Colab `ml/train-m7.ipynb` và script `ml/holdout-m7.py`)
+
+> **Cập nhật 2026-12-05 ([ADR-21](../../adr/0021-one-score.md)):** model `lgbm-v1/v2/v3`, khối `ml`/`delayedMl`, chế độ chạy bóng, `MlDelayedShadowScorer` và `--ml` của `export-features` đã bị xóa khỏi mã; chỉ còn một model `lgbm-v5-20261205-s20261206` (28 cột) và một điểm 0–100. Tài liệu này giữ lại làm lịch sử của chặng M7: tên file, bộ luật v4/v5 và số liệu bên dưới mô tả hệ thống lúc đó. Hiện hành: [15-delayed-ml-flags](15-delayed-ml-flags.md).
 
 Chặng M7 nối 5 đặc trưng đồ thị (chặng G0–G5) vào lớp ML để khắc phục giới hạn của model v1 (`lgbm-v1-20261202`, 15 đặc trưng lịch sử — từng báo nhầm 156/156 `HN_FAMILY_LOOP` ở holdout M6, [ADR-19](../../adr/0019-ml-risk-scoring.md)).
 
@@ -24,7 +28,7 @@ Tất cả 20 tên cột đều được kiểm tự động trong `ml-features.
 |---|---|---|
 | Hợp đồng v1 & v2 | `backend/src/modules/risk/ml/ml-features.ts` | Định nghĩa `ML_V2_FEATURE_NAMES`, `ML_FEATURE_SETS`, `combineMlWithGraphFeatures`, `mlV2FeatureVector` |
 | Bộ duyệt cây & giải thích | `tree-model.ts`, `explain.ts` | Hỗ trợ cả `featureVersion: 1` (15 cột) và `featureVersion: 2` (20 cột); tự kiểm `feature_names`, `max_feature_idx`, `split_feature` và trả nhãn tiếng Việt |
-| Cấu hình bộ luật | `config/rule-set.ts`, `risk-config-validation.ts` | Thêm khối tùy chọn `delayedMl` (chế độ bóng `shadow: true`, `modelId`, `threshold`) tách biệt khỏi `ml` mốc 0 |
+| Cấu hình bộ luật | `config/rule-set.ts`, `risk-config-validation.ts` | Thêm khối tùy chọn `delayedMl` (`shadow`, `modelId`, `threshold`) tách biệt khỏi `ml` mốc 0. Bộ luật v4 đặt `shadow: true`; từ v5 `shadow: false`, model mở cờ thật ([15-delayed-ml-flags.md](15-delayed-ml-flags.md)) |
 | Chấm điểm trễ 24 giờ | `ml/ml-delayed-scorer.ts`, `risk-worker.module.ts` | `MlDelayedShadowScorer` nối vào `DelayedGraphScoringService` (G5) qua token `DELAYED_ML_SCORER`, kiểm `featureVersion === 2`, ghi bóng vào `delayed_risk_scores` |
 | Xuất bảng huấn luyện 20 cột | `ml/export-ml-graph-features.ts`, `scripts/export-features.ts` | Cờ `--ml-graph [--as-of-hours 0\|24] [--graph-features <features.csv>]`; không rò tương lai vượt `occurred_at + asOfHours` |
 | Huấn luyện & holdout mới | `ml/train-m7.ipynb`, `ml/holdout-m7.py`, `ml/README.md` | So sánh trực tiếp 15 cột vs 20 cột trên cùng tập khách, xuất `lgbm-v2-*.json` (< 2 MB); `holdout-m7.py` khóa một lần và từ chối hash holdout M6 |
@@ -58,3 +62,7 @@ Holdout mới: `split.mjs --seed dbs-ml-v3 --customers 50000 --days 90 --structu
 | Cờ trên 1.000 GD ≤ 20 | 15,14 | đạt |
 
 Recall tổng 99,76%, precision 65,52%, PR-AUC 99,34%. `HN_FAMILY_LOOP`: 37/162 báo nhầm (22,8%). Dữ liệu tổng hợp tách sạch, nên số cao không chứng minh model tốt ngoài đời thật. Quyết định: **GO** cho gắn cờ sau giao dịch ở mốc 24 giờ (xem [15-delayed-ml-flags.md](15-delayed-ml-flags.md)). Bộ luật v5 (`1795000032000-AddRuleSetDelayedMlLive.ts`) bật `delayedMl.shadow: false` với ngưỡng này.
+
+## Cập nhật 2026-12-05: ML M9 thay model v2 bằng một model ba mốc
+
+`lgbm-v2-20261203` (20 đặc trưng, một mốc 24 giờ) được thay bằng `lgbm-v3-20261204` (21 đặc trưng, thêm `as_of_hours`) chấm ở t=0, 24 giờ và 168 giờ, trong bộ luật v6. Kết quả holdout `dbs-ml-v4`, thiết kế và vòng đời hồ sơ: [ADR-20](../../adr/0020-one-model-three-marks.md). Số liệu của v2 ở trên giữ nguyên làm lịch sử.

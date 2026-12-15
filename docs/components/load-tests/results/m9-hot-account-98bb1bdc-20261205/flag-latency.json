@@ -1,0 +1,183 @@
+{
+  "sloMs": 5000,
+  "settledAfterSeconds": 121.3,
+  "undecidedAfterSettle": 3483,
+  "backlog": true,
+  "windows": [
+    {
+      "label": "run",
+      "from": "2026-12-04T23:56:32.947Z",
+      "to": "2026-12-05T00:11:32.651Z",
+      "transfers": 35000,
+      "deposits": 0,
+      "decided": 31517,
+      "undecided": 3483,
+      "flagged": 31517,
+      "decisionLagMs": {
+        "p50": 68297.61,
+        "p95": 201739.84,
+        "p99": 220508.59,
+        "max": 231456.04,
+        "mean": 89377.52
+      },
+      "flagLagMs": {
+        "p50": 68301.47,
+        "p95": 201741.02,
+        "p99": 220516.26,
+        "max": 231458.93,
+        "mean": 89381.37
+      },
+      "decisionP95UnderSlo": null,
+      "flagP95UnderSlo": null,
+      "modes": [
+        {
+          "mode": "rule_only",
+          "decisions": 31525
+        }
+      ],
+      "perMinute": [
+        {
+          "minute": 0,
+          "transfers": 1518,
+          "decided": 1518,
+          "flagged": 1518,
+          "decisionP95Ms": 8687.79,
+          "decisionMaxMs": 12980.35,
+          "flagP95Ms": 8689.85
+        },
+        {
+          "minute": 1,
+          "transfers": 2401,
+          "decided": 2401,
+          "flagged": 2401,
+          "decisionP95Ms": 24169.62,
+          "decisionMaxMs": 29082.68,
+          "flagP95Ms": 24171.77
+        },
+        {
+          "minute": 2,
+          "transfers": 2399,
+          "decided": 2399,
+          "flagged": 2399,
+          "decisionP95Ms": 43597.94,
+          "decisionMaxMs": 50517.27,
+          "flagP95Ms": 43600.96
+        },
+        {
+          "minute": 3,
+          "transfers": 2376,
+          "decided": 2376,
+          "flagged": 2376,
+          "decisionP95Ms": 63654.74,
+          "decisionMaxMs": 69868.26,
+          "flagP95Ms": 63656.24
+        },
+        {
+          "minute": 4,
+          "transfers": 2399,
+          "decided": 2399,
+          "flagged": 2399,
+          "decisionP95Ms": 57642.12,
+          "decisionMaxMs": 61788.28,
+          "flagP95Ms": 57650.91
+        },
+        {
+          "minute": 5,
+          "transfers": 2387,
+          "decided": 2387,
+          "flagged": 2387,
+          "decisionP95Ms": 57801.73,
+          "decisionMaxMs": 62350.17,
+          "flagP95Ms": 57805.73
+        },
+        {
+          "minute": 6,
+          "transfers": 2407,
+          "decided": 2407,
+          "flagged": 2407,
+          "decisionP95Ms": 73952.47,
+          "decisionMaxMs": 79352.1,
+          "flagP95Ms": 73955.45
+        },
+        {
+          "minute": 7,
+          "transfers": 2400,
+          "decided": 2400,
+          "flagged": 2400,
+          "decisionP95Ms": 92545.9,
+          "decisionMaxMs": 107814.45,
+          "flagP95Ms": 92549.24
+        },
+        {
+          "minute": 8,
+          "transfers": 2399,
+          "decided": 2399,
+          "flagged": 2399,
+          "decisionP95Ms": 114353.12,
+          "decisionMaxMs": 127021.3,
+          "flagP95Ms": 114354.54
+        },
+        {
+          "minute": 9,
+          "transfers": 2399,
+          "decided": 2399,
+          "flagged": 2399,
+          "decisionP95Ms": 137414.24,
+          "decisionMaxMs": 143298.36,
+          "flagP95Ms": 137422.58
+        },
+        {
+          "minute": 10,
+          "transfers": 2402,
+          "decided": 2402,
+          "flagged": 2402,
+          "decisionP95Ms": 159371.99,
+          "decisionMaxMs": 177601.17,
+          "flagP95Ms": 159378.18
+        },
+        {
+          "minute": 11,
+          "transfers": 2400,
+          "decided": 2400,
+          "flagged": 2400,
+          "decisionP95Ms": 201766.29,
+          "decisionMaxMs": 211128.99,
+          "flagP95Ms": 201774.41
+        },
+        {
+          "minute": 12,
+          "transfers": 2397,
+          "decided": 2397,
+          "flagged": 2397,
+          "decisionP95Ms": 218435.64,
+          "decisionMaxMs": 222721.51,
+          "flagP95Ms": 218438.32
+        },
+        {
+          "minute": 13,
+          "transfers": 2378,
+          "decided": 1242,
+          "flagged": 1242,
+          "decisionP95Ms": 226084.75,
+          "decisionMaxMs": 231456.04,
+          "flagP95Ms": 226088.68
+        },
+        {
+          "minute": 14,
+          "transfers": 2338,
+          "decided": 0,
+          "flagged": 0,
+          "decisionP95Ms": null,
+          "decisionMaxMs": null,
+          "flagP95Ms": null
+        }
+      ],
+      "sourceAccountRows30d": [
+        {
+          "source": "nguon-1",
+          "rows30d": 46544
+        }
+      ]
+    }
+  ]
+}

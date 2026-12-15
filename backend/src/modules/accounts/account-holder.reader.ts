@@ -7,6 +7,13 @@ export interface AccountHolder {
   ownerName: string | null;
 }
 
+/** Whether an account can be locked, and whose it is, for the staff's lock buttons. */
+export interface AccountLockState {
+  status: 'ACTIVE' | 'LOCKED';
+  /** `null` for the SYSTEM account, which has no customer and cannot be locked. */
+  customerId: string | null;
+}
+
 /**
  * Number and owner name of account ids, on the caller's transaction, for screens that name the
  * other side of a transfer. Callers decide whether the reader may see them: only show the
@@ -43,5 +50,22 @@ export class AccountHolderReader {
     return new Map(
       rows.map(row => [row.id, { accountNumber: row.accountNumber, ownerName: row.ownerName }]),
     );
+  }
+
+  /**
+   * Status and owning customer of account ids, read only. Ids with no account are left out of the map.
+   * Two accounts have the same owner when their `customerId` is the same, never when the names match.
+   */
+  async lockStateOf(
+    manager: EntityManager,
+    ids: readonly string[],
+  ): Promise<Map<string, AccountLockState>> {
+    const distinct = [...new Set(ids)];
+    if (distinct.length === 0) return new Map();
+    const rows: (AccountLockState & { id: string })[] = await manager.query(
+      `SELECT id, status, customer_id AS "customerId" FROM accounts WHERE id = ANY($1::uuid[])`,
+      [distinct],
+    );
+    return new Map(rows.map(row => [row.id, { status: row.status, customerId: row.customerId }]));
   }
 }

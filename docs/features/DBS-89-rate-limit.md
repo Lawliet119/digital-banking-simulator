@@ -183,7 +183,7 @@ Rủi ro: guard toàn cục chặn nhầm (health đã loại; test 404/401 đ�
 
   12 ca/nhóm đạt đủ độ sâu, 1 đơn giản hóa (TC-89-13, lý do ở bảng).
 
-- **Test thủ công** (output thô [manual-test.txt](screenshots/DBS-89/manual-test.txt)):
+- **Test thủ công** (output thô `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả thật | Kết quả |
 |---|---|---|

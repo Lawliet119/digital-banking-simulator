@@ -145,7 +145,7 @@ Chạy app thật (`npm run start:dev`, `APP_ROLE=both`, `AUTH_MODE=local`) trê
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent general-purpose, model Opus (effort medium), 2026-11-10 · **Vòng 1:** 10 phát hiện (blocking 1, should-fix 5, minor 4), verdict REVISE · [nguyên văn](screenshots/DBS-159/domain-review.md). **Vòng 2:** 10/10 đã xử lý, 1 minor mới, verdict **APPROVE** · [nguyên văn](screenshots/DBS-159/domain-review-r2.md)
+**Reviewer:** subagent general-purpose, model Opus (effort medium), 2026-11-10 · **Vòng 1:** 10 phát hiện (blocking 1, should-fix 5, minor 4), verdict REVISE · `nguyên văn` *(đã lưu lịch sử git)*. **Vòng 2:** 10/10 đã xử lý, 1 minor mới, verdict **APPROVE** · `nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -217,7 +217,7 @@ Quét giới hạn và DoD: T1, T13, T21 của threat model có dòng bước 5;
 | TC-159-11 | › DoD #2 roles › TC-159-11 role or user fields in a transfer body are refused… | đạt |
 | DoD #3 | Job `db` của CI chạy `npm run test:db`, gồm mọi file `test/db/*.db-spec.ts` | kiểm trên run CI của PR |
 
-- **Test thủ công.** App thật chạy bằng `npm run start:dev` (`APP_ROLE=both`, `AUTH_MODE=local`, Valkey bật) trên database `banking_manual159`, gửi lệnh bằng `curl` trong Git Bash. Output thô ở [manual-test.txt](screenshots/DBS-159/manual-test.txt); dòng đầu là SHA `9d90d51`; không ghi token.
+- **Test thủ công.** App thật chạy bằng `npm run start:dev` (`APP_ROLE=both`, `AUTH_MODE=local`, Valkey bật) trên database `banking_manual159`, gửi lệnh bằng `curl` trong Git Bash. Output thô ở `manual-test.txt` *(đã lưu lịch sử git)*; dòng đầu là SHA `9d90d51`; không ghi token.
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|

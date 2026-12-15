@@ -124,7 +124,7 @@ grep -rnE "@Controller|@Get|@Post" backend/src/modules/identity backend/src/modu
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model Opus 5.5 (`opus`, effort medium), ngày 2026-11-14 · **Kết quả:** vòng 1: 12 phát hiện (blocking 0, should-fix 8, minor 4), REVISE · [nguyên văn](screenshots/DBS-138/domain-review.md); vòng 2 (kiểm lại phần đã sửa): 7 phát hiện (blocking 0, should-fix 4, minor 3), REVISE · [nguyên văn](screenshots/DBS-138/domain-review-2.md)
+**Reviewer:** subagent, model Opus 5.5 (`opus`, effort medium), ngày 2026-11-14 · **Kết quả:** vòng 1: 12 phát hiện (blocking 0, should-fix 8, minor 4), REVISE · `nguyên văn` *(đã lưu lịch sử git)*; vòng 2 (kiểm lại phần đã sửa): 7 phát hiện (blocking 0, should-fix 4, minor 3), REVISE · `nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -189,7 +189,7 @@ Task docs-only: "test viết trước" là kịch bản kiểm (TC) và lệnh g
 | TC-138-05 | M-138-13 (phiên cloud thật) | đạt; người thật chưa chạy: BL-351 |
 | TC-138-06 | quy trình | làm ở PR |
 
-- **Test thủ công** (raw: [local](screenshots/DBS-138/manual-test.txt) trên `cbeaac0`, [cloud](screenshots/DBS-138/manual-test-cloud.txt)). Các khối lệnh bước 0–9 của tài liệu **không đổi** từ `cbeaac0` tới commit cuối (đã so từng khối bằng `cmp`); chỉ phần lời và mục cloud đổi sau đó.
+- **Test thủ công** (raw: `local` *(đã lưu lịch sử git)* trên `cbeaac0`, `cloud` *(đã lưu lịch sử git)*). Các khối lệnh bước 0–9 của tài liệu **không đổi** từ `cbeaac0` tới commit cuối (đã so từng khối bằng `cmp`); chỉ phần lời và mục cloud đổi sau đó.
 
 | Bước | Kết quả |
 |---|---|

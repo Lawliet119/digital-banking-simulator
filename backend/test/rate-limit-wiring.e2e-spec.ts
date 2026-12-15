@@ -26,6 +26,7 @@ describe('TC-89-13 the real AppModule wires the rate limit', () => {
     const { AppModule } = await import('../src/app.module');
     const { JwtAuthGuard, RolesGuard } = await import('@modules/identity');
     const { LookupRateLimitGuard, TransferRateLimitGuard } = await import('@common/rate-limit');
+    const { SuspendedCustomerGuard } = await import('@modules/accounts');
     const providers = Reflect.getMetadata('providers', AppModule) as {
       provide?: unknown;
       useClass?: unknown;
@@ -34,6 +35,7 @@ describe('TC-89-13 the real AppModule wires the rate limit', () => {
     expect(guards).toEqual([
       JwtAuthGuard,
       RolesGuard,
+      SuspendedCustomerGuard,
       TransferRateLimitGuard,
       LookupRateLimitGuard,
     ]);

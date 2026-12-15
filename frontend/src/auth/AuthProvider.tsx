@@ -25,6 +25,8 @@ interface AuthState {
   /** Called by a sign-in screen once its source holds a session. */
   completeSignIn: () => void;
   signOut: () => Promise<void>;
+  /** The API answered `ACCOUNT_SUSPENDED`: the app shows only the suspension screen (ML M10). */
+  suspended: boolean;
 }
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
@@ -33,6 +35,8 @@ export function AuthProvider({ source, children }: { source: AuthSource; childre
   const queryClient = useQueryClient();
   const [signedIn, setSignedIn] = useState(() => source.hasSession());
   const [notice, setNotice] = useState<string | undefined>();
+  const [suspended, setSuspended] = useState(false);
+  const suspend = useCallback(() => setSuspended(true), []);
 
   const expire = useCallback(() => {
     void source.signOut();
@@ -42,8 +46,13 @@ export function AuthProvider({ source, children }: { source: AuthSource; childre
   }, [queryClient, source]);
 
   const api = useMemo(
-    () => createApiClient({ getToken: () => source.getToken(), onUnauthorized: expire }),
-    [source, expire],
+    () =>
+      createApiClient({
+        getToken: () => source.getToken(),
+        onUnauthorized: expire,
+        onSuspended: suspend,
+      }),
+    [source, expire, suspend],
   );
 
   const meQuery = useQuery({
@@ -70,19 +79,22 @@ export function AuthProvider({ source, children }: { source: AuthSource; childre
       me: signedIn ? meQuery.data : undefined,
       meLoading: signedIn && meQuery.isPending,
       notice,
+      suspended: signedIn && suspended,
       completeSignIn() {
         queryClient.clear();
         setNotice(undefined);
+        setSuspended(false);
         setSignedIn(true);
       },
       async signOut() {
         await source.signOut();
         queryClient.clear();
         setNotice(undefined);
+        setSuspended(false);
         setSignedIn(false);
       },
     }),
-    [api, signedIn, meQuery.data, meQuery.isPending, notice, source, queryClient],
+    [api, signedIn, meQuery.data, meQuery.isPending, notice, suspended, source, queryClient],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

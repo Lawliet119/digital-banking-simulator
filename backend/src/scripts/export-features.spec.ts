@@ -44,79 +44,6 @@ describe('export-features CLI (DBS-211)', () => {
     await expect(runExportFeatures(args)).rejects.toThrow(message);
   });
 
-  it('TC-ML2-70 --ml writes the training table and its meta file, scored with the v4 rules by default', async () => {
-    const input = join(dir, 'in.csv');
-    const output = join(dir, 'features.csv');
-    writeFileSync(input, [HEADER, ROW].join('\n'));
-    await runExportFeatures(['--input', input, '--output', output, '--ml']);
-    const lines = readFileSync(output, 'utf8').trim().split('\n');
-    expect(lines[0].split(',').slice(0, 4)).toEqual([
-      'tx_id',
-      'from_customer',
-      'scenario',
-      'amount_received',
-    ]);
-    expect(lines[1].split(',').slice(0, 4)).toEqual(['tx-1', 'u-1', 'NORMAL', '100000']);
-    const meta = JSON.parse(readFileSync(`${output}.meta.json`, 'utf8')) as Record<string, unknown>;
-    expect(meta).toMatchObject({
-      featureVersion: 1,
-      rows: 1,
-      ruleConfigVersion: 2,
-      ruleMediumThreshold: 40,
-    });
-  });
-
-  it('TC-ML2-71 --rule-config and --rule-config-version choose the rule set the rule columns use', async () => {
-    const input = join(dir, 'in.csv');
-    const output = join(dir, 'features.csv');
-    const config = join(dir, 'rules.json');
-    writeFileSync(input, [HEADER, ROW].join('\n'));
-    const v1 = JSON.parse(
-      readFileSync(join(__dirname, '../modules/risk/evaluation/configs/v4.json'), 'utf8'),
-    ) as { thresholds: { medium: number; high: number } };
-    v1.thresholds = { medium: 55, high: 90 };
-    writeFileSync(config, JSON.stringify(v1));
-    await runExportFeatures([
-      '--input',
-      input,
-      '--output',
-      output,
-      '--ml',
-      '--rule-config',
-      config,
-      '--rule-config-version',
-      '7',
-    ]);
-    expect(JSON.parse(readFileSync(`${output}.meta.json`, 'utf8'))).toMatchObject({
-      ruleConfigVersion: 7,
-      ruleMediumThreshold: 55,
-    });
-  });
-
-  it.each([
-    [['--input', 'x', '--output', 'y', '--rule-config', 'z'], /only apply with --ml/],
-    [['--input', 'x', '--output', 'y', '--rule-config-version', '2'], /only apply with --ml/],
-    [['--input', 'x', '--output', 'y', '--ml', '--rule-config'], /Missing value for --rule-config/],
-    [
-      ['--input', 'x', '--output', 'y', '--ml', '--rule-config-version', '0'],
-      /Invalid --rule-config-version/,
-    ],
-    [
-      ['--input', 'x', '--output', 'y', '--ml', '--rule-config-version', 'two'],
-      /Invalid --rule-config-version/,
-    ],
-  ])('TC-ML2-72 refuses bad --ml arguments %j', async (args, message) => {
-    await expect(runExportFeatures(args)).rejects.toThrow(message);
-  });
-
-  it('TC-ML2-73 --ml with a missing input fails and writes nothing', async () => {
-    const output = join(dir, 'features.csv');
-    await expect(
-      runExportFeatures(['--input', join(dir, 'missing.csv'), '--output', output, '--ml']),
-    ).rejects.toThrow(/ENOENT/);
-    expect(() => readFileSync(output)).toThrow();
-  });
-
   it('TC-211-05e a missing input file fails and writes nothing', async () => {
     const output = join(dir, 'out.csv');
     await expect(
@@ -125,14 +52,14 @@ describe('export-features CLI (DBS-211)', () => {
     expect(() => readFileSync(output)).toThrow();
   });
 
-  it('TC-G0-22 the command is `export-features --graph-edges`, and refuses to be mixed with the ML export or its options', async () => {
+  it('TC-G0-22 the command is `export-features --graph-edges`, and refuses to be mixed with the ML graph export or its options', async () => {
     const input = join(dir, 'tune.csv');
     const output = join(dir, 'edges.csv');
     writeFileSync(input, [HEADER, graphRow].join('\n'));
     await runExportFeatures(['--input', input, '--output', output, '--graph-edges']);
     expect(readFileSync(output, 'utf8').split('\n')[0]).toBe(GRAPH_EDGES_HEADER);
     await expect(
-      runExportFeatures(['--input', input, '--output', output, '--graph-edges', '--ml']),
+      runExportFeatures(['--input', input, '--output', output, '--graph-edges', '--ml-graph']),
     ).rejects.toThrow(/choose one/);
     await expect(
       runExportFeatures([
@@ -145,23 +72,5 @@ describe('export-features CLI (DBS-211)', () => {
         '5',
       ]),
     ).rejects.toThrow(/only --input and --output/);
-  });
-
-  it('TC-G0-23 --rule-config-version accepts a positive integer (it accepted only "1d" and the like before)', async () => {
-    const input = join(dir, 'tune.csv');
-    writeFileSync(input, [HEADER, graphRow].join('\n'));
-    for (const bad of ['0', '-1', '1.5', 'x', '01']) {
-      await expect(
-        runExportFeatures([
-          '--input',
-          input,
-          '--output',
-          join(dir, 'o.csv'),
-          '--ml',
-          '--rule-config-version',
-          bad,
-        ]),
-      ).rejects.toThrow(/Invalid --rule-config-version/);
-    }
   });
 });

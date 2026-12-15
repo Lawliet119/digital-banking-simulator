@@ -149,7 +149,7 @@ Rủi ro: chuẩn hóa hash đổi hash đã lưu nếu người gọi từng vi
 
   11 ca mới/được siết đạt đủ độ sâu, 0 đơn giản hóa. TC-79-07..10 không đỏ trước khi viết vì code replay đã có từ #65; độ nhạy được chứng minh bằng đột biến thay cho bước đỏ.
 
-- **Test thủ công** (`node backend/scripts/manual-dbs79.cjs`, chạy sau commit `1fa2730`; output thô: [manual-test.txt](screenshots/DBS-79/manual-test.txt), dòng đầu là SHA):
+- **Test thủ công** (`node backend/scripts/manual-dbs79.cjs`, chạy sau commit `1fa2730`; output thô: `manual-test.txt` *(đã lưu lịch sử git)*, dòng đầu là SHA):
 
 | Bước | Kết quả thật | Kết quả |
 |---|---|---|

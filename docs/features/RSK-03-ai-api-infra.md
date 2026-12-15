@@ -95,7 +95,7 @@
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent (`pro`), 2026-11-16 · **Kết quả vòng 1:** 8 phát hiện (3 blocking, 3 should-fix, 2 minor), verdict `REVISE` · [trả lời nguyên văn](screenshots/RSK-03/domain-review.md)
+**Reviewer:** subagent (`pro`), 2026-11-16 · **Kết quả vòng 1:** 8 phát hiện (3 blocking, 3 should-fix, 2 minor), verdict `REVISE` · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -141,7 +141,7 @@
 | TC-RSK03-05 | `fmt -check -recursive`, `validate`, `terraform test` (`61/61` base, `88/88` session) | đạt (mock provider; `terraform plan` thật chờ credential AWS ở `BL-397`) |
 | TC-RSK03-06 | `git grep` secret pattern check | đạt |
 
-- **Test thủ công:** đầu ra thô tại [manual-test.txt](screenshots/RSK-03/manual-test.txt) (SHA dòng đầu `27386d0a35c2c97d0f7712e85abd36f0ffd3431c`).
+- **Test thủ công:** đầu ra thô tại `manual-test.txt` *(đã lưu lịch sử git)* (SHA dòng đầu `27386d0a35c2c97d0f7712e85abd36f0ffd3431c`).
   - `M-RSK03-01`: **đạt** (`61 passed, 0 failed`)
   - `M-RSK03-02`: **đạt** (`88 passed, 0 failed`)
   - `M-RSK03-03`: **đạt** (`SECRET_SCAN_CLEAN`)

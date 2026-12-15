@@ -9,7 +9,7 @@ import {
 import { type ConfigType } from '@nestjs/config';
 import { limitsConfig } from '@config/limits.config';
 import { TransactionService } from '@database/transaction.service';
-import { runsWorkers } from '@common/app-role/app-role';
+import { runsJob } from '@common/app-role/app-role';
 import { safeErrorMetadata } from '@common/logging/logging.options';
 import { MetricsService } from '@common/metrics';
 import { PollingLoop } from '@common/utils/polling-loop';
@@ -81,7 +81,7 @@ export class DeferredCreditSettlementService
   ) {}
 
   onModuleInit(): void {
-    if (!runsWorkers()) return;
+    if (!runsJob('core')) return;
     // Pending credits that pile up (worker down or too slow) are the failure mode of ADR-17.
     this.metrics.registerGauge({
       name: DEFERRED_CREDIT_AGE_METRIC,
@@ -91,7 +91,7 @@ export class DeferredCreditSettlementService
   }
 
   onApplicationBootstrap(): void {
-    if (!runsWorkers()) return;
+    if (!runsJob('core')) return;
     this.loop.start();
   }
 

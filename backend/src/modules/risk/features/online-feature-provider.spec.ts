@@ -23,6 +23,7 @@ describe('OnlineFeatureProvider SQL contract', () => {
       accountFacts: jest.fn().mockResolvedValue(accountFacts()),
       newRecipientCount: jest.fn().mockResolvedValue(1),
       reverseTransfer: jest.fn().mockResolvedValue(null),
+      reciprocalTransfers: jest.fn().mockResolvedValue(0),
     };
     facts.snapshot.mockImplementation((read: (inner: unknown) => Promise<unknown>) => read(facts));
     const provider = new OnlineFeatureProvider({
@@ -53,12 +54,22 @@ describe('OnlineFeatureProvider SQL contract', () => {
       ),
       newRecipientCount: jest.fn().mockResolvedValue(2),
       reverseTransfer: jest.fn().mockResolvedValue(null),
+      reciprocalTransfers: jest.fn().mockResolvedValue(3),
     };
     facts.snapshot.mockImplementation((read: (f: unknown) => Promise<unknown>) => read(inner));
-    expect(await provider.extract(event)).toMatchObject({ txCount10m: 2, newRecipients1h: 2 });
+    expect(await provider.extract(event)).toMatchObject({
+      txCount10m: 2,
+      newRecipients1h: 2,
+      reciprocalTransfers30d: 3,
+    });
     expect(facts.snapshot).toHaveBeenCalledTimes(1);
     for (const method of Object.values(inner)) expect(method).toHaveBeenCalledTimes(1);
-    for (const method of ['accountFacts', 'newRecipientCount', 'reverseTransfer'] as const)
+    for (const method of [
+      'accountFacts',
+      'newRecipientCount',
+      'reverseTransfer',
+      'reciprocalTransfers',
+    ] as const)
       expect(facts[method]).not.toHaveBeenCalled();
   });
 
@@ -93,7 +104,7 @@ describe('OnlineFeatureProvider SQL contract', () => {
     });
   });
 
-  it.each(['accountFacts', 'newRecipientCount', 'reverseTransfer'] as const)(
+  it.each(['accountFacts', 'newRecipientCount', 'reverseTransfer', 'reciprocalTransfers'] as const)(
     'propagates %s failure without partial features',
     async method => {
       const { facts, provider } = setup();

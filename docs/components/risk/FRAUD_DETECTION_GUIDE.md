@@ -1,5 +1,7 @@
 # Fraud Detection — Hướng dẫn chi tiết
 
+> **Lịch sử, đối chiếu 2026-12-07:** tài liệu này ghi lại một chặng của hành trình chấm điểm gian lận (sáu luật R1–R6, rồi model, rồi đồ thị). Từ [ADR-21](../../adr/0021-one-score.md) chỉ còn một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm; luật R1–R6, chạy bóng và các model cũ đã xóa khỏi mã. Số đo bên dưới giữ nguyên làm hồ sơ; thiết kế hiện hành ở [02-architecture](02-architecture.md).
+
 > **Status:** ADR-14 Accepted · **Owner:** #4 · Bản này giữ lịch sử hướng dẫn cũ; trạng thái code và kiến trúc hiện hành xem [risk architecture](02-architecture.md), [DBS-128](../../features/DBS-128-offline-features.md), [DBS-129/130](../../features/DBS-129-130-fraud-operator-api.md) và [RSK-02](../../features/RSK-02-durable-ai-gate.md).
 
 > **Cập nhật ADR-14 (Accepted, 2026-11-08):** Phương án rules + API AI ở [ADR-14](../../adr/0014-fraud-rules-external-ai.md) ([FRAUD-API-01](../../features/FRAUD-API-01-external-ai-decision.md), [FRAUD-API-02](../../features/FRAUD-API-02-standalone-risk.md)) đã được nhóm chấp nhận để bỏ hướng tự train / ONNX `v3` của ADR-08; 6 luật `R1–R6` (`rule_only`) giữ nguyên làm mặc định.
@@ -303,11 +305,13 @@ stateDiagram-v2
 
 | API | Mô tả |
 |---|---|
-| `GET /v1/operator/fraud-flags?status=OPEN&level=HIGH` | Danh sách cờ, HIGH lên trước, mới nhất trước |
-| `GET /v1/operator/fraud-flags/{transferId}` | Chi tiết: giao dịch, các luật, giải thích, `ml` (model chạy bóng, xem [11-ml-shadow](11-ml-shadow.md); `null` nếu không có), 10 giao dịch gần nhất của tài khoản nguồn |
+| `GET /v1/operator/fraud-flags?review_status=OPEN&level=HIGH` | Danh sách cờ, HIGH lên trước, mới nhất trước. Lọc thêm: `from`, `to`, `source`, `min_amount`, `max_amount`, `q` (xem [DBS-129/130](../../features/DBS-129-130-fraud-operator-api.md) §Bộ lọc hàng chờ) |
+| `GET /v1/operator/fraud-flags/{transferId}` | Chi tiết: giao dịch, các luật, giải thích, `ml` (model chạy bóng, xem [11-ml-shadow](11-ml-shadow.md); `null` nếu không có), 10 giao dịch gần nhất của tài khoản nguồn, trạng thái hiện tại của hai tài khoản (`fromAccountStatus`, `toAccountStatus`: `ACTIVE`, `LOCKED` hoặc `null` với tài khoản hệ thống) và `sameOwner` (hai tài khoản cùng một khách) |
 | `POST /v1/operator/fraud-flags/{transferId}/review` | Body: `decision` (`CONFIRMED_FRAUD` / `FALSE_POSITIVE`), `note`. Chỉ review một lần |
 
 Mọi lần xem chi tiết và review đều ghi nhật ký. Kết luận của nhân viên là **nhãn thật** dùng để chỉnh luật về sau.
+
+**Khóa tài khoản từ màn chi tiết cờ.** Review **không** đổi `accounts.status`: tài khoản nhận có thể là nạn nhân bị lợi dụng, nên khóa là một thao tác riêng của nhân viên. Trang chi tiết có hai nút «Khóa tài khoản gửi» và «Khóa tài khoản nhận»; mỗi nút chỉ mở hộp khóa (cùng hộp với `/operator/accounts`) với lý do `CONFIRMED_FRAUD` điền sẵn, và chỉ khi nhân viên bấm «Xác nhận khóa» mới gọi `POST /v1/operator/accounts/{id}/lock` (ghi nhật ký `account.lock`, thu hồi phiên chủ tài khoản). Nút chỉ hiện với tài khoản `ACTIVE`; tài khoản đã khóa hiện nhãn «Bị khóa»; tài khoản hệ thống (`null`) và chuyển nội bộ cùng chủ (`sameOwner`, chỉ còn nút bên gửi) không có nút. Sau khi khóa, trang tải lại chi tiết.
 
 ### 4.6 Cấu hình luật có phiên bản (UC-12)
 
@@ -612,7 +616,7 @@ Với 1% gian lận, 20 cảnh báo / 1.000 tương ứng precision khoảng 35%
 | Kiểm soát thay đổi luật | Cấu hình có phiên bản, đổi phải tạo phiên bản mới, có nhật ký |
 | Công tắc khẩn cấp | Tắt từng luật, hoặc chuyển về `rule_only` (khối `ml` chỉ nhận `enabled: false`), bằng phiên bản cấu hình mới. Cache latest TTL 60 giây nên đây là chuyển có độ trễ, không phải ngắt egress tức thì (ADR-14) |
 | Giới hạn gọi API AI | `RISK_AI_EGRESS_APPROVED=false` mặc định; policy, quota ngày và concurrency ở gate do Ops khai báo; payload chỉ 11 trường allowlist |
-| Theo dõi báo nhầm | Metric cảnh báo / 1.000 giao dịch trên dashboard (DBS-187); alarm `dbs-dev-risk-flag-rate` khi vượt 20/1.000 trong 24 giờ trượt, chỉ khi có ≥ 1.000 giao dịch (DBS-188). **Bằng chứng vận hành (P5):** bơm giao dịch giống kịch bản chiếm đoạt tài khoản qua consumer thật, đưa dòng EMF lên CloudWatch thật: dưới 1.000 giao dịch alarm không kêu dù 50/1.000; qua 1.000 giao dịch (42,86/1.000) thì `ALARM`; đúng 20,00 thì `OK`; 20,44 thì `ALARM` ([DBS-188 §8](../../features/DBS-188-flag-rate-alarm.md), [manual-test.txt](../../features/screenshots/DBS-188/manual-test.txt)). Giới hạn: tỉ lệ 24 giờ, không phát hiện bùng phát ngắn |
+| Theo dõi báo nhầm | Metric cảnh báo / 1.000 giao dịch trên dashboard (DBS-187); alarm `dbs-dev-risk-flag-rate` khi vượt 20/1.000 trong 24 giờ trượt, chỉ khi có ≥ 1.000 giao dịch (DBS-188). **Bằng chứng vận hành (P5):** bơm giao dịch giống kịch bản chiếm đoạt tài khoản qua consumer thật, đưa dòng EMF lên CloudWatch thật: dưới 1.000 giao dịch alarm không kêu dù 50/1.000; qua 1.000 giao dịch (42,86/1.000) thì `ALARM`; đúng 20,00 thì `OK`; 20,44 thì `ALARM` ([DBS-188 §8](../../features/DBS-188-flag-rate-alarm.md), `manual-test.txt` *(đã lưu lịch sử git)*). Giới hạn: tỉ lệ 24 giờ, không phát hiện bùng phát ngắn |
 | Không ảnh hưởng chuyển tiền | Async + DLQ; worker chết thì giao dịch vẫn chạy bình thường |
 
 **Chi phí (ADR-14).**

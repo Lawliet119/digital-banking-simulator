@@ -176,7 +176,7 @@ App chưa có client Redis (DBS-76), nên kết nối bằng app thật trên cl
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent `general-purpose`, model Opus 5.5, ngày 2026-10-29 · **Kết quả vòng 1:** 10 phát hiện (blocking 0, should-fix 5, minor 5), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-75/domain-review.md)
+**Reviewer:** subagent `general-purpose`, model Opus 5.5, ngày 2026-10-29 · **Kết quả vòng 1:** 10 phát hiện (blocking 0, should-fix 5, minor 5), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -191,7 +191,7 @@ App chưa có client Redis (DBS-76), nên kết nối bằng app thật trên cl
 | 9 | minor | Thiếu bàn giao alarm Redis | đã thêm ở §2 ca biên, output `redis_replication_group_id`; BL ở Phase 5 |
 | 10 | minor | Ràng buộc provider `~> 6.0` | đã đưa `aws >= 6.70, < 7.0` vào §3 (cả hai stack) và README |
 
-**Vòng 2** (cùng reviewer, Opus 5.5, trên commit `a6f4cd4`): 5 phát hiện (blocking 0, should-fix 2, minor 3), verdict REVISE; xác nhận 10 phát hiện vòng 1 đã xử lý, quoting của `probe-overrides.json` đúng · [nguyên văn](screenshots/DBS-75/domain-review.md#vòng-2)
+**Vòng 2** (cùng reviewer, Opus 5.5, trên commit `a6f4cd4`): 5 phát hiện (blocking 0, should-fix 2, minor 3), verdict REVISE; xác nhận 10 phát hiện vòng 1 đã xử lý, quoting của `probe-overrides.json` đúng · `nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -264,7 +264,7 @@ Vòng 3 chưa chạy: các xử lý vòng 2 là chi tiết lệnh và một ràn
 | TC-75-11 | `git grep -nE …` | đạt |
 | TC-75-12 | › `redis_outputs`, `base` › `exports_for_session` | đạt |
 
-- **Test thủ công** (output thô ở [manual-test.txt](screenshots/DBS-75/manual-test.txt): lần 2 ở đầu, lần 1 ở cuối). Lần 2 chạy đủ §5 trên `c444a84` (commit cuối đổi code), từ worktree tích hợp DBS-68 + nhánh này + DBS-73; `image_tag` = `80f8a54…`, `desired_count = 0` nên không task api nào chạy. Không có `backend/env/.env.staging` trên máy.
+- **Test thủ công** (output thô ở `manual-test.txt` *(đã lưu lịch sử git)*: lần 2 ở đầu, lần 1 ở cuối). Lần 2 chạy đủ §5 trên `c444a84` (commit cuối đổi code), từ worktree tích hợp DBS-68 + nhánh này + DBS-73; `image_tag` = `80f8a54…`, `desired_count = 0` nên không task api nào chạy. Không có `backend/env/.env.staging` trên máy.
 
 | Bước | Lệnh | Phản hồi thật (rút gọn, lần 2) | Kết quả |
 |---|---|---|---|

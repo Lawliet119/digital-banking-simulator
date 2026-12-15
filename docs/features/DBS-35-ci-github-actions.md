@@ -211,7 +211,7 @@ Bảng kiểm bảo mật ([testing.md](../../.claude/skills/dbs-delivering-task
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent `general-purpose`, model Opus, 2026-10-19 · **Kết quả:** 12 phát hiện (blocking 1, should-fix 4, minor 7), verdict **REVISE** · [trả lời nguyên văn](screenshots/DBS-35/domain-review.md)
+**Reviewer:** subagent `general-purpose`, model Opus, 2026-10-19 · **Kết quả:** 12 phát hiện (blocking 1, should-fix 4, minor 7), verdict **REVISE** · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -230,7 +230,7 @@ Bảng kiểm bảo mật ([testing.md](../../.claude/skills/dbs-delivering-task
 
 Vì verdict là REVISE, mình chạy lại review cho các mục đã sửa (xem dòng dưới).
 
-**Vòng 2** (reviewer mới, model Opus, 2026-10-19): 12 phát hiện vòng 1 đều *fixed correctly* (riêng #9 *incomplete*), thêm 4 phát hiện mới (should-fix 1, minor 3), **Verdict: APPROVE** · [trả lời nguyên văn](screenshots/DBS-35/domain-review.md) (phần "Vòng 2")
+**Vòng 2** (reviewer mới, model Opus, 2026-10-19): 12 phát hiện vòng 1 đều *fixed correctly* (riêng #9 *incomplete*), thêm 4 phát hiện mới (should-fix 1, minor 3), **Verdict: APPROVE** · `trả lời nguyên văn` *(đã lưu lịch sử git)* (phần "Vòng 2")
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -274,7 +274,7 @@ Quy ước: lệnh tĩnh gọi tắt **`actionlint`** = `docker run --rm -v "${P
 
 - **Cập nhật 2026-11-14 (BL-012, BL-035 đóng):** ruleset `protect-main` bắt buộc mười check (`lint`, `typecheck`, `unit`, `e2e`, `db`, `build`, `image-scan`, `secret-scan`, `terraform`, `script-tests`), nguồn GitHub Actions (`integration_id` 15368), không bật «require branches to be up to date» và không đòi approval (techlead là người review duy nhất).
 
-- **Lệnh kiểm tra lúc bàn giao** (backend không đổi sau commit `6ab5d4f`; chạy trong container `node:24` Linux, Node v24.22.0 / npm 11.19.1, `DATABASE_URL` **không đặt** cho năm lệnh đầu, đặt cho `test:db`; output thô ở [manual-test.txt](screenshots/DBS-35/manual-test.txt) phần LẦN 2):
+- **Lệnh kiểm tra lúc bàn giao** (backend không đổi sau commit `6ab5d4f`; chạy trong container `node:24` Linux, Node v24.22.0 / npm 11.19.1, `DATABASE_URL` **không đặt** cho năm lệnh đầu, đặt cho `test:db`; output thô ở `manual-test.txt` *(đã lưu lịch sử git)* phần LẦN 2):
 
 ```
 npm run lint:check  -> exit 0
@@ -366,7 +366,7 @@ process.exit(bad ? 1 : 0);
 | TC-35-16 | kiểm tĩnh (`permissions`, không `secrets.`, không `${{` trong `run:`, mọi `uses:` ghim SHA, `persist-credentials: false` ở cả sáu checkout) | đạt |
 
   Tổng: **14 đạt** (TC-35-01…04, 06…12, 14…16), 1 đơn giản hóa (TC-35-05: phần `main` chưa quan sát được), 1 quy trình chưa kiểm được (TC-35-13, sau merge; xem BL-014).
-- **Test thủ công** (chạy trên commit `6ab5d4f`; output thô ở [manual-test.txt](screenshots/DBS-35/manual-test.txt)):
+- **Test thủ công** (chạy trên commit `6ab5d4f`; output thô ở `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả |
 |---|---|

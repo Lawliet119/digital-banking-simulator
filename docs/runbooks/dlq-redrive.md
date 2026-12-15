@@ -26,11 +26,11 @@
 
 Chỉ redrive **sau khi đã sửa nguyên nhân**: deploy bản sửa, gỡ cấu hình hỏng, hoặc chờ DB hay Redis hồi phục. Redrive khi nguyên nhân còn đó chỉ làm message vào lại DLQ.
 
-### Hạn retention và xử lý lỗi luật tất định / `CONFIG_INVALID` (`RSK-04`)
+### Hạn retention và xử lý lỗi chấm điểm tất định / `CONFIG_INVALID` (`RSK-04`)
 
 - **Hạn giữ message:** queue chính (`risk-events`, `notification-events`) giữ **4 ngày** (`345.600` s); DLQ (`risk-events-dlq`, `notification-events-dlq`) giữ **6 ngày** (`518.400` s, ADR-03). Alarm `dbs-dev-<risk|notification>-dlq-oldest-age` cảnh báo sớm khi message nằm trong DLQ quá **1 giờ** (`3600` s), trước SLA redrive 24 giờ.
-- **Lỗi mã luật hoặc truy vấn feature tất định** (`dbs-dev-risk-rule-error` bật, mọi sự kiện `TRANSFER` vào `risk-events-dlq` sau 5 lần / ~2,5 phút):
-  1. Xem log `/dbs/dev/worker` để xác định `Rule` lỗi; **nghiêm cấm redrive** khi chưa deploy bản sửa code (redrive sớm sẽ lỗi lại 5 lần và bị `list-message-move-tasks` chặn redrive tiếp trong 6 ngày).
+- **Lỗi model hoặc truy vấn feature tất định** (`risk_ml_error_total` tăng, `dbs-dev-risk-dlq-not-empty` bật, mọi sự kiện `TRANSFER` vào `risk-events-dlq` sau 5 lần / ~2,5 phút):
+  1. Xem log `/dbs/dev/worker` để xác định `Reason` lỗi (`model_missing` hoặc `failed`); **nghiêm cấm redrive** khi chưa deploy bản sửa code (redrive sớm sẽ lỗi lại 5 lần và bị `list-message-move-tasks` chặn redrive tiếp trong 6 ngày).
   2. Deploy hotfix mã nguồn; chờ worker mới ổn định.
   3. Chạy `npm run --silent dlq:age-check` (từ chối message gốc quá 6 ngày) rồi mới redrive.
 
@@ -218,7 +218,28 @@ Nâng bản (đổi digest) chỉ khi cần, theo thứ tự:
 4. Đổi digest ở cả ba nơi trong cùng một PR (test `TC-BL225-01` trong `elasticmq.container.spec.ts` kiểm `docker-compose.yml` và tài liệu khớp hằng số), cập nhật đoạn này.
 
 ## Lần chạy thật
+### Diễn tập "model hỏng, sửa, redrive" sau ADR-21 (BL-476, ElasticMQ local, 2026-12-06)
 
-- **AWS dev, SQS thật, ngày 2026-11-15 ([DBS-164](../features/DBS-164-dlq-runbook-dev-trial.md), [output thô](../features/screenshots/DBS-164/manual-test.txt)):** chạy trọn mục tóm tắt trên `dbs-dev-notification-events-dlq` với ba message tổng hợp (hợp lệ, không phải JSON, loại sự kiện lạ): alarm `ALARM` sau 139 s; `dlq:age-check` báo 3 `fresh`; quét tách hai message "bỏ qua" ra file ngoài repo rồi xóa theo handle; redrive bằng `start-message-move-task` `COMPLETED` (1 message); dọn queue chính theo `eventId`; nhánh quá hạn mô phỏng (`--max-age-days 0.0007`) báo `stale` 1, `deleted` 1 và file quarantine có body; cuối cùng bốn queue 0 và hai alarm `OK`. **Chưa kiểm:** dòng log của worker (không có worker), `processed_events` (không có phiên RDS), danh sách quyền tối thiểu của mục "Quyền" (chạy bằng IAM user nhóm `dbs-admin`, BL-363).
+Từ ADR-21, model là bộ chấm duy nhất: lỗi model thì không ghi gì, mọi sự kiện `TRANSFER` vào `risk-events-dlq`. Hai tín hiệu là `risk_ml_error_total` và DLQ. Diễn tập trên stack local (Postgres, ElasticMQ, Neo4j, backend `APP_ROLE=both`, `METRICS_EMF=true`), script `F:\dbs-ml-d\m10-followups\dlq-drill.mjs`:
+
+| Bước | Làm | Thấy |
+|---|---|---|
+| 0 | Đếm `risk-events-dlq` (mục 1) | 0 |
+| 1 | Làm hỏng: đổi tên file model đang triển khai trong `dist/modules/risk/ml/models` rồi khởi động lại backend | registry không có model của bộ luật đang chạy |
+| 2 | Tạo một đường dây 3 giao dịch | 5 lần nhận rồi 3 tin vào DLQ (khoảng 2 phút 45 giây sau khi tạo), không có dòng `risk_decisions` nào; dòng EMF `risk_ml_error_total` = 3, `Reason=model_missing` |
+| 3 | Sửa: trả file model, khởi động lại backend | backend sẵn sàng |
+| 4 | Đếm lại, chạy `dlq:age-check` (chỉ báo cáo) | `checked 3, fresh 3, stale [], complete true`, thoát 0 |
+| 5 | `start-message-move-task` với `--destination-arn` (mục 4), đếm DLQ tới 0 | trả về `TaskHandle`; DLQ về 0 trong khoảng 1 giây |
+| 6 | Kiểm kết quả | 3 dòng `risk_decisions` và 3 cờ của đường dây (giao dịch cuối khoảng 30 giây sau), queue chính về 0 |
+
+Ghi nhận:
+
+- Bằng chứng ghép từ hai lần chạy: lần 1 đạt 9/10 (mọi bước trừ dòng metric, vì EMF tắt); lần 2 (bật EMF) ghi được dòng metric ở bước 2 rồi bị dừng giữa chừng vì máy thiếu RAM, nên bước 3–6 của lần 2 không có số. Output thô: `F:dbs-ml-dm10-followupsdrill`.
+- Lần đầu không thấy dòng metric: ở `NODE_ENV=development` EMF tắt nếu không đặt `METRICS_EMF=true`. Diễn tập local cần biến này (và `METRICS_FLUSH_MS` ngắn) để thấy `risk_ml_error_total`; trên AWS EMF bật sẵn.
+- Message redrive không có dòng `processed_events` (lỗi thì rollback), nên worker chấm lại bình thường, không bị bỏ qua như lần redrive BL-051.
+- Không thử `list-message-move-tasks` ở local (làm ElasticMQ sập, xem mục 4).
+
+
+- **AWS dev, SQS thật, ngày 2026-11-15 ([DBS-164](../features/DBS-164-dlq-runbook-dev-trial.md), `output thô` *(đã lưu lịch sử git)*):** chạy trọn mục tóm tắt trên `dbs-dev-notification-events-dlq` với ba message tổng hợp (hợp lệ, không phải JSON, loại sự kiện lạ): alarm `ALARM` sau 139 s; `dlq:age-check` báo 3 `fresh`; quét tách hai message "bỏ qua" ra file ngoài repo rồi xóa theo handle; redrive bằng `start-message-move-task` `COMPLETED` (1 message); dọn queue chính theo `eventId`; nhánh quá hạn mô phỏng (`--max-age-days 0.0007`) báo `stale` 1, `deleted` 1 và file quarantine có body; cuối cùng bốn queue 0 và hai alarm `OK`. **Chưa kiểm:** dòng log của worker (không có worker), `processed_events` (không có phiên RDS), danh sách quyền tối thiểu của mục "Quyền" (chạy bằng IAM user nhóm `dbs-admin`, BL-363).
 - **Hệ quả của lần chạy:** DLQ notification được redrive thật ngày 2026-11-15 nên **không redrive lại trước 2026-11-21**; DLQ risk đã redrive ngày 2026-11-14 nên **không trước 2026-11-20**. Sự cố thật trên hai DLQ này trong khoảng đó xử lý tay (xem, quét, bỏ qua có ghi nhận, và xử lý message hợp lệ ngoài `start-message-move-task`, ví dụ gửi lại bằng `dlq:resend` (mục 3d) sau khi sửa nguyên nhân, kèm file ghi nhận `eventId`).
 - [DBS-125 §8](../features/DBS-125-dlq-isolation-runbook.md#8-kết-quả) (ElasticMQ local, hai process thật). Kịch bản demo: [Demo 3 phần C](../demos/demo-3-failure-recovery.md#c-consumer-lỗi--dlq-dbs-125).

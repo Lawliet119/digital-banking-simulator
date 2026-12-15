@@ -1,7 +1,7 @@
 mock_provider "aws" {}
 
 variables {
-  state_bucket = "dbs-tfstate-123456789012-ap-southeast-1"
+  state_bucket = "dbs-tfstate-123456789012-ap-southeast-2"
   account_id   = "123456789012"
 }
 
@@ -15,7 +15,7 @@ override_resource {
 override_resource {
   target = aws_s3_bucket.loadgen
   values = {
-    arn = "arn:aws:s3:::dbs-loadgen-123456789012-ap-southeast-1"
+    arn = "arn:aws:s3:::dbs-loadgen-123456789012-ap-southeast-2"
   }
 }
 
@@ -33,12 +33,12 @@ override_data {
       vpc_id               = "vpc-0abc"
       public_subnet_ids    = ["subnet-pub-a", "subnet-pub-b"]
       db_security_group_id = "sg-db"
-      cognito_user_pool_id = "ap-southeast-1_ABCDEFGHI"
-      kms_key_arn          = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      cognito_user_pool_id = "ap-southeast-2_ABCDEFGHI"
+      kms_key_arn          = "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
 
       private_subnet_ids      = ["subnet-priv-a", "subnet-priv-b"]
       redis_security_group_id = "sg-redis"
-      redis_auth_secret_arn   = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
+      redis_auth_secret_arn   = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
     }
   }
 }
@@ -122,8 +122,8 @@ run "loadgen_bucket_and_iam_are_least_privilege" {
   }
 
   assert {
-    condition     = strcontains(aws_iam_role_policy.loadgen.policy, "secret:dbs/dev/db-api-")
-    error_message = "the instance role reads only the dbs_api secret"
+    condition     = strcontains(aws_iam_role_policy.loadgen.policy, "secret:dbs/dev/db-readonly-") && !strcontains(aws_iam_role_policy.loadgen.policy, "secret:dbs/dev/db-api-")
+    error_message = "the instance role reads only the dbs_readonly secret (BL-456)"
   }
 }
 

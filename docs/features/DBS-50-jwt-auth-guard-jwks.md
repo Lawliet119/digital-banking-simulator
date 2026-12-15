@@ -136,7 +136,7 @@ Script test tay (`backend/src/scripts/manual-smoke.dbs50.ts`): boot bằng `ts-n
 
 ### Vòng 2 (domain-review bắt buộc của skill, chạy khi bàn giao lại task để qua gate) — subagent `general-purpose`, 2026-10-26
 
-Vòng 1 không phải domain-review độc lập theo đúng `SKILL.md` (tác giả tự ghi "không có domain-review subagent riêng"). Vòng này là domain-review thật, nguyên văn ở [`screenshots/DBS-50/domain-review.md`](screenshots/DBS-50/domain-review.md). **Verdict: REVISE.**
+Vòng 1 không phải domain-review độc lập theo đúng `SKILL.md` (tác giả tự ghi "không có domain-review subagent riêng"). Vòng này là domain-review thật, nguyên văn ở `screenshots/DBS-50/domain-review.md` *(đã lưu lịch sử git)*. **Verdict: REVISE.**
 
 | # | Mức | Phát hiện | Xử lý (duyệt G2: tất cả đề xuất của agent) |
 |---|---|---|---|

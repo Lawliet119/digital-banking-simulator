@@ -122,7 +122,7 @@ Phần console AWS: sau này có credential `dbs`, đã kiểm một phần bằ
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent `opus`, effort `high`, hai lượt, 2026-11-20 · **Lượt 1:** 12 phát hiện (blocking 2, should-fix 3, minor 7), REVISE · **Lượt 2:** 5 phát hiện (should-fix 4, minor 1; hai blocking đã sửa đúng), **Verdict: APPROVE** · [trả lời nguyên văn](screenshots/DBS-187/domain-review.md)
+**Reviewer:** subagent `opus`, effort `high`, hai lượt, 2026-11-20 · **Lượt 1:** 12 phát hiện (blocking 2, should-fix 3, minor 7), REVISE · **Lượt 2:** 5 phát hiện (should-fix 4, minor 1; hai blocking đã sửa đúng), **Verdict: APPROVE** · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện (rút gọn) | Xử lý |
 |---|---|---|---|
@@ -194,7 +194,7 @@ Kiểm chứng test bắt được lỗi (đột biến, rồi hoàn lại): b�
 | TC-187-11 | `dashboard.tftest.hcl` › `dashboard_labels_are_safe` (allowlist thêm `RiskLevel`, `Mode`, `AiAdded`) | đạt |
 | TC-187-12 | quy trình | sau khi merge |
 
-**Test thủ công** (output thô: [manual-test.txt](screenshots/DBS-187/manual-test.txt), SHA `b838e41`). App thật `node dist/main`, `APP_ROLE=both`, `METRICS_EMF=true`, `METRICS_FLUSH_MS=5000`, `AUTH_MODE=local`, API thật; không driver giả cho counter (trừ M-187-06).
+**Test thủ công** (output thô: `manual-test.txt` *(đã lưu lịch sử git)*, SHA `b838e41`). App thật `node dist/main`, `APP_ROLE=both`, `METRICS_EMF=true`, `METRICS_FLUSH_MS=5000`, `AUTH_MODE=local`, API thật; không driver giả cho counter (trừ M-187-06).
 
 | Bước | Kết quả |
 |---|---|

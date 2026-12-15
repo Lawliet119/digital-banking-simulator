@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
+import { SuspendedScreen } from '../components/SuspendedScreen';
 import type { Role } from './auth-source';
 import { useAuth } from './AuthProvider';
 
@@ -8,9 +9,10 @@ import { useAuth } from './AuthProvider';
  * page that slipped past this check still gets 403 from the API.
  */
 export function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
-  const { signedIn, me, meLoading } = useAuth();
+  const { signedIn, me, meLoading, suspended } = useAuth();
   const location = useLocation();
   if (!signedIn) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (suspended) return <SuspendedScreen />;
   if (meLoading || !me) return <p aria-busy="true">Đang tải…</p>;
   if (!me.roles.includes(role)) {
     return (

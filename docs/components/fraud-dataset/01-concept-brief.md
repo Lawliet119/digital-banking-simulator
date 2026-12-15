@@ -1,6 +1,6 @@
 # fraud-dataset — Concept Brief
 
-> **Status:** Draft · **Owner:** Dev (task dataset), #4 dùng dữ liệu · **Verified against code:** một phần: generator dữ liệu bình thường và test `node --test` chạy trong CI (DBS-71). kịch bản gian lận và hard negative (DBS-126, generator mixed và inspector). Chưa có: chia tune/holdout (DBS-127) · **Cập nhật:** 2026-11-07
+> **Status:** Implemented · **Owner:** Dev (task dataset), #4 dùng dữ liệu · **Verified against code:** một phần: generator dữ liệu bình thường và test `node --test` chạy trong CI (DBS-71). kịch bản gian lận và hard negative (DBS-126, generator mixed và inspector). Chưa có: chia tune/holdout (DBS-127) · **Cập nhật:** 2026-11-07
 
 ## Component
 

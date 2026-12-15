@@ -52,7 +52,23 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
   },
   'POST /v1/operator/deposits': {
     '400': ['IDEMPOTENCY_KEY_REQUIRED'],
-    '422': ['ACCOUNT_NOT_ACTIVE', 'IDEMPOTENCY_KEY_REUSED'],
+    '422': ['ACCOUNT_NOT_ACTIVE', 'DEPOSIT_LIMIT_EXCEEDED', 'IDEMPOTENCY_KEY_REUSED'],
+  },
+  'POST /v1/operator/approvals/{id}/approve': {
+    '409': ['APPROVAL_ALREADY_DECIDED'],
+    '422': ['APPROVAL_SELF_DECISION'],
+  },
+  'POST /v1/operator/approvals/{id}/reject': {
+    '409': ['APPROVAL_ALREADY_DECIDED'],
+    '422': ['APPROVAL_SELF_DECISION'],
+  },
+  'POST /v1/admin/risk-config/approvals/{id}/approve': {
+    '409': ['APPROVAL_ALREADY_DECIDED'],
+    '422': ['APPROVAL_SELF_DECISION'],
+  },
+  'POST /v1/admin/risk-config/approvals/{id}/reject': {
+    '409': ['APPROVAL_ALREADY_DECIDED'],
+    '422': ['APPROVAL_SELF_DECISION'],
   },
   'POST /v1/accounts': { '409': ['ACCOUNT_LIMIT_REACHED'] },
   'POST /v1/customers/me': {
@@ -208,6 +224,9 @@ describe('DBS-137 the OpenAPI document is complete and agrees with docs/03', () 
         add('503', ['SERVICE_TEMPORARILY_UNAVAILABLE']);
       }
       if (Array.isArray(op['x-roles']) && op['x-roles'].length > 0) add('403', ['FORBIDDEN']);
+      // ML M10: SuspendedCustomerGuard on every customer route.
+      if (Array.isArray(op['x-roles']) && op['x-roles'].includes('customer'))
+        add('403', ['ACCOUNT_SUSPENDED']);
       if (!path.startsWith('/health')) add('429', ['RATE_LIMITED']);
       for (const [status, codes] of Object.entries(ROUTE_SPECIFIC[key] ?? {})) add(status, codes);
 

@@ -5,9 +5,15 @@
  * `SERVICE_TEMPORARILY_UNAVAILABLE` (ProblemDetailsFilter), so a client retries with the same
  * Idempotency-Key. Thrown inside a transaction, it rolls the transaction back.
  */
+export type BusyReason =
+  'bulkhead' | 'lock_timeout' | 'pool_exhausted' | 'query_timeout' | 'db_unavailable';
+
 export class TemporarilyBusyError extends Error {
-  constructor(message = 'Temporarily busy') {
+  readonly reason: BusyReason;
+
+  constructor(message = 'Temporarily busy', reason: BusyReason = 'bulkhead') {
     super(message);
     this.name = 'TemporarilyBusyError';
+    this.reason = reason;
   }
 }

@@ -1,0 +1,44 @@
+{
+  "window": {
+    "start": "2026-12-04T23:56:32.947Z",
+    "end": "2026-12-05T00:11:32.650Z"
+  },
+  "skippedLines": 0,
+  "unexpected429": 0,
+  "plateaus": {},
+  "systemErrors": {
+    "total": 18001,
+    "errors": 59,
+    "rate": 0.003277595689128382
+  },
+  "metrics": {
+    "transfer_latency": {
+      "plateau=20,profile=full": {
+        "count": 18001,
+        "p50": 34.406,
+        "p90": 98.845,
+        "p95": 137.622,
+        "p99": 320.811,
+        "max": 1184.108
+      }
+    }
+  },
+  "byScenario": {
+    "hot": {
+      "POST /v1/transfers": {
+        "count": 18001,
+        "systemErrors": 59,
+        "status": {
+          "201": 17942,
+          "503": 59
+        },
+        "p50": 34.406,
+        "p90": 98.845,
+        "p95": 137.622,
+        "p99": 320.811,
+        "max": 1184.108,
+        "avgRequestsPerSecondOverWholeRun": 20.008
+      }
+    }
+  }
+}

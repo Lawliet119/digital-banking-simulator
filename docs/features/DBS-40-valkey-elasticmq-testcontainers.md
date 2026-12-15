@@ -66,7 +66,7 @@
 
 ## 6. Domain review (AI)
 
-**Vòng 1:** reviewer độc lập phát hiện 1 blocking và một số should-fix qua hai lượt; [nguyên văn review](screenshots/DBS-40/domain-review.md). Đã sửa URL động ElasticMQ, probe SQS, test cleanup khi start muộn, test pause/resume và stop/start cho cả hai, Redis down thật và cleanup khi unpause lỗi. Verdict cuối: **APPROVE**.
+**Vòng 1:** reviewer độc lập phát hiện 1 blocking và một số should-fix qua hai lượt; `nguyên văn review` *(đã lưu lịch sử git)*. Đã sửa URL động ElasticMQ, probe SQS, test cleanup khi start muộn, test pause/resume và stop/start cho cả hai, Redis down thật và cleanup khi unpause lỗi. Verdict cuối: **APPROVE**.
 
 **Vòng 2, lượt 1** (áp 8 finding code review, model Sonnet) — REVISE, 2 blocking + 2 should-fix + 1 minor:
 1. *(blocking, đã sửa)* `testTimeout` không đủ cho ngân sách tệ nhất sau khi nâng probe timeout ElasticMQ — xem §2.
@@ -87,7 +87,7 @@
 
 **Vòng 2, lượt 4 (re-review sau khi sửa lượt 3, model Sonnet)** — **APPROVE**, 1 minor đã sửa luôn: header `docs/BACKLOG.md` ghi "Cập nhật: 2026-10-26" trong khi BL-055/056 vừa thêm ngày 2026-10-28 — sửa ngày header. Mọi phép tính (930s, 650s, biên ~16,1%), đối chiếu file/case ở §4, lịch sử §6 so với `domain-review.md`, và BL-055/056 giữa §3/§8/§9/`BACKLOG.md` đều được reviewer xác nhận khớp.
 
-[Nguyên văn cả bốn lượt review vòng 2](screenshots/DBS-40/domain-review.md) (nối thêm vào file cũ của vòng 1).
+`Nguyên văn cả bốn lượt review vòng 2` *(đã lưu lịch sử git)* (nối thêm vào file cũ của vòng 1).
 
 Verdict cuối vòng 2: **APPROVE** (sau 3 REVISE + 1 APPROVE, tổng 8 finding gốc + 9 finding phát sinh qua các lượt re-review, tất cả đã sửa). AI review không thay Dev review PR.
 
@@ -138,7 +138,7 @@ Rollback vòng 2: `git revert` các commit vòng 2 theo thứ tự ngược; kh�
 
 ## 8. Kết quả
 
-Commit code cuối: `83b9803341b26fbd69d7e32d5280b73ea8b65d28`. Test thủ công chạy trên SHA này, [output UTF-8](screenshots/DBS-40/manual-test.txt). Compose Valkey và ElasticMQ đã được dừng trước sample; `docker compose ps` lúc đó chỉ còn `postgres`. Suite tự tạo bốn container trên các cổng động, xác nhận SET/GET, SQS send/receive, pause timeout/resume, stop/restart; đối chiếu ID cho thấy mỗi container đã bị xóa. Sau test, Compose được khôi phục. Kịch bản Docker không truy cập được dùng `DOCKER_HOST=tcp://127.0.0.1:1`, exit 1 với lỗi `[Testcontainers] Docker is not running or unreachable`; không skip.
+Commit code cuối: `83b9803341b26fbd69d7e32d5280b73ea8b65d28`. Test thủ công chạy trên SHA này, `output UTF-8` *(đã lưu lịch sử git)*. Compose Valkey và ElasticMQ đã được dừng trước sample; `docker compose ps` lúc đó chỉ còn `postgres`. Suite tự tạo bốn container trên các cổng động, xác nhận SET/GET, SQS send/receive, pause timeout/resume, stop/restart; đối chiếu ID cho thấy mỗi container đã bị xóa. Sau test, Compose được khôi phục. Kịch bản Docker không truy cập được dùng `DOCKER_HOST=tcp://127.0.0.1:1`, exit 1 với lỗi `[Testcontainers] Docker is not running or unreachable`; không skip.
 
 | Kiểm tra | Kết quả |
 |---|---|
@@ -167,7 +167,7 @@ Checklist bàn giao: test case kỹ thuật TC-40-01…05 đạt, TC-40-06 còn 
 
 ### Vòng 2 (2026-10-28 → 2026-10-30)
 
-Các commit vòng 2: `2e82fce` (lockfile), `b2654a2` (bước 1), `5c241f7` (bước 2), `0edb96a` (bước 3), `bb0ac02` (bước 4 phát sinh, xem Lệch kế hoạch). Test thủ công chạy trên `bb0ac02`, commit cuối có đổi code: [output UTF-8](screenshots/DBS-40/manual-test.txt) (dòng đầu là SHA). Compose Valkey và ElasticMQ đã dừng trước khi chạy; `test:services` tự tạo container riêng. Không có secret trong transcript (đã quét `token|password|secret|AKIA|Authorization`, 0 kết quả).
+Các commit vòng 2: `2e82fce` (lockfile), `b2654a2` (bước 1), `5c241f7` (bước 2), `0edb96a` (bước 3), `bb0ac02` (bước 4 phát sinh, xem Lệch kế hoạch). Test thủ công chạy trên `bb0ac02`, commit cuối có đổi code: `output UTF-8` *(đã lưu lịch sử git)* (dòng đầu là SHA). Compose Valkey và ElasticMQ đã dừng trước khi chạy; `test:services` tự tạo container riêng. Không có secret trong transcript (đã quét `token|password|secret|AKIA|Authorization`, 0 kết quả).
 
 | Kiểm tra (trên `bb0ac02`) | Kết quả |
 |---|---|

@@ -55,7 +55,7 @@ describe('enrichOpenApi (DBS-137)', () => {
     expect(op['x-error-codes']).toEqual({
       400: ['IDEMPOTENCY_KEY_REQUIRED'],
       401: ['UNAUTHENTICATED', 'TOKEN_EXPIRED', 'SESSION_REVOKED'],
-      403: ['FORBIDDEN'],
+      403: ['FORBIDDEN', 'ACCOUNT_SUSPENDED'],
       422: ['INSUFFICIENT_FUNDS', 'IDEMPOTENCY_KEY_REUSED'],
       429: ['RATE_LIMITED'],
       503: ['SERVICE_TEMPORARILY_UNAVAILABLE'],
@@ -121,7 +121,7 @@ describe('enrichOpenApi (DBS-137)', () => {
     const op = once.paths['/v1/transfers'].post;
     expect(op.description).toContain('Moves money.');
     expect(op.description).toMatch(
-      /Vai trò: customer\. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED \| TOKEN_EXPIRED \| SESSION_REVOKED; 403 FORBIDDEN; 422 INSUFFICIENT_FUNDS \| IDEMPOTENCY_KEY_REUSED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE\./,
+      /Vai trò: customer\. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED \| TOKEN_EXPIRED \| SESSION_REVOKED; 403 FORBIDDEN \| ACCOUNT_SUSPENDED; 422 INSUFFICIENT_FUNDS \| IDEMPOTENCY_KEY_REUSED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE\./,
     );
     expect(enrich(once)).toEqual(once);
   });

@@ -26,6 +26,6 @@ Index theo tài khoản/cặp, cửa sổ trượt và Fenwick tree cho phép kh
 | PostgreSQL: 80 fact tổng hợp, đảo thứ tự, cùng mili giây và ranh giới thời gian | 1 suite / 1 test đạt |
 | Chạy tay: 100.000 giao dịch tổng hợp, xuất 11 trường | Tạo index 713 ms; trích xuất 1.096 ms; heap 262.415.472 byte, một lần trên máy hiện tại |
 
-Lệnh từ `backend/`: `npm test -- --runInBand --runTestsByPath src/modules/risk/features/offline-feature-provider.spec.ts src/modules/risk/risk.contract.spec.ts`, `npm run test:db -- --runInBand --runTestsByPath test/db/offline-features.db-spec.ts`, `npx ts-node -r tsconfig-paths/register test/manual/offline-features.manual.ts`. Typecheck và lint có mục tiêu cũng đạt. [Output thủ công](screenshots/DBS-128/manual-test.txt).
+Lệnh từ `backend/`: `npm test -- --runInBand --runTestsByPath src/modules/risk/features/offline-feature-provider.spec.ts src/modules/risk/risk.contract.spec.ts`, `npm run test:db -- --runInBand --runTestsByPath test/db/offline-features.db-spec.ts`, `npx ts-node -r tsconfig-paths/register test/manual/offline-features.manual.ts`. Typecheck và lint có mục tiêu cũng đạt. `Output thủ công` *(đã lưu lịch sử git)*.
 
 **Giới hạn:** dữ liệu smoke không có nhãn, không phải tập tune/holdout độc lập và không chứng minh precision/recall, chất lượng AI hay tải production. Tập tune được nhóm dataset quản lý; thư mục `backend/data/fraud/` hiện chưa được bàn giao. CI đã xanh và PR #129 đã merge; review độc lập còn chờ.

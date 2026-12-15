@@ -28,7 +28,7 @@ Như [06 §1](06-ket-qua-thoi-gian-toi-co-2026-11-22.md#1-cấu-hình-đo) (2 ta
 | Image | `27af44052e679616500c09f4a1c8ca9462985402`, build của workflow Image trên `main` (không build tay, không có tag nào để xóa) |
 | Secret | `dbs/dev/openai-api-key` tạo bằng `terraform apply -target=aws_secretsmanager_secret.openai_api_key` ở `dev/base` (1 thêm, 1 sửa: mô tả KMS; hai alarm và sáu thay đổi khác của plan `base` **không** apply: [BL-409](../../BACKLOG.md)); khóa nạp bằng `put-secret-value` từ file cục bộ, không in ra; khóa và model `gpt-6-luna` kiểm bằng `GET /v1/models` trước khi dựng stack |
 | Worker | `risk_ai_egress_approved=true` (state tạm), `RISK_AI_POLICY_REVISION=RSK-05-2026-11-22`, `RISK_AI_DAILY_REQUEST_CAP=40000`, `RISK_AI_CONCURRENCY=32`, `RISK_AI_GATE_TIMEOUT_MS=2000` (tổng kết nối PostgreSQL 2×10 + (10 + 32) + 5 = 67 ≤ 74) |
-| Cấu hình luật | v2: luật v1, ngưỡng `medium` 30 / `high` 70 (cờ ở mọi giao dịch), `mode` `rules_with_external_ai`, khối `ai` của [v4-ai-r4.json](../../../backend/src/modules/risk/evaluation/configs/v4-ai-r4.json) (`gpt-6-luna`, `threshold` 0,65, `weight` 40, `requestTimeoutMs` 20.000, `maxAdmissionDelayMs` 1.000) → v3 `rule_only` (tắt mềm) lúc 16:45:51Z |
+| Cấu hình luật | v2: luật v1, ngưỡng `medium` 30 / `high` 70 (cờ ở mọi giao dịch), `mode` `rules_with_external_ai`, khối `ai` của `v4-ai-r4.json` *(đã lưu lịch sử git)* (`gpt-6-luna`, `threshold` 0,65, `weight` 40, `requestTimeoutMs` 20.000, `maxAdmissionDelayMs` 1.000) → v3 `rule_only` (tắt mềm) lúc 16:45:51Z |
 | Cổng AI | hàng `ai_gate_policy` **phải do Ops tạo** (xem §2): `(true, 'RSK-05-2026-11-22', 40000, 32)` |
 | Smoke | lần 1: 6/6 `UNAVAILABLE` (chưa có hàng policy); lần 2 (sau khi tạo): 5/5 `SUCCEEDED`, p50 quyết định 1.062 ms |
 

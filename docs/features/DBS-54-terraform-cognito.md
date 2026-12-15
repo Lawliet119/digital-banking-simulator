@@ -125,7 +125,7 @@ Thời gian vài phút; chi phí gần 0 (secret ≈ 0,40 USD/tháng).
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model opus, 2026-10-26 · [trả lời nguyên văn](screenshots/DBS-54/domain-review.md)
+**Reviewer:** subagent, model opus, 2026-10-26 · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | Vòng | Phát hiện | Verdict |
 |---|---|---|
@@ -197,7 +197,7 @@ Rủi ro và cách lùi: pool có tài khoản thật sau khi khách đăng ký;
 
 16 test case: 15 đạt đủ độ sâu (TC-54-14 ghi chú công cụ), 1 quy trình.
 
-- **Test thủ công** (SHA `d6ef68dd0d3ad843d0d853a9178d2cda5b31995c` ở dòng đầu [manual-test.txt](screenshots/DBS-54/manual-test.txt); đã thay id tài khoản và pool; `apply` theo đồng ý của người dùng ngày 2026-10-26; mật khẩu không bao giờ in ra):
+- **Test thủ công** (SHA `d6ef68dd0d3ad843d0d853a9178d2cda5b31995c` ở dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*; đã thay id tài khoản và pool; `apply` theo đồng ý của người dùng ngày 2026-10-26; mật khẩu không bao giờ in ra):
 
 | Bước | Kết quả |
 |---|---|

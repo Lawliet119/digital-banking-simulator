@@ -20,6 +20,8 @@ ARN_OLD = "arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-api:7"
 ARN_NEW = "arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-api:8"
 W_OLD = "arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-worker:2"
 W_NEW = "arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-worker:3"
+G_OLD = "arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-worker-graph:5"
+G_NEW = "arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-worker-graph:6"
 
 
 def td_response(image, with_secrets=True):
@@ -61,6 +63,23 @@ def worker_service(td=W_OLD, desired=1, running=None, state="COMPLETED", status=
                           "deployments": [{"status": "PRIMARY", "taskDefinition": primary or td, "rolloutState": state,
                                            "desiredCount": desired, "runningCount": running}],
                           "events": [{"message": m} for m in (events or [])]}], "failures": []}
+
+
+# BL-460: service/family worker-graph (container `worker` cạnh `neo4j`; một task)
+def graph_td_response(image):
+    worker = {"name": "worker", "image": image, "essential": True, "stopTimeout": 60,
+              "environment": [{"name": "APP_ROLE", "value": "worker"}, {"name": "WORKER_JOBS", "value": "graph"}]}
+    neo4j = {"name": "neo4j", "image": "public.ecr.aws/docker/library/neo4j:5.26.0-community", "essential": False}
+    return {"taskDefinition": {"taskDefinitionArn": G_OLD, "family": "dbs-worker-graph", "revision": 5, "status": "ACTIVE",
+                               "networkMode": "awsvpc", "requiresCompatibilities": ["FARGATE"], "cpu": "4096",
+                               "memory": "12288", "containerDefinitions": [worker, neo4j]},
+            "tags": [{"key": "project", "value": "dbs"}]}
+
+
+def graph_service(td=G_OLD, desired=1, running=None, state="COMPLETED", status="ACTIVE", events=None, primary=None):
+    s = worker_service(td, desired, running, state, status, events, primary)
+    s["services"][0]["serviceName"] = "worker-graph"
+    return s
 
 
 def migrate_defaults():
@@ -175,7 +194,7 @@ class Deploy(unittest.TestCase):
         self.assertEqual(len(regs), 3)  # api, migrate, rồi worker (BL-248)
         self.assertLess(regs[0], ops.index("ecs run-task"))
         self.assertLess(ops.index("ecs run-task"), ops.index("ecs update-service"))
-        self.assertEqual(ops.count("ecs describe-services"), 5)  # api ×2 (migrate.sh dùng lại JSON service) + worker ×2 + verify worker ×1 (BL-188)
+        self.assertEqual(ops.count("ecs describe-services"), 6)  # api ×2 (migrate.sh dùng lại JSON service) + worker ×2 + verify worker ×1 (BL-188) + worker-graph ×1 (BL-460: chưa có service, bỏ qua)
 
     # TC-68-02 qua deploy: migration lỗi thì không update-service
     def test_failed_migration_stops_the_deploy(self):
@@ -327,8 +346,16 @@ class Deploy(unittest.TestCase):
     # ---- BL-248: lăn service worker cùng image ----
     @staticmethod
     def is_worker(c):
-        return ("worker" in c["argv"] or "dbs-worker" in c["argv"] or (c["input_json"] or {}).get("family") == "dbs-worker"
+        return (not Deploy.is_graph(c)) and ("worker" in c["argv"] or "dbs-worker" in c["argv"] or (c["input_json"] or {}).get("family") == "dbs-worker"
                 or any(a.startswith("arn:") and "task/dbs-dev/worker" in a for a in c["argv"]))  # describe-tasks (BL-188)
+
+    @staticmethod
+    def is_graph(c):
+        return ("worker-graph" in c["argv"] or "dbs-worker-graph" in c["argv"] or (c["input_json"] or {}).get("family") == "dbs-worker-graph"
+                or any(a.startswith("arn:") and "task/dbs-dev/worker-graph" in a for a in c["argv"]))
+
+    def graph_calls(self, e, op=None):
+        return [c for c in e.calls() if self.is_graph(c) and (op is None or c["argv"][1] == op)]
 
     def worker_calls(self, e, op=None):
         return [c for c in e.calls() if self.is_worker(c) and (op is None or c["argv"][1] == op)]
@@ -502,6 +529,87 @@ class Deploy(unittest.TestCase):
         e = self.make(**self.api_ready())
         self.assertEqual(e.run(DEPLOY_WORKER="0").returncode, 0)
         self.assertEqual(self.worker_calls(e, "list-tasks"), [])
+
+
+class DeployWorkerGraph(Deploy):
+    """BL-460: service worker-graph (job graph và Neo4j) được lăn sau worker, cùng hàm và cùng bước kiểm."""
+
+    @staticmethod
+    def with_graph(**extra):
+        base = Deploy.api_ready(describe_services_worker_graph=[graph_service(), graph_service(G_NEW)],
+                                worker_graph_task_definition_response=graph_td_response(f"{REPO}:{OLD}"),
+                                register_arn_worker_graph=G_NEW)
+        base.update(extra)
+        return base
+
+    # TC-460-13: thứ tự api → worker → worker-graph; chỉ đổi image của container worker, Neo4j giữ nguyên
+    def test_graph_is_rolled_after_worker(self):
+        e = self.make(**self.with_graph())
+        p = e.run()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        reg = self.graph_calls(e, "register-task-definition")[0]
+        self.assertEqual(reg["input_json"]["family"], "dbs-worker-graph")
+        containers = {c["name"]: c for c in reg["input_json"]["containerDefinitions"]}
+        self.assertEqual(containers["worker"]["image"], f"{REPO}:{NEW}")
+        self.assertEqual(containers["neo4j"]["image"], "public.ecr.aws/docker/library/neo4j:5.26.0-community")
+        upd = self.graph_calls(e, "update-service")[0]
+        self.assertIn(G_NEW, upd["argv"])
+        kinds = [("graph" if self.is_graph(c) else "worker" if self.is_worker(c) else "api", c["argv"][1]) for c in e.calls()]
+        self.assertLess(kinds.index(("worker", "update-service")), kinds.index(("graph", "update-service")))
+        self.assertIn("Worker: chỉ còn " + W_NEW, p.stdout)
+        self.assertIn("Worker: chỉ còn " + G_NEW, p.stdout)
+
+    # TC-460-14: stack không bật graph (chưa có service) chỉ cảnh báo, worker và api vẫn xanh
+    def test_missing_graph_service_is_skipped_with_warning(self):
+        e = self.make(**self.api_ready())
+        p = e.run()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("Service worker-graph không có hoặc không ACTIVE", p.stdout)
+        self.assertEqual(self.graph_calls(e, "register-task-definition"), [])
+        self.assertEqual(self.graph_calls(e, "update-service"), [])
+
+    # TC-460-15: worker-graph quay về revision cũ (circuit breaker) làm deploy đỏ, và bước worker vẫn đã xong
+    def test_graph_rollback_is_red(self):
+        e = self.make(**self.with_graph(describe_services_worker_graph=[
+            graph_service(), graph_service(G_NEW, primary=G_OLD, events=["rolled back"])]))
+        p = e.run()
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("worker-graph", p.stdout + p.stderr)
+        self.assertIn("circuit breaker", p.stdout + p.stderr)
+
+    # TC-460-16: task worker-graph cũ còn chạy thì deploy đỏ (chấm lại theo mốc đọc bộ luật, như worker, BL-188)
+    def test_graph_old_task_still_running_is_red(self):
+        old = "arn:aws:ecs:ap-southeast-1:123456789012:task/dbs-dev/worker-graph%032d" % 2
+        new = "arn:aws:ecs:ap-southeast-1:123456789012:task/dbs-dev/worker-graph%032d" % 1
+        snap = {"tasks": [{"taskArn": new, "lastStatus": "RUNNING", "taskDefinitionArn": G_NEW},
+                          {"taskArn": old, "lastStatus": "RUNNING", "taskDefinitionArn": G_OLD}], "failures": []}
+        e = self.make(**self.with_graph(list_tasks_worker_graph={"RUNNING": [[new]], "STOPPED": [[old]]},
+                                        describe_tasks_worker_graph=[snap]))
+        p = e.run(VERIFY_DEADLINE_SECONDS="1", POLL_SECONDS="1")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("vẫn ở dbs-worker-graph:5", p.stdout + p.stderr)
+
+    # TC-460-17: DEPLOY_WORKER_GRAPH=0 chỉ bỏ worker-graph; DEPLOY_WORKER=0 bỏ cả hai
+    def test_graph_can_be_disabled(self):
+        e = self.make(**self.with_graph())
+        self.assertEqual(e.run(DEPLOY_WORKER_GRAPH="0").returncode, 0)
+        self.assertEqual(self.graph_calls(e), [])
+        self.assertNotEqual(self.worker_calls(e), [])
+        e = self.make(**self.with_graph())
+        self.assertEqual(e.run(DEPLOY_WORKER="0").returncode, 0)
+        self.assertEqual(self.graph_calls(e), [])
+        self.assertEqual(self.worker_calls(e), [])
+
+    # TC-460-18: api hoặc worker lỗi thì không đụng worker-graph (cùng ở bản cũ)
+    def test_graph_untouched_when_worker_fails(self):
+        e = self.make(**self.with_graph(describe_services_worker=[worker_service(), worker_service(W_NEW, state="FAILED", events=["boom"])]))
+        self.assertNotEqual(e.run().returncode, 0)
+        self.assertEqual(self.graph_calls(e, "update-service"), [])
+
+
+# Kế thừa Deploy sẽ chạy lại mọi test của nó; chỉ giữ các test của lớp con.
+for _name in [n for n in dir(Deploy) if n.startswith("test_")]:
+    setattr(DeployWorkerGraph, _name, None)
 
 
 if __name__ == "__main__":

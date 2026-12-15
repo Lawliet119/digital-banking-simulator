@@ -21,13 +21,51 @@ export interface SchemaRunner {
   runSchema(cypher: string): Promise<void>;
 }
 
-/** Ensures every constraint and index of the graph model exists. Safe to run repeatedly. */
+async function execSchema(
+  client: SchemaRunner | GraphQueryRunner,
+  statement: string,
+): Promise<void> {
+  if ('runSchema' in client) {
+    await client.runSchema(statement);
+  } else {
+    await client.runWrite(statement);
+  }
+}
+
+function neo4jErrorCode(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' ? code : undefined;
+}
+
+/**
+ * Ensures every constraint and index of the graph model exists. Safe to run repeatedly.
+ *
+ * Self-heals an orphaned backing index left behind when a previous process was killed mid-DDL
+ * (`Neo.ClientError.Schema.IndexWithNameAlreadyExists` on `CREATE CONSTRAINT <name> IF NOT EXISTS`):
+ * drops the orphaned index of the same name and retries the constraint once.
+ */
 export async function ensureGraphSchema(client: SchemaRunner | GraphQueryRunner): Promise<void> {
   for (const statement of GRAPH_SCHEMA_STATEMENTS) {
-    if ('runSchema' in client) {
-      await client.runSchema(statement);
-    } else {
-      await client.runWrite(statement);
+    try {
+      await execSchema(client, statement);
+    } catch (error) {
+      const code = neo4jErrorCode(error);
+      const constraintMatch = /^CREATE CONSTRAINT ([a-z_][a-z0-9_]*) IF NOT EXISTS\b/i.exec(
+        statement,
+      );
+      if (constraintMatch && code === 'Neo.ClientError.Schema.IndexWithNameAlreadyExists') {
+        await execSchema(client, `DROP INDEX ${constraintMatch[1]} IF EXISTS`);
+        await execSchema(client, statement);
+        continue;
+      }
+      if (
+        code === 'Neo.ClientError.Schema.EquivalentSchemaRuleAlreadyExists' ||
+        code === 'Neo.ClientError.Schema.IndexWithNameAlreadyExists'
+      ) {
+        continue;
+      }
+      throw error;
     }
   }
 }

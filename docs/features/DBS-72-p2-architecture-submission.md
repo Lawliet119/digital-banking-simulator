@@ -96,7 +96,7 @@ Setup trong Git Bash: từ root chạy `npm --prefix backend ci`, bảo đảm `
 
 ## 6. Domain review (AI)
 
-**Reviewer vòng 1:** subagent độc lập gpt-6-luna · 3 finding: 1 blocking, 2 should-fix, 0 minor · Verdict REVISE · [raw reply](screenshots/DBS-72/domain-review.md).
+**Reviewer vòng 1:** subagent độc lập gpt-6-luna · 3 finding: 1 blocking, 2 should-fix, 0 minor · Verdict REVISE · `raw reply` *(đã lưu lịch sử git)*.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -104,7 +104,7 @@ Setup trong Git Bash: từ root chạy `npm --prefix backend ci`, bảo đảm `
 | 2 | should-fix | Thiếu đối chiếu định danh và quy trình DoD #4 | Đã thêm TC-72-06 và hàng quy trình. |
 | 3 | should-fix | Thiếu lệnh setup manual | Đã bổ sung setup Git Bash, DATABASE_URL/REDIS_URL, compose, migration và start:dev:api. |
 
-**Reviewer vòng 2:** subagent độc lập gpt-6-astra · 0 finding còn mở (0 blocking, 0 should-fix, 0 minor) · **Verdict: APPROVE** · [raw reply vòng 2](screenshots/DBS-72/domain-review-round-2.md). Ba finding vòng 1 đã được reviewer xác nhận xử lý.
+**Reviewer vòng 2:** subagent độc lập gpt-6-astra · 0 finding còn mở (0 blocking, 0 should-fix, 0 minor) · **Verdict: APPROVE** · `raw reply vòng 2` *(đã lưu lịch sử git)*. Ba finding vòng 1 đã được reviewer xác nhận xử lý.
 
 ## 7. Kế hoạch triển khai
 
@@ -141,7 +141,7 @@ Setup trong Git Bash: từ root chạy `npm --prefix backend ci`, bảo đảm `
 | TC-72-04/06 | definition-check.txt và link checker | Đã đối chiếu schema/mã lỗi/module/ADR; link checker sạch |
 | TC-72-05 / quy trình | P2 §6, backlog | Chưa đạt rubric/nộp; BL-190. Cập nhật 2026-11-14 (kiểm bằng `gh`): [PR #83](https://github.com/Lawliet119/digital-banking-simulator/pull/83) đã merge ngày 2026-11-09, 6 job CI xanh, GitHub không có review của người khác tác giả; Dev khác review còn ở BL-191 |
 
-**Manual:** M-72-01/02 đã chạy trên code cuối, cả API snapshot và CLI subprocess thật: artifact 12 paths khớp /docs-json; failure giữ file cũ. Lần driver đầu lỗi cleanup vì kết nối drop nhầm URL quản trị; đã sửa lệnh driver (không sửa code ứng dụng), chạy lại hoàn tất exit0; raw giữ cả lần lỗi. M-72-03 link checker đạt 256files/0broken ở lượt đã lưu. [Raw manual](screenshots/DBS-72/manual-test.txt), [đối chiếu nguồn](screenshots/DBS-72/definition-check.txt).
+**Manual:** M-72-01/02 đã chạy trên code cuối, cả API snapshot và CLI subprocess thật: artifact 12 paths khớp /docs-json; failure giữ file cũ. Lần driver đầu lỗi cleanup vì kết nối drop nhầm URL quản trị; đã sửa lệnh driver (không sửa code ứng dụng), chạy lại hoàn tất exit0; raw giữ cả lần lỗi. M-72-03 link checker đạt 256files/0broken ở lượt đã lưu. `Raw manual` *(đã lưu lịch sử git)*, `đối chiếu nguồn` *(đã lưu lịch sử git)*.
 
 **Sau rebase (techlead review PR #83, 2026-11-09):** rebase lên `main` `18f93dc` (đã có DBS-113); `docs/deliverables/openapi.json` được xuất lại từ AppModule + PostgreSQL 17 thật bằng chính test `openapi-export.db-spec.ts` (14 path, thêm `/lock` và `/unlock`). Bằng chứng M-72-01/02 và hai ảnh ở dưới là của lượt trước rebase (12 path); `BL-180/181` của PR bị đánh lại thành `BL-190/191` vì main đã dùng số cũ.
 

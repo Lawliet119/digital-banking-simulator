@@ -9,7 +9,11 @@ export class AccountLookupDto {
   @ApiProperty({ type: String, pattern: '^[0-9]{12}$', example: '100000000001' })
   accountNumber!: string;
 
-  @ApiProperty({ type: String, example: 'Nguyễn Minh Anh' })
+  @ApiProperty({
+    type: String,
+    example: 'Nguyễn ••• Anh',
+    description: 'Masked owner name: first and last word only',
+  })
   ownerName!: string;
 
   @ApiProperty({

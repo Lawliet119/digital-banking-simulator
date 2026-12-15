@@ -7,7 +7,7 @@ import { AuditModule } from '@modules/audit';
 import { DonationSummaryService } from './donation-summary.service';
 import { NotificationConsumer } from './notification.consumer';
 
-/** Worker-only (`workerModules`): the consumer also checks `runsWorkers()` before it polls. */
+/** Worker-only (`workerModules`): the consumer also checks `runsJob()` before it polls. */
 @Module({
   imports: [
     ConfigModule.forFeature(sqsConfig),

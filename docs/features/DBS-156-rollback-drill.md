@@ -145,7 +145,7 @@ Task vận hành và tài liệu: không có code sản phẩm nên không có t
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model Opus 5.5 (`opus`, effort medium), ngày 2026-11-15, trên §1–§5, `rollback.md` và `drill.sh` (đọc cả bản ghi lần 2 đang chạy) · **Vòng 1:** 16 phát hiện (blocking 1, should-fix 6, minor 9), REVISE · [nguyên văn](screenshots/DBS-156/domain-review.md) · **Vòng 2:** xem dưới bảng.
+**Reviewer:** subagent, model Opus 5.5 (`opus`, effort medium), ngày 2026-11-15, trên §1–§5, `rollback.md` và `drill.sh` (đọc cả bản ghi lần 2 đang chạy) · **Vòng 1:** 16 phát hiện (blocking 1, should-fix 6, minor 9), REVISE · `nguyên văn` *(đã lưu lịch sử git)* · **Vòng 2:** xem dưới bảng.
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -168,7 +168,7 @@ Task vận hành và tài liệu: không có code sản phẩm nên không có t
 
 Lần 2 còn một FAIL của chính script: kiểm `Worker started` đọc sai vì `filter-log-events` trả theo trang (in «1» rồi «0»); worker thật có dòng đó. Đã sửa bằng cách cộng số của từng trang; lần 3 PASS.
 
-**Vòng 2** ([nguyên văn](screenshots/DBS-156/domain-review-2.md)): 8 phát hiện (blocking 0, should-fix 3, minor 5), REVISE; xác nhận blocking của vòng 1 đã được giải quyết bằng lần 3 và mọi số liệu khớp bản ghi. Đã sửa hết:
+**Vòng 2** (`nguyên văn` *(đã lưu lịch sử git)*): 8 phát hiện (blocking 0, should-fix 3, minor 5), REVISE; xác nhận blocking của vòng 1 đã được giải quyết bằng lần 3 và mọi số liệu khớp bản ghi. Đã sửa hết:
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -205,7 +205,7 @@ Rủi ro và cách lùi: diễn tập làm api mất phục vụ trên stack dev
 | 2 | 2026-11-15, `c96c1de` | `dbs-api:16`/`dbs-worker:12` → `:17`/`:13` | **không**: rollback lúc +47 s, chưa task lỗi nào dừng | 305 s | +86 s | +118 s | +305 s | đạt (trừ một FAIL của script) | lịch sử |
 | 3 | 2026-11-15, `c96c1de` | `dbs-api:16`/`dbs-worker:12` → `:18`/`:14` | **có**: api và worker mỗi bên 1 task `Essential container in task exited 1`, PRIMARY vẫn là bản lỗi lúc `t0` | **267 s** | +127 s | +184 s | +267 s | **đạt hết** | **bằng chứng chính** |
 
-- **Lần 3 chi tiết** (bản ghi terminal thô `run-3/drill.typescript` + `run-3/drill.timing` không còn trong cây làm việc, lấy lại từ lịch sử git tại commit `dd93d1b`, đường dẫn cũ `docs/deliverables/P3-rollback-drill/run-3/`; tóm tắt ở [manual-test.txt](screenshots/DBS-156/manual-test.txt)):
+- **Lần 3 chi tiết** (bản ghi terminal thô `run-3/drill.typescript` + `run-3/drill.timing` không còn trong cây làm việc, lấy lại từ lịch sử git tại commit `dd93d1b`, đường dẫn cũ `docs/deliverables/P3-rollback-drill/run-3/`; tóm tắt ở `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả |
 |---|---|

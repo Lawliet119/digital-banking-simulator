@@ -76,7 +76,7 @@ Chỉ dữ liệu tổng hợp trong bộ nhớ. Không chứng minh trung vị 
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent general-purpose (model của phiên), 2026-11-08 · **Kết quả:** 10 phát hiện (blocking 1, should-fix 5, minor 4) và 6 bàn giao, verdict REVISE; đã sửa hoặc chuyển nơi nhận, không còn blocking · [trả lời](screenshots/DBS-94/domain-review.md)
+**Reviewer:** subagent general-purpose (model của phiên), 2026-11-08 · **Kết quả:** 10 phát hiện (blocking 1, should-fix 5, minor 4) và 6 bàn giao, verdict REVISE; đã sửa hoặc chuyển nơi nhận, không còn blocking · `trả lời` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -136,7 +136,7 @@ node .claude/skills/dbs-delivering-task/scripts/check-doc-links.mjs   -> 0 link 
 
   8/8 case đạt đủ độ sâu. Mọi đột biến đã khôi phục (`cp` bản sao, kiểm lại 111 xanh).
 
-- **Test thủ công** (driver chạy class rule thật bằng `ts-node`, trên commit `397624d`; SHA ở dòng đầu [manual-test.txt](screenshots/DBS-94/manual-test.txt)):
+- **Test thủ công** (driver chạy class rule thật bằng `ts-node`, trên commit `397624d`; SHA ở dòng đầu `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|

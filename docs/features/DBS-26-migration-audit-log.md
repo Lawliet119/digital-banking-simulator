@@ -172,9 +172,9 @@ Các mode thay `lifecycle` trong lệnh M-26-02 bằng tên mode tương ứng. 
 
 **Reviewer:** vòng 1 `review_auditlog_g2`, vòng 2 `auditlog_design_final_review`; các subagent độc lập dùng model **GPT-6 Astra**, reasoning `xhigh`, ngày 2026-10-22, không có lịch sử tác giả; chỉ đọc và đối chiếu nguồn repository.
 
-**Vòng 1:** 0 phát hiện, APPROVE; [trả lời nguyên văn](screenshots/DBS-26/domain-review-round-1.txt). Sau đó áp dụng hai chỉnh sửa dùng chung được phát hiện ở review DBS-25: guard READ COMMITTED chống snapshot cũ và regression CLI latest → target 2 → 1 → 0 → latest. Cập nhật §2–§5, TC-26-18/20/21/22 và M-26-08/09 trước khi review lại.
+**Vòng 1:** 0 phát hiện, APPROVE; `trả lời nguyên văn` *(đã lưu lịch sử git)*. Sau đó áp dụng hai chỉnh sửa dùng chung được phát hiện ở review DBS-25: guard READ COMMITTED chống snapshot cũ và regression CLI latest → target 2 → 1 → 0 → latest. Cập nhật §2–§5, TC-26-18/20/21/22 và M-26-08/09 trước khi review lại.
 
-**Vòng 2:** reviewer mới kiểm lại toàn bộ §1–§5 sau chỉnh sửa, 0 phát hiện (blocking 0, should-fix 0, minor 0); [trả lời nguyên văn](screenshots/DBS-26/domain-review.md).
+**Vòng 2:** reviewer mới kiểm lại toàn bộ §1–§5 sau chỉnh sửa, 0 phát hiện (blocking 0, should-fix 0, minor 0); `trả lời nguyên văn` *(đã lưu lịch sử git)*.
 
 `Verdict: APPROVE`
 
@@ -188,7 +188,7 @@ Mermaid ở §3 đã render thành công bằng mermaid-cli 12.0.0 sau chỉnh s
 
 **Quy tắc thực thi.** Mọi đường dẫn dưới đây tính từ repo root; lệnh npm chạy tại `backend/`. Viết test trước từng hành vi, chạy và ghi đúng một dòng lỗi đỏ thực tế, rồi mới viết code tối thiểu cho xanh. Cột đỏ ghi lỗi thực đã quan sát và kết quả sau sửa; chi tiết tại §8. Chỉ commit khi bước hoàn chỉnh xanh, không bỏ test hoặc dùng `--no-verify`. Mỗi commit chỉ stage allowlist của task; trước commit kiểm `git diff --cached --name-only` và nội dung staged, tuyệt đối không có workbook, secret hoặc file task khác.
 
-**Kiểm tra bàn giao (SHA `8c79baf`, sau merge `main`):** [output đầy đủ](screenshots/DBS-26/verification.txt): lint/typecheck/build đạt; unit **25 suite / 367 test**, e2e **4 suite / 25 test**, PostgreSQL **7 suite / 129 test** đạt, 0 skip. Trước khi merge, riêng nhánh DBS-26 đạt unit 23 / 349, e2e 4 / 25, DB 5 / 87 (49 test nền và 38 lượt mới audit/helper); phần tăng thêm là test của DBS-25 và DBS-39 từ `main`. Không có mock database.
+**Kiểm tra bàn giao (SHA `8c79baf`, sau merge `main`):** `output đầy đủ` *(đã lưu lịch sử git)*: lint/typecheck/build đạt; unit **25 suite / 367 test**, e2e **4 suite / 25 test**, PostgreSQL **7 suite / 129 test** đạt, 0 skip. Trước khi merge, riêng nhánh DBS-26 đạt unit 23 / 349, e2e 4 / 25, DB 5 / 87 (49 test nền và 38 lượt mới audit/helper); phần tăng thêm là test của DBS-25 và DBS-39 từ `main`. Không có mock database.
 
 | Bước | File được phép sửa/tạo | Test viết trước / mục tiêu | Kết quả đỏ thực tế | Lệnh chứng minh | Commit dự kiến |
 |---|---|---|---|---|---|
@@ -217,11 +217,11 @@ Mermaid ở §3 đã render thành công bằng mermaid-cli 12.0.0 sau chỉnh s
 
 **Trạng thái:** G4 được duyệt ngày 2026-10-22 và **duyệt lại ngày 2026-10-24** sau khi nhánh merge `origin/main` (DBS-25, DBS-39) và chạy lại toàn bộ bằng chứng (xem "Sau G4" và "Duyệt lại G4"). Code cuối: `8c79baf58b86c46643fe9d28b4570128cec4dad8` (dòng đầu `manual-test.txt` và `verification.txt`), nhánh `feat/DBS-26-migration-audit-log`. Dev review/CI/merge theo trạng thái PR.
 
-**Kiểm tra bàn giao:** [output đầy đủ](screenshots/DBS-26/verification.txt): lint/typecheck/build đạt; unit **23 suite / 349 test**, e2e **4 suite / 25 test**, PostgreSQL **5 suite / 87 test** đạt, 0 skip. Có 49 test nền và 38 lượt mới audit/helper. Không có mock database.
+**Kiểm tra bàn giao:** `output đầy đủ` *(đã lưu lịch sử git)*: lint/typecheck/build đạt; unit **23 suite / 349 test**, e2e **4 suite / 25 test**, PostgreSQL **5 suite / 87 test** đạt, 0 skip. Có 49 test nền và 38 lượt mới audit/helper. Không có mock database.
 
 **TDD và commit:** helper đỏ do thiếu export `migrateThrough` (TS2305), migration đỏ do thiếu `audit_log` (`42P01`) trước khi viết production migration; sau đó toàn bộ test DB xanh. Helper commit `b991fba`, schema `76fb216`, driver `1310dfd`. Driver dùng SQL/CLI thật, không chạy Jest để thay manual. Chỉnh typing QueryRunner trước commit driver để lint/typecheck xanh.
 
-Kiểm chuỗi với trigger27 phát hiện sáu regression đỏ do audit không còn là latest; sửa ở `e36d50b` bằng prefix audit và CLI đọc/revert successor thật. Kiểm thêm cả outbox25 phát hiện history có thêm migration hợp lệ; commit `d940d3a` so toàn bộ history trước/sau thay vì đếm cứng 2/3. [Bản sao kiểm tương thích](screenshots/DBS-26/integration-verification.txt) (150 test, giữ làm lịch sử) đã được thay bằng kiểm thật sau khi DBS-25 vào `main`: nhánh đã merge đạt 7 suite / 129 test.
+Kiểm chuỗi với trigger27 phát hiện sáu regression đỏ do audit không còn là latest; sửa ở `e36d50b` bằng prefix audit và CLI đọc/revert successor thật. Kiểm thêm cả outbox25 phát hiện history có thêm migration hợp lệ; commit `d940d3a` so toàn bộ history trước/sau thay vì đếm cứng 2/3. `Bản sao kiểm tương thích` *(đã lưu lịch sử git)* (150 test, giữ làm lịch sử) đã được thay bằng kiểm thật sau khi DBS-25 vào `main`: nhánh đã merge đạt 7 suite / 129 test.
 
 | ID | Test / chứng cứ | Kết quả |
 |---|---|---|
@@ -248,7 +248,7 @@ Kiểm chuỗi với trigger27 phát hiện sáu regression đỏ do audit khôn
 | TC-26-21 | `audit-schema.db-spec.ts` TC-26-21 | đạt |
 | TC-26-22 | `audit-schema.db-spec.ts` TC-26-22 | đạt |
 
-**Manual:** [transcript Git Bash nguyên văn](screenshots/DBS-26/manual-test.txt). Driver chạy từ `backend/` bằng `node -r ts-node/register -r tsconfig-paths/register test/support/audit-migration-driver.ts <mode>`; chỉ seed SQL trên database tạm do helper tạo, không ghi banking, ledger hoặc accounts.balance.
+**Manual:** `transcript Git Bash nguyên văn` *(đã lưu lịch sử git)*. Driver chạy từ `backend/` bằng `node -r ts-node/register -r tsconfig-paths/register test/support/audit-migration-driver.ts <mode>`; chỉ seed SQL trên database tạm do helper tạo, không ghi banking, ledger hoặc accounts.balance.
 
 | Bước | Lệnh / phản hồi thực | Kết quả |
 |---|---|---|
@@ -290,7 +290,7 @@ Kiểm chuỗi với trigger27 phát hiện sáu regression đỏ do audit khôn
 
 **Duyệt lại G4 (2026-10-24):** người dùng trả lời «duyệt» cho bộ bằng chứng trên SHA `8c79baf` (sau merge `main`, driver đã sửa, chạy trên Postgres tạm như ghi ở M-26-01). Được phép push nhánh riêng để cập nhật PR #13. Domain review độc lập cho code và test chưa được yêu cầu, giữ làm đề xuất cho Dev review. Agent không merge PR hay sửa board.
 
-**CI sau G4:** [job DB đầu của PR13](https://github.com/Lawliet119/digital-banking-simulator/actions/runs/39804974688/job/119915640569) phát hiện TC-26-04 so tên timezone quá chặt: PostgreSQL Debian trả `Etc/UTC`, local trả `UTC`; [trích output lỗi](screenshots/DBS-26/ci-timezone-failure.txt). Đã tái hiện đỏ bằng session options trên DB tạm, rồi sửa test nhận hai tên UTC tương đương và kiểm offset mùa đông/mùa hè đều bằng 0. Toàn bộ 87 test DB với `Etc/UTC` đã xanh trước commit `0cbfb81`; production migration, env và schema không đổi. Sau commit đó đã chạy lại manual và baseline (SHA khi ấy `0cbfb81`); các bằng chứng này được thay bằng bộ chạy trên `8c79baf` ở mục "Sau G4" phía trên. CI của commit bàn giao được xác nhận riêng trên PR.
+**CI sau G4:** [job DB đầu của PR13](https://github.com/Lawliet119/digital-banking-simulator/actions/runs/39804974688/job/119915640569) phát hiện TC-26-04 so tên timezone quá chặt: PostgreSQL Debian trả `Etc/UTC`, local trả `UTC`; `trích output lỗi` *(đã lưu lịch sử git)*. Đã tái hiện đỏ bằng session options trên DB tạm, rồi sửa test nhận hai tên UTC tương đương và kiểm offset mùa đông/mùa hè đều bằng 0. Toàn bộ 87 test DB với `Etc/UTC` đã xanh trước commit `0cbfb81`; production migration, env và schema không đổi. Sau commit đó đã chạy lại manual và baseline (SHA khi ấy `0cbfb81`); các bằng chứng này được thay bằng bộ chạy trên `8c79baf` ở mục "Sau G4" phía trên. CI của commit bàn giao được xác nhận riêng trên PR.
 
 ## 9. Tài liệu đã cập nhật
 

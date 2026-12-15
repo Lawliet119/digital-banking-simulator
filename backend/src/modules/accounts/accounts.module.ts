@@ -9,6 +9,8 @@ import { CustomersController } from './customers.controller';
 import { AccountOpeningService } from './account-opening.service';
 import { AccountsController } from './accounts.controller';
 import { AccountHolderReader } from './account-holder.reader';
+import { ApprovalRequestStore } from './approval-requests';
+import { AccountLockHooks } from './account-lock-hooks';
 import { AccountNumberReader } from './account-number.reader';
 import { AccountQueryService } from './account-query.service';
 import { OperatorAccountSearchService } from './operator-account-search.service';
@@ -27,10 +29,20 @@ import { OperatorAccountsController } from './operator-accounts.controller';
     AccountQueryService,
     AccountNumberReader,
     AccountHolderReader,
+    AccountLockHooks,
     OperatorAccountSearchService,
     OperatorAccountStatusService,
     OperatorDeferredCreditService,
+    ApprovalRequestStore,
   ],
-  exports: [AccountsService, AccountNumberReader, AccountHolderReader, TransactionPinService],
+  exports: [
+    AccountsService,
+    AccountNumberReader,
+    AccountHolderReader,
+    AccountLockHooks,
+    TransactionPinService,
+    OperatorAccountStatusService,
+    ApprovalRequestStore,
+  ],
 })
 export class AccountsModule {}

@@ -199,7 +199,7 @@ Một test được tính là *test bảo vệ đường tiền* khi nó import 
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent general-purpose (mỗi vòng một agent mới), Opus 5.5, 2026-11-07 · 6 vòng, verdict cuối **APPROVE** · **Vòng 1:** 21 phát hiện (blocking 3, should-fix 8, minor 10), verdict REVISE · [trả lời nguyên văn](screenshots/CHORE-20261107-repo-audit/domain-review.md)
+**Reviewer:** subagent general-purpose (mỗi vòng một agent mới), Opus 5.5, 2026-11-07 · 6 vòng, verdict cuối **APPROVE** · **Vòng 1:** 21 phát hiện (blocking 3, should-fix 8, minor 10), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện (tóm tắt) | Xử lý |
 |---|---|---|---|

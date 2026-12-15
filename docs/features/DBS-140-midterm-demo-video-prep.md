@@ -80,7 +80,7 @@ Bước **không thể chạy** (ghi trước, không giả «đạt»): quay th
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent mới (Agent tool, model opus, effort medium, read-only), 2026-11-15 · **Vòng 1:** 11 phát hiện (1 blocking, 7 should-fix, 3 minor), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-140/domain-review.md)
+**Reviewer:** subagent mới (Agent tool, model opus, effort medium, read-only), 2026-11-15 · **Vòng 1:** 11 phát hiện (1 blocking, 7 should-fix, 3 minor), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -96,7 +96,7 @@ Bước **không thể chạy** (ghi trước, không giả «đạt»): quay th
 | 10 | minor | Lời dẫn A chưa nói local dùng ElasticMQ và khóa dev; F thiếu «khác chủ»; liên kết docs/03 thiếu anchor | đã sửa: A nêu bản quay là local; F ghi «khác chủ»; liên kết docs/03 có anchor §4, §6.3, §6.5, §6.6 |
 | 11 | minor | Danh sách đuôi video thiếu `.webm` | đã sửa kịch bản §4 |
 
-**Vòng 2** (subagent mới, cùng cấu hình, đã sửa vòng 1): 6 phát hiện (0 blocking, 3 should-fix, 3 minor), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-140/domain-review-round2.md). Vòng 1 mục 2, 4-11 xác nhận đã sửa; mục 1 và 3 sửa đúng ý nhưng còn một khe hở (xem 2.1).
+**Vòng 2** (subagent mới, cùng cấu hình, đã sửa vòng 1): 6 phát hiện (0 blocking, 3 should-fix, 3 minor), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*. Vòng 1 mục 2, 4-11 xác nhận đã sửa; mục 1 và 3 sửa đúng ý nhưng còn một khe hở (xem 2.1).
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -127,7 +127,7 @@ Rủi ro và cách lùi: chỉ tài liệu, `git revert` PR là đủ; rủi ro 
 
 ## 8. Kết quả
 
-- **Lệnh kiểm tra** (chạy lúc bàn giao, đầu ra thô ở [manual-test.txt](screenshots/DBS-140/manual-test.txt)): `check-doc-links.mjs` → `448 files checked, 0 broken link(s)`; `tc140.mjs` → 0 lỗi (TC-140-01, 02, 05); `git check-ignore -v x.mp4 x.mov x.mkv x.webm` → cả bốn bị `.gitignore` chặn; `git ls-files` không có file video. Không chạy bốn lệnh backend, `terraform` hay CI test vì không file nào của chúng đổi.
+- **Lệnh kiểm tra** (chạy lúc bàn giao, đầu ra thô ở `manual-test.txt` *(đã lưu lịch sử git)*): `check-doc-links.mjs` → `448 files checked, 0 broken link(s)`; `tc140.mjs` → 0 lỗi (TC-140-01, 02, 05); `git check-ignore -v x.mp4 x.mov x.mkv x.webm` → cả bốn bị `.gitignore` chặn; `git ls-files` không có file video. Không chạy bốn lệnh backend, `terraform` hay CI test vì không file nào của chúng đổi.
 - **Đối chiếu test case:**
 
 | ID | Kiểm | Đạt? |

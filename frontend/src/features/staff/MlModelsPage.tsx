@@ -5,7 +5,7 @@ import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { PageHead, Progress, Tag } from '../../components/ui';
-import { formatModelOutput } from '../../lib/ml-contribution';
+import { formatModelScore } from '../../lib/ml-contribution';
 import {
   formatBytes,
   formatFlagsPer1000,
@@ -35,22 +35,12 @@ function ModelCard({ model }: { model: ModelItem }) {
           </div>
         </div>
         <div className="row">
-          {model.active && (
+          {model.active ? (
             <Tag tone="ok" data-testid="ml-model-active">
-              Đang dùng (mốc 0)
+              Đang dùng
             </Tag>
-          )}
-          {model.activeDelayed && <Tag tone="info">Đang dùng (mốc 24 giờ)</Tag>}
-          {model.activeDelayed && !model.shadow && (
-            <Tag tone="bad" data-testid="ml-model-live">
-              Mở cờ thật (t+24h)
-            </Tag>
-          )}
-          {!model.active && !model.activeDelayed && <Tag tone="info">Đóng gói sẵn</Tag>}
-          {model.shadow && (
-            <Tag tone="warn" data-testid="ml-model-shadow">
-              Chạy bóng
-            </Tag>
+          ) : (
+            <Tag tone="info">Đóng gói sẵn</Tag>
           )}
         </div>
       </div>
@@ -63,7 +53,7 @@ function ModelCard({ model }: { model: ModelItem }) {
         <dt>Kích thước gói</dt>
         <dd>{formatBytes(model.sizeBytes)}</dd>
         <dt>Ngưỡng đóng băng</dt>
-        <dd className="mono">{formatModelOutput(model.defaultThreshold)}</dd>
+        <dd className="mono">{formatModelScore(model.defaultThreshold)}</dd>
       </dl>
 
       {model.validation && (
@@ -130,7 +120,7 @@ function ModelCard({ model }: { model: ModelItem }) {
   );
 }
 
-/** `/admin/ml-models`: bundled models, evaluation metrics, active shadow status (read-only). */
+/** `/admin/ml-models`: bundled models, evaluation metrics, the model in use and what it scored (read-only). */
 export function MlModelsPage() {
   const api = useApi();
   const overview = useQuery({
@@ -145,12 +135,12 @@ export function MlModelsPage() {
         title="Mô hình ML rủi ro"
         sub={
           data?.ruleSetVersion !== null && data?.ruleSetVersion !== undefined
-            ? `Bộ luật v${data.ruleSetVersion}`
+            ? `Phiên bản cấu hình ${data.ruleSetVersion}`
             : undefined
         }
       >
         <Link to="/admin/risk-config" className="button secondary">
-          <Icon name="sliders" size={18} /> Cấu hình luật
+          <Icon name="sliders" size={18} /> Cấu hình chấm điểm
         </Link>
       </PageHead>
 
@@ -165,15 +155,16 @@ export function MlModelsPage() {
                 <Icon name="cpu" />
               </span>
               <div>
-                <div className="eyebrow">Model mốc 0 đang chạy</div>
+                <div className="eyebrow">Model đang chấm</div>
                 <div className="mono" data-testid="active-model-id">
-                  <b>{data.active?.modelId ?? 'Chưa bật'}</b>
+                  <b>{data.active?.modelId ?? 'Chưa có'}</b>
                 </div>
-                <div className="muted">
-                  {data.active
-                    ? `Chạy bóng · ngưỡng ${formatModelOutput(data.active.threshold)}`
-                    : 'Chỉ chạy 6 luật R1–R6'}
-                </div>
+                {data.active && (
+                  <div className="muted">
+                    Mở cờ từ {formatModelScore(data.active.threshold)} · mức cao từ{' '}
+                    {formatModelScore(data.active.highThreshold)}
+                  </div>
+                )}
               </div>
             </section>
 
@@ -182,13 +173,12 @@ export function MlModelsPage() {
                 <Icon name="flag" />
               </span>
               <div>
-                <div className="eyebrow">Chấm bóng mốc 0</div>
-                <div className="big" data-testid="shadow-scored-count">
-                  {data.shadowStats.scoredDecisions}
+                <div className="eyebrow">Đã chấm tại mốc 0</div>
+                <div className="big" data-testid="scored-count">
+                  {data.stats.scoredDecisions}
                 </div>
                 <div className="muted">
-                  trên {data.shadowStats.totalDecisions} quyết định · sẽ gắn cờ:{' '}
-                  <b>{data.shadowStats.wouldFlagCount}</b>
+                  cờ do model mở: <b>{data.stats.modelFlagCount}</b>
                 </div>
               </div>
             </section>
@@ -198,22 +188,13 @@ export function MlModelsPage() {
                 <Icon name="network" />
               </span>
               <div>
-                <div className="eyebrow">Chấm sau 24 giờ (đồ thị)</div>
-                <div className="big" data-testid="delayed-scored-count">
-                  {data.shadowStats.delayedScoredCount}
-                </div>
-                <div className="muted">
-                  {data.activeDelayed
-                    ? `${data.activeDelayed.modelId} · ${data.activeDelayed.shadow ? 'chạy bóng' : 'mở cờ thật'} · vượt ngưỡng: ${data.shadowStats.delayedWouldFlagCount}`
-                    : 'Chưa bật model v2 (20 đặc trưng)'}
+                <div className="eyebrow">Đã chấm tại mốc 1 ngày và 7 ngày</div>
+                <div className="big" data-testid="mark-scored-count">
+                  {data.stats.markScoreCount}
                 </div>
               </div>
             </section>
           </div>
-
-          <p className="notice" data-testid="ml-readonly-notice">
-            Chỉ đọc — không có nút chuyển đổi trực tiếp.
-          </p>
 
           <div className="col">
             {data.models.length === 0 ? (

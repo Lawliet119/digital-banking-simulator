@@ -1,7 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { TransactionService } from '@database/transaction.service';
+import { maskName } from '@common/pii';
 import { AuditService } from '@modules/audit';
-import { OperatorAccountDto, OperatorAccountSearchDto } from './operator-account-search.dto';
+import {
+  OperatorAccountDto,
+  OperatorAccountSearchDto,
+  OwnerNameRevealDto,
+} from './operator-account-search.dto';
+import { parseAccountUuid } from './operator-account-status.dto';
 import {
   buildSearchSql,
   fingerprintTerm,
@@ -16,6 +22,36 @@ export class OperatorAccountSearchService {
     private readonly tx: TransactionService,
     private readonly audit: AuditService,
   ) {}
+
+  /**
+   * P3: staff screens show a masked name; this is the one way to the full name. The audit row
+   * (`pii.reveal`, target = the account) is written in the same transaction, so no name leaves unrecorded.
+   * Same answer for an unknown account and for the SYSTEM account (no customer): 404.
+   */
+  reveal(
+    operatorId: string,
+    rawAccountId: string,
+    correlationId: string,
+  ): Promise<OwnerNameRevealDto> {
+    const accountId = parseAccountUuid(rawAccountId);
+    return this.tx.run(async manager => {
+      const [row]: { ownerName: string }[] = await manager.query(
+        `SELECT c.full_name AS "ownerName" FROM accounts a JOIN customers c ON c.id = a.customer_id
+         WHERE a.id = $1::uuid`,
+        [accountId],
+      );
+      if (!row) throw new NotFoundException('Account not found');
+      await this.audit.record(manager, {
+        actor: operatorId,
+        role: 'operator',
+        action: 'pii.reveal',
+        outcome: 'SUCCESS',
+        target: { type: 'account', id: accountId },
+        correlationId,
+      });
+      return { accountId, ownerName: row.ownerName };
+    });
+  }
 
   /**
    * FR-ACC-04 / BR-10. The lookup and its audit row are one transaction: the operator gets no data
@@ -40,7 +76,7 @@ export class OperatorAccountSearchService {
         accountNumber: row.accountNumber,
         type: row.type,
         status: row.status,
-        ownerName: row.ownerName,
+        ownerName: maskName(row.ownerName, 'Khách hàng'),
         donationAccount: row.donationAccount,
         fundsOpenAt: row.fundsOpenAt?.toISOString() ?? null,
         fundsAvailableAt: row.fundsAvailableAt?.toISOString() ?? null,

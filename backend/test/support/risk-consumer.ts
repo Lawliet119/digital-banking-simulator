@@ -9,11 +9,10 @@ import { TransactionService } from '@database/transaction.service';
 import { AuditService } from '@modules/audit/audit.service';
 import { RuleSetRepository, type RuleSetRedis } from '@modules/risk/config/rule-set.repository';
 import { OnlineFeatureProvider } from '@modules/risk/features/online-feature-provider';
-import type { MlModelRegistry } from '@modules/risk/ml/ml-model-registry';
+import { MlModelRegistry } from '@modules/risk/ml/ml-model-registry';
 import { TransferFacts } from '@modules/risk/features/transfer-facts';
 import { RiskMetrics } from '@modules/risk/risk.metrics';
 import { RiskScoringConsumer } from '@modules/risk/risk-scoring.consumer';
-import { ScoringService } from '@modules/risk/scoring.service';
 import type { startDepositApp } from './deposit-app';
 import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 
@@ -33,7 +32,6 @@ export const downRedis = {
 export interface RiskConsumerParts {
   consumer: RiskScoringConsumer;
   provider: OnlineFeatureProvider;
-  scoring: ScoringService;
   audit: AuditService;
   tx: TransactionService;
 }
@@ -50,7 +48,7 @@ export function buildRiskConsumer(
     sqs?: SqsClient;
     /** Real metrics service with a sink: the consumer then writes its EMF lines (BL-204). */
     metrics?: MetricsService;
-    /** ML M4: the models the consumer may score with. Absent: the model never runs (shadow mode off). */
+    /** The models the consumer scores with. Absent: the models shipped with the build (the one score needs one). */
     models?: MlModelRegistry;
     make?: (...args: ConstructorParameters<typeof RiskScoringConsumer>) => RiskScoringConsumer;
   } = {},
@@ -67,7 +65,6 @@ export function buildRiskConsumer(
     perTxLimit: 50_000_000n,
   });
   const ruleSets = new RuleSetRepository({ redis, db: source, metrics });
-  const scoring = new ScoringService();
   const audit = new AuditService(tx);
   installSilentRootLogger();
   const sqs = options.sqs ?? ({} as SqsClient);
@@ -78,14 +75,13 @@ export function buildRiskConsumer(
     config,
     ruleSets,
     provider,
-    scoring,
     audit,
     source,
     options.metrics,
-    options.models,
+    options.models ?? MlModelRegistry.load(),
   ];
   const consumer = options.make ? options.make(...args) : new RiskScoringConsumer(...args);
-  return { consumer, provider, scoring, audit, tx };
+  return { consumer, provider, audit, tx };
 }
 
 /** HTTP helpers on the real deposit app: onboarding, accounts, deposits and transfers. */

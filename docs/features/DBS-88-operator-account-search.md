@@ -165,7 +165,7 @@ Rủi ro: endpoint đọc dữ liệu khách → test 403, không số dư, khô
 
   12 ca/nhóm đạt, 0 đơn giản hóa. Ca `TC-88-04` của kế hoạch («khách có số dư lớn không lộ số dư») được gộp vào TC-88-01.
 
-- **Test thủ công** (output thô [manual-test.txt](screenshots/DBS-88/manual-test.txt)):
+- **Test thủ công** (output thô `manual-test.txt` *(đã lưu lịch sử git)*):
 
 | Bước | Kết quả thật | Kết quả |
 |---|---|---|

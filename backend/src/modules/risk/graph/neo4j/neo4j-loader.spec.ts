@@ -94,6 +94,32 @@ describe('graph layer G1: Neo4j schema and loader', () => {
     }
   });
 
+  it('ensureGraphSchema drops an orphaned backing index and retries CREATE CONSTRAINT once', async () => {
+    const seen: string[] = [];
+    let failedOnce = false;
+    await ensureGraphSchema({
+      runSchema: (cypher: string) => {
+        seen.push(cypher);
+        if (!failedOnce && cypher.startsWith('CREATE CONSTRAINT account_id_unique')) {
+          failedOnce = true;
+          return Promise.reject(
+            Object.assign(new Error('index exists'), {
+              code: 'Neo.ClientError.Schema.IndexWithNameAlreadyExists',
+            }),
+          );
+        }
+        return Promise.resolve();
+      },
+    });
+    expect(seen).toEqual([
+      GRAPH_SCHEMA_STATEMENTS[0],
+      'DROP INDEX account_id_unique IF EXISTS',
+      GRAPH_SCHEMA_STATEMENTS[0],
+      GRAPH_SCHEMA_STATEMENTS[1],
+      GRAPH_SCHEMA_STATEMENTS[2],
+    ]);
+  });
+
   it('TC-G1-U02 toMergeRows preserves exact 64-bit integer amounts above 2^53 and omits PII', () => {
     const hugeAmount = 9_007_199_254_740_993n; // 2^53 + 1
     const edges: GraphEdge[] = [

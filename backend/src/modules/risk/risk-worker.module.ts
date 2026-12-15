@@ -21,11 +21,10 @@ import { MlModelRegistry } from './ml/ml-model-registry';
 import { TransferFacts } from './features/transfer-facts';
 import { RiskScoringConsumer } from './risk-scoring.consumer';
 import { RiskMetrics } from './risk.metrics';
-import { ScoringService } from './scoring.service';
 
 /**
  * Worker-only half of risk (DBS-111): the `risk-events` consumer and what it reads with. Listed in
- * `workerModules`; the consumer also checks `runsWorkers()` before it polls. Shared `RiskModule`
+ * `workerModules`; the consumer also checks `runsJob()` before it polls. Shared `RiskModule`
  * stays the home of anything an `api` instance will need (the review API).
  */
 @Module({
@@ -40,7 +39,6 @@ import { ScoringService } from './scoring.service';
   ],
   providers: [
     RiskMetrics,
-    ScoringService,
     // ML M4: every model of ml/models is read and checked once, here. A file that is unreadable or
     // lists other features than ML_FEATURE_NAMES makes this factory throw, so the worker does not start.
     { provide: MlModelRegistry, useFactory: () => MlModelRegistry.load() },

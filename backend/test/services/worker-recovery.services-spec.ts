@@ -197,7 +197,7 @@ describe('DBS-124 worker stop, crash and restart (real PostgreSQL, Valkey, Elast
     }
   });
 
-  it('TC-124-01 with the worker stopped 12 transfers wait in the outbox; a new worker catches up: 6 flags of 65 with one audit and R3+R6 each, 6 LOW without, queue drained, DLQ empty', async () => {
+  it('TC-124-01 with the worker stopped 12 transfers wait in the outbox; a new worker catches up: 6 MODEL flags of score 50 or more with one audit each, 6 LOW without, queue drained, DLQ empty', async () => {
     const first = startWorker();
     const flaggable: Awaited<ReturnType<typeof source_>>[] = [];
     const low: Awaited<ReturnType<typeof source_>>[] = [];
@@ -234,18 +234,18 @@ describe('DBS-124 worker stop, crash and restart (real PostgreSQL, Valkey, Elast
       transfer_id: string;
       score: number;
       risk_level: string;
-      rules: string;
+      source: string;
       audits: number;
     }>(
-      `SELECT f.transfer_id, f.score, f.risk_level,
-              (SELECT string_agg(rule_id, ',' ORDER BY rule_id) FROM fraud_rule_hits h WHERE h.transfer_id = f.transfer_id) AS rules,
+      `SELECT f.transfer_id, f.score, f.risk_level, f.source,
               (SELECT count(*)::int FROM audit_log a WHERE a.action = 'fraud.flagged' AND a.target_id = f.transfer_id::text) AS audits
          FROM fraud_flags f WHERE f.transfer_id = ANY($1::uuid[])`,
       [ids],
     );
     expect(flags.map(f => f.transfer_id).sort()).toEqual([...flagIds].sort());
     for (const flag of flags) {
-      expect(flag).toMatchObject({ score: 65, risk_level: 'MEDIUM', rules: 'R3,R6', audits: 1 });
+      expect(flag).toMatchObject({ source: 'MODEL', audits: 1 });
+      expect(flag.score).toBeGreaterThanOrEqual(50);
     }
     expect(
       await n("audit_log WHERE action = 'fraud.flagged' AND target_id = ANY($1::text[])", [lowIds]),

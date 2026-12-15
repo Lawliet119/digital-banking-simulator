@@ -2,7 +2,7 @@
 
 > **Status:** Accepted (chốt 2026-10-11) · **Owner:** #1 (schema và migration) · **Cặp đôi:** #3 (outbox, audit), #4 (fraud), #5 (role, RDS) · **Verified against code:** §4.1, §4.2 (migration 1, DBS-20, 2026-10-12); §4.3, §4.4, §4.5, §8.2 và các index §6.1 của ba bảng đó (migration 2, DBS-21, 2026-10-17) ; §4.6 và hai partial indexes outbox (DBS-25); §4.7 và ba index audit (DBS-26), writer (DBS-56) và query API (DBS-103); §8.3 trigger ba bảng `transfers`, `ledger_entries`, `audit_log` bằng owner local (DBS-27); §4.8 nhóm fraud (migration `CreateFraudStorage1792713600000`, DBS-58); §4.9 `notification_log` (migration `CreateNotificationLog1792886400000`, DBS-96) và `reconciliation_runs`, CHECK details và revert (DBS-116); §8.1 ba role `dbs_migrator`, `dbs_api`, `dbs_worker` và GRANT ma trận quyền tối thiểu (migration 7, `CreateDbRolesAndGrants1793664000000`, DBS-119, 2026-11-08); guard cấm `dbs_migrator` ở runtime và trigger append-only §8.3; các phần còn lại là thiết kế · **Cập nhật:** 2026-11-08
 
-> **ADR-14 (Accepted 2026-11-08):** Giữ rules R1–R6 và thêm tùy chọn API AI bổ sung theo [ADR-14](../../adr/0014-fraud-rules-external-ai.md), mô tả ở [FRAUD-API-01](../../features/FRAUD-API-01-external-ai-decision.md). Bảng `risk_decisions` có migration từ [RSK-01](../../features/RSK-01-risk-decisions-migration.md) (`1793836800000-CreateRiskDecisions`); schema gốc ở FRAUD-API-01 §3.8.
+> **ADR-21 (Accepted 2026-12-05):** chấm điểm gian lận là một điểm 0–100 do model chấm; sáu luật R1–R6 và đường API AI ngoài (ADR-14, ADR-16) đã bị thay. Các khối SQL của §4.8 là lược đồ gốc; các thay đổi từ ML M10 (cột `ml_mark_hours`, `closed_by_action`, `delayed_risk_scores.score`, `graph_alert_reviews.generation`, bộ luật v7) ghi ngay dưới khối đó. Bảng `risk_decisions` có migration từ [RSK-01](../../features/RSK-01-risk-decisions-migration.md) (`1793836800000-CreateRiskDecisions`); các cột AI của nó đã bị migration `1795000017000-RemoveExternalAi` bỏ.
 
 Tài liệu này chốt **hình dạng cơ sở dữ liệu** của cả hệ thống: bảng nào, cột nào, ràng buộc nào, index nào, ai được ghi, dọn dữ liệu ra sao. Nó phục vụ ba người: #1 viết migration đầu tiên (tuần 1), mọi người review migration của nhau, và P2 (Data Architecture).
 
@@ -185,6 +185,13 @@ CREATE TABLE customers (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id    uuid NOT NULL UNIQUE REFERENCES users(id), -- mỗi user đúng một customer
   full_name  text NOT NULL,
+  gender           text,                              -- từ mã QR CCCD, cùng ba cột id_* dưới
+  id_issued_on     date,
+  id_number_hmac   bytea,                             -- HMAC-SHA-256 số CCCD, unique; không lưu số nguyên
+  id_number_last4  text,
+  verified_at      timestamptz,
+  pii_dek          bytea,                             -- ADR-23: khóa dữ liệu của dòng, đã bọc
+  pii_data         bytea,                             -- ADR-23: ngày sinh, địa chỉ, số điện thoại (AES-256-GCM)
   pin_hash            bytea,                         -- ADR-18: HMAC-SHA-256 của mã PIN giao dịch; NULL = chưa có (DB trước ADR-18)
   pin_failed_attempts integer NOT NULL DEFAULT 0,    -- số lần sai liên tiếp, về 0 khi đúng; CHECK 0..100
   pin_locked_until    timestamptz,                   -- chuyển tiền bị khóa tới lúc này (giờ DB)
@@ -194,7 +201,9 @@ CREATE TABLE customers (
 
 Các cột `pin_*` (migration `AddTransactionPin1795000022000`, [ADR-18](../../adr/0018-transaction-pin.md)): api kiểm mã PIN trong một transaction riêng, trước transaction của lệnh chuyển, với dòng khách khóa `FOR UPDATE`. `dbs_api` chỉ được `UPDATE (pin_failed_attempts, pin_locked_until)`: `pin_hash` ghi một lần lúc `INSERT`, không ai sửa. Giá trị không bao giờ ra khỏi API, log, sự kiện hay nhật ký.
 
-Dòng `users` được tạo bằng `INSERT … ON CONFLICT (cognito_sub) DO NOTHING` ở token hợp lệ đầu tiên của mọi vai trò (khách, nhân viên, kiểm toán viên, admin). Không lưu vai trò: nguồn sự thật duy nhất là nhóm Cognito trong JWT (`cognito:groups`). Lưu thêm một cột `role` là tạo hai nơi có thể lệch nhau mà không có ai dùng; nhật ký ghi vai trò tại thời điểm thao tác ở `audit_log.actor_role`. Không lưu email, số điện thoại: Cognito giữ danh tính, DB chỉ giữ `cognito_sub`. Ít dữ liệu cá nhân hơn nghĩa là ít thứ phải bảo vệ.
+Ngày sinh, địa chỉ thường trú và số điện thoại chỉ được lưu đã mã hóa (migration `EncryptCustomerPii1795000043000`, [ADR-23](../../adr/0023-pii-column-encryption.md)); CHECK `customers_pii_shape` giữ `pii_dek` và `pii_data` đi cặp. `dbs_api` không có `UPDATE` trên hai cột này.
+
+Dòng `users` được tạo bằng `INSERT … ON CONFLICT (cognito_sub) DO NOTHING` ở token hợp lệ đầu tiên của mọi vai trò (khách, nhân viên, kiểm toán viên, admin). Không lưu vai trò: nguồn sự thật duy nhất là nhóm Cognito trong JWT (`cognito:groups`). Lưu thêm một cột `role` là tạo hai nơi có thể lệch nhau mà không có ai dùng; nhật ký ghi vai trò tại thời điểm thao tác ở `audit_log.actor_role`. Không lưu email: Cognito giữ danh tính, `users` chỉ giữ `cognito_sub`; số điện thoại khách khai khi đăng ký nằm mã hóa ở `customers`. Ít dữ liệu cá nhân hơn nghĩa là ít thứ phải bảo vệ.
 
 **Ngoại lệ audit (DBS-52, duyệt 2026-11-01):** việc tạo dòng `users` ở token hợp lệ đầu tiên là hệ thống tự cấp phát, không phải thao tác do người dùng hay nhân viên ra lệnh, nên **không** ghi `audit_log` (FR-AUD-01 không liệt kê ngoại lệ này; đây là quyết định thiết kế đã được người duyệt chấp nhận). Khi `AuditService` (DBS-56) có, [BL-130](../../BACKLOG.md) đề xuất ghi hành động `user.provisioned` với `actor_user_id` NULL (hệ thống).
 
@@ -214,17 +223,23 @@ CREATE TABLE accounts (
   account_number text NOT NULL DEFAULT nextval('account_number_seq')::text, -- số tài khoản khách đọc và gõ được (kế hoạch UI, chặng A)
   sent_today  bigint NOT NULL DEFAULT 0,                -- BL-418, dẫn xuất từ ledger_entries (trigger)
   sent_day    date,                                     -- ngày giờ VN lớn nhất có dòng DEBIT; NULL = chưa từng ghi nợ
+  lock_reason text,                                     -- BL-472: mã lý do của lần khóa hiện tại; NULL khi ACTIVE
   CONSTRAINT accounts_balance_non_negative CHECK (type = 'SYSTEM' OR balance >= 0),
   CONSTRAINT accounts_owner_matches_type   CHECK ((type = 'SYSTEM') = (customer_id IS NULL)),
   CONSTRAINT accounts_sent_today_non_negative CHECK (sent_today >= 0),
   CONSTRAINT accounts_sent_day_when_sent   CHECK (sent_day IS NOT NULL OR sent_today = 0),
   CONSTRAINT accounts_account_number_key  UNIQUE (account_number),
-  CONSTRAINT accounts_account_number_format CHECK (account_number ~ '^[0-9]{12}$')
+  CONSTRAINT accounts_account_number_format CHECK (account_number ~ '^[0-9]{12}$'),
+  CONSTRAINT accounts_lock_reason_check CHECK (lock_reason IN
+    ('CONFIRMED_FRAUD','SUSPICIOUS_ACTIVITY','CUSTOMER_REQUEST','COMPLIANCE_HOLD','OPERATOR_LOCK')),
+  CONSTRAINT accounts_lock_reason_locked_check CHECK (status = 'LOCKED' OR lock_reason IS NULL)
 ) WITH (fillfactor = 80);                                -- chừa chỗ cho HOT update, xem §9
 
 CREATE UNIQUE INDEX accounts_single_system ON accounts (type) WHERE type = 'SYSTEM';
 CREATE INDEX accounts_customer_idx ON accounts (customer_id) WHERE customer_id IS NOT NULL;
 ```
+
+**Lý do khóa (BL-472, `1795000039000-AddAccountLockReason`).** `accounts.lock_reason` giữ mã lý do của lần khóa hiện tại, một trong năm mã operator chọn. `SuspendedCustomerGuard` chỉ chặn cả app của khách khi có tài khoản `LOCKED` với mã điều tra (`CONFIRMED_FRAUD`, `SUSPICIOUS_ACTIVITY`, `COMPLIANCE_HOLD`) hoặc `NULL` (khóa trước migration, giữ hành vi cũ, không suy ngược). Khóa lại tài khoản đang `LOCKED` thay mã; mở khóa đặt về `NULL`. Cột không ra outbox hay response của khách (BR-13). `dbs_api` ghi bằng quyền cột `UPDATE (lock_reason)` (cả trong `infra/scripts/db-roles.sql`).
 
 **`account_number`** (migration `1795000013000-AddAccountNumber`): chuỗi 12 chữ số lấy từ sequence `account_number_seq` bắt đầu `100000000001`, không suy ra từ thông tin khách và không đổi sau khi cấp. Cột có `DEFAULT nextval(...)::text` nên một `INSERT` không biết cột này (image API cũ trong lúc triển khai cuốn chiếu, helper test, `seed.ts`) vẫn mở được tài khoản: rollback ứng dụng không cần rollback schema. Dòng cũ được điền theo `created_at, id`. `dbs_api` có `USAGE` trên sequence và vẫn **không** có `UPDATE` trên cột (quyền `UPDATE` chỉ theo `balance`, `status`, `updated_at`), nên ứng dụng không đổi được số đã cấp. UNIQUE tạo index phục vụ `GET /v1/accounts/lookup` và tìm theo số của nhân viên. `POST /v1/transfers` vẫn nhận UUID; số chỉ dùng để tìm và hiển thị. `down()` mất các số đã cấp: đừng revert khi số đã hiện cho khách.
 
@@ -363,7 +378,7 @@ CREATE TABLE audit_log (
 );
 ```
 
-`outcome = 'DENIED'` là lần bị từ chối quyền (A mở tài khoản của B): vẫn phải ghi (FR-AUD-02). Có hai loại, phân biệt bằng `metadata.reason`: sở hữu (`NOT_OWNER`, `action` là thao tác bị thử, ví dụ `account.read`, trả 404) và vai trò (`NO_PERMISSION`, `action = 'access.denied'`, `target_type = 'route'`, `target_id = '<METHOD> <mẫu route>'`, `actor_role` là mọi vai trò đã suy ra nối bằng dấu phẩy, trả 403; `RolesGuard`, BL-132). `action`, `actor_role` và `target_type` vẫn là text mở ở DB nhưng đóng ở compile time bằng registry `backend/src/modules/audit/audit.registry.ts`: thêm giá trị mới thì thêm vào registry trước. Không dùng chuỗi hash nối các dòng (kiểu blockchain) vì mọi lệnh ghi sẽ tranh nhau cập nhật "dòng cuối", tạo nút thắt đúng ở đường chuyển tiền. Bảo vệ chống sửa bằng quyền, trigger và (tùy chọn) export sang S3 Object Lock.
+`outcome = 'DENIED'` là lần bị từ chối quyền (A mở tài khoản của B): vẫn phải ghi (FR-AUD-02). Có hai loại, phân biệt bằng `metadata.reason`: sở hữu (`NOT_OWNER`, `action` là thao tác bị thử, ví dụ `account.read`, trả 404) và vai trò (`NO_PERMISSION`, `action = 'access.denied'`, `target_type = 'route'`, `target_id = '<METHOD> <mẫu route>'`, `actor_role` là mọi vai trò đã suy ra nối bằng dấu phẩy, trả 403; `RolesGuard`, BL-132). Khách có tài khoản bị khóa thử một route ghi: `action = 'customer.suspended_attempt'`, `reason = ACCOUNT_SUSPENDED`, cùng dạng `target`, tối đa một dòng mỗi người dùng mỗi phút (BL-468). `action`, `actor_role` và `target_type` vẫn là text mở ở DB nhưng đóng ở compile time bằng registry `backend/src/modules/audit/audit.registry.ts`: thêm giá trị mới thì thêm vào registry trước. Không dùng chuỗi hash nối các dòng (kiểu blockchain) vì mọi lệnh ghi sẽ tranh nhau cập nhật "dòng cuối", tạo nút thắt đúng ở đường chuyển tiền. Bảo vệ chống sửa bằng quyền, trigger và (tùy chọn) export sang S3 Object Lock.
 
 **Ý nghĩa của `correlation_id` (DBS-135, AC-8.2):** với hành động gắn vào một giao dịch, đó là mã chuỗi của giao dịch (`transfers.correlation_id`, server sinh ở request chuyển tiền), để kiểm toán viên tra trọn chuỗi bằng một mã. Nguồn các dòng của một chuỗi: `transfer` (API, cùng transaction với hai bút toán ledger nên là bằng chứng ghi sổ), `notification.sent` (worker, một dòng mỗi event thông báo, chỉ `count`), `fraud.flagged` (worker), `fraud_flag.view` (API, mỗi lượt xem chi tiết một cờ, nếu có; BL-226) và `fraud_flag.review` (API): với hai dòng `fraud_flag.*`, mã của giao dịch gốc lấy qua hàm export của ledger và mã của request xem hoặc review nằm ở `metadata.id`. Hành động không gắn một giao dịch (`audit.search`, `fraud_flag.search`) vẫn dùng mã của request. Dung lượng: thêm một dòng mỗi event thông báo, khoảng 10.000 dòng/ngày ở tải thiết kế (§6.3), cận trên theo ADR-14 (120 RPS liên tục, toàn bộ là chuyển tiền) khoảng 10,4 triệu dòng/ngày; bảng có ba index và không xóa được, nên phân vùng hoặc lưu trữ khi tải thật gần cận trên là việc còn mở (BL-227).
 
@@ -380,14 +395,14 @@ Mỗi lookup hợp lệ INSERT `audit.search` trước SELECT trong cùng `Trans
 ```sql
 CREATE TABLE risk_rule_sets (
   version    int PRIMARY KEY,
-  config     jsonb NOT NULL,                              -- tham số, trọng số, ngưỡng, enabled của R1–R6
+  config     jsonb NOT NULL,                              -- v1–v6: tham số, trọng số, ngưỡng, enabled của R1–R6; v7: model_only (ADR-21)
   created_by uuid REFERENCES users(id),                   -- NULL cho phiên bản khởi tạo
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE fraud_flags (
   transfer_id      uuid PRIMARY KEY REFERENCES transfers(id),       -- tối đa 1 cờ / giao dịch
-  score            int  NOT NULL CHECK (score >= 0),                -- tổng trọng số, có thể > 100
+  score            int  NOT NULL CHECK (score >= 0),                -- v1–v6: tổng trọng số, có thể > 100; v7: điểm 0–100 của model
   risk_level       text NOT NULL CHECK (risk_level IN ('MEDIUM','HIGH')),
   rule_set_version int  NOT NULL REFERENCES risk_rule_sets(version),
   review_status    text NOT NULL DEFAULT 'OPEN'
@@ -414,6 +429,14 @@ CREATE TABLE fraud_rule_hits (
 - `fraud_flags_review_consistent` dùng hai nhánh tường minh để PostgreSQL không nhận `UNKNOWN` khi thiếu riêng `reviewed_by` hoặc `reviewed_at` ở trạng thái đã review (DBS-58, BL-047).
 - `risk_rule_sets` phải có **phiên bản 1 từ migration**, nếu không worker khởi động mà chưa có luật nào để chấm. Migration `1795000023000-AddRuleSetV4` (ML M0) thêm **phiên bản 2** = luật đã tune `v4.json`; worker đọc phiên bản lớn nhất nên DB mới chấm bằng phiên bản 2. Bảng append-only, nên đổi luật luôn là thêm phiên bản, không sửa phiên bản cũ; `down` của migration này từ chối khi đã có quyết định hoặc cờ ghi theo phiên bản 2.
 - Bỏ `rule_version` ở `fraud_rule_hits` (docs/03 ERD có) vì thừa so với `fraud_flags.rule_set_version`.
+- **Một điểm (ML M10, [ADR-21](../../adr/0021-one-score.md); `1795000037000-AddOneScoreModel`).** Khối SQL ở trên là lược đồ gốc của DBS-58; từ migration này:
+  - `risk_rule_sets` có **phiên bản 7** (`mode: 'model_only'`, ngưỡng 50/80, khối `model`); worker đọc phiên bản lớn nhất và chỉ chấp nhận v7, phiên bản 1–6 là lịch sử.
+  - `fraud_flags.score` là **điểm 0–100 của model** (không còn là tổng trọng số); `fraud_flags.source` nhận thêm `MODEL`; `fraud_flags.ml_mark_hours` (0, 24 hoặc 168, chỉ có ở cờ `MODEL`) cho biết mốc đã mở cờ. Cờ giữ điểm và mức của chính mốc đó; mức luôn khớp điểm theo ngưỡng 50/80 (bất biến BL-223 viết lại).
+  - `delayed_risk_scores.score` (0–100, có thể rỗng ở dòng cũ) là điểm của mốc 24 và 168 giờ; điểm t=0 là `risk_decisions.rule_score` (tên cột giữ nguyên vì dashboard và test đọc).
+  - `fraud_rule_hits` không còn được ghi; bảng và dữ liệu của cờ `RULES` cũ giữ nguyên, API không đọc nó nữa.
+- **Cờ đóng bằng cách nào (BL-467, `1795000038000-AddFlagClosedByAction`).** `fraud_flags.closed_by_action` (`text`, nullable, không mặc định nên không viết lại bảng): `REVIEW` (operator review từ trang cờ), `ACCOUNT_LOCK` (khóa tài khoản vì `CONFIRMED_FRAUD` đóng mọi cờ mở của tài khoản đó, cả phía gửi lẫn phía nhận), `RING_DISMISS` (bỏ qua đường dây đóng cờ của các giao dịch trong alert thành `FALSE_POSITIVE`). Cờ OPEN không có giá trị (`fraud_flags_closed_by_action_open_check`); cờ đóng trước migration giữ NULL, không suy ngược. `dbs_api` ghi cột này bằng quyền cột riêng (`GRANT UPDATE (closed_by_action)`, cả trong `infra/scripts/db-roles.sql`). Câu lọc nhãn khi huấn luyện lại: [ADR-21](../../adr/0021-one-score.md) mục "Việc kèm theo sau đánh giá".
+- **Cột `graph_alerts.score` (ML M10).** Worker vẫn ghi điểm cố định theo mẫu (`LAYERING_CYCLE` 80, `SMURF_GATHER` 70, `PASS_THROUGH` 40) và chỉ dùng nó để xếp, gộp cảnh báo khi quét (`graph-alerts.ts`). Từ M10 (ADR-21) API và giao diện không còn trả hay hiện cột này: điểm duy nhất người dùng thấy là điểm model. Cột được giữ để không phải đổi bảng chỉ-thêm; khi worker bỏ xếp theo điểm mẫu thì xóa hẳn bằng migration riêng.
+- **Mở lại đường dây (BL-474, `1795000040000-AddGraphAlertReviewGenerations`).** `graph_alert_reviews` vẫn chỉ-thêm (trigger `forbid_mutation` giữ nguyên) nhưng có cột `generation int NOT NULL DEFAULT 0`: `UNIQUE (alert_id)` đổi thành `UNIQUE (alert_id, generation)`, trạng thái thêm `REOPENED`. Kết luận hiện tại của alert là dòng có `generation` lớn nhất; `REOPENED` đọc như OPEN (không người xem xét). Kết luận mới chỉ được ghi khi chưa có kết luận hoặc dòng cuối là `REOPENED`; ghi đồng thời tranh cùng `generation` nên một bên nhận 409. Mở lại đưa cờ `closed_by_action = ACCOUNT_LOCK` của các tài khoản trong alert về OPEN (`reviewed_by`, `reviewed_at`, `review_note`, `closed_by_action` về NULL), trừ cờ có một phía còn `LOCKED` với `lock_reason` `CONFIRMED_FRAUD` hoặc NULL. Không cần quyền mới: `dbs_api` đã có INSERT trên bảng và UPDATE các cột review của `fraud_flags`. `down()` từ chối khi đã có dòng `generation > 0`.
 - Mỗi nhóm luật một dòng (khóa chính `(transfer_id, rule_id)`). Nếu sau này bật chế độ `v3` (ADR-08), điểm của mô hình được cộng vào dòng của nhóm được quy kết hoặc tạo dòng mới có `explanation` bắt đầu bằng `[AI-Rn]`. Không đổi cột. Theo ADR-14 (Accepted), bất biến là `risk_decisions.rule_score = sum(fraud_rule_hits.weight)` và `fraud_flags.score = rule_score + ai_applied_weight`: cờ do AI cộng điểm có thể có tổng `weight` nhỏ hơn `score`, và cờ AI-only có 0 hit. DB chưa ép bất biến liên bảng này (constraint trigger: BL-223).
 
 **`risk_decisions`** ([RSK-01](../../features/RSK-01-risk-decisions-migration.md), ADR-14): một dòng bất biến cho mỗi TRANSFER đã chấm, mọi mode, kể cả LOW. Schema đúng [FRAUD-API-01 §3.8](../../features/FRAUD-API-01-external-ai-decision.md#38-phụ-lục-schema-đề-xuất-bảng-quyết-định-risk-proposed-chưa-có-migration), mọi ràng buộc đặt tên `risk_decisions_<quy tắc>`.
@@ -570,7 +593,7 @@ Công thức chuẩn nằm ở [docs/03 §13.2](../../03_HIGH_LEVEL_ARCHITECTURE
 | Hạng mục | Giá trị / quy tắc | Nguồn |
 |---|---|---|
 | `max_connections` của `db.t4g.micro` (dev) | **79 (đo thật)**; `superuser_reserved_connections` 3 và `reserved_connections` 2, nên ứng dụng dùng được 79 − 3 − 2 = **74**; `6 × 10 + 5 = 65 ≤ 74` (dev tối đa 6 task, `desired_count` ≤ 6 ở `infra/terraform/envs/dev/session/variables.tf`) | [DBS-66](../../features/DBS-66-terraform-rds.md) M-66-04..06 |
-| Lớp khác (`db.t4g.small` của production, …) | **`db.t4g.small`: 181 (đo thật 2026-11-14, BL-234)**; `superuser_reserved_connections` 3 và `reserved_connections` 2, nên ứng dụng dùng được 181 − 3 − 2 = **176**. Lớp khác vẫn phải đo: công thức mặc định của AWS là `LEAST({DBInstanceClassMemory/9531392}, 5000)` với `DBInstanceClassMemory` nhỏ hơn RAM danh định (micro cho 79, small cho 181); kiểm bằng `SHOW max_connections;` trên instance thật | phiên AWS dev 2026-11-14 dựng với `-var db_instance_class=db.t4g.small` ([bằng chứng](../../features/screenshots/DBS-139/manual-test.txt)); tài liệu AWS RDS |
+| Lớp khác (`db.t4g.small` của production, …) | **`db.t4g.small`: 181 (đo thật 2026-11-14, BL-234)**; `superuser_reserved_connections` 3 và `reserved_connections` 2, nên ứng dụng dùng được 181 − 3 − 2 = **176**. Lớp khác vẫn phải đo: công thức mặc định của AWS là `LEAST({DBInstanceClassMemory/9531392}, 5000)` với `DBInstanceClassMemory` nhỏ hơn RAM danh định (micro cho 79, small cho 181); kiểm bằng `SHOW max_connections;` trên instance thật | phiên AWS dev 2026-11-14 dựng với `-var db_instance_class=db.t4g.small` (`bằng chứng` *(đã lưu lịch sử git)*); tài liệu AWS RDS |
 | Kết nối ngoài pool của worker | mỗi lần gọi AI mở thêm một `pg.Client` ngoài pool (`AiGate.execute`, `ai-gate.ts`): cộng `số task worker × RISK_AI_CONCURRENCY` khi bật AI (`RISK_AI_CONCURRENCY` chỉ bị chặn trên ở 2147483647, nên đặt giá trị nhỏ) | `ai-gate.ts`, `validation.schema.ts` |
 | Rolling deploy | Service `api` đặt `deployment_maximum_percent = 100` (BL-234; mặc định của ECS là 200%, sẽ tạm gấp đôi số task: `2 × 6 × 10 + 5 = 125 > 74`). Lúc deploy số task api không vượt `desired_count` nên cùng công thức, không nhân 2; đổi lại ECS tắt task cũ trước khi bật task mới (`deployment_minimum_healthy_percent` 50, riêng 1 task là 0: dev mất phục vụ vài chục giây mỗi lần deploy). Production (`db.t4g.small`) chưa đo `max_connections` nên chưa kết luận ở đó | `envs/dev/session/ecs.tf`; test `connection-pool.spec.ts` TC-172-02 |
 | Cỡ dùng để đo tải (`db.m7g.large`, `db.m7g.xlarge`) | Chưa đo. Parameter group của `envs/dev/session` đặt tường minh `max_connections` 200 (large, 8 GiB) và 400 (xlarge, 16 GiB), thấp hơn hẳn công thức mặc định nên không thiếu RAM; dùng được 195 và 395, trần 19 và 39 task. Phiên đo kiểm lại bằng `SHOW max_connections;` | `envs/dev/session/db_capacity.tf`, `rds.tf` |
@@ -598,7 +621,7 @@ Mọi `Seq Scan` xuất hiện trên bảng lớn trong các truy vấn trên l�
 
 > **BL-418:** `SENT_TODAY_SQL` không còn chạy trong khóa ở đường thường (guard đọc bộ đếm trên `accounts`). Các số dưới đây là chi phí của đường lùi và của câu hỏi tham chiếu mà test dùng để kiểm bộ đếm.
 
-PostgreSQL 17, `timezone = UTC`, 1.000.400 dòng ghi nợ của một tài khoản (730 ngày, 968 dòng hôm nay) + 500.000 dòng của 50.000 tài khoản khác, `VACUUM (ANALYZE)`; nạp và chạy bằng `node backend/scripts/manual-dbs84.cjs` (output thô: [manual-test.txt](../../features/screenshots/DBS-84/manual-test.txt)).
+PostgreSQL 17, `timezone = UTC`, 1.000.400 dòng ghi nợ của một tài khoản (730 ngày, 968 dòng hôm nay) + 500.000 dòng của 50.000 tài khoản khác, `VACUUM (ANALYZE)`; nạp và chạy bằng `node backend/scripts/manual-dbs84.cjs` (output thô: `manual-test.txt` *(đã lưu lịch sử git)*).
 
 | Truy vấn | Plan | Thời gian (trung vị 7 lần) |
 |---|---|---|
@@ -609,7 +632,7 @@ PostgreSQL 17, `timezone = UTC`, 1.000.400 dòng ghi nợ của một tài kho�
 
 ### 7.2 Đã đo: lịch sử giao dịch trang đầu (DBS-87, 2026-11-08)
 
-Cùng dữ liệu như §7.1 (1.000.400 dòng của một tài khoản, 500.000 dòng của 50.000 tài khoản khác), `limit = 20`, truy vấn của `buildHistorySql` (`ledger_entries` ⨝ `transfers` theo PK), trung vị 7 lần: `Limit` → `Nested Loop` → `Index Scan using ledger_entries_account_history_idx` (21 dòng) + `Index Scan using transfers_pkey`, **không có `Sort`**, 88 buffer, **0,118 ms** (ngưỡng 20 ms). Qua HTTP đầy đủ (JWT, kiểm sở hữu, audit, JSON): trung vị **13 ms**. Output thô: [manual-test.txt](../../features/screenshots/DBS-87/manual-test.txt). Test tự động giữ plan này: `backend/test/db/transaction-history-plan.db-spec.ts` (TC-87-03).
+Cùng dữ liệu như §7.1 (1.000.400 dòng của một tài khoản, 500.000 dòng của 50.000 tài khoản khác), `limit = 20`, truy vấn của `buildHistorySql` (`ledger_entries` ⨝ `transfers` theo PK), trung vị 7 lần: `Limit` → `Nested Loop` → `Index Scan using ledger_entries_account_history_idx` (21 dòng) + `Index Scan using transfers_pkey`, **không có `Sort`**, 88 buffer, **0,118 ms** (ngưỡng 20 ms). Qua HTTP đầy đủ (JWT, kiểm sở hữu, audit, JSON): trung vị **13 ms**. Output thô: `manual-test.txt` *(đã lưu lịch sử git)*. Test tự động giữ plan này: `backend/test/db/transaction-history-plan.db-spec.ts` (TC-87-03).
 
 Query audit được kiểm bằng đúng projection/order/limit+1 của service trên DB tạm ít nhất 50.000 dòng, correlation target khớp một dòng. EXPLAIN tự chọn plan, không ép `enable_seqscan`; assertion yêu cầu cùng node có `Node Type = Index Scan` và `Index Name = audit_log_correlation_idx`, không chấp nhận Bitmap Index Scan. [DBS-103 §8](../../features/DBS-103-audit-search.md#8-kết-quả) giữ các lượt đo warm và giới hạn môi trường local; đây chưa phải benchmark RDS hoặc latency endpoint dưới tải.
 
@@ -648,7 +671,7 @@ Ma trận quyền (S = SELECT, I = INSERT, U = UPDATE, D = DELETE):
 |---|---|---|
 | `users` | S I U (`sessions_revoked_at`) | — |
 | `customers` | S I U (`full_name`; cần để `SELECT … FOR UPDATE` khóa hàng khi mở tài khoản) | — |
-| `accounts` | S I U (`balance`, `status`, `updated_at`) | S (đối soát) |
+| `accounts` | S I U (`balance`, `status`, `updated_at`, `lock_reason`) | S (đối soát) |
 | `transfers` | S I | — (đọc qua view bên dưới) |
 | `v_transfer_facts` (view) | — | S |
 | `ledger_entries` | S I | S |
@@ -656,7 +679,7 @@ Ma trận quyền (S = SELECT, I = INSERT, U = UPDATE, D = DELETE):
 | `outbox_events` | I | S, U (`published_at`, `attempts`, `last_attempt_at`, `last_error_code`, `quarantined_at`), D |
 | `processed_events` | — | S I D |
 | `audit_log` | S I | I |
-| `fraud_flags` | S U (cột `review_*`) | S I |
+| `fraud_flags` | S U (cột `review_*`, `closed_by_action`) | S I |
 | `fraud_rule_hits` | S | S I |
 | `risk_decisions` ([RSK-01](../../features/RSK-01-risk-decisions-migration.md)) | S | S I |
 | `risk_rule_sets` | S I | S |
@@ -756,7 +779,7 @@ Job dọn **xóa theo lô nhỏ** (ví dụ 5.000 dòng mỗi lần, lặp), kh�
 
 **Đối soát:** job đọc toàn bộ `ledger_entries` nên chạy với `statement_timeout` nâng riêng (đã hỗ trợ: `tx.run(fn, { statementTimeoutMs: 60000 })`). Khi bảng lớn, đối soát *gia tăng* (chỉ các tài khoản có dòng mới từ lần chạy trước) mỗi giờ và đối soát *toàn bộ* mỗi ngày là đủ.
 
-Bốn kiểm tra của job (DBS-117, `ReconciliationService`): (1) `SUM` Nợ = `SUM` Có; (2) với mỗi tài khoản `balance` = `SUM(Có) − SUM(Nợ)` (chuỗi `balance_after` chưa được kiểm, xem BL-006); (3) `SUM(balance)` mọi tài khoản = 0; (4) mỗi giao dịch `COMPLETED` (đọc qua `v_transfer_facts`) có đúng một dòng Nợ và một dòng Có khớp số tiền và tài khoản. Cả bốn chạy trong một câu `SELECT` (một snapshot, không khóa hàng), `statement_timeout` 60 s; một instance tại một thời điểm nhờ `pg_try_advisory_xact_lock(20261108, 117)`. Đo 100.000 dòng `ledger_entries`: 197 ms cả lượt, 230 ms thời gian thực thi SQL (local, [manual-test.txt](../../features/screenshots/DBS-117/manual-test.txt)).
+Bốn kiểm tra của job (DBS-117, `ReconciliationService`): (1) `SUM` Nợ = `SUM` Có; (2) với mỗi tài khoản `balance` = `SUM(Có) − SUM(Nợ)` (chuỗi `balance_after` chưa được kiểm, xem BL-006); (3) `SUM(balance)` mọi tài khoản = 0; (4) mỗi giao dịch `COMPLETED` (đọc qua `v_transfer_facts`) có đúng một dòng Nợ và một dòng Có khớp số tiền và tài khoản. Cả bốn chạy trong một câu `SELECT` (một snapshot, không khóa hàng), `statement_timeout` 60 s; một instance tại một thời điểm nhờ `pg_try_advisory_xact_lock(20261108, 117)`. Đo 100.000 dòng `ledger_entries`: 197 ms cả lượt, 230 ms thời gian thực thi SQL (local, `manual-test.txt` *(đã lưu lịch sử git)*).
 
 ---
 

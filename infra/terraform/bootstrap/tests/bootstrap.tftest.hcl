@@ -20,7 +20,7 @@ run "bucket_name_and_tags" {
   command = plan
 
   assert {
-    condition     = aws_s3_bucket.state.bucket == "dbs-tfstate-123456789012-ap-southeast-1"
+    condition     = aws_s3_bucket.state.bucket == "dbs-tfstate-123456789012-ap-southeast-2"
     error_message = "unexpected bucket name"
   }
 
@@ -94,12 +94,12 @@ run "outputs" {
   command = plan
 
   assert {
-    condition     = output.state_bucket_name == "dbs-tfstate-123456789012-ap-southeast-1"
+    condition     = output.state_bucket_name == "dbs-tfstate-123456789012-ap-southeast-2"
     error_message = "state_bucket_name output wrong"
   }
 
   assert {
-    condition     = output.region == "ap-southeast-1"
+    condition     = output.region == "ap-southeast-2"
     error_message = "region output wrong"
   }
 }

@@ -147,7 +147,7 @@ Lớp «services»: `npm run test:services` (PostgreSQL và ElasticMQ thật b�
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model opus, 2026-11-10 · **Lượt 1:** 14 phát hiện (1 blocking, 7 should-fix, 6 minor), Verdict: REVISE · **Lượt 2:** 6 phát hiện (0 blocking, 3 should-fix, 3 minor), Verdict: REVISE (không blocking) · [trả lời nguyên văn cả hai lượt](screenshots/DBS-135/domain-review.md)
+**Reviewer:** subagent, model opus, 2026-11-10 · **Lượt 1:** 14 phát hiện (1 blocking, 7 should-fix, 6 minor), Verdict: REVISE · **Lượt 2:** 6 phát hiện (0 blocking, 3 should-fix, 3 minor), Verdict: REVISE (không blocking) · `trả lời nguyên văn cả hai lượt` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện (rút gọn) | Xử lý |
 |---|---|---|---|
@@ -257,7 +257,7 @@ test:services correlation-chain / notification-consumer-review / outbox-relay / 
 
   15 case đạt, 0 đơn giản hóa, 1 quy trình chưa đạt.
 
-- **Test thủ công** (API `APP_ROLE=api` và worker `APP_ROLE=worker`, `node dist/main`, PostgreSQL 17, ElasticMQ và Valkey của compose; SHA `f974236`; output thô: [manual-test.txt](screenshots/DBS-135/manual-test.txt), token và `Authorization` không có trong file):
+- **Test thủ công** (API `APP_ROLE=api` và worker `APP_ROLE=worker`, `node dist/main`, PostgreSQL 17, ElasticMQ và Valkey của compose; SHA `f974236`; output thô: `manual-test.txt` *(đã lưu lịch sử git)*, token và `Authorization` không có trong file):
 
 | Bước | Kết quả thật | Đạt? |
 |---|---|---|

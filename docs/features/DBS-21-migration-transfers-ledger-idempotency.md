@@ -214,7 +214,7 @@ Bước M-21-03 và M-21-05 dùng SQL seed cho hàng thử ràng buộc (task-ki
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent mới (không có lịch sử), model Claude Opus, ngày 2026-10-16 đến 17, 5 vòng · **Kết quả vòng 1:** 10 phát hiện (blocking 0, should-fix 4, minor 6), verdict REVISE → đã sửa §2–§5 như dưới; phát hiện #1 thành câu hỏi G2. **Vòng 2** (chạy lại trên các mục đã sửa, cùng model): 7 phát hiện (blocking 0, should-fix 2, minor 5), verdict REVISE → đã sửa như bảng "Vòng 2" cuối mục này. **Vòng 3** (chỉ các sửa của vòng 2): 2 phát hiện minor, verdict **APPROVE**; đã sửa cả hai (yêu cầu superuser cho CI ở TC-21-24; mở rộng ảnh hưởng của phương án B). · [trả lời nguyên văn cả 5 vòng](screenshots/DBS-21/domain-review.md)
+**Reviewer:** subagent mới (không có lịch sử), model Claude Opus, ngày 2026-10-16 đến 17, 5 vòng · **Kết quả vòng 1:** 10 phát hiện (blocking 0, should-fix 4, minor 6), verdict REVISE → đã sửa §2–§5 như dưới; phát hiện #1 thành câu hỏi G2. **Vòng 2** (chạy lại trên các mục đã sửa, cùng model): 7 phát hiện (blocking 0, should-fix 2, minor 5), verdict REVISE → đã sửa như bảng "Vòng 2" cuối mục này. **Vòng 3** (chỉ các sửa của vòng 2): 2 phát hiện minor, verdict **APPROVE**; đã sửa cả hai (yêu cầu superuser cho CI ở TC-21-24; mở rộng ảnh hưởng của phương án B). · `trả lời nguyên văn cả 5 vòng` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -353,7 +353,7 @@ npm run test:db      → Test Suites: 3 passed, 3 total   · Tests: 49 passed, 4
 | DoD #7 | PR, review, CI | **chưa** kiểm được: PR mở sau G4; repo chưa có CI, ghi ở [BL-001](../BACKLOG.md) |
 
   Không có TC nào "đơn giản hóa" hay "chưa làm". Bốn test cấu trúc (TC-21-01, 02, 20, 21) đạt ngay lần chạy đầu; để chắc chúng không đạt vô nghĩa, mình đã đột biến migration (thêm index `transfers(created_at)`, đổi một khóa ngoại sang `CASCADE`) và hai test đỏ đúng lý do, rồi khôi phục.
-- **Test thủ công** chạy trên commit cuối đổi code `2cff9f1`, output thô ở [manual-test.txt](screenshots/DBS-21/manual-test.txt) (dòng đầu là SHA đầy đủ; mật khẩu DB được che `***` trong dòng lệnh, đã grep: 0 lần xuất hiện). Script chạy từ scratchpad, không nằm trong repo; chạy tổng cộng 4 lần trên cùng commit: lần đầu cả 8 bước đạt, các lần sau chỉ đổi cách in nhãn (`\warn` thay `\echo`, vì `\echo` ra stdout còn lỗi ra stderr nên nhãn bị lệch một dòng so với lỗi) và sửa một lỗi script của mình; bản lưu là lần cuối. M-21-03, 04, 05 chạy trong **một** phiên psql để giữ id (`\gset`); dòng seed ghi "seed SQL", chỉ trên database tạm `dbs_manual_21`, không đụng `banking` và không đụng `accounts.balance`.
+- **Test thủ công** chạy trên commit cuối đổi code `2cff9f1`, output thô ở `manual-test.txt` *(đã lưu lịch sử git)* (dòng đầu là SHA đầy đủ; mật khẩu DB được che `***` trong dòng lệnh, đã grep: 0 lần xuất hiện). Script chạy từ scratchpad, không nằm trong repo; chạy tổng cộng 4 lần trên cùng commit: lần đầu cả 8 bước đạt, các lần sau chỉ đổi cách in nhãn (`\warn` thay `\echo`, vì `\echo` ra stdout còn lỗi ra stderr nên nhãn bị lệch một dòng so với lỗi) và sửa một lỗi script của mình; bản lưu là lần cuối. M-21-03, 04, 05 chạy trong **một** phiên psql để giữ id (`\gset`); dòng seed ghi "seed SQL", chỉ trên database tạm `dbs_manual_21`, không đụng `banking` và không đụng `accounts.balance`.
 
 | Bước | Lệnh, phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|

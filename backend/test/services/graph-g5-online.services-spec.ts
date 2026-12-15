@@ -1,6 +1,8 @@
 import { installSilentRootLogger } from '../support/silent-root-logger';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
+import { TransactionService } from '@database/transaction.service';
+import { AuditService } from '@modules/audit';
 import type { RuleSet } from '@modules/risk/config/rule-set';
 import type { RuleSetRepository } from '@modules/risk/config/rule-set.repository';
 import {
@@ -12,9 +14,10 @@ import { GraphFeatureService } from '@modules/risk/graph/graph-feature.service';
 import { Neo4jGraphClient } from '@modules/risk/graph/neo4j/neo4j-client';
 import { reloadFromPostgres } from '@modules/risk/graph/neo4j/neo4j-loader';
 import { ensureGraphSchema } from '@modules/risk/graph/neo4j/neo4j-schema';
-import { ML_V2_FEATURE_LABELS } from '@modules/risk/ml/explain';
+import { ML_V5_FEATURE_LABELS } from '@modules/risk/ml/explain';
 import { MlDelayedShadowScorer } from '@modules/risk/ml/ml-delayed-scorer';
-import { ML_V2_FEATURE_NAMES, type MlFeatures } from '@modules/risk/ml/ml-features';
+import { ML_V5_FEATURE_NAMES, type MlFeatures } from '@modules/risk/ml/ml-features';
+import { ruleColumnsToSnapshot } from '@modules/risk/ml/one-score';
 import type { MlModelRegistry } from '@modules/risk/ml/ml-model-registry';
 import { TreeModel } from '@modules/risk/ml/tree-model';
 import { startNeo4jContainer, type StartedNeo4j } from '../support/neo4j.container';
@@ -40,6 +43,18 @@ const SAMPLE_HISTORICAL: MlFeatures = {
   is_first_time_interaction: 1,
   in_out_ratio: 0,
 };
+
+/** The seven raw rule columns of t = 0 that a later mark reads back (ML M10). */
+// Finite everywhere: the one-tree test model below only accepts NaN where its splits say so (none here).
+const RULE_SNAPSHOT = ruleColumnsToSnapshot({
+  tx_count_10m: 1,
+  new_recipients_1h: 1,
+  amount_to_median_30d: 1.2,
+  account_age_hours: 3,
+  amount_to_balance: 0.5,
+  seconds_since_reverse: 86_400,
+  reciprocal_transfers_30d: 0,
+});
 
 function percentile95(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -193,11 +208,11 @@ describe('graph layer G5: online graph features and 24h delayed scoring (Postgre
       at: new Date(baseMs + 5 * 3_600_000).toISOString(),
     });
 
-    // Record t=0 decision for c1 with historical ML snapshot (no fraud flag written).
+    // Record t=0 decision for c1 as the one-score worker writes it (rule set 7, ml and rule columns; no flag).
     await source.query(
       `INSERT INTO risk_decisions (transfer_id, event_id, rule_set_version, rule_score, feature_snapshot)
-       VALUES ($1::uuid, $2::uuid, 1, 0, $3::jsonb)`,
-      [c1.id, randomUUID(), JSON.stringify({ ml: SAMPLE_HISTORICAL })],
+       VALUES ($1::uuid, $2::uuid, 7, 0, $3::jsonb)`,
+      [c1.id, randomUUID(), JSON.stringify({ ml: SAMPLE_HISTORICAL, rule: RULE_SNAPSHOT })],
     );
 
     await syncPgToNeo4j();
@@ -229,12 +244,13 @@ describe('graph layer G5: online graph features and 24h delayed scoring (Postgre
     });
     expect(beforeMark.scored).toBe(0);
 
-    // After t + 30h: all 3 new transfers (c1, c2, c3) are due.
+    // After t + 30h: c1 is due. ML M10: only a transfer with a one-score decision (rule set 7, `rule` columns) is
+    // scored later, so c2 and c3 (no decision) are not picked up.
     const atMark = await delayedService.scoreDueOnce({
       nowMs: baseMs + 30 * 3_600_000,
       limit: 50,
     });
-    expect(atMark.processed).toBeGreaterThanOrEqual(3);
+    expect(atMark.processed).toBe(1);
     expect(atMark.scored).toBe(1);
 
     // Verify c1's 24h graph_features row and delayed_risk_scores row.
@@ -297,7 +313,7 @@ describe('graph layer G5: online graph features and 24h delayed scoring (Postgre
     });
   });
 
-  it('TC-M7-01 real v2 TreeModel + MlDelayedShadowScorer distinguishes 24h LAYERING_CYCLE from HN_FAMILY_LOOP on Neo4j + PostgreSQL', async () => {
+  it('TC-M7-01 a v5 TreeModel + MlDelayedShadowScorer (one score) distinguishes 24h LAYERING_CYCLE from HN_FAMILY_LOOP on Neo4j + PostgreSQL', async () => {
     const fx = new TransferFixture(db.runner);
     const [a, b, c, p, q] = await fx.accounts(5);
     const baseMs = Date.parse('2026-11-25T00:00:00.000Z');
@@ -339,20 +355,24 @@ describe('graph layer G5: online graph features and 24h delayed scoring (Postgre
     for (const txId of [cyc1.id, fam1.id]) {
       await source.query(
         `INSERT INTO risk_decisions (transfer_id, event_id, rule_set_version, rule_score, feature_snapshot)
-         VALUES ($1::uuid, $2::uuid, 1, 0, $3::jsonb)`,
-        [txId, randomUUID(), JSON.stringify({ ml: SAMPLE_HISTORICAL })],
+         VALUES ($1::uuid, $2::uuid, 7, 0, $3::jsonb)`,
+        [txId, randomUUID(), JSON.stringify({ ml: SAMPLE_HISTORICAL, rule: RULE_SNAPSHOT })],
       );
     }
 
     await syncPgToNeo4j();
 
-    const v2Model = TreeModel.fromDump({
+    // One tree on `cycle_length` (graph column 15): a closed cycle scores far above the open threshold, no cycle far below.
+    // BL-466: the left leaf must stay clearly under T. sigmoid(-4.5) = 0.011 >= 0.01 opened a flag on the family loop;
+    // sigmoid(-6.5) = 0.0015.
+    const T = 0.01;
+    const v5Model = TreeModel.fromDump({
       objective: 'binary sigmoid:1',
       average_output: false,
       num_class: 1,
       num_tree_per_iteration: 1,
-      max_feature_idx: ML_V2_FEATURE_NAMES.length - 1,
-      feature_names: [...ML_V2_FEATURE_NAMES],
+      max_feature_idx: ML_V5_FEATURE_NAMES.length - 1,
+      feature_names: [...ML_V5_FEATURE_NAMES],
       tree_info: [
         {
           tree_structure: {
@@ -361,16 +381,19 @@ describe('graph layer G5: online graph features and 24h delayed scoring (Postgre
             decision_type: '<=',
             missing_type: 'None',
             default_left: true,
-            left_child: { leaf_value: -2.5, leaf_count: 90 },
-            right_child: { leaf_value: 2.5, leaf_count: 10 },
+            left_child: { leaf_value: -6.5, leaf_count: 90 },
+            right_child: { leaf_value: 6, leaf_count: 10 },
           },
         },
       ],
       meta: {
-        modelId: 'lgbm-v2-e2e',
-        featureNames: [...ML_V2_FEATURE_NAMES],
-        featureVersion: 2,
-        threshold: 0.5,
+        modelId: 'lgbm-v5-e2e',
+        featureNames: [...ML_V5_FEATURE_NAMES],
+        featureVersion: 5,
+        threshold: T,
+        highThreshold: 0.99,
+        marks: [0, 24, 168],
+        thresholds: { '0': T, '24': T, '168': T },
       },
     });
 
@@ -378,16 +401,34 @@ describe('graph layer G5: online graph features and 24h delayed scoring (Postgre
       {
         current: () =>
           Promise.resolve({
-            version: 4,
-            delayedMl: { modelId: 'lgbm-v2-e2e', threshold: 0.5 },
+            version: 7,
+            model: {
+              modelId: 'lgbm-v5-e2e',
+              highThreshold: 0.99,
+              marks: [0, 24, 168].map(hours => ({ hours, threshold: T, role: 'FLAG' })),
+            },
           } as RuleSet),
       } as unknown as RuleSetRepository,
       {
-        get: (id: string) => (id === 'lgbm-v2-e2e' ? v2Model : undefined),
+        get: (id: string) => (id === 'lgbm-v5-e2e' ? v5Model : undefined),
       } as unknown as MlModelRegistry,
     );
 
-    const delayedService = new DelayedGraphScoringService(source, graphFeatureService, realScorer);
+    // A live one-score mark opens MODEL flags, each with its audit line: the service needs the audit service.
+    const audit = new AuditService(
+      new TransactionService(source, {
+        lockTimeoutMs: 2000,
+        statementTimeoutMs: 5000,
+        idleInTransactionTimeoutMs: 10000,
+      } as never),
+    );
+    const delayedService = new DelayedGraphScoringService(
+      source,
+      graphFeatureService,
+      realScorer,
+      undefined,
+      audit,
+    );
     const run = await delayedService.scoreDueOnce({
       nowMs: baseMs + 30 * 3_600_000,
       limit: 50,
@@ -404,14 +445,14 @@ describe('graph layer G5: online graph features and 24h delayed scoring (Postgre
     >(
       `SELECT transfer_id, would_flag, probability, top_features
          FROM delayed_risk_scores
-        WHERE model_id = 'lgbm-v2-e2e'`,
+        WHERE model_id = 'lgbm-v5-e2e'`,
     );
     const byId = new Map(rows.map(r => [r.transfer_id, r]));
     expect(byId.get(cyc1.id)?.would_flag).toBe(true);
     expect(byId.get(cyc1.id)?.probability).toBeGreaterThan(0.9);
     expect(byId.get(cyc1.id)?.top_features[0]).toMatchObject({
       feature: 'cycle_length',
-      label: ML_V2_FEATURE_LABELS.cycle_length,
+      label: ML_V5_FEATURE_LABELS.cycle_length,
     });
     expect(byId.get(fam1.id)?.would_flag).toBe(false);
     expect(byId.get(fam1.id)?.probability).toBeLessThan(0.1);

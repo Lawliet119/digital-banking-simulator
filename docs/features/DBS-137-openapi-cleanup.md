@@ -133,7 +133,7 @@ Lớp: integration trên PostgreSQL thật (`npm run test:db`, tài liệu dựn
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model opus, 2026-11-10 · **Lượt 1:** 15 phát hiện (2 blocking, 6 should-fix, 6 minor, 1 không cần đổi), Verdict: REVISE · **Lượt 2:** 8 mục (1 blocking, 3 should-fix, 3 minor, 1 xác nhận không đổi), Verdict: REVISE · [trả lời nguyên văn cả hai lượt](screenshots/DBS-137/domain-review.md)
+**Reviewer:** subagent, model opus, 2026-11-10 · **Lượt 1:** 15 phát hiện (2 blocking, 6 should-fix, 6 minor, 1 không cần đổi), Verdict: REVISE · **Lượt 2:** 8 mục (1 blocking, 3 should-fix, 3 minor, 1 xác nhận không đổi), Verdict: REVISE · `trả lời nguyên văn cả hai lượt` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện (rút gọn) | Xử lý |
 |---|---|---|---|
@@ -246,7 +246,7 @@ test:db openapi-completeness + openapi-export + audit-search.http + fraud-operat
 
   12 case đạt, 0 đơn giản hóa, 1 quy trình chưa đạt. **Trung thực về thứ tự test trước:** bước 4 (`docs-endpoints`) mình viết spec và hàm cùng một lượt rồi mới chạy, nên **không có lần chạy đỏ riêng** cho bước đó; bước 1 là refactor giữ hành vi (không đỏ, chạy lại `roles-app.e2e-spec` 7 test để chứng minh). Bước 2, 3, 5 có lần đỏ thật: walker và enricher «không tìm thấy module»; bước 5 đỏ 4/8 test (TC-137-02, 03, 06/07, 11), sau khi sửa identity/health còn 2 đỏ, sửa xong ledger, audit, risk, accounts còn đỏ 2 rồi xanh 8/8 khi sửa docs/03 và xuất lại artifact.
 
-- **Test thủ công** (API `APP_ROLE=api node dist/main`, PostgreSQL 17, nhánh rebase lên `main` `1a1d216`; SHA mã cuối `0112e08`; output thô: [manual-test.txt](screenshots/DBS-137/manual-test.txt), không token hay `Authorization`):
+- **Test thủ công** (API `APP_ROLE=api node dist/main`, PostgreSQL 17, nhánh rebase lên `main` `1a1d216`; SHA mã cuối `0112e08`; output thô: `manual-test.txt` *(đã lưu lịch sử git)*, không token hay `Authorization`):
 
 | Bước | Kết quả thật | Đạt? |
 |---|---|---|

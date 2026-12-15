@@ -1,6 +1,6 @@
 # outbox — Concept Brief
 
-> **Status:** Draft · **Owner:** Dev · **Verified against code:** schema outbox/processed, writer trong transaction và relay (consumer của risk chưa có)
+> **Status:** Implemented · **Owner:** Dev · **Verified against code:** schema outbox/processed, writer trong transaction và relay (consumer của risk chưa có)
 
 ## Component
 

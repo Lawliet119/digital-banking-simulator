@@ -10,7 +10,7 @@ import type { EntityManager } from 'typeorm';
 import { limitsConfig } from '@config/limits.config';
 import { TransactionService } from '@database/transaction.service';
 import { Clock } from '@common/clock';
-import { runsWorkers } from '@common/app-role/app-role';
+import { runsJob } from '@common/app-role/app-role';
 import { safeErrorMetadata } from '@common/logging/logging.options';
 import { PollingLoop } from '@common/utils/polling-loop';
 import { countReconciliationRun } from './reconciliation.metrics';
@@ -193,7 +193,7 @@ export class ReconciliationService implements OnApplicationBootstrap, OnApplicat
   ) {}
 
   onApplicationBootstrap(): void {
-    if (!runsWorkers()) return;
+    if (!runsJob('core')) return;
     this.loop.start();
   }
 

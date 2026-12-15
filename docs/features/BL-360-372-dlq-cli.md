@@ -189,7 +189,7 @@ Consumer thật không chạy ở đây: lệnh chỉ chuyển message; xử lý
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent (model `fable`, đọc-chỉ), ba lượt, 2026-11-20. Trước đó agent tự review một lượt ([domain-review-self.md](screenshots/BL-360-372/domain-review-self.md), 10 phát hiện, đã sửa) vì lần gửi subagent đầu bị dừng giữa chừng. · **Lượt 1:** 15 phát hiện (blocking 2, should-fix 9, minor 4), REVISE · [nguyên văn](screenshots/BL-360-372/domain-review.md). **Lượt 2** (sau khi sửa): 7 phát hiện (should-fix 4, minor 3), REVISE. **Lượt 3:** 4 phát hiện minor, **Verdict: APPROVE**; cả bốn đã sửa (lượt 2 và 3 được trả qua tin nhắn, không có file riêng; nội dung tóm lược ở bảng dưới).
+**Reviewer:** subagent (model `fable`, đọc-chỉ), ba lượt, 2026-11-20. Trước đó agent tự review một lượt (`domain-review-self.md` *(đã lưu lịch sử git)*, 10 phát hiện, đã sửa) vì lần gửi subagent đầu bị dừng giữa chừng. · **Lượt 1:** 15 phát hiện (blocking 2, should-fix 9, minor 4), REVISE · `nguyên văn` *(đã lưu lịch sử git)*. **Lượt 2** (sau khi sửa): 7 phát hiện (should-fix 4, minor 3), REVISE. **Lượt 3:** 4 phát hiện minor, **Verdict: APPROVE**; cả bốn đã sửa (lượt 2 và 3 được trả qua tin nhắn, không có file riêng; nội dung tóm lược ở bảng dưới).
 
 | # | Mức | Phát hiện (lượt 1 trừ khi ghi) | Xử lý |
 |---|---|---|---|
@@ -280,7 +280,7 @@ node .claude/skills/dbs-delivering-task/scripts/check-doc-links.mjs → 484 file
 
   Đơn giản hóa: không có. `QuarantineFileExistsError` → `FileExistsError` (review). TC-BL-33 dùng đồng hồ giả (không chờ 1500 s thật).
 
-- **Test thủ công** (chạy trên ElasticMQ thật của `docker compose`, commit code cuối `b7c6604`, output thô: [manual-test.txt](screenshots/BL-360-372/manual-test.txt); trước khi sửa BL-360: [repro-bl360-before.txt](screenshots/BL-360-372/repro-bl360-before.txt)). Lần chạy đầu phát hiện lỗi của **driver** (`peek` nhận 5 lần nên vượt `maxReceiveCount` của `RedrivePolicy` và ElasticMQ đẩy message A về DLQ): đã sửa driver và chạy lại **toàn bộ** các bước.
+- **Test thủ công** (chạy trên ElasticMQ thật của `docker compose`, commit code cuối `b7c6604`, output thô: `manual-test.txt` *(đã lưu lịch sử git)*; trước khi sửa BL-360: `repro-bl360-before.txt` *(đã lưu lịch sử git)*). Lần chạy đầu phát hiện lỗi của **driver** (`peek` nhận 5 lần nên vượt `maxReceiveCount` của `RedrivePolicy` và ElasticMQ đẩy message A về DLQ): đã sửa driver và chạy lại **toàn bộ** các bước.
 
 | Bước | Kết quả |
 |---|---|

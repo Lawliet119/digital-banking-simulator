@@ -117,7 +117,7 @@ Hai process thật: `npm run build`, rồi `node dist/main` với `APP_ROLE=api`
 
 **Reviewer:** subagent general-purpose, model Opus (effort medium), 2026-11-10.
 
-**Vòng 1:** 12 phát hiện (blocking 1, should-fix 8, minor 3), verdict REVISE · [nguyên văn](screenshots/DBS-124/domain-review.md). **Vòng 2:** 12/12 đã xử lý; 2 should-fix và 2 minor mới, REVISE · [nguyên văn](screenshots/DBS-124/domain-review-r2.md). **Vòng 3:** 4/4 đã xử lý, 2 minor mới đã sửa, **APPROVE** · [nguyên văn](screenshots/DBS-124/domain-review-r3.md)
+**Vòng 1:** 12 phát hiện (blocking 1, should-fix 8, minor 3), verdict REVISE · `nguyên văn` *(đã lưu lịch sử git)*. **Vòng 2:** 12/12 đã xử lý; 2 should-fix và 2 minor mới, REVISE · `nguyên văn` *(đã lưu lịch sử git)*. **Vòng 3:** 4/4 đã xử lý, 2 minor mới đã sửa, **APPROVE** · `nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -179,7 +179,7 @@ Quét DoD: #1 → TC-124-01/02, M-124-02..04; #2 → bước 2; #3 → TC + M-12
 | TC-124-02 | đạt: consumer chết sau commit, message được giao lại (≥ 2 lần `handle`); vẫn 1 decision, 1 cờ, 1 audit, 1 claim; DLQ 0 |
 | DoD #2 | `docs/demos/demo-3-failure-recovery.md`, phần B chạy thật ở M-124 |
 
-- **Test thủ công / Demo 3.** Chạy hai process `node dist/main` (api và worker) với ElasticMQ riêng `dbs124-mq` ở cổng 9334, PG và Valkey thật. Output thô ở [manual-test.txt](screenshots/DBS-124/manual-test.txt), dòng đầu là SHA `d785859`, cuối file có dòng thời gian từ log worker.
+- **Test thủ công / Demo 3.** Chạy hai process `node dist/main` (api và worker) với ElasticMQ riêng `dbs124-mq` ở cổng 9334, PG và Valkey thật. Output thô ở `manual-test.txt` *(đã lưu lịch sử git)*, dòng đầu là SHA `d785859`, cuối file có dòng thời gian từ log worker.
 
 | Bước | Phản hồi thật (rút gọn) | Kết quả |
 |---|---|---|

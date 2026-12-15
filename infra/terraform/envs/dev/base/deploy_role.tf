@@ -38,6 +38,9 @@ locals {
   # kế tiếp.
   ecs_worker_service_arn = "arn:aws:ecs:${var.region}:${var.account_id}:service/dbs-dev/worker"
   ecs_worker_def_arn     = "arn:aws:ecs:${var.region}:${var.account_id}:task-definition/dbs-worker:*"
+  # BL-460: service worker-graph (job graph và Neo4j), cùng role IAM với worker nên PassRole không đổi.
+  ecs_worker_graph_service_arn = "arn:aws:ecs:${var.region}:${var.account_id}:service/dbs-dev/worker-graph"
+  ecs_worker_graph_def_arn     = "arn:aws:ecs:${var.region}:${var.account_id}:task-definition/dbs-worker-graph:*"
   task_role_arns = [
     "arn:aws:iam::${var.account_id}:role/dbs-dev-api-execution",
     "arn:aws:iam::${var.account_id}:role/dbs-dev-api-task",
@@ -76,10 +79,16 @@ resource "aws_iam_role_policy" "deploy" {
         Resource = local.ecs_worker_service_arn
       },
       {
+        # BL-460: service worker-graph; deploy.sh lăn nó sau worker.
+        Effect   = "Allow"
+        Action   = ["ecs:DescribeServices", "ecs:UpdateService"]
+        Resource = local.ecs_worker_graph_service_arn
+      },
+      {
         # Giữ tag chi phí (project/env/owner) của task definition mới (api, migrate và worker).
         Effect   = "Allow"
         Action   = ["ecs:TagResource"]
-        Resource = [local.ecs_task_def_arn, local.ecs_migrate_def_arn, local.ecs_worker_def_arn]
+        Resource = [local.ecs_task_def_arn, local.ecs_migrate_def_arn, local.ecs_worker_def_arn, local.ecs_worker_graph_def_arn]
         Condition = {
           StringEquals = { "ecs:CreateAction" = "RegisterTaskDefinition" }
         }

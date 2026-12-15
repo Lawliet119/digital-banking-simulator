@@ -4,6 +4,7 @@ import { runsHttp } from './common/app-role/app-role';
 import { ConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
 import { JwtAuthGuard, RolesGuard } from '@modules/identity';
+import { SuspendedCustomerGuard } from '@modules/accounts';
 import { LookupRateLimitGuard, RateLimitModule, TransferRateLimitGuard } from './common/rate-limit';
 import { modulesForRole } from './modules';
 import { LoggingModule } from './common/logging/logging.module';
@@ -30,6 +31,8 @@ const httpGuardProviders: Provider[] = runsHttp()
   ? [
       { provide: APP_GUARD, useClass: JwtAuthGuard },
       { provide: APP_GUARD, useClass: RolesGuard },
+      // ML M10: a customer with a LOCKED account reaches no customer route (403 ACCOUNT_SUSPENDED).
+      { provide: APP_GUARD, useClass: SuspendedCustomerGuard },
       { provide: APP_GUARD, useClass: TransferRateLimitGuard },
       { provide: APP_GUARD, useClass: LookupRateLimitGuard },
     ]

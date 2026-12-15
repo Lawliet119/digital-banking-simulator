@@ -249,7 +249,7 @@ Công cụ local: binary chính thức Trivy 0.76.1 và gitleaks 8.30.1 ở scra
 
 ## 6. Domain review (AI)
 
-**Reviewer:** subagent, model claude-opus-5-5 (coordinator gửi, chỉ đọc), ngày 2026-11-11 · **Kết quả vòng 1:** 15 phát hiện (blocking 1, should-fix 9, minor 5), verdict REVISE · [trả lời nguyên văn](screenshots/DBS-155/domain-review.md)
+**Reviewer:** subagent, model claude-opus-5-5 (coordinator gửi, chỉ đọc), ngày 2026-11-11 · **Kết quả vòng 1:** 15 phát hiện (blocking 1, should-fix 9, minor 5), verdict REVISE · `trả lời nguyên văn` *(đã lưu lịch sử git)*
 
 | # | Mức | Phát hiện | Xử lý |
 |---|---|---|---|
@@ -434,7 +434,7 @@ Phụ thuộc giữa bước: bước 5 cần 3 và 4; bước 6 cần 4; bướ
 | TC-155-22 | quy trình | chưa làm |
 | TC-155-23 | `backend/test/support/dockerfile.spec.ts` › TC-155-23 (2 ca) | đạt (thêm sau lần chạy CI đầu) |
 
-- **Test thủ công:** output thô ở [manual-test.txt](screenshots/DBS-155/manual-test.txt) (dòng đầu là SHA `8bf5438`, đã bỏ giờ khỏi log gitleaks; không có token, khóa giả bị che `REDACTED`).
+- **Test thủ công:** output thô ở `manual-test.txt` *(đã lưu lịch sử git)* (dòng đầu là SHA `8bf5438`, đã bỏ giờ khỏi log gitleaks; không có token, khóa giả bị che `REDACTED`).
 
 | Bước | Kết quả |
 |---|---|
