@@ -2090,3 +2090,110 @@ tr.row-selected td {
 .dossier-table td {
   white-space: nowrap;
 }
+
+/* ---------- workflow ---------- */
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+button.nav-group-head {
+  width: 100%;
+  justify-content: flex-start;
+  background: transparent;
+  box-shadow: none;
+  color: #4b5563;
+  border-color: transparent;
+}
+
+button.nav-group-head:hover:not(:disabled) {
+  background: var(--soft);
+  filter: none;
+  transform: none;
+}
+
+.nav-group-head .caret {
+  display: inline-flex;
+  transition: transform 0.2s;
+}
+
+.nav-group-head .caret.open {
+  transform: rotate(90deg);
+}
+
+.nav-link.nav-child {
+  margin-left: 1.25rem;
+  min-height: 2.5rem;
+}
+
+.cards {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+}
+
+.flow-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  color: var(--ink);
+}
+
+.flow-card:hover {
+  border-color: var(--accent);
+  text-decoration: none;
+}
+
+tr.click {
+  cursor: pointer;
+}
+
+tr.click:hover {
+  background: var(--soft);
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.timeline .grow {
+  flex: 1;
+}
+
+.timeline .dot {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: #e6f3fa;
+  color: #08608c;
+}
+
+.timeline .dot.warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.timeline .dot.bad {
+  background: #ffe4e6;
+  color: #be123c;
+}
+
+.form {
+  max-width: 34rem;
+}

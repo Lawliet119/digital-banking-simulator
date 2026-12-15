@@ -1,0 +1,116 @@
+import type { Schemas } from '../api/client';
+import { cleanAccountNumber } from './account-number';
+import type { Tone } from '../components/ui';
+
+type Field = Schemas['StartFieldDto'];
+
+/** The shape the server gives `requiredIf` and `staffFilter` (the OpenAPI document types them as open objects). */
+export interface RequiredIf {
+  field: string;
+  op: string;
+  value: string;
+}
+export interface StaffFilter {
+  role: string;
+  kind: string;
+}
+
+export const requiredIfOf = (field: Field): RequiredIf | undefined =>
+  field.requiredIf as RequiredIf | undefined;
+export const staffFilterOf = (field: Field): StaffFilter | undefined =>
+  field.staffFilter as StaffFilter | undefined;
+type InstanceStatus = Schemas['InstanceSummaryDto']['status'];
+
+/** A money field → whole đồng without the dots and spaces a person types as thousand separators. */
+export function stripMoney(input: string): string {
+  return input.replace(/[.\s]/g, '');
+}
+
+/** The value of a field as the server compares it: money without separators, the rest as typed. */
+function normalised(field: Field | undefined, value: string): string {
+  return field?.type === 'money' ? stripMoney(value) : value.trim();
+}
+
+const DIGITS = /^[0-9]+$/;
+
+/** `requiredIf` of a field against what is typed so far; the same rule as the server (`>` is BigInt). */
+function ruleHolds(rule: RequiredIf, fields: Field[], values: Values): boolean {
+  const source = fields.find(field => field.key === rule.field);
+  const have = normalised(source, values[rule.field] ?? '');
+  if (have === '') return false;
+  if (rule.op === '>')
+    return DIGITS.test(have) && DIGITS.test(rule.value) && BigInt(have) > BigInt(rule.value);
+  return rule.op === '==' ? have === rule.value : have !== rule.value;
+}
+
+type Values = Record<string, string>;
+
+/** A field with a `requiredIf` shows only while the rule holds (the kind of an operator, the approver above the threshold). */
+export function visibleFields(fields: Field[], values: Values): Field[] {
+  return fields.filter(field => {
+    const rule = requiredIfOf(field);
+    return !rule || ruleHolds(rule, fields, values);
+  });
+}
+
+/** The keys of the visible required fields that are still empty. */
+export function missingRequired(fields: Field[], values: Values): string[] {
+  return visibleFields(fields, values)
+    .filter(field => field.required || field.requiredIf)
+    .filter(field => normalised(field, values[field.key] ?? '') === '')
+    .map(field => field.key);
+}
+
+/** The body of the start request: visible fields only, empty ones left out, money and account number cleaned. */
+export function buildStartInput(fields: Field[], values: Values): Values {
+  const input: Values = {};
+  for (const field of visibleFields(fields, values)) {
+    const raw = values[field.key] ?? '';
+    const value =
+      field.type === 'account_number' ? cleanAccountNumber(raw) : normalised(field, raw);
+    if (value !== '') input[field.key] = value;
+  }
+  return input;
+}
+
+interface Status {
+  label: string;
+  tone: Tone;
+}
+
+const INSTANCE: Record<InstanceStatus, Status> = {
+  RUNNING: { label: 'Đang chạy', tone: 'info' },
+  WAITING: { label: 'Đang chờ duyệt', tone: 'warn' },
+  COMPLETED: { label: 'Hoàn tất', tone: 'ok' },
+  REJECTED: { label: 'Từ chối', tone: 'bad' },
+  FAILED: { label: 'Lỗi', tone: 'bad' },
+};
+
+export function instanceStatus(status: InstanceStatus): Status {
+  return INSTANCE[status];
+}
+
+export function taskStatus(task: { status: 'OPEN' | 'DONE'; decision: string | null }): Status {
+  if (task.status === 'OPEN') return { label: 'Chờ duyệt', tone: 'warn' };
+  return task.decision === 'approved'
+    ? { label: 'Đã duyệt', tone: 'ok' }
+    : { label: 'Từ chối', tone: 'bad' };
+}
+
+const OUTCOME: Record<string, string> = {
+  next: '',
+  true: 'Đúng',
+  false: 'Sai',
+  success: 'Thành công',
+  failure: 'Lỗi',
+  waiting: 'Chờ người duyệt',
+  approved: 'Đã duyệt',
+  rejected: 'Từ chối',
+  completed: 'Hoàn tất',
+  failed: 'Lỗi',
+};
+
+/** What a step ended with, in words; an outcome of a newer version of the server stays as it is. */
+export function outcomeLabel(outcome: string): string {
+  return outcome in OUTCOME ? OUTCOME[outcome]! : outcome;
+}

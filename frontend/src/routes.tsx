@@ -27,11 +27,22 @@ import { OperatorAccountsPage } from './features/staff/OperatorAccountsPage';
 import { RiskConfigNewPage } from './features/staff/RiskConfigNewPage';
 import { RiskConfigApprovalsPage } from './features/staff/RiskConfigApprovalsPage';
 import { RiskConfigPage } from './features/staff/RiskConfigPage';
+import { MyTasksPage } from './features/workflow/MyTasksPage';
+import { RunPage } from './features/workflow/RunPage';
+import { StartFlowPage } from './features/workflow/StartFlowPage';
+import { StartFormPage } from './features/workflow/StartFormPage';
+import { TaskPage } from './features/workflow/TaskPage';
+import { WorkflowGate } from './features/workflow/WorkflowGate';
 
 const only = (role: Role, page: ReactNode) => <RequireRole role={role}>{page}</RequireRole>;
 
 /** A customer screen: the role, then a profile (onboarding first when there is none). */
 const customer = (page: ReactNode) => only('customer', <CustomerGate>{page}</CustomerGate>);
+
+/** A workflow screen: an operator or an admin, and the screens of their own kind (makers start, checkers decide). */
+const workflow = (area: 'start' | 'tasks' | 'any', page: ReactNode) => (
+  <WorkflowGate area={area}>{page}</WorkflowGate>
+);
 
 export const router = createBrowserRouter([
   { path: '/', element: <HomeRedirect /> },
@@ -65,6 +76,11 @@ export const router = createBrowserRouter([
       { path: 'admin/risk-config/approvals', element: only('admin', <RiskConfigApprovalsPage />) },
       { path: 'admin/risk-config/new', element: only('admin', <RiskConfigNewPage />) },
       { path: 'admin/ml-models', element: only('admin', <MlModelsPage />) },
+      { path: 'workflow/start', element: workflow('start', <StartFlowPage />) },
+      { path: 'workflow/start/:key', element: workflow('start', <StartFormPage />) },
+      { path: 'workflow/runs/:id', element: workflow('any', <RunPage />) },
+      { path: 'workflow/tasks', element: workflow('tasks', <MyTasksPage />) },
+      { path: 'workflow/tasks/:id', element: workflow('tasks', <TaskPage />) },
       { path: '*', element: <p className="panel">Không tìm thấy trang.</p> },
     ],
   },

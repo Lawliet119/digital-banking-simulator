@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { call } from '../api/client';
 import { ROLE_LABELS, type Role } from '../auth/auth-source';
 import { useApi, useAuth } from '../auth/AuthProvider';
+import { useStaffMe } from '../features/workflow/useStaffMe';
 import { POLL_INTERVAL_MS } from '../lib/polling';
 import { Icon, type IconName } from './Icon';
 import { SuspendedScreen } from './SuspendedScreen';
@@ -12,7 +14,7 @@ interface Link {
   to: string;
   label: string;
   icon: IconName;
-  badge?: 'unread';
+  badge?: 'unread' | 'tasks';
 }
 
 /** The links of each role. A role a person does not have shows no link. */
@@ -55,6 +57,63 @@ function UnreadBadge() {
   );
 }
 
+/** Open tasks of the checker, asked as often as the task list. */
+function TaskBadge() {
+  const api = useApi();
+  const open = useQuery({
+    queryKey: ['workflow', 'tasks', 'open'],
+    refetchInterval: POLL_INTERVAL_MS,
+    queryFn: () => call(api.GET('/v1/workflow-tasks', { params: { query: { status: 'open' } } })),
+  });
+  const count = open.data?.length ?? 0;
+  if (count === 0) return null;
+  return (
+    <span className="tag warn" aria-label={`${count} task đang chờ`}>
+      {count > 99 ? '99+' : count}
+    </span>
+  );
+}
+
+/** The Workflow group: the pages a person can use, by role and (for an operator) maker or checker. */
+function WorkflowGroup({ roles }: { roles: Role[] }) {
+  const admin = roles.includes('admin');
+  const operator = roles.includes('operator');
+  const staff = useStaffMe(admin || operator);
+  const [open, setOpen] = useState(true);
+  if (!admin && !operator) return null;
+  const kind = staff.data?.kind;
+  const children: Link[] = [];
+  if (admin || kind === 'maker')
+    children.push({ to: '/workflow/start', label: 'Start Flow', icon: 'send' });
+  if (operator && kind === 'checker')
+    children.push({ to: '/workflow/tasks', label: 'My Tasks', icon: 'check', badge: 'tasks' });
+  if (children.length === 0) return null;
+  return (
+    <div className="nav-group">
+      <button
+        type="button"
+        className="nav-link nav-group-head"
+        aria-expanded={open}
+        onClick={() => setOpen(value => !value)}
+      >
+        <Icon name="network" size={19} />
+        <span className="grow">Workflow</span>
+        <span className={open ? 'caret open' : 'caret'}>
+          <Icon name="chevron-right" size={16} />
+        </span>
+      </button>
+      {open &&
+        children.map(link => (
+          <NavLink key={link.to} to={link.to} className="nav-link nav-child">
+            <Icon name={link.icon} size={17} />
+            <span className="grow">{link.label}</span>
+            {link.badge === 'tasks' && <TaskBadge />}
+          </NavLink>
+        ))}
+    </div>
+  );
+}
+
 export function Layout() {
   const { me, signOut, suspended } = useAuth();
   const navigate = useNavigate();
@@ -74,6 +133,7 @@ export function Layout() {
                 </NavLink>
               )),
             )}
+            <WorkflowGroup roles={me.roles} />
           </nav>
         )}
         <span className="grow" />

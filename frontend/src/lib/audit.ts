@@ -51,6 +51,9 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   'account.recipients': 'Xem người nhận gần đây',
   'customer.read': 'Xem hồ sơ khách hàng',
   'transfer.read': 'Xem giao dịch',
+  'workflow.start': 'Bắt đầu workflow',
+  'workflow.task.decide': 'Quyết định task',
+  'staff.create': 'Tạo tài khoản nhân viên',
 };
 
 /** An action written by an older version keeps its code. */

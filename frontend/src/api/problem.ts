@@ -78,6 +78,15 @@ const MESSAGES: Record<string, string> = {
   TRANSACTION_PIN_REQUIRED: 'Hãy nhập mã PIN giao dịch.',
   TRANSACTION_PIN_NOT_SET:
     'Tài khoản này chưa có mã PIN giao dịch nên chưa chuyển tiền được. Hãy liên hệ nhân viên.',
+  WORKFLOW_NOT_FOUND: 'Không tìm thấy workflow, lượt chạy hoặc task này.',
+  WORKFLOW_NOT_STARTABLE: 'Tài khoản của bạn không được bắt đầu workflow này.',
+  WORKFLOW_INPUT_INVALID: 'Thông tin nhập chưa hợp lệ. Hãy kiểm tra lại các ô trong biểu mẫu.',
+  TASK_NOT_ASSIGNEE: 'Task này không được giao cho bạn.',
+  TASK_ALREADY_DECIDED: 'Task này đã được xử lý.',
+  ASSIGNEE_NOT_CHECKER: 'Người được chọn không phải checker.',
+  STAFF_NOT_REGISTERED:
+    'Tài khoản của bạn chưa có trong danh bạ nhân viên nên chưa biết là maker hay checker. Hãy liên hệ admin.',
+  STAFF_ALREADY_EXISTS: 'Email này đã có tài khoản nhân viên.',
   RATE_LIMITED: 'Bạn thao tác quá nhanh. Hãy chờ một lát rồi thử lại.',
   SERVICE_TEMPORARILY_UNAVAILABLE: 'Hệ thống tạm thời bận. Hãy thử lại sau ít giây.',
 };
