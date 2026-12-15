@@ -37,7 +37,7 @@ function ConfigEditor({ initial }: { initial: string }) {
       call(api.POST('/v1/admin/risk-config/versions', { body: { config } })),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'risk-config'] });
-      void navigate('/admin/risk-config');
+      void navigate('/admin/risk-config/approvals');
     },
   });
 
@@ -64,11 +64,11 @@ function ConfigEditor({ initial }: { initial: string }) {
           Hủy
         </Link>
         <button type="button" disabled={create.isPending || !text.trim()} onClick={submit}>
-          {create.isPending ? 'Đang lưu…' : 'Lưu phiên bản mới'}
+          {create.isPending ? 'Đang gửi…' : 'Gửi duyệt'}
         </button>
       </PageHead>
       <p role="note" className="warning" data-testid="freeze-warning">
-        Áp dụng ngay khi lưu. Không tạo mới trong giai đoạn đóng băng cấu hình.
+        Cần admin khác duyệt mới có hiệu lực. Không tạo mới trong giai đoạn đóng băng cấu hình.
       </p>
       {parseError && (
         <p role="alert" className="error">

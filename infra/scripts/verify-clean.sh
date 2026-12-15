@@ -12,7 +12,7 @@
 # Đang bật stack thì loại rds-automated-backup cũng báo FAIL (instance sống có bản sao lưu tự động): không phải lỗi.
 set -uo pipefail
 
-REGION="ap-southeast-1"
+REGION="ap-southeast-2"
 FAILS=()
 ERRS=()
 

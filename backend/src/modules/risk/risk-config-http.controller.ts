@@ -1,5 +1,20 @@
-import { Body, Controller, Get, Header, Param, Post, Query, Req } from '@nestjs/common';
 import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import {
+  ApiAcceptedResponse,
+  ApiUnprocessableEntityResponse,
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
@@ -9,15 +24,20 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { RequestWithCorrelationId } from '@common/middleware/correlation-id.middleware';
+import { ErrorCode } from '@common/errors/error-code.enum';
+import { ApiErrorCodes } from '@common/openapi/api-error-codes.decorator';
+import { parseApprovalId, PendingApprovalDto, RiskConfigApprovalListDto } from '@modules/accounts';
 import { CurrentUser, type CurrentUserInfo, Roles } from '@modules/identity';
 import {
   CreateRiskConfigDto,
+  RiskConfigDecisionDto,
   MlModelsOverviewDto,
   RiskConfigListDto,
   RiskConfigVersionDto,
@@ -89,15 +109,85 @@ export class RiskConfigHttpController {
 
   @Post('versions')
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'Create a new version and audit it atomically' })
-  @ApiCreatedResponse({ type: RiskConfigVersionDto })
+  @ApiOperation({
+    summary: 'File a new version for a second admin to approve (four eyes)',
+    description:
+      'The configuration is validated and filed: 202 PENDING_APPROVAL with an approvalId, nothing in force changes. Another admin approves it at POST /v1/admin/risk-config/approvals/{id}/approve, which writes the version and audits it in one transaction. The same admin sending the same configuration again gets the same approvalId.',
+  })
+  @ApiAcceptedResponse({ type: PendingApprovalDto })
+  @ApiCreatedResponse({
+    type: RiskConfigVersionDto,
+    description: 'Only where four eyes is switched off (test environment)',
+  })
   @ApiConflictResponse({ description: 'No more PostgreSQL integer versions are available' })
-  create(
+  async create(
     @CurrentUser() user: CurrentUserInfo,
     @Body() body: CreateRiskConfigDto,
     @Req() request: RequestWithCorrelationId,
-  ): Promise<RiskConfigVersionDto> {
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<RiskConfigVersionDto | PendingApprovalDto> {
     if (!request.correlationId) throw new Error('Missing server correlation context');
-    return this.risk.create(body.config, user.userId, request.correlationId);
+    const result = await this.risk.create(body.config, user.userId, request.correlationId);
+    if ('approvalId' in result) response.status(HttpStatus.ACCEPTED);
+    return result;
+  }
+
+  @Get('approvals')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Configurations waiting for a second admin, then the latest decided ones',
+    description: 'At most 50. `mine` marks what the caller filed and may not decide. Audited.',
+  })
+  @ApiOkResponse({ type: RiskConfigApprovalListDto })
+  approvals(
+    @CurrentUser() user: CurrentUserInfo,
+    @Req() request: RequestWithCorrelationId,
+  ): Promise<RiskConfigApprovalListDto> {
+    if (!request.correlationId) throw new Error('Missing server correlation context');
+    return this.risk.listApprovals(user.userId, request.correlationId);
+  }
+
+  @Post('approvals/:id/approve')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiErrorCodes({
+    409: [ErrorCode.APPROVAL_ALREADY_DECIDED],
+    422: [ErrorCode.APPROVAL_SELF_DECISION],
+  })
+  @ApiOperation({
+    summary: 'Approve a configuration filed by another admin; the version is written now',
+  })
+  @ApiParam({ name: 'id', schema: { type: 'string', format: 'uuid' } })
+  @ApiOkResponse({ type: RiskConfigDecisionDto })
+  @ApiNotFoundResponse({ description: 'No such request' })
+  @ApiUnprocessableEntityResponse({ description: 'APPROVAL_SELF_DECISION' })
+  approve(
+    @Param('id') id: string,
+    @CurrentUser() user: CurrentUserInfo,
+    @Req() request: RequestWithCorrelationId,
+  ): Promise<RiskConfigDecisionDto> {
+    if (!request.correlationId) throw new Error('Missing server correlation context');
+    return this.risk.decide(user.userId, parseApprovalId(id), true, request.correlationId);
+  }
+
+  @Post('approvals/:id/reject')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiErrorCodes({
+    409: [ErrorCode.APPROVAL_ALREADY_DECIDED],
+    422: [ErrorCode.APPROVAL_SELF_DECISION],
+  })
+  @ApiOperation({ summary: 'Reject a configuration filed by another admin; nothing is written' })
+  @ApiParam({ name: 'id', schema: { type: 'string', format: 'uuid' } })
+  @ApiOkResponse({ type: RiskConfigDecisionDto })
+  @ApiNotFoundResponse({ description: 'No such request' })
+  @ApiUnprocessableEntityResponse({ description: 'APPROVAL_SELF_DECISION' })
+  reject(
+    @Param('id') id: string,
+    @CurrentUser() user: CurrentUserInfo,
+    @Req() request: RequestWithCorrelationId,
+  ): Promise<RiskConfigDecisionDto> {
+    if (!request.correlationId) throw new Error('Missing server correlation context');
+    return this.risk.decide(user.userId, parseApprovalId(id), false, request.correlationId);
   }
 }

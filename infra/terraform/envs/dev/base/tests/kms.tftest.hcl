@@ -2,13 +2,13 @@ mock_provider "aws" {
   # BL-051: ARN SNS giả đúng định dạng cho alarm_actions (provider kiểm định dạng khi apply).
   mock_resource "aws_sns_topic" {
     defaults = {
-      arn = "arn:aws:sns:ap-southeast-1:123456789012:dbs-dev-alarms"
+      arn = "arn:aws:sns:ap-southeast-2:123456789012:dbs-dev-alarms"
     }
   }
   # Giá trị giả đúng định dạng id của Cognito (provider kiểm định dạng khi apply).
   mock_resource "aws_cognito_user_pool" {
     defaults = {
-      id = "ap-southeast-1_ABCDEFGHI"
+      id = "ap-southeast-2_ABCDEFGHI"
     }
   }
 }
@@ -90,11 +90,11 @@ run "kms_key_policy_minimal" {
       ]) &&
       one([for st in jsondecode(aws_kms_key.main.policy).Statement : st.Condition.StringEquals["kms:CallerAccount"] if st.Sid == "UseKeyOnlyThroughAwsServices"]) == "123456789012" &&
       toset(one([for st in jsondecode(aws_kms_key.main.policy).Statement : st.Condition.StringEquals["kms:ViaService"] if st.Sid == "UseKeyOnlyThroughAwsServices"])) == toset([
-        "rds.ap-southeast-1.amazonaws.com",
-        "secretsmanager.ap-southeast-1.amazonaws.com",
-        "sqs.ap-southeast-1.amazonaws.com",
-        "elasticache.ap-southeast-1.amazonaws.com",
-        "ec.ap-southeast-1.amazonaws.com",
+        "rds.ap-southeast-2.amazonaws.com",
+        "secretsmanager.ap-southeast-2.amazonaws.com",
+        "sqs.ap-southeast-2.amazonaws.com",
+        "elasticache.ap-southeast-2.amazonaws.com",
+        "ec.ap-southeast-2.amazonaws.com",
       ])
     )
     error_message = "UseKeyOnlyThroughAwsServices must restrict data actions to the 4 AWS services in var.region and this account"

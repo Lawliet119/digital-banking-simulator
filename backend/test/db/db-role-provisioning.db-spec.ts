@@ -195,7 +195,7 @@ describe('BL-103 role credentials: provisioning, then migrations as dbs_migrator
       await expect(source.query('SELECT pin_hash FROM customers')).rejects.toThrow(
         /permission denied/,
       );
-      await expect(source.query('SELECT phone_number FROM customers')).rejects.toThrow(
+      await expect(source.query('SELECT pii_data FROM customers')).rejects.toThrow(
         /permission denied/,
       );
       await expect(source.query('DELETE FROM ledger_entries')).rejects.toThrow(/permission denied/);

@@ -67,13 +67,19 @@ export interface Env {
   COGNITO_CLIENT_ID?: string;
   COGNITO_ISSUER?: string;
   ID_CARD_HMAC_KEY?: string;
+  PII_ENCRYPTION_KEY?: string;
+  PII_KMS_KEY_ID?: string;
   TRANSACTION_PIN_ENFORCED: boolean;
+  FOUR_EYES_UNLOCK: boolean;
+  FOUR_EYES_RISK_CONFIG: boolean;
   AUTH_MODE: 'cognito' | 'local';
   AUTH_LOCAL_JWKS_PATH?: string;
   ACCESS_TOKEN_TTL_SECONDS: number;
   JWKS_REFETCH_COOLDOWN_MS: number;
 
   TRANSFER_LIMIT_PER_TX: string;
+  DEPOSIT_LIMIT_PER_TX: string;
+  DEPOSIT_APPROVAL_THRESHOLD: string;
   TRANSFER_LIMIT_PER_DAY: string;
   TRANSFER_ACCOUNT_CONCURRENCY: number;
   IDEMPOTENCY_KEY_RETENTION_DAYS: number;
@@ -105,6 +111,8 @@ const isDeployed = Joi.valid('staging', 'production');
 
 /** Not a secret: only for development and test databases (see ID_CARD_HMAC_KEY). */
 export const DEVELOPMENT_ID_CARD_HMAC_KEY = 'development-only-id-card-hmac-key-not-secret';
+/** Not a secret: only for development and test databases (see PII_ENCRYPTION_KEY). */
+export const DEVELOPMENT_PII_ENCRYPTION_KEY = 'development-only-pii-encryption-key-not-secret';
 
 export const validationSchema = Joi.object<Env>({
   NODE_ENV: Joi.string()
@@ -182,7 +190,7 @@ export const validationSchema = Joi.object<Env>({
   REDIS_PORT: Joi.string(),
   REDIS_AUTH_TOKEN: Joi.string(),
 
-  AWS_REGION: Joi.string().default('ap-southeast-1'),
+  AWS_REGION: Joi.string().default('ap-southeast-2'),
   SQS_ENDPOINT: Joi.string().uri().optional(),
   // Only the worker consumes and publishes; an API-only instance never touches SQS.
   SQS_RISK_QUEUE_URL: Joi.string()
@@ -248,6 +256,19 @@ export const validationSchema = Joi.object<Env>({
       otherwise: Joi.string().min(32).default(DEVELOPMENT_ID_CARD_HMAC_KEY),
     }),
 
+  // ADR-23: the PII columns are sealed with a key derived from this secret. Same rule as the HMAC key
+  // above: a deployed api must be given one, elsewhere a public development key is used. It must
+  // outlive the data: without it the sealed columns cannot be read.
+  PII_ENCRYPTION_KEY: Joi.string()
+    .min(32)
+    .when('NODE_ENV', {
+      is: isDeployed,
+      then: Joi.when('APP_ROLE', { is: Joi.valid('api', 'both'), then: Joi.required() }),
+      otherwise: Joi.string().min(32).default(DEVELOPMENT_PII_ENCRYPTION_KEY),
+    }),
+  // Optional: AWS KMS key that wraps the data keys of new rows. Empty means the local key above.
+  PII_KMS_KEY_ID: Joi.string().allow('').max(2048),
+
   // ADR-18: every transfer must carry the customer's transaction PIN. `false` exists ONLY so the
   // test suites that post hundreds of transfers need not each carry a PIN; only NODE_ENV=test accepts `false`,
   // every other environment (development, staging, production) refuses it, Terraform never sets it, and the browser tests, the seeds and
@@ -258,8 +279,28 @@ export const validationSchema = Joi.object<Env>({
     otherwise: Joi.boolean().valid(true).default(true),
   }),
 
+  // Maker-checker for the unlock of an account locked for an investigation code. Like the PIN, only
+  // NODE_ENV=test may switch it off (suites that unlock as a side step); everywhere else it is on.
+  FOUR_EYES_UNLOCK: Joi.boolean().when('NODE_ENV', {
+    is: 'test',
+    then: Joi.boolean().default(true),
+    otherwise: Joi.boolean().valid(true).default(true),
+  }),
+
+  // Maker-checker for a new risk configuration version: an admin files it, another admin approves.
+  // Same rule as above: only NODE_ENV=test may switch it off.
+  FOUR_EYES_RISK_CONFIG: Joi.boolean().when('NODE_ENV', {
+    is: 'test',
+    then: Joi.boolean().default(true),
+    otherwise: Joi.boolean().valid(true).default(true),
+  }),
+
   TRANSFER_LIMIT_PER_TX: Joi.string().custom(validatePositiveMoneyString).default('50000000'),
   TRANSFER_LIMIT_PER_DAY: Joi.string().custom(validatePositiveMoneyString).default('200000000'),
+  // One counter deposit may not exceed this (422 DEPOSIT_LIMIT_EXCEEDED, nothing written but the audit).
+  DEPOSIT_LIMIT_PER_TX: Joi.string().custom(validatePositiveMoneyString).default('2000000000'),
+  // Maker-checker: a deposit above this waits for a second operator (202 PENDING_APPROVAL).
+  DEPOSIT_APPROVAL_THRESHOLD: Joi.string().custom(validatePositiveMoneyString).default('100000000'),
   // Bulkhead: transfers that may wait at once on the same account row, per api task. More are
   // refused with 503 at once, so one hot account cannot take the whole connection pool.
   TRANSFER_ACCOUNT_CONCURRENCY: Joi.number().integer().min(1).max(1000).default(4),
@@ -342,6 +383,13 @@ export const validationSchema = Joi.object<Env>({
     if (perTx > perDay) {
       return helpers.message({
         custom: 'TRANSFER_LIMIT_PER_TX must not be greater than TRANSFER_LIMIT_PER_DAY',
+      });
+    }
+    const depositCap = parsePositiveMoney(env.DEPOSIT_LIMIT_PER_TX);
+    const approvalAbove = parsePositiveMoney(env.DEPOSIT_APPROVAL_THRESHOLD);
+    if (approvalAbove > depositCap) {
+      return helpers.message({
+        custom: 'DEPOSIT_APPROVAL_THRESHOLD must not be greater than DEPOSIT_LIMIT_PER_TX',
       });
     }
   } catch (error) {

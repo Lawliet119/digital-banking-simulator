@@ -2,7 +2,7 @@ mock_provider "aws" {}
 mock_provider "tls" {}
 
 variables {
-  state_bucket = "dbs-tfstate-123456789012-ap-southeast-1"
+  state_bucket = "dbs-tfstate-123456789012-ap-southeast-2"
   account_id   = "123456789012"
   image_tag    = "0000000000000000000000000000000000000000"
   # Ngày thật làm check "waf_off_date" báo lỗi; run nào kiểm cảnh báo thì tự đặt ngày đã qua.
@@ -13,21 +13,21 @@ variables {
 override_resource {
   target = aws_lb.main
   values = {
-    arn = "arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:loadbalancer/app/dbs-dev/0123456789abcdef"
+    arn = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:loadbalancer/app/dbs-dev/0123456789abcdef"
   }
 }
 
 override_resource {
   target = aws_lb_target_group.api
   values = {
-    arn = "arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:targetgroup/dbs-dev-api/0123456789abcdef"
+    arn = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:targetgroup/dbs-dev-api/0123456789abcdef"
   }
 }
 
 override_resource {
   target = aws_acm_certificate.dev
   values = {
-    arn = "arn:aws:acm:ap-southeast-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+    arn = "arn:aws:acm:ap-southeast-2:123456789012:certificate/00000000-0000-0000-0000-000000000000"
   }
 }
 
@@ -83,7 +83,7 @@ override_resource {
 override_resource {
   target = module.waf[0].aws_wafv2_web_acl.main
   values = {
-    arn = "arn:aws:wafv2:ap-southeast-1:123456789012:regional/webacl/dbs-dev-waf/00000000-0000-0000-0000-000000000000"
+    arn = "arn:aws:wafv2:ap-southeast-2:123456789012:regional/webacl/dbs-dev-waf/00000000-0000-0000-0000-000000000000"
   }
 }
 
@@ -92,8 +92,8 @@ override_resource {
   target = aws_db_instance.main
   values = {
     master_user_secret = [{
-      secret_arn    = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
-      kms_key_id    = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      secret_arn    = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
+      kms_key_id    = "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
       secret_status = "active"
     }]
   }
@@ -106,31 +106,31 @@ override_data {
       vpc_id                     = "vpc-0abc"
       public_subnet_ids          = ["subnet-pub-a", "subnet-pub-b"]
       private_subnet_ids         = ["subnet-prv-a", "subnet-prv-b"]
-      ecr_repository_url         = "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/dbs-api"
-      ecr_repository_arn         = "arn:aws:ecr:ap-southeast-1:123456789012:repository/dbs-api"
+      ecr_repository_url         = "123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/dbs-api"
+      ecr_repository_arn         = "arn:aws:ecr:ap-southeast-2:123456789012:repository/dbs-api"
       alb_security_group_id      = "sg-alb"
       api_security_group_id      = "sg-api"
       api_log_group_name         = "/dbs/dev/api"
-      api_log_group_arn          = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/api"
-      cognito_user_pool_id       = "ap-southeast-1_ABCDEFGHI"
+      api_log_group_arn          = "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/api"
+      cognito_user_pool_id       = "ap-southeast-2_ABCDEFGHI"
       cognito_client_id          = "abcdefghij1234567890"
-      cognito_issuer             = "https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_ABCDEFGHI"
-      kms_key_arn                = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      cognito_issuer             = "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_ABCDEFGHI"
+      kms_key_arn                = "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
       db_subnet_group_name       = "dbs-dev"
       db_security_group_id       = "sg-db"
       redis_subnet_group_name    = "dbs-dev"
       redis_security_group_id    = "sg-redis"
-      redis_auth_secret_arn      = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
+      redis_auth_secret_arn      = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
       worker_sqs_policy_arn      = "arn:aws:iam::123456789012:policy/dbs-dev-worker-sqs"
       worker_security_group_id   = "sg-worker"
       worker_log_group_name      = "/dbs/dev/worker"
-      worker_log_group_arn       = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/worker"
-      sqs_risk_queue_url         = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events"
-      sqs_graph_queue_url        = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-graph-events"
-      sqs_notification_queue_url = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-notification-events"
+      worker_log_group_arn       = "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/worker"
+      sqs_risk_queue_url         = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-risk-events"
+      sqs_graph_queue_url        = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-graph-events"
+      sqs_notification_queue_url = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-notification-events"
       # DBS-145: dashboard đọc tên DLQ từ base.
       # BL-051: alarm của session gửi vào topic SNS của base.
-      alarm_topic_arn = "arn:aws:sns:ap-southeast-1:123456789012:dbs-dev-alarms"
+      alarm_topic_arn = "arn:aws:sns:ap-southeast-2:123456789012:dbs-dev-alarms"
       sqs_dlq_names = {
         risk         = "dbs-dev-risk-events-dlq"
         notification = "dbs-dev-notification-events-dlq"
@@ -161,7 +161,7 @@ run "worker_task_definition" {
       && !contains(keys(jsondecode(aws_ecs_task_definition.worker.container_definitions)[0]), "portMappings")
       && !contains(keys(jsondecode(aws_ecs_task_definition.worker.container_definitions)[0]), "healthCheck")
       && jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].stopTimeout >= 35
-      && jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].image == "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/dbs-api:0000000000000000000000000000000000000000"
+      && jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].image == "123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/dbs-api:0000000000000000000000000000000000000000"
     )
     error_message = "worker container: essential, no portMappings, no healthCheck (ADR-13), stopTimeout >= 35, same image as the api"
   }
@@ -170,8 +170,8 @@ run "worker_task_definition" {
   assert {
     condition = (
       { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["APP_ROLE"] == "worker"
-      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_RISK_QUEUE_URL"] == "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events"
-      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_NOTIFICATION_QUEUE_URL"] == "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-notification-events"
+      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_RISK_QUEUE_URL"] == "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-risk-events"
+      && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_NOTIFICATION_QUEUE_URL"] == "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-notification-events"
       && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["DATABASE_SSL"] == "true"
       && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["NODE_ENV"] == "staging"
       && { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["TRUST_PROXY_HOPS"] == "1"
@@ -216,9 +216,9 @@ run "worker_task_definition" {
     condition = (
       jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].logConfiguration.logDriver == "awslogs"
       && jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].logConfiguration.options["awslogs-group"] == "/dbs/dev/worker"
-      && jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].logConfiguration.options["awslogs-region"] == "ap-southeast-1"
+      && jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].logConfiguration.options["awslogs-region"] == "ap-southeast-2"
       && jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].logConfiguration.options["awslogs-stream-prefix"] == "worker"
-      && contains([for st in jsondecode(aws_iam_role_policy.worker_execution.policy).Statement : st.Resource if contains(flatten([st.Action]), "logs:PutLogEvents")], "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/worker:*")
+      && contains([for st in jsondecode(aws_iam_role_policy.worker_execution.policy).Statement : st.Resource if contains(flatten([st.Action]), "logs:PutLogEvents")], "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/worker:*")
     )
     error_message = "worker logs go to /dbs/dev/worker with prefix worker, and the execution role may write exactly there"
   }
@@ -291,7 +291,7 @@ run "worker_graph_service" {
 
   # Relay là job core; không có biến này thì đồ thị không nhận cạnh mới và không có lỗi nào báo.
   assert {
-    condition     = { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_GRAPH_QUEUE_URL"] == "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-graph-events"
+    condition     = { for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name => e.value }["SQS_GRAPH_QUEUE_URL"] == "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-graph-events"
     error_message = "the core worker keeps SQS_GRAPH_QUEUE_URL so the outbox relay keeps copying transfers to the graph queue"
   }
 }

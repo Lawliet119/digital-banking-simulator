@@ -21,8 +21,8 @@ export class NotificationTransferDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    example: 'Trần Thu Hà',
-    description: 'Null for a deposit',
+    example: 'Trần ••• Hà',
+    description: 'Masked: first and last word only. Null for a deposit',
   })
   counterpartyName!: string | null;
 

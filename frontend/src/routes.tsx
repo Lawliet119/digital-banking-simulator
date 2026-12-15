@@ -18,12 +18,14 @@ import { LandingPage } from './features/landing/LandingPage';
 import { LoginPage } from './features/LoginPage';
 import { AuditPage } from './features/staff/AuditPage';
 import { DepositPage } from './features/staff/DepositPage';
+import { ApprovalsPage } from './features/staff/ApprovalsPage';
 import { FraudFlagDetailPage } from './features/staff/FraudFlagDetailPage';
 import { FraudFlagsPage } from './features/staff/FraudFlagsPage';
 import { GraphAlertsPage } from './features/staff/GraphAlertsPage';
 import { MlModelsPage } from './features/staff/MlModelsPage';
 import { OperatorAccountsPage } from './features/staff/OperatorAccountsPage';
 import { RiskConfigNewPage } from './features/staff/RiskConfigNewPage';
+import { RiskConfigApprovalsPage } from './features/staff/RiskConfigApprovalsPage';
 import { RiskConfigPage } from './features/staff/RiskConfigPage';
 
 const only = (role: Role, page: ReactNode) => <RequireRole role={role}>{page}</RequireRole>;
@@ -51,6 +53,7 @@ export const router = createBrowserRouter([
       { path: 'profile', element: customer(<ProfilePage />) },
       { path: 'operator/accounts', element: only('operator', <OperatorAccountsPage />) },
       { path: 'operator/deposit', element: only('operator', <DepositPage />) },
+      { path: 'operator/approvals', element: only('operator', <ApprovalsPage />) },
       { path: 'operator/fraud-flags', element: only('operator', <FraudFlagsPage />) },
       {
         path: 'operator/fraud-flags/:transferId',
@@ -59,6 +62,7 @@ export const router = createBrowserRouter([
       { path: 'operator/graph-alerts', element: only('operator', <GraphAlertsPage />) },
       { path: 'audit', element: only('auditor', <AuditPage />) },
       { path: 'admin/risk-config', element: only('admin', <RiskConfigPage />) },
+      { path: 'admin/risk-config/approvals', element: only('admin', <RiskConfigApprovalsPage />) },
       { path: 'admin/risk-config/new', element: only('admin', <RiskConfigNewPage />) },
       { path: 'admin/ml-models', element: only('admin', <MlModelsPage />) },
       { path: '*', element: <p className="panel">Không tìm thấy trang.</p> },

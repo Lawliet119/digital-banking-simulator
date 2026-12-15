@@ -103,7 +103,7 @@ const USAGE = `Dùng: node infra/scripts/drill-revocation-cloud.mjs --base-url <
   --sql-marker-cmd <cmd> --invariants-cmd <cmd> [--flush-cmd <cmd>] [--down-cmd <cmd> --up-cmd <cmd>]
   [--scenarios flush,down|none] [--same-second-attempts 4] [--same-second-down-attempts 2] [--same-second-modes hit,flush[,down]]
   [--insecure (chỉ cho API)] [--shell <đường-dẫn>] [--hook-env NAME,NAME] [--settle-ms 2500] [--recovery-timeout-s 300]
-  [--fault-timeout-s 120] [--hook-timeout-s 600] [--token-margin-s 60] [--cognito-region ap-southeast-1] [--run-id <id>] [--image-sha <sha>]
+  [--fault-timeout-s 120] [--hook-timeout-s 600] [--token-margin-s 60] [--cognito-region ap-southeast-2] [--run-id <id>] [--image-sha <sha>]
 Mật khẩu khách: biến môi trường DRILL_USER_A_PASSWORD, DRILL_USER_B_PASSWORD. Chi tiết: docs/features/DBS-186-redis-revocation-drill.md §3.1.`;
 
 function num(raw, name, { min = 0, integer = false } = {}) {
@@ -143,7 +143,7 @@ export function parseConfig(argv, env = process.env) {
     operatorTokenCmd: get("operator-token-cmd"),
     tokenCmd: { a: get("token-a-cmd"), b: get("token-b-cmd") },
     clientId: get("cognito-client-id"),
-    region: get("cognito-region") ?? "ap-southeast-1",
+    region: get("cognito-region") ?? "ap-southeast-2",
     email: { a: get("user-a-email"), b: get("user-b-email") },
     password: { a: env.DRILL_USER_A_PASSWORD, b: env.DRILL_USER_B_PASSWORD },
     cmd: {

@@ -35,6 +35,20 @@ export class RiskConfigVersionDto {
   createdAt!: Date;
 }
 
+export class RiskConfigDecisionDto {
+  @ApiProperty({ format: 'uuid', example: '5b1f6c2e-8a3d-4e7f-9c21-0d4b6a8e1f37' })
+  approvalId!: string;
+  @ApiProperty({ enum: ['APPROVED', 'REJECTED'], example: 'APPROVED' })
+  status!: 'APPROVED' | 'REJECTED';
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 8,
+    description: 'APPROVED: the version now in force',
+  })
+  version!: number | null;
+}
+
 export class RiskConfigListDto {
   @ApiProperty({ type: [RiskConfigVersionDto] }) items!: RiskConfigVersionDto[];
   @ApiProperty({ type: Number, nullable: true, example: 1 }) nextBefore!: number | null;

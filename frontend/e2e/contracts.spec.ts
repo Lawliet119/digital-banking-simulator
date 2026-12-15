@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { freshSub, signIn } from './support';
 
-test('BL-235: the admin creates a new rule-set version from the one in force and sees it listed; other thresholds are refused', async ({
+test('BL-235: the admin files a new rule-set version, a second admin approves it, then it is listed; other thresholds are refused', async ({
   page,
+  browser,
 }) => {
   await signIn(page, 'admin', freshSub('admin'));
   const current = page.getByTestId('latest-version');
@@ -20,15 +21,31 @@ test('BL-235: the admin creates a new rule-set version from the one in force and
   const shifted = structuredClone(config);
   for (const mark of shifted.model.marks) mark.threshold = first.threshold * 1.01;
   await editor.fill(JSON.stringify(shifted, null, 2));
-  await page.getByRole('button', { name: 'Lưu phiên bản mới' }).click();
+  await page.getByRole('button', { name: 'Gửi duyệt' }).click();
   await expect(page.getByRole('alert').first()).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/risk-config\/new$/);
 
-  // The configuration in force, saved again, is a new version.
+  // The configuration in force, filed again, waits for a second admin (maker-checker): no new version yet.
   await editor.fill(JSON.stringify(config, null, 2));
-  await page.getByRole('button', { name: 'Lưu phiên bản mới' }).click();
+  await page.getByRole('button', { name: 'Gửi duyệt' }).click();
+  await expect(page).toHaveURL(/\/admin\/risk-config\/approvals$/);
+  // Earlier runs leave other pending requests: this admin's own is the one marked "Bạn đã gửi".
+  const row = page.getByTestId('risk-approval-row').filter({ hasText: 'Bạn đã gửi' });
+  const approvalId = await row.getAttribute('data-approval-id');
+  expect(approvalId).toBeTruthy();
+  await expect(row.getByTestId('risk-approval-status')).toHaveText('Chờ duyệt');
+  await expect(row.getByTestId('risk-approval-mine')).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Duyệt' })).toHaveCount(0);
 
-  await expect(page).toHaveURL(/\/admin\/risk-config$/);
-  await expect(current).toHaveText(String(before + 1));
-  await expect(page.getByRole('button', { name: `Phiên bản ${before + 1}` })).toBeVisible();
+  // Another admin approves it: that is the moment the version exists.
+  const second = await (await browser.newContext()).newPage();
+  await signIn(second, 'admin', freshSub('admin'));
+  await second.getByRole('link', { name: 'Chờ duyệt' }).click();
+  const pending = second.locator(`[data-approval-id="${approvalId}"]`);
+  await pending.getByRole('button', { name: 'Duyệt' }).click();
+  await expect(pending.getByTestId('risk-approval-status')).toHaveText('Đã duyệt');
+  await second.getByRole('link', { name: 'Quay lại' }).click();
+  await expect(second.getByTestId('latest-version')).toHaveText(String(before + 1));
+  await expect(second.getByRole('button', { name: `Phiên bản ${before + 1}` })).toBeVisible();
+  await second.context().close();
 });

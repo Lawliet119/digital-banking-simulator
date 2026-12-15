@@ -59,7 +59,8 @@ flowchart LR
 | Mã yêu cầu và response đã lưu (`idempotency_keys`) | PostgreSQL | Trừ tiền hai lần, lộ response của người khác |
 | Access token, mốc thu hồi phiên | Client, Valkey, `users.sessions_revoked_at` | Mạo danh |
 | Cờ gian lận và lý do khóa | `fraud_flags`, `audit_log` | Lộ cho kẻ gian cách né luật (BR-13) |
-| Secret (mật khẩu DB, AUTH Valkey, mật khẩu demo) | Secrets Manager | Chiếm quyền dữ liệu |
+| Dữ liệu cá nhân (họ tên, ngày sinh, địa chỉ, số điện thoại) | PostgreSQL (trừ họ tên: mã hóa, ADR-23) | Lộ thông tin khách |
+| Secret (mật khẩu DB, AUTH Valkey, mật khẩu demo, khóa HMAC CCCD, khóa PII) | Secrets Manager | Chiếm quyền dữ liệu |
 | Cấu hình luật (`risk_rule_sets`) | PostgreSQL | Tắt phát hiện gian lận |
 
 ## 3. Bảng STRIDE
@@ -96,6 +97,7 @@ Trạng thái: **Thiết kế** = biện pháp đã nằm trong thiết kế, ch
 | T26 | **I**nformation disclosure | Lỗi XSS trong giao diện web chạy script đọc access token hoặc dữ liệu khách | React escape mọi chuỗi, không dùng `dangerouslySetInnerHTML`; không render HTML từ API; `referrer` = `no-referrer`; đợt cloud đặt Content-Security-Policy ở nơi host file tĩnh | [ADR-15](../adr/0015-web-frontend.md), `frontend/` | Thiết kế (CSP chờ đợt cloud) |
 | T27 | **I**nformation disclosure | Token nằm lâu trong trình duyệt (máy dùng chung, extension, ổ đĩa) | Token chỉ ở bộ nhớ và `sessionStorage` (mất khi đóng tab), không `localStorage` (ESLint chặn); sống 15 phút; mọi 401 xóa token và về màn hình đăng nhập; khóa tài khoản thu hồi ngay (T2). Plugin ký token local chỉ có ở `vite dev`, không vào bản build; backend từ chối `AUTH_MODE=local` ở staging/production (T3) | `frontend/e2e/login.spec.ts`, `demo.spec.ts` G10 | Đã kiểm (local) |
 | T28 | **I**nformation disclosure | Dò lần lượt số tài khoản (tuần tự, đoán được) qua `GET /v1/accounts/lookup` để gom tên chủ | Giới hạn riêng 20 lần/phút/khách (`RATE_LIMIT_LOOKUPS_PER_MINUTE`), audit `account.lookup` mỗi lần (cả lần không tìm thấy); tài khoản SYSTEM trả cùng 404 với số không có; chỉ trả tên, không số dư hay trạng thái | `test/db/account-lookup.db-spec.ts`, `test/services/rate-limit.services-spec.ts` | Đã kiểm; giới hạn fail-open khi Valkey lỗi (xem §4) |
+| T29 | **I**nformation disclosure | Người đọc được bảng `customers` (bản dump, snapshot khôi phục, tài khoản DB quản trị bị lộ) lấy được ngày sinh, địa chỉ, số điện thoại của mọi khách | Mã hóa AES-256-GCM ở ứng dụng, DEK riêng từng dòng gắn với `user_id`, KEK ngoài database (Secrets Manager, tùy chọn KMS); `dbs_readonly` và `dbs_worker` không có quyền đọc hai cột | [ADR-23](../adr/0023-pii-column-encryption.md), `test/db/pii-encryption.db-spec.ts` | **Đã kiểm** (local, PostgreSQL thật). Chưa chạy trên AWS; `full_name` vẫn rõ |
 
 ## 4. Rủi ro chấp nhận
 

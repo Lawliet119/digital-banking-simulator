@@ -32,7 +32,7 @@ DISTRIBUTION="$(output "$SESSION" web_distribution_id)"
 URL="$(output "$SESSION" web_url)"
 POOL_ID="$(output "$BASE" cognito_user_pool_id)"
 CLIENT_ID="$(output "$BASE" cognito_client_id)"
-REGION="${AWS_REGION:-ap-southeast-1}"
+REGION="${AWS_REGION:-ap-southeast-2}"
 
 if [ -z "$BUCKET" ] || [ "$BUCKET" = "null" ] || [ -z "$DISTRIBUTION" ] || [ "$DISTRIBUTION" = "null" ]; then
   echo "Stack session chưa bật web (web_enabled = true) hoặc chưa apply: không có web_bucket / web_distribution_id." >&2

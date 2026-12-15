@@ -4,7 +4,7 @@ The five phases and four gates apply to #5's tasks. How test-first, the baseline
 
 ## Direction
 
-AWS `ap-southeast-1`, created and destroyed per working session. Kept (almost free): state bucket, ECR, VPC and subnets, Cognito, Secrets Manager, KMS, SQS, budgets. Per session: RDS, ElastiCache, ALB, ECS services, WAF. Tasks run in public subnets with a security group open only to the ALB; RDS and Valkey are private. No NAT gateway, no interface endpoints (ADR-10).
+AWS `ap-southeast-2`, created and destroyed per working session. Kept (almost free): state bucket, ECR, VPC and subnets, Cognito, Secrets Manager, KMS, SQS, budgets. Per session: RDS, ElastiCache, ALB, ECS services, WAF. Tasks run in public subnets with a security group open only to the ALB; RDS and Valkey are private. No NAT gateway, no interface endpoints (ADR-10).
 
 ## Session protocol
 

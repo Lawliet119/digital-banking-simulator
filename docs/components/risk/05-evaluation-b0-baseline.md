@@ -1,5 +1,7 @@
 # Bảng chỉ số đầu của luật R1–R6 (B0, baseline)
 
+> **Lịch sử, đối chiếu 2026-12-07:** tài liệu này ghi lại một chặng của hành trình chấm điểm gian lận (sáu luật R1–R6, rồi model, rồi đồ thị). Từ [ADR-21](../../adr/0021-one-score.md) chỉ còn một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm; luật R1–R6, chạy bóng và các model cũ đã xóa khỏi mã. Số đo bên dưới giữ nguyên làm hồ sơ; thiết kế hiện hành ở [02-architecture](02-architecture.md).
+
 > **Status:** Implemented (DBS-133) · **Vai:** #4 Fraud · **Đo ngày:** 2026-11-16 · **Tập đo:** `tune` (chưa đọc holdout) · **Công cụ:** `evaluate-rules` (DBS-132, [scripts README](../../../backend/src/scripts/README.md))
 
 Đây là số đo **trước khi chỉnh**: cấu hình v1 như trong migration, chế độ `rule_only` (B0, chỉ luật, không gọi API AI). Nó là baseline để so với B2 (luật + API AI, DBS-212) và với các bản chỉnh ở DBS-161. Không phải kết quả cuối: kết quả cuối chỉ lấy từ holdout, chạy một lần sau khi đóng băng cấu hình (DBS-168, DBS-169).

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { TransactionService } from '@database/transaction.service';
+import { maskName } from '@common/pii';
 import { AccountHolderReader } from '@modules/accounts';
 import { LedgerLineReader, ledgerLineKey } from '@modules/ledger';
 import {
@@ -97,7 +98,7 @@ export class NotificationQueryService {
                 direction: row.direction,
                 amount: line.amount,
                 balanceAfter: line.balanceAfter,
-                counterpartyName: other?.ownerName ?? null,
+                counterpartyName: other?.ownerName ? maskName(other.ownerName) : null,
                 counterpartyAccountNumber: other?.ownerName ? other.accountNumber : null,
               }
             : null,

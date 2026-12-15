@@ -53,7 +53,23 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
   },
   'POST /v1/operator/deposits': {
     '400': ['IDEMPOTENCY_KEY_REQUIRED'],
-    '422': ['ACCOUNT_NOT_ACTIVE', 'IDEMPOTENCY_KEY_REUSED'],
+    '422': ['ACCOUNT_NOT_ACTIVE', 'DEPOSIT_LIMIT_EXCEEDED', 'IDEMPOTENCY_KEY_REUSED'],
+  },
+  'POST /v1/operator/approvals/{id}/approve': {
+    '409': ['APPROVAL_ALREADY_DECIDED'],
+    '422': ['APPROVAL_SELF_DECISION'],
+  },
+  'POST /v1/operator/approvals/{id}/reject': {
+    '409': ['APPROVAL_ALREADY_DECIDED'],
+    '422': ['APPROVAL_SELF_DECISION'],
+  },
+  'POST /v1/admin/risk-config/approvals/{id}/approve': {
+    '409': ['APPROVAL_ALREADY_DECIDED'],
+    '422': ['APPROVAL_SELF_DECISION'],
+  },
+  'POST /v1/admin/risk-config/approvals/{id}/reject': {
+    '409': ['APPROVAL_ALREADY_DECIDED'],
+    '422': ['APPROVAL_SELF_DECISION'],
   },
   'POST /v1/accounts': { '409': ['ACCOUNT_LIMIT_REACHED'] },
   'POST /v1/customers/me': {

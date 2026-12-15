@@ -4,6 +4,18 @@ export { SuspendedCustomerGuard } from './suspended-customer.guard';
 export { accountIdByNumber } from './account-id-by-number';
 export { AccountNumberReader } from './account-number.reader';
 export { TransactionPinService } from './transaction-pin.service';
+export { OperatorAccountStatusService } from './operator-account-status.service';
+export {
+  ApprovalRequestStore,
+  ApprovalListDto,
+  ApprovalRequestDto,
+  RiskConfigApprovalDto,
+  RiskConfigApprovalListDto,
+  PendingApprovalDto,
+  parseApprovalId,
+  type ApprovalKind,
+  type ApprovalRow,
+} from './approval-requests';
 export {
   AccountLockHooks,
   type AccountLockedEvent,

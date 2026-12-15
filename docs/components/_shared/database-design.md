@@ -2,7 +2,7 @@
 
 > **Status:** Accepted (chốt 2026-10-11) · **Owner:** #1 (schema và migration) · **Cặp đôi:** #3 (outbox, audit), #4 (fraud), #5 (role, RDS) · **Verified against code:** §4.1, §4.2 (migration 1, DBS-20, 2026-10-12); §4.3, §4.4, §4.5, §8.2 và các index §6.1 của ba bảng đó (migration 2, DBS-21, 2026-10-17) ; §4.6 và hai partial indexes outbox (DBS-25); §4.7 và ba index audit (DBS-26), writer (DBS-56) và query API (DBS-103); §8.3 trigger ba bảng `transfers`, `ledger_entries`, `audit_log` bằng owner local (DBS-27); §4.8 nhóm fraud (migration `CreateFraudStorage1792713600000`, DBS-58); §4.9 `notification_log` (migration `CreateNotificationLog1792886400000`, DBS-96) và `reconciliation_runs`, CHECK details và revert (DBS-116); §8.1 ba role `dbs_migrator`, `dbs_api`, `dbs_worker` và GRANT ma trận quyền tối thiểu (migration 7, `CreateDbRolesAndGrants1793664000000`, DBS-119, 2026-11-08); guard cấm `dbs_migrator` ở runtime và trigger append-only §8.3; các phần còn lại là thiết kế · **Cập nhật:** 2026-11-08
 
-> **ADR-14 (Accepted 2026-11-08):** Giữ rules R1–R6 và thêm tùy chọn API AI bổ sung theo [ADR-14](../../adr/0014-fraud-rules-external-ai.md), mô tả ở [FRAUD-API-01](../../features/FRAUD-API-01-external-ai-decision.md). Bảng `risk_decisions` có migration từ [RSK-01](../../features/RSK-01-risk-decisions-migration.md) (`1793836800000-CreateRiskDecisions`); schema gốc ở FRAUD-API-01 §3.8.
+> **ADR-21 (Accepted 2026-12-05):** chấm điểm gian lận là một điểm 0–100 do model chấm; sáu luật R1–R6 và đường API AI ngoài (ADR-14, ADR-16) đã bị thay. Các khối SQL của §4.8 là lược đồ gốc; các thay đổi từ ML M10 (cột `ml_mark_hours`, `closed_by_action`, `delayed_risk_scores.score`, `graph_alert_reviews.generation`, bộ luật v7) ghi ngay dưới khối đó. Bảng `risk_decisions` có migration từ [RSK-01](../../features/RSK-01-risk-decisions-migration.md) (`1793836800000-CreateRiskDecisions`); các cột AI của nó đã bị migration `1795000017000-RemoveExternalAi` bỏ.
 
 Tài liệu này chốt **hình dạng cơ sở dữ liệu** của cả hệ thống: bảng nào, cột nào, ràng buộc nào, index nào, ai được ghi, dọn dữ liệu ra sao. Nó phục vụ ba người: #1 viết migration đầu tiên (tuần 1), mọi người review migration của nhau, và P2 (Data Architecture).
 
@@ -184,6 +184,13 @@ CREATE TABLE customers (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id    uuid NOT NULL UNIQUE REFERENCES users(id), -- mỗi user đúng một customer
   full_name  text NOT NULL,
+  gender           text,                              -- từ mã QR CCCD, cùng ba cột id_* dưới
+  id_issued_on     date,
+  id_number_hmac   bytea,                             -- HMAC-SHA-256 số CCCD, unique; không lưu số nguyên
+  id_number_last4  text,
+  verified_at      timestamptz,
+  pii_dek          bytea,                             -- ADR-23: khóa dữ liệu của dòng, đã bọc
+  pii_data         bytea,                             -- ADR-23: ngày sinh, địa chỉ, số điện thoại (AES-256-GCM)
   pin_hash            bytea,                         -- ADR-18: HMAC-SHA-256 của mã PIN giao dịch; NULL = chưa có (DB trước ADR-18)
   pin_failed_attempts integer NOT NULL DEFAULT 0,    -- số lần sai liên tiếp, về 0 khi đúng; CHECK 0..100
   pin_locked_until    timestamptz,                   -- chuyển tiền bị khóa tới lúc này (giờ DB)
@@ -193,7 +200,9 @@ CREATE TABLE customers (
 
 Các cột `pin_*` (migration `AddTransactionPin1795000022000`, [ADR-18](../../adr/0018-transaction-pin.md)): api kiểm mã PIN trong một transaction riêng, trước transaction của lệnh chuyển, với dòng khách khóa `FOR UPDATE`. `dbs_api` chỉ được `UPDATE (pin_failed_attempts, pin_locked_until)`: `pin_hash` ghi một lần lúc `INSERT`, không ai sửa. Giá trị không bao giờ ra khỏi API, log, sự kiện hay nhật ký.
 
-Dòng `users` được tạo bằng `INSERT … ON CONFLICT (cognito_sub) DO NOTHING` ở token hợp lệ đầu tiên của mọi vai trò (khách, nhân viên, kiểm toán viên, admin). Không lưu vai trò: nguồn sự thật duy nhất là nhóm Cognito trong JWT (`cognito:groups`). Lưu thêm một cột `role` là tạo hai nơi có thể lệch nhau mà không có ai dùng; nhật ký ghi vai trò tại thời điểm thao tác ở `audit_log.actor_role`. Không lưu email, số điện thoại: Cognito giữ danh tính, DB chỉ giữ `cognito_sub`. Ít dữ liệu cá nhân hơn nghĩa là ít thứ phải bảo vệ.
+Ngày sinh, địa chỉ thường trú và số điện thoại chỉ được lưu đã mã hóa (migration `EncryptCustomerPii1795000043000`, [ADR-23](../../adr/0023-pii-column-encryption.md)); CHECK `customers_pii_shape` giữ `pii_dek` và `pii_data` đi cặp. `dbs_api` không có `UPDATE` trên hai cột này.
+
+Dòng `users` được tạo bằng `INSERT … ON CONFLICT (cognito_sub) DO NOTHING` ở token hợp lệ đầu tiên của mọi vai trò (khách, nhân viên, kiểm toán viên, admin). Không lưu vai trò: nguồn sự thật duy nhất là nhóm Cognito trong JWT (`cognito:groups`). Lưu thêm một cột `role` là tạo hai nơi có thể lệch nhau mà không có ai dùng; nhật ký ghi vai trò tại thời điểm thao tác ở `audit_log.actor_role`. Không lưu email: Cognito giữ danh tính, `users` chỉ giữ `cognito_sub`; số điện thoại khách khai khi đăng ký nằm mã hóa ở `customers`. Ít dữ liệu cá nhân hơn nghĩa là ít thứ phải bảo vệ.
 
 **Ngoại lệ audit (DBS-52, duyệt 2026-11-01):** việc tạo dòng `users` ở token hợp lệ đầu tiên là hệ thống tự cấp phát, không phải thao tác do người dùng hay nhân viên ra lệnh, nên **không** ghi `audit_log` (FR-AUD-01 không liệt kê ngoại lệ này; đây là quyết định thiết kế đã được người duyệt chấp nhận). Khi `AuditService` (DBS-56) có, [BL-130](../../BACKLOG.md) đề xuất ghi hành động `user.provisioned` với `actor_user_id` NULL (hệ thống).
 

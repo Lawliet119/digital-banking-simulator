@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { TransactionService } from '@database/transaction.service';
 import { AuditReason, AuditService } from '@modules/audit';
 import { ErrorCode } from '@common/errors/error-code.enum';
+import { maskName } from '@common/pii';
 import { AccountLookupDto } from './account-lookup.dto';
 import { AccountViewDto, type AccountReadRow, toAccountView } from './account-view.dto';
 
@@ -40,7 +41,7 @@ export class AccountQueryService {
 
   /**
    * Who owns this account number, for the confirm step of a transfer. Any customer may ask, so the
-   * answer is only the id, the number and the owner's name. A miss and a SYSTEM account (no owner,
+   * answer is only the id, the number and the owner's masked name ("Phạm ••• Hồng"). A miss and a SYSTEM account (no owner,
    * so no `customers` row to join) give the same 404. The hit and its audit row are one
    * transaction (fail-closed, like `account.read`); a miss writes a REJECTED row, so a walk through
    * the number space leaves a trail, and the 404 is thrown after the commit.
@@ -75,7 +76,8 @@ export class AccountQueryService {
         ? {
             accountId: row.accountId,
             accountNumber: row.accountNumber,
-            ownerName: row.ownerName,
+            // Masked: any customer may ask for any number (P2 of the gap review).
+            ownerName: maskName(row.ownerName, 'Khách hàng'),
             donationAccount: row.donationAccount,
             fundsAvailableAt: row.fundsAvailableAt?.toISOString() ?? null,
           }

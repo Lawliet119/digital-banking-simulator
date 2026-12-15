@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import request from 'supertest';
+import { maskName } from '@common/pii';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { startDepositApp, type DepositApp } from '../support/deposit-app';
 import { TransferFixture } from '../support/transfer-facts-fixture';
@@ -358,6 +359,9 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
       [id],
     )) as Record<string, string>[];
     expect(expected.fromOwnerName).toEqual(expect.any(String));
+    // Staff screens show the masked name (P3).
+    expected.fromOwnerName = maskName(expected.fromOwnerName);
+    expected.toOwnerName = maskName(expected.toOwnerName);
     const list = (await get('?limit=100').expect(200)).body as { items: { transferId: string }[] };
     expect(list.items.find(item => item.transferId === id)).toMatchObject(expected);
     expect((await get(`/${id}`).expect(200)).body).toMatchObject(expected);

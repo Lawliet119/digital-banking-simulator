@@ -1,6 +1,7 @@
 # P4 — Production Engineering: Digital Banking Simulator
 
 > **Status:** Bản ghép, **chưa nộp** (việc của người) · **Dẫn dắt:** #6 (ghép và nộp) · **Cập nhật:** 2026-11-29 (đợt đo lại sau giao diện v2 và ADR-16, [08](../components/load-tests/08-ket-qua-tai-giao-dien-v2-2026-11-29.md))
+> **Lưu ý 2026-12-06:** số đo ở đây là của 22/11 và 29/11 trên cấu hình lúc đó (chấm điểm bằng sáu luật R1–R6, ADR-16). Từ đó đã có ADR-17…21 (một điểm model thay sáu luật) và một đợt đo tải mới, 250 RPS đạt đủ NFR: xem [báo cáo 11](../components/load-tests/11-ket-qua-do-tai-v2-2026-12-06.md) và [technical-report.md](technical-report.md). Số widget và alarm cũng đã đổi (dashboard hiện 31 widget và 21 alarm). Bản này giữ nguyên làm hồ sơ lịch sử, không sửa số.
 > Bản này **trỏ về nguồn và chép số nguyên văn**, không viết lại báo cáo gốc: mỗi con số có link tới tài liệu sinh ra nó; khi nguồn đổi thì sửa nguồn trước rồi sửa ở đây. Số trong bản này được kiểm với nguồn bằng `verify-numbers.py` *(đã lưu lịch sử git)* (từng cặp «chuỗi trong bản ghép ↔ chuỗi trong nguồn»). Thực tế đo, giới hạn và việc chưa làm nằm ở [§7](#7-giới-hạn-nói-thẳng-và-việc-còn-lại).
 
 ## 1. Tóm tắt
@@ -10,7 +11,7 @@
 | Load test | Ở 120 RPS trên AWS (RDS Multi-AZ, 2 task api): lượt mới nhất (29/11, WAF tắt vì bật web) p95 chuyển tiền **68,0 ms**, p99 242,9 ms, **0 lỗi, 0 dropped**, p95 **từng phút** < 300 ms ở **16/16 khung**; một lượt nên chưa đóng BL-419 (lượt 22/11: 91,9 ms, 2/15 khung vượt); tài khoản nóng ≥ 40.000 dòng chưa đạt | [§2](#2-báo-cáo-tải) |
 | Reliability (sự cố) | Redis tắt không làm hỏng giao dịch; Redis chậm vừa phải là ca xấu nhất; kill task, worker chết, DLQ, deploy lỗi, thu hồi phiên, failover RDS có bảng làm gì → phản ứng → phục hồi | [§3](#3-bảng-sự-cố-làm-gì--phản-ứng--thời-gian-phục-hồi) |
 | SLO chính thức | 9 SLI/SLO, alarm theo từng SLI | [§4](#4-slislo-chính-thức) |
-| Dashboard | `dbs-dev-overview` 33 widget, 25 ảnh chụp lúc 120 RPS mỗi lượt Redis bật và tắt | [§5](#5-dashboard) |
+| Dashboard | `dbs-dev-overview` 33 widget (29/11; hiện 31 sau ADR-21), 25 ảnh chụp lúc 120 RPS mỗi lượt Redis bật và tắt | [§5](#5-dashboard) |
 | Capacity & cost | 8,2642 USD đã tiêu, credit còn ≈ 191,29 USD; 24/7 dev ≈ 113,23, production ≈ 203,55 USD/tháng; HA thêm 80,14 USD/tháng | [§6](#6-capacity-và-chi-phí) |
 
 ## 2. Báo cáo tải
@@ -80,7 +81,7 @@ Alarm tạo bằng Terraform: [DBS-177](../features/DBS-177-slo-alarms.md) (bố
 
 ## 5. Dashboard
 
-CloudWatch `dbs-dev-overview` dựng bằng Terraform (`envs/dev/session`): **33 widget** (7 văn bản, 1 trạng thái alarm, 25 metric) theo các SLI trên, đường kẻ ngang là ngưỡng SLO ([DBS-178](../features/DBS-178-dashboard-complete.md), [DBS-145](../features/DBS-145-cloudwatch-dashboard.md)). Ảnh chụp lúc chạy **120 RPS**, mỗi lượt 25 ảnh, bằng [`dashboard-snapshot.mjs`](../../infra/scripts/dashboard-snapshot.mjs):
+CloudWatch `dbs-dev-overview` dựng bằng Terraform (`envs/dev/session`): **33 widget** (7 văn bản, 1 trạng thái alarm, 25 metric; 29/11, hiện 31 widget với 23 metric vì ADR-21 bỏ hai metric lỗi luật và chạy bóng) theo các SLI trên, đường kẻ ngang là ngưỡng SLO ([DBS-178](../features/DBS-178-dashboard-complete.md), [DBS-145](../features/DBS-145-cloudwatch-dashboard.md)). Ảnh chụp lúc chạy **120 RPS**, mỗi lượt 25 ảnh, bằng [`dashboard-snapshot.mjs`](../../infra/scripts/dashboard-snapshot.mjs):
 
 - Redis **bật**: [`components/observability/screenshots/120rps-redis-on/`](../components/observability/screenshots/120rps-redis-on/) (ví dụ [p95 chuyển tiền](../components/observability/screenshots/120rps-redis-on/02-chuyen-tien-post-v1-transfers-p95-va-p99-ms.png), [tỉ lệ 5xx](../components/observability/screenshots/120rps-redis-on/03-ti-le-5xx.png), [redis_fallback](../components/observability/screenshots/120rps-redis-on/14-redis-fallback.png)).
 - Redis **tắt**: [`components/observability/screenshots/120rps-redis-off/`](../components/observability/screenshots/120rps-redis-off/) (cùng bộ, [redis_fallback](../components/observability/screenshots/120rps-redis-off/14-redis-fallback.png) tăng khi tắt).

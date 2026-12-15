@@ -7,6 +7,8 @@ import { AccountTransactionsController } from './account-transactions.controller
 import { CustomerInsightsController } from './customer-insights.controller';
 import { CustomerInsightsService } from './customer-insights.service';
 import { DepositService } from './deposit.service';
+import { ApprovalsService } from './approvals.service';
+import { OperatorApprovalsController } from './operator-approvals.controller';
 import { LedgerPostingService } from './ledger-posting.service';
 import { OperatorDepositsController } from './operator-deposits.controller';
 import { SyncGuardService } from './sync-guard.service';
@@ -24,6 +26,7 @@ import { TransfersController } from './transfers.controller';
     { provide: Clock, useClass: SystemClock },
     LedgerPostingService,
     DepositService,
+    ApprovalsService,
     SyncGuardService,
     AccountConcurrencyLimiter,
     TransferService,
@@ -34,6 +37,7 @@ import { TransfersController } from './transfers.controller';
   ],
   controllers: [
     OperatorDepositsController,
+    OperatorApprovalsController,
     TransfersController,
     FundsController,
     AccountTransactionsController,

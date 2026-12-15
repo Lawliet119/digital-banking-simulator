@@ -2,7 +2,7 @@ mock_provider "aws" {}
 mock_provider "tls" {}
 
 variables {
-  state_bucket = "dbs-tfstate-123456789012-ap-southeast-1"
+  state_bucket = "dbs-tfstate-123456789012-ap-southeast-2"
   account_id   = "123456789012"
   image_tag    = "0000000000000000000000000000000000000000"
   # Ngày thật làm check "waf_off_date" báo lỗi; run nào kiểm cảnh báo thì tự đặt ngày đã qua.
@@ -13,21 +13,21 @@ variables {
 override_resource {
   target = aws_lb.main
   values = {
-    arn = "arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:loadbalancer/app/dbs-dev/0123456789abcdef"
+    arn = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:loadbalancer/app/dbs-dev/0123456789abcdef"
   }
 }
 
 override_resource {
   target = aws_lb_target_group.api
   values = {
-    arn = "arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:targetgroup/dbs-dev-api/0123456789abcdef"
+    arn = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:targetgroup/dbs-dev-api/0123456789abcdef"
   }
 }
 
 override_resource {
   target = aws_acm_certificate.dev
   values = {
-    arn = "arn:aws:acm:ap-southeast-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+    arn = "arn:aws:acm:ap-southeast-2:123456789012:certificate/00000000-0000-0000-0000-000000000000"
   }
 }
 
@@ -77,28 +77,28 @@ override_resource {
 override_resource {
   target = aws_secretsmanager_secret.db_role["api"]
   values = {
-    arn = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-api-AbCdEf"
+    arn = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-api-AbCdEf"
   }
 }
 
 override_resource {
   target = aws_secretsmanager_secret.db_role["worker"]
   values = {
-    arn = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-worker-AbCdEf"
+    arn = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-worker-AbCdEf"
   }
 }
 
 override_resource {
   target = aws_secretsmanager_secret.db_role["migrator"]
   values = {
-    arn = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-migrator-AbCdEf"
+    arn = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-migrator-AbCdEf"
   }
 }
 
 override_resource {
   target = aws_secretsmanager_secret.db_role["readonly"]
   values = {
-    arn = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-readonly-AbCdEf"
+    arn = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-readonly-AbCdEf"
   }
 }
 
@@ -112,7 +112,7 @@ override_resource {
 override_resource {
   target = module.waf[0].aws_wafv2_web_acl.main
   values = {
-    arn = "arn:aws:wafv2:ap-southeast-1:123456789012:regional/webacl/dbs-dev-waf/00000000-0000-0000-0000-000000000000"
+    arn = "arn:aws:wafv2:ap-southeast-2:123456789012:regional/webacl/dbs-dev-waf/00000000-0000-0000-0000-000000000000"
   }
 }
 
@@ -121,8 +121,8 @@ override_resource {
   target = aws_db_instance.main
   values = {
     master_user_secret = [{
-      secret_arn    = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
-      kms_key_id    = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      secret_arn    = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
+      kms_key_id    = "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
       secret_status = "active"
     }]
   }
@@ -135,30 +135,30 @@ override_data {
       vpc_id                     = "vpc-0abc"
       public_subnet_ids          = ["subnet-pub-a", "subnet-pub-b"]
       private_subnet_ids         = ["subnet-prv-a", "subnet-prv-b"]
-      ecr_repository_url         = "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/dbs-api"
-      ecr_repository_arn         = "arn:aws:ecr:ap-southeast-1:123456789012:repository/dbs-api"
+      ecr_repository_url         = "123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/dbs-api"
+      ecr_repository_arn         = "arn:aws:ecr:ap-southeast-2:123456789012:repository/dbs-api"
       alb_security_group_id      = "sg-alb"
       api_security_group_id      = "sg-api"
       api_log_group_name         = "/dbs/dev/api"
-      api_log_group_arn          = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/api"
-      cognito_user_pool_id       = "ap-southeast-1_ABCDEFGHI"
+      api_log_group_arn          = "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/api"
+      cognito_user_pool_id       = "ap-southeast-2_ABCDEFGHI"
       cognito_client_id          = "abcdefghij1234567890"
-      cognito_issuer             = "https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_ABCDEFGHI"
-      kms_key_arn                = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      cognito_issuer             = "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_ABCDEFGHI"
+      kms_key_arn                = "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
       db_subnet_group_name       = "dbs-dev"
       db_security_group_id       = "sg-db"
       redis_subnet_group_name    = "dbs-dev"
       redis_security_group_id    = "sg-redis"
-      redis_auth_secret_arn      = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
+      redis_auth_secret_arn      = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
       worker_sqs_policy_arn      = "arn:aws:iam::123456789012:policy/dbs-dev-worker-sqs"
       worker_security_group_id   = "sg-worker"
       worker_log_group_name      = "/dbs/dev/worker"
-      worker_log_group_arn       = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/worker"
-      sqs_risk_queue_url         = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events"
-      sqs_notification_queue_url = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-notification-events"
+      worker_log_group_arn       = "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/worker"
+      sqs_risk_queue_url         = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-risk-events"
+      sqs_notification_queue_url = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-notification-events"
       # DBS-145: dashboard đọc tên DLQ từ base.
       # BL-051: alarm của session gửi vào topic SNS của base.
-      alarm_topic_arn = "arn:aws:sns:ap-southeast-1:123456789012:dbs-dev-alarms"
+      alarm_topic_arn = "arn:aws:sns:ap-southeast-2:123456789012:dbs-dev-alarms"
       sqs_dlq_names = {
         risk         = "dbs-dev-risk-events-dlq"
         notification = "dbs-dev-notification-events-dlq"
@@ -371,7 +371,7 @@ run "task_definition" {
   }
 
   assert {
-    condition     = jsondecode(aws_ecs_task_definition.api.container_definitions)[0].name == "api" && jsondecode(aws_ecs_task_definition.api.container_definitions)[0].image == "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/dbs-api:0000000000000000000000000000000000000000"
+    condition     = jsondecode(aws_ecs_task_definition.api.container_definitions)[0].name == "api" && jsondecode(aws_ecs_task_definition.api.container_definitions)[0].image == "123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/dbs-api:0000000000000000000000000000000000000000"
     error_message = "container must be api running the SHA-tagged image"
   }
 
@@ -393,9 +393,9 @@ run "task_definition" {
   # TC-54-07: ba biến Cognito lấy nguyên từ base, không bí mật
   assert {
     condition = (
-      { for e in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].environment : e.name => e.value }["COGNITO_USER_POOL_ID"] == "ap-southeast-1_ABCDEFGHI"
+      { for e in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].environment : e.name => e.value }["COGNITO_USER_POOL_ID"] == "ap-southeast-2_ABCDEFGHI"
       && { for e in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].environment : e.name => e.value }["COGNITO_CLIENT_ID"] == "abcdefghij1234567890"
-      && { for e in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].environment : e.name => e.value }["COGNITO_ISSUER"] == "https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_ABCDEFGHI"
+      && { for e in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].environment : e.name => e.value }["COGNITO_ISSUER"] == "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_ABCDEFGHI"
     )
     error_message = "env must carry COGNITO_USER_POOL_ID, COGNITO_CLIENT_ID and COGNITO_ISSUER from base"
   }
@@ -411,7 +411,7 @@ run "task_definition" {
 
   # TC-34-08: log về CloudWatch (log group ở base)
   assert {
-    condition     = jsondecode(aws_ecs_task_definition.api.container_definitions)[0].logConfiguration.logDriver == "awslogs" && jsondecode(aws_ecs_task_definition.api.container_definitions)[0].logConfiguration.options["awslogs-group"] == "/dbs/dev/api" && jsondecode(aws_ecs_task_definition.api.container_definitions)[0].logConfiguration.options["awslogs-region"] == "ap-southeast-1"
+    condition     = jsondecode(aws_ecs_task_definition.api.container_definitions)[0].logConfiguration.logDriver == "awslogs" && jsondecode(aws_ecs_task_definition.api.container_definitions)[0].logConfiguration.options["awslogs-group"] == "/dbs/dev/api" && jsondecode(aws_ecs_task_definition.api.container_definitions)[0].logConfiguration.options["awslogs-region"] == "ap-southeast-2"
     error_message = "logs must go to /dbs/dev/api via awslogs"
   }
 }
@@ -447,8 +447,8 @@ run "iam" {
   assert {
     condition = (
       toset([for s in jsondecode(aws_iam_role_policy.execution.policy).Statement : s.Resource if s.Resource != "*"]) == toset([
-        "arn:aws:ecr:ap-southeast-1:123456789012:repository/dbs-api",
-        "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/api:*",
+        "arn:aws:ecr:ap-southeast-2:123456789012:repository/dbs-api",
+        "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/api:*",
       ])
     )
     error_message = "ECR actions on the repo ARN and Logs actions on the log group ARN with :* only"
@@ -528,12 +528,12 @@ run "rds_security" {
   command = apply
 
   assert {
-    condition     = aws_db_instance.main.storage_encrypted == true && aws_db_instance.main.kms_key_id == "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000" && aws_db_instance.main.publicly_accessible == false
+    condition     = aws_db_instance.main.storage_encrypted == true && aws_db_instance.main.kms_key_id == "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000" && aws_db_instance.main.publicly_accessible == false
     error_message = "storage must be encrypted with the shared CMK and the instance must not be public"
   }
 
   assert {
-    condition     = aws_db_instance.main.manage_master_user_password == true && aws_db_instance.main.master_user_secret_kms_key_id == "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000" && aws_db_instance.main.password == null
+    condition     = aws_db_instance.main.manage_master_user_password == true && aws_db_instance.main.master_user_secret_kms_key_id == "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000" && aws_db_instance.main.password == null
     error_message = "master password must be managed by RDS (never in state or variables)"
   }
 
@@ -543,7 +543,7 @@ run "rds_security" {
   }
 
   assert {
-    condition     = output.db_master_secret_arn == "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
+    condition     = output.db_master_secret_arn == "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
     error_message = "master secret arn must be exported"
   }
 }
@@ -637,7 +637,7 @@ run "rds_multi_az_drill" {
 
   assert {
     condition = (
-      aws_db_instance.main.kms_key_id == "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      aws_db_instance.main.kms_key_id == "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
       && aws_db_instance.main.ca_cert_identifier == "rds-ca-rsa2048-g1" && aws_db_instance.main.manage_master_user_password == true
       && aws_db_instance.main.db_subnet_group_name == "dbs-dev" && aws_db_instance.main.vpc_security_group_ids == toset(["sg-db"])
       && aws_db_instance.main.delete_automated_backups == true
@@ -683,6 +683,15 @@ run "db_connection" {
   }
 
   assert {
+    condition = (
+      { for s in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : s.name => s.valueFrom }["PII_ENCRYPTION_KEY"] == aws_secretsmanager_secret.pii_encryption.arn
+      && aws_secretsmanager_secret.pii_encryption.arn != aws_secretsmanager_secret.id_card_hmac.arn
+      && !contains([for e in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].environment : e.name], "PII_ENCRYPTION_KEY")
+    )
+    error_message = "The api reads PII_ENCRYPTION_KEY from its own secret, never from plain environment"
+  }
+
+  assert {
     condition = length([
       for e in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].environment : e.name
       if contains(["DB_USER", "DB_PASSWORD", "DATABASE_URL", "NODE_OPTIONS", "NODE_TLS_REJECT_UNAUTHORIZED"], e.name)
@@ -703,9 +712,9 @@ run "db_secret_policy" {
   assert {
     condition = (
       length(jsondecode(aws_iam_role_policy.read_db_api_secret.policy).Statement) == 2
-      && [for s in jsondecode(aws_iam_role_policy.read_db_api_secret.policy).Statement : s.Resource if s.Action == "secretsmanager:GetSecretValue"] == ["arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-api-AbCdEf"]
-      && [for s in jsondecode(aws_iam_role_policy.read_db_api_secret.policy).Statement : s.Resource if s.Action == "kms:Decrypt"] == ["arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"]
-      && [for s in jsondecode(aws_iam_role_policy.read_db_api_secret.policy).Statement : s.Condition.StringEquals["kms:ViaService"] if s.Action == "kms:Decrypt"] == ["secretsmanager.ap-southeast-1.amazonaws.com"]
+      && [for s in jsondecode(aws_iam_role_policy.read_db_api_secret.policy).Statement : s.Resource if s.Action == "secretsmanager:GetSecretValue"] == ["arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-api-AbCdEf"]
+      && [for s in jsondecode(aws_iam_role_policy.read_db_api_secret.policy).Statement : s.Resource if s.Action == "kms:Decrypt"] == ["arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"]
+      && [for s in jsondecode(aws_iam_role_policy.read_db_api_secret.policy).Statement : s.Condition.StringEquals["kms:ViaService"] if s.Action == "kms:Decrypt"] == ["secretsmanager.ap-southeast-2.amazonaws.com"]
     )
     error_message = "GetSecretValue on the dbs_api secret ARN only; Decrypt on the CMK only, via Secrets Manager in this region"
   }
@@ -744,7 +753,7 @@ run "migrate_task_definition" {
     condition = (
       { for e in jsondecode(aws_ecs_task_definition.migrate.container_definitions)[0].environment : e.name => e.value } == {
         NODE_ENV             = "staging"
-        AWS_REGION           = "ap-southeast-1"
+        AWS_REGION           = "ap-southeast-2"
         DB_HOST              = aws_db_instance.main.address
         DB_PORT              = "5432"
         DB_NAME              = "dbs"
@@ -808,7 +817,7 @@ run "valkey_replication_group" {
       aws_elasticache_replication_group.main.transit_encryption_enabled == true &&
       aws_elasticache_replication_group.main.transit_encryption_mode == "required" &&
       aws_elasticache_replication_group.main.at_rest_encryption_enabled == "true" &&
-      aws_elasticache_replication_group.main.kms_key_id == "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      aws_elasticache_replication_group.main.kms_key_id == "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
     )
     error_message = "TLS must be required and storage encrypted with the shared CMK"
   }
@@ -838,7 +847,7 @@ run "redis_auth_secret_version" {
 
   assert {
     condition = (
-      aws_secretsmanager_secret_version.redis_auth.secret_id == "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf" &&
+      aws_secretsmanager_secret_version.redis_auth.secret_id == "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/redis-auth-AbCdEf" &&
       aws_secretsmanager_secret_version.redis_auth.secret_string == null &&
       aws_secretsmanager_secret_version.redis_auth.secret_string_wo_version == 1 &&
       aws_elasticache_replication_group.main.auth_token_wo_version == 1
@@ -921,8 +930,8 @@ run "redis_connection" {
 
   assert {
     condition = (
-      { for s in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : s.name => s.valueFrom }["REDIS_AUTH_TOKEN"] == "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
-      && length(jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets) == 4
+      { for s in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : s.name => s.valueFrom }["REDIS_AUTH_TOKEN"] == "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
+      && length(jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets) == 5
     )
     error_message = "REDIS_AUTH_TOKEN must come from the redis auth secret (whole value), next to the two DB secrets"
   }
@@ -949,7 +958,7 @@ run "redis_secret_policy" {
     condition = (
       length(jsondecode(aws_iam_role_policy.read_redis_auth_secret.policy).Statement) == 1
       && jsondecode(aws_iam_role_policy.read_redis_auth_secret.policy).Statement[0].Action == "secretsmanager:GetSecretValue"
-      && jsondecode(aws_iam_role_policy.read_redis_auth_secret.policy).Statement[0].Resource == "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
+      && jsondecode(aws_iam_role_policy.read_redis_auth_secret.policy).Statement[0].Resource == "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
     )
     error_message = "GetSecretValue on the redis auth secret ARN only"
   }
@@ -1003,7 +1012,7 @@ run "dbs120_task_roles" {
       length(jsondecode(r.assume_role_policy).Statement) == 1
       && jsondecode(r.assume_role_policy).Statement[0].Principal.Service == "ecs-tasks.amazonaws.com"
       && jsondecode(r.assume_role_policy).Statement[0].Condition.StringEquals["aws:SourceAccount"] == "123456789012"
-      && jsondecode(r.assume_role_policy).Statement[0].Condition.ArnLike["aws:SourceArn"] == "arn:aws:ecs:ap-southeast-1:123456789012:*"
+      && jsondecode(r.assume_role_policy).Statement[0].Condition.ArnLike["aws:SourceArn"] == "arn:aws:ecs:ap-southeast-2:123456789012:*"
     ])
     error_message = "task roles must trust only ecs-tasks of this account, with aws:SourceArn on ECS of this region"
   }
@@ -1036,24 +1045,26 @@ run "dbs120_execution_roles" {
   # TC-120-05: tập secret mỗi execution role đọc được
   assert {
     condition = (
-      toset(flatten([for p in [aws_iam_role_policy.read_db_api_secret, aws_iam_role_policy.read_redis_auth_secret, aws_iam_role_policy.read_id_card_hmac_secret] : [for st in jsondecode(p.policy).Statement : flatten([st.Resource]) if st.Action == "secretsmanager:GetSecretValue"]])) == toset([
-        "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-api-AbCdEf",
-        "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf",
+      toset(flatten([for p in [aws_iam_role_policy.read_db_api_secret, aws_iam_role_policy.read_redis_auth_secret, aws_iam_role_policy.read_id_card_hmac_secret, aws_iam_role_policy.read_pii_encryption_secret] : [for st in jsondecode(p.policy).Statement : flatten([st.Resource]) if st.Action == "secretsmanager:GetSecretValue"]])) == toset([
+        "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-api-AbCdEf",
+        "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/redis-auth-AbCdEf",
         aws_secretsmanager_secret.id_card_hmac.arn,
+        aws_secretsmanager_secret.pii_encryption.arn,
       ])
       && aws_iam_role_policy.read_db_api_secret.role == aws_iam_role.execution.id
       && aws_iam_role_policy.read_redis_auth_secret.role == aws_iam_role.execution.id
       && aws_iam_role_policy.read_id_card_hmac_secret.role == aws_iam_role.execution.id
+      && aws_iam_role_policy.read_pii_encryption_secret.role == aws_iam_role.execution.id
     )
-    error_message = "the api execution role reads exactly the dbs_api secret, the redis auth secret and the ID card HMAC key"
+    error_message = "the api execution role reads exactly the dbs_api secret, the redis auth secret, the ID card HMAC key and the PII key"
   }
 
   assert {
     condition = (
       aws_iam_role_policy.worker_read_secrets.role == aws_iam_role.worker_execution.id
       && toset(flatten([for st in jsondecode(aws_iam_role_policy.worker_read_secrets.policy).Statement : flatten([st.Resource]) if st.Action == "secretsmanager:GetSecretValue"])) == toset([
-        "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-worker-AbCdEf",
-        "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf",
+        "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-worker-AbCdEf",
+        "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/redis-auth-AbCdEf",
       ])
     )
     error_message = "the worker execution role reads exactly the dbs_worker secret and the redis auth secret"
@@ -1063,7 +1074,7 @@ run "dbs120_execution_roles" {
     condition = (
       aws_iam_role_policy.migrate_read_db_migrator_secret.role == aws_iam_role.migrate_execution.id
       && toset(flatten([for st in jsondecode(aws_iam_role_policy.migrate_read_db_migrator_secret.policy).Statement : flatten([st.Resource]) if st.Action == "secretsmanager:GetSecretValue"])) == toset([
-        "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-migrator-AbCdEf",
+        "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-migrator-AbCdEf",
       ])
     )
     error_message = "the migrate execution role reads only the dbs_migrator secret"
@@ -1073,8 +1084,8 @@ run "dbs120_execution_roles" {
   assert {
     condition = alltrue([for p in [aws_iam_role_policy.worker_read_secrets, aws_iam_role_policy.migrate_read_db_migrator_secret] :
       toset([for st in jsondecode(p.policy).Statement : st.Action]) == toset(["secretsmanager:GetSecretValue", "kms:Decrypt"])
-      && [for st in jsondecode(p.policy).Statement : st.Resource if st.Action == "kms:Decrypt"] == ["arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"]
-      && [for st in jsondecode(p.policy).Statement : st.Condition.StringEquals["kms:ViaService"] if st.Action == "kms:Decrypt"] == ["secretsmanager.ap-southeast-1.amazonaws.com"]
+      && [for st in jsondecode(p.policy).Statement : st.Resource if st.Action == "kms:Decrypt"] == ["arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"]
+      && [for st in jsondecode(p.policy).Statement : st.Condition.StringEquals["kms:ViaService"] if st.Action == "kms:Decrypt"] == ["secretsmanager.ap-southeast-2.amazonaws.com"]
       && length([for st in jsondecode(p.policy).Statement : st if contains(flatten([st.Resource]), "*")]) == 0
     ])
     error_message = "secret policies: GetSecretValue and kms:Decrypt only, Decrypt on the CMK via Secrets Manager, nothing on *"
@@ -1084,7 +1095,7 @@ run "dbs120_execution_roles" {
   assert {
     condition = alltrue([for p in [aws_iam_role_policy.worker_execution, aws_iam_role_policy.migrate_execution] :
       [for st in jsondecode(p.policy).Statement : st.Action if st.Resource == "*"] == ["ecr:GetAuthorizationToken"]
-      && [for st in jsondecode(p.policy).Statement : st.Resource if contains(flatten([st.Action]), "ecr:BatchGetImage")] == ["arn:aws:ecr:ap-southeast-1:123456789012:repository/dbs-api"]
+      && [for st in jsondecode(p.policy).Statement : st.Resource if contains(flatten([st.Action]), "ecr:BatchGetImage")] == ["arn:aws:ecr:ap-southeast-2:123456789012:repository/dbs-api"]
       && toset(flatten([for st in jsondecode(p.policy).Statement : st.Action])) == toset(["ecr:GetAuthorizationToken", "ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability", "logs:CreateLogStream", "logs:PutLogEvents"])
     ])
     error_message = "pull-image policies: GetAuthorizationToken on *, pull on the dbs-api repo only, and log actions"
@@ -1092,15 +1103,15 @@ run "dbs120_execution_roles" {
 
   assert {
     condition = (
-      toset(flatten([for st in jsondecode(aws_iam_role_policy.worker_execution.policy).Statement : flatten([st.Resource]) if anytrue([for a in flatten([st.Action]) : startswith(a, "logs:")])])) == toset(["arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/worker:*"])
+      toset(flatten([for st in jsondecode(aws_iam_role_policy.worker_execution.policy).Statement : flatten([st.Resource]) if anytrue([for a in flatten([st.Action]) : startswith(a, "logs:")])])) == toset(["arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/worker:*"])
     )
     error_message = "the worker execution role writes only to the /dbs/dev/worker log group"
   }
 
   assert {
     condition = (
-      [for st in jsondecode(aws_iam_role_policy.migrate_execution.policy).Statement : st.Resource if flatten([st.Action]) == ["logs:CreateLogStream"]] == ["arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/api:*"]
-      && [for st in jsondecode(aws_iam_role_policy.migrate_execution.policy).Statement : st.Resource if flatten([st.Action]) == ["logs:PutLogEvents"]] == ["arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/api:log-stream:migrate/*"]
+      [for st in jsondecode(aws_iam_role_policy.migrate_execution.policy).Statement : st.Resource if flatten([st.Action]) == ["logs:CreateLogStream"]] == ["arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/api:*"]
+      && [for st in jsondecode(aws_iam_role_policy.migrate_execution.policy).Statement : st.Resource if flatten([st.Action]) == ["logs:PutLogEvents"]] == ["arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/api:log-stream:migrate/*"]
     )
     error_message = "the migrate execution role creates streams in /dbs/dev/api and writes events only to migrate/* streams"
   }
@@ -1124,7 +1135,7 @@ run "dbs120_task_definitions" {
   # TC-120-06: ARN secret (bỏ hậu tố :key::) của task def = tập GetSecretValue của execution role của nó
   assert {
     condition = (
-      toset([for x in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : replace(x.valueFrom, "/:[a-z_]+::$/", "")]) == toset(flatten([for p in [aws_iam_role_policy.read_db_api_secret, aws_iam_role_policy.read_redis_auth_secret, aws_iam_role_policy.read_id_card_hmac_secret] : [for st in jsondecode(p.policy).Statement : flatten([st.Resource]) if st.Action == "secretsmanager:GetSecretValue"]]))
+      toset([for x in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : replace(x.valueFrom, "/:[a-z_]+::$/", "")]) == toset(flatten([for p in [aws_iam_role_policy.read_db_api_secret, aws_iam_role_policy.read_redis_auth_secret, aws_iam_role_policy.read_id_card_hmac_secret, aws_iam_role_policy.read_pii_encryption_secret] : [for st in jsondecode(p.policy).Statement : flatten([st.Resource]) if st.Action == "secretsmanager:GetSecretValue"]]))
       && toset([for x in jsondecode(aws_ecs_task_definition.migrate.container_definitions)[0].secrets : replace(x.valueFrom, "/:[a-z_]+::$/", "")]) == toset(flatten([for st in jsondecode(aws_iam_role_policy.migrate_read_db_migrator_secret.policy).Statement : flatten([st.Resource]) if st.Action == "secretsmanager:GetSecretValue"]))
     )
     error_message = "each task definition's secrets must match exactly what its execution role may read"
@@ -1145,7 +1156,7 @@ run "bl103_role_credentials" {
   assert {
     condition = (
       toset([for k, v in aws_secretsmanager_secret.db_role : v.name]) == toset(["dbs/dev/db-api", "dbs/dev/db-worker", "dbs/dev/db-migrator", "dbs/dev/db-readonly"])
-      && alltrue([for k, v in aws_secretsmanager_secret.db_role : v.kms_key_id == "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000" && v.recovery_window_in_days == 0])
+      && alltrue([for k, v in aws_secretsmanager_secret.db_role : v.kms_key_id == "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000" && v.recovery_window_in_days == 0])
     )
     error_message = "four secrets dbs/dev/db-{api,worker,migrator,readonly}, encrypted with the shared CMK, recovery window 0"
   }
@@ -1162,16 +1173,16 @@ run "bl103_role_credentials" {
   assert {
     condition = (
       { for s in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : s.name => s.valueFrom if startswith(s.name, "DB_") } == {
-        DB_USER     = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-api-AbCdEf:username::"
-        DB_PASSWORD = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-api-AbCdEf:password::"
+        DB_USER     = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-api-AbCdEf:username::"
+        DB_PASSWORD = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-api-AbCdEf:password::"
       }
       && { for s in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].secrets : s.name => s.valueFrom if startswith(s.name, "DB_") } == {
-        DB_USER     = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-worker-AbCdEf:username::"
-        DB_PASSWORD = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-worker-AbCdEf:password::"
+        DB_USER     = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-worker-AbCdEf:username::"
+        DB_PASSWORD = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-worker-AbCdEf:password::"
       }
       && { for s in jsondecode(aws_ecs_task_definition.migrate.container_definitions)[0].secrets : s.name => s.valueFrom } == {
-        DB_USER     = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-migrator-AbCdEf:username::"
-        DB_PASSWORD = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-migrator-AbCdEf:password::"
+        DB_USER     = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-migrator-AbCdEf:username::"
+        DB_PASSWORD = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-migrator-AbCdEf:password::"
       }
     )
     error_message = "api uses dbs_api, worker uses dbs_worker, dbs-migrate uses dbs_migrator"
@@ -1208,10 +1219,10 @@ run "bl103_role_credentials" {
       && { for s in jsondecode(aws_ecs_task_definition.db_roles.container_definitions)[0].secrets : s.name => s.valueFrom } == {
         DB_USER                  = "${aws_db_instance.main.master_user_secret[0].secret_arn}:username::"
         DB_PASSWORD              = "${aws_db_instance.main.master_user_secret[0].secret_arn}:password::"
-        DBS_API_DB_PASSWORD      = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-api-AbCdEf:password::"
-        DBS_WORKER_DB_PASSWORD   = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-worker-AbCdEf:password::"
-        DBS_MIGRATOR_DB_PASSWORD = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-migrator-AbCdEf:password::"
-        DBS_READONLY_DB_PASSWORD = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-readonly-AbCdEf:password::"
+        DBS_API_DB_PASSWORD      = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-api-AbCdEf:password::"
+        DBS_WORKER_DB_PASSWORD   = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-worker-AbCdEf:password::"
+        DBS_MIGRATOR_DB_PASSWORD = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-migrator-AbCdEf:password::"
+        DBS_READONLY_DB_PASSWORD = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-readonly-AbCdEf:password::"
       }
     )
     error_message = "dbs-db-roles reads master (login) plus the four role passwords through secrets, with a fixed command and no task role"
@@ -1231,13 +1242,13 @@ run "bl103_role_credentials" {
     condition = (
       toset(flatten([for st in jsondecode(aws_iam_role_policy.db_roles_read_secrets.policy).Statement : flatten([st.Resource]) if st.Action == "secretsmanager:GetSecretValue"])) == toset([
         aws_db_instance.main.master_user_secret[0].secret_arn,
-        "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-api-AbCdEf",
-        "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-worker-AbCdEf",
-        "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-migrator-AbCdEf",
-        "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/db-readonly-AbCdEf",
+        "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-api-AbCdEf",
+        "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-worker-AbCdEf",
+        "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-migrator-AbCdEf",
+        "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/db-readonly-AbCdEf",
       ])
-      && [for st in jsondecode(aws_iam_role_policy.db_roles_read_secrets.policy).Statement : st.Condition.StringEquals["kms:ViaService"] if st.Action == "kms:Decrypt"] == ["secretsmanager.ap-southeast-1.amazonaws.com"]
-      && [for st in jsondecode(aws_iam_role_policy.db_roles_execution.policy).Statement : st.Resource if flatten([st.Action]) == ["logs:PutLogEvents"]] == ["arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/api:log-stream:db-roles/*"]
+      && [for st in jsondecode(aws_iam_role_policy.db_roles_read_secrets.policy).Statement : st.Condition.StringEquals["kms:ViaService"] if st.Action == "kms:Decrypt"] == ["secretsmanager.ap-southeast-2.amazonaws.com"]
+      && [for st in jsondecode(aws_iam_role_policy.db_roles_execution.policy).Statement : st.Resource if flatten([st.Action]) == ["logs:PutLogEvents"]] == ["arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/api:log-stream:db-roles/*"]
     )
     error_message = "the db-roles execution role reads the master secret and the three role secrets only, and writes only db-roles/* log streams"
   }

@@ -174,16 +174,16 @@ describe('customer insights', () => {
 
     const { items } = (await get('/v1/insights/recipients', me.token).expect(200)).body;
     expect(items.map((item: { ownerName: string }) => item.ownerName)).toEqual([
-      'Người 3',
-      'Người 6',
-      'Người 5',
-      'Người 4',
-      'Người 2',
+      'Người ••• 3',
+      'Người ••• 6',
+      'Người ••• 5',
+      'Người ••• 4',
+      'Người ••• 2',
     ]);
     expect(items[0]).toEqual({
       accountId: others[2].accountId,
       accountNumber: expect.stringMatching(/^\d{12}$/),
-      ownerName: 'Người 3',
+      ownerName: 'Người ••• 3',
       lastTransferAt: expect.any(String),
     });
   });

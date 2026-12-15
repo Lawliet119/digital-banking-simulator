@@ -55,7 +55,11 @@ export class RecentRecipientDto {
   @ApiProperty({ type: String, pattern: '^[0-9]{12}$', example: '100000000004' })
   accountNumber!: string;
 
-  @ApiProperty({ type: String, example: 'Trần Thu Hà' })
+  @ApiProperty({
+    type: String,
+    example: 'Trần ••• Hà',
+    description: 'Masked owner name: first and last word only',
+  })
   ownerName!: string;
 
   @ApiProperty({ type: String, format: 'date-time', example: '2026-03-15T02:30:00.000Z' })

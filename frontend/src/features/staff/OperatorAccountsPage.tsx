@@ -8,6 +8,7 @@ import { PageHead, Tag } from '../../components/ui';
 import { formatDateTime, fromVietnamInput, vietnamInputValue } from '../../lib/dates';
 import { ACCOUNT_STATUS, ACCOUNT_TYPE } from '../customer/labels';
 import { AccountStatusPanel } from './AccountStatusPanel';
+import { RevealName } from './RevealName';
 
 type Account = Schemas['OperatorAccountDto'];
 
@@ -79,7 +80,9 @@ export function OperatorAccountsPage() {
                   {items.map(account => (
                     <tr key={account.id} data-testid="operator-account-row">
                       <td>
-                        <b>{account.ownerName}</b>
+                        <b>
+                          <RevealName accountId={account.id} masked={account.ownerName} />
+                        </b>
                       </td>
                       <td className="mono">{account.accountNumber}</td>
                       <td>{ACCOUNT_TYPE[account.type]}</td>

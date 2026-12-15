@@ -18,7 +18,9 @@ export interface RiskConfigApp {
 }
 
 /** Isolated migrated PostgreSQL and real AppModule, with a login inheriting only dbs_api. */
-export async function startRiskConfigApp(): Promise<RiskConfigApp> {
+export async function startRiskConfigApp(
+  options: { fourEyes?: boolean } = {},
+): Promise<RiskConfigApp> {
   const original = process.env;
   const directory = mkdtempSync(join(tmpdir(), 'dbs160-jwks-'));
   const role = `dbs160_${randomBytes(6).toString('hex')}`;
@@ -57,6 +59,7 @@ export async function startRiskConfigApp(): Promise<RiskConfigApp> {
       // documented defaults so the fixture also boots on CI, where only DATABASE_URL is set.
       ...parse(readFileSync(join(__dirname, '../../env/.env.example'), 'utf8')),
       NODE_ENV: 'test',
+      FOUR_EYES_RISK_CONFIG: options.fourEyes ? 'true' : 'false',
       APP_ROLE: 'api',
       DATABASE_URL: apiUrl.toString(),
       AUTH_MODE: 'local',
