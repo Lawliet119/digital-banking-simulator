@@ -62,21 +62,8 @@ export class DepositService {
       amount: formatMoney(amount),
       toAccountId: toId,
     });
-    const { perTx, approvalThreshold } = this.limits.deposit;
-    if ((amount as bigint) > (perTx as bigint)) {
-      await this.audit.recordDenied({
-        actor,
-        role: 'operator',
-        action: 'deposit',
-        target: { type: 'account', id: toId },
-        correlationId,
-        metadata: { id: toId, reason: ErrorCode.DEPOSIT_LIMIT_EXCEEDED },
-      });
-      throw new UnprocessableEntityException({
-        errorCode: ErrorCode.DEPOSIT_LIMIT_EXCEEDED,
-        message: 'Deposit amount is above the counter limit',
-      });
-    }
+    const { approvalThreshold } = this.limits.deposit;
+    await this.assertWithinCounterLimit(actor, toId, amount, correlationId);
     if ((amount as bigint) > (approvalThreshold as bigint)) {
       const filed = await this.tx.run(async manager => {
         const stored = await this.posting.claimKey(manager, actor, key, hash);
@@ -156,6 +143,71 @@ export class DepositService {
       correlationId: input.correlationId,
     });
     return { transferId: String(done.result.transferId), rejected: done.rejected };
+  }
+
+  /** The hard cap of a counter deposit: refused (422, audited, no transfer row) above `DEPOSIT_LIMIT_PER_TX`. */
+  private async assertWithinCounterLimit(
+    actor: string,
+    toId: string,
+    amount: Money,
+    correlationId: string,
+  ): Promise<void> {
+    if (!this.exceedsCounterLimit(amount)) return;
+    await this.auditCounterLimit(actor, toId, correlationId);
+    throw new UnprocessableEntityException({
+      errorCode: ErrorCode.DEPOSIT_LIMIT_EXCEEDED,
+      message: 'Deposit amount is above the counter limit',
+    });
+  }
+
+  private exceedsCounterLimit(amount: Money): boolean {
+    return (amount as bigint) > (this.limits.deposit.perTx as bigint);
+  }
+
+  private auditCounterLimit(actor: string, toId: string, correlationId: string): Promise<void> {
+    return this.audit.recordDenied({
+      actor,
+      role: 'operator',
+      action: 'deposit',
+      target: { type: 'account', id: toId },
+      correlationId,
+      metadata: { id: toId, reason: ErrorCode.DEPOSIT_LIMIT_EXCEEDED },
+    });
+  }
+
+  /**
+   * A deposit the workflow engine posts (ADR-25), in the engine's transaction. The approval threshold is
+   * not checked here: the workflow's Guard node decides whether a checker must approve first. The hard
+   * cap still applies, and the step posts once: its key is `wf:<instance>:<node>`.
+   */
+  async postForWorkflow(
+    manager: EntityManager,
+    input: {
+      actor: string;
+      instanceId: string;
+      nodeId: string;
+      toId: string;
+      amount: Money;
+      correlationId: string;
+    },
+  ): Promise<{ transferId: string | null; errorCode: string | null }> {
+    const { actor, instanceId, nodeId, toId, amount, correlationId } = input;
+    if (this.exceedsCounterLimit(amount)) {
+      await this.auditCounterLimit(actor, toId, correlationId);
+      return { transferId: null, errorCode: ErrorCode.DEPOSIT_LIMIT_EXCEEDED };
+    }
+    const key = `wf:${instanceId}:${nodeId}`;
+    const hash = this.posting.hashRequest('/v1/workflow/deposit', {
+      amount: formatMoney(amount),
+      toAccountId: toId,
+    });
+    const stored = await this.posting.claimKey(manager, actor, key, hash);
+    if (stored) throw new Error('Workflow step was already posted');
+    const done = await this.post(manager, { actor, key, toId, amount, correlationId });
+    return {
+      transferId: String(done.result.transferId),
+      errorCode: done.rejected ? ErrorCode.ACCOUNT_NOT_ACTIVE : null,
+    };
   }
 
   private async post(

@@ -20,6 +20,8 @@ const VALID: Record<AuditTargetType, string[]> = {
   graph_alert: ['1', '42', '9007199254740991'],
   graph_alert_search: [UUID],
   risk_rule_set: ['1', '42', '2147483647'],
+  workflow_instance: [UUID],
+  workflow_task: [UUID],
   route: ['GET /v1/audit/entries', 'POST /v1/operator/deposits', 'GET (unknown route)'],
 };
 
@@ -36,6 +38,8 @@ const INVALID: Record<AuditTargetType, string[]> = {
   graph_alert: ['0', '-1', '01', 'abc', ''],
   graph_alert_search: ['abc', ''],
   risk_rule_set: ['0', '-1', '01', '1.5', '2147483648', '12345678901', '', 'v2'],
+  workflow_instance: ['invalid', '', 'a@b.com'],
+  workflow_task: ['invalid', ''],
   route: ['', 'GET', 'get /v1/x', 'GET /v1/x?token=abc', 'GET /v1/x\nPOST /v1/y', '/v1/x'],
 };
 
