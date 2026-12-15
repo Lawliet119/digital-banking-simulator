@@ -2,13 +2,13 @@ mock_provider "aws" {
   # BL-051: ARN SNS giả đúng định dạng cho alarm_actions (provider kiểm định dạng khi apply).
   mock_resource "aws_sns_topic" {
     defaults = {
-      arn = "arn:aws:sns:ap-southeast-1:123456789012:dbs-dev-alarms"
+      arn = "arn:aws:sns:ap-southeast-2:123456789012:dbs-dev-alarms"
     }
   }
   # Giá trị giả đúng định dạng id của Cognito (provider kiểm định dạng khi apply).
   mock_resource "aws_cognito_user_pool" {
     defaults = {
-      id = "ap-southeast-1_ABCDEFGHI"
+      id = "ap-southeast-2_ABCDEFGHI"
     }
   }
 }
@@ -59,10 +59,10 @@ run "subnets" {
 
   assert {
     condition = (
-      aws_subnet.public[0].availability_zone == "ap-southeast-1a" &&
-      aws_subnet.public[1].availability_zone == "ap-southeast-1b" &&
-      aws_subnet.private[0].availability_zone == "ap-southeast-1a" &&
-      aws_subnet.private[1].availability_zone == "ap-southeast-1b"
+      aws_subnet.public[0].availability_zone == "ap-southeast-2a" &&
+      aws_subnet.public[1].availability_zone == "ap-southeast-2b" &&
+      aws_subnet.private[0].availability_zone == "ap-southeast-2a" &&
+      aws_subnet.private[1].availability_zone == "ap-southeast-2b"
     )
     error_message = "subnets must span two distinct AZs"
   }
@@ -120,7 +120,7 @@ run "s3_gateway_endpoint" {
   assert {
     condition = (
       aws_vpc_endpoint.s3.vpc_endpoint_type == "Gateway" &&
-      aws_vpc_endpoint.s3.service_name == "com.amazonaws.ap-southeast-1.s3" &&
+      aws_vpc_endpoint.s3.service_name == "com.amazonaws.ap-southeast-2.s3" &&
       contains(aws_vpc_endpoint.s3.route_table_ids, aws_route_table.public.id) &&
       contains(aws_vpc_endpoint.s3.route_table_ids, aws_route_table.private.id)
     )

@@ -1,24 +1,24 @@
 mock_provider "aws" {}
 
 variables {
-  state_bucket    = "dbs-tfstate-123456789012-ap-southeast-1"
+  state_bucket    = "dbs-tfstate-123456789012-ap-southeast-2"
   account_id      = "123456789012"
   image_tag       = "0000000000000000000000000000000000000000"
-  certificate_arn = "arn:aws:acm:ap-southeast-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+  certificate_arn = "arn:aws:acm:ap-southeast-2:123456789012:certificate/00000000-0000-0000-0000-000000000000"
 }
 
 override_resource {
   target = aws_lb.main
   values = {
-    arn      = "arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:loadbalancer/app/dbs-prod/0123456789abcdef"
-    dns_name = "dbs-prod-123456789.ap-southeast-1.elb.amazonaws.com"
+    arn      = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:loadbalancer/app/dbs-prod/0123456789abcdef"
+    dns_name = "dbs-prod-123456789.ap-southeast-2.elb.amazonaws.com"
   }
 }
 
 override_resource {
   target = aws_lb_target_group.api
   values = {
-    arn = "arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:targetgroup/dbs-prod-api/0123456789abcdef"
+    arn = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:targetgroup/dbs-prod-api/0123456789abcdef"
   }
 }
 
@@ -67,12 +67,12 @@ override_resource {
 override_resource {
   target = aws_db_instance.main
   values = {
-    address  = "dbs-prod.abcdef123456.ap-southeast-1.rds.amazonaws.com"
-    endpoint = "dbs-prod.abcdef123456.ap-southeast-1.rds.amazonaws.com:5432"
+    address  = "dbs-prod.abcdef123456.ap-southeast-2.rds.amazonaws.com"
+    endpoint = "dbs-prod.abcdef123456.ap-southeast-2.rds.amazonaws.com:5432"
     port     = 5432
     master_user_secret = [{
-      secret_arn    = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
-      kms_key_id    = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      secret_arn    = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
+      kms_key_id    = "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
       secret_status = "active"
     }]
   }
@@ -89,72 +89,72 @@ override_resource {
 override_resource {
   target = aws_secretsmanager_secret.redis_auth
   values = {
-    id  = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/prod/redis-auth-AbCdEf"
-    arn = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/prod/redis-auth-AbCdEf"
+    id  = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/prod/redis-auth-AbCdEf"
+    arn = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/prod/redis-auth-AbCdEf"
   }
 }
 
 override_resource {
   target = aws_cloudwatch_log_group.api
   values = {
-    arn = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/prod/api"
+    arn = "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/prod/api"
   }
 }
 
 override_resource {
   target = aws_cloudwatch_log_group.worker
   values = {
-    arn = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/prod/worker"
+    arn = "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/prod/worker"
   }
 }
 
 override_resource {
   target = aws_sqs_queue.main["risk"]
   values = {
-    id  = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-prod-risk-events"
-    url = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-prod-risk-events"
-    arn = "arn:aws:sqs:ap-southeast-1:123456789012:dbs-prod-risk-events"
+    id  = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-prod-risk-events"
+    url = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-prod-risk-events"
+    arn = "arn:aws:sqs:ap-southeast-2:123456789012:dbs-prod-risk-events"
   }
 }
 
 override_resource {
   target = aws_sqs_queue.main["notification"]
   values = {
-    id  = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-prod-notification-events"
-    url = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-prod-notification-events"
-    arn = "arn:aws:sqs:ap-southeast-1.amazonaws.com/123456789012:dbs-prod-notification-events"
+    id  = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-prod-notification-events"
+    url = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-prod-notification-events"
+    arn = "arn:aws:sqs:ap-southeast-2.amazonaws.com/123456789012:dbs-prod-notification-events"
   }
 }
 
 override_resource {
   target = aws_sqs_queue.dlq["risk"]
   values = {
-    id  = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-prod-risk-events-dlq"
-    url = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-prod-risk-events-dlq"
-    arn = "arn:aws:sqs:ap-southeast-1:123456789012:dbs-prod-risk-events-dlq"
+    id  = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-prod-risk-events-dlq"
+    url = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-prod-risk-events-dlq"
+    arn = "arn:aws:sqs:ap-southeast-2:123456789012:dbs-prod-risk-events-dlq"
   }
 }
 
 override_resource {
   target = aws_sqs_queue.dlq["notification"]
   values = {
-    id  = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-prod-notification-events-dlq"
-    url = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-prod-notification-events-dlq"
-    arn = "arn:aws:sqs:ap-southeast-1:123456789012:dbs-prod-notification-events-dlq"
+    id  = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-prod-notification-events-dlq"
+    url = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-prod-notification-events-dlq"
+    arn = "arn:aws:sqs:ap-southeast-2:123456789012:dbs-prod-notification-events-dlq"
   }
 }
 
 override_data {
   target = data.aws_subnet.private[0]
   values = {
-    availability_zone = "ap-southeast-1a"
+    availability_zone = "ap-southeast-2a"
   }
 }
 
 override_data {
   target = data.aws_subnet.private[1]
   values = {
-    availability_zone = "ap-southeast-1b"
+    availability_zone = "ap-southeast-2b"
   }
 }
 
@@ -165,15 +165,15 @@ override_data {
       vpc_id                   = "vpc-0abc"
       public_subnet_ids        = ["subnet-pub-a", "subnet-pub-b"]
       private_subnet_ids       = ["subnet-prv-a", "subnet-prv-b"]
-      ecr_repository_url       = "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/dbs-api"
-      ecr_repository_arn       = "arn:aws:ecr:ap-southeast-1:123456789012:repository/dbs-api"
+      ecr_repository_url       = "123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/dbs-api"
+      ecr_repository_arn       = "arn:aws:ecr:ap-southeast-2:123456789012:repository/dbs-api"
       alb_security_group_id    = "sg-alb"
       api_security_group_id    = "sg-api"
       worker_security_group_id = "sg-worker"
-      cognito_user_pool_id     = "ap-southeast-1_ABCDEFGHI"
+      cognito_user_pool_id     = "ap-southeast-2_ABCDEFGHI"
       cognito_client_id        = "abcdefghij1234567890"
-      cognito_issuer           = "https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_ABCDEFGHI"
-      kms_key_arn              = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      cognito_issuer           = "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_ABCDEFGHI"
+      kms_key_arn              = "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
       db_subnet_group_name     = "dbs-dev"
       db_security_group_id     = "sg-db"
       redis_subnet_group_name  = "dbs-dev"
@@ -242,7 +242,7 @@ run "tc_152_02_rejects_wrong_account_certificate_arn" {
   command = plan
 
   variables {
-    certificate_arn = "arn:aws:acm:ap-southeast-1:111111111111:certificate/00000000-0000-0000-0000-000000000000"
+    certificate_arn = "arn:aws:acm:ap-southeast-2:111111111111:certificate/00000000-0000-0000-0000-000000000000"
   }
 
   expect_failures = [var.certificate_arn]

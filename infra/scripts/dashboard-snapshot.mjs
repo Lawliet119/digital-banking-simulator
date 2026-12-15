@@ -4,7 +4,7 @@
 //
 //   node infra/scripts/dashboard-snapshot.mjs --start 2026-11-22T10:00:00Z --end 2026-11-22T10:15:00Z \
 //        --out docs/components/observability/screenshots/120rps-redis-on [--profile dbs] [--dashboard dbs-dev-overview]
-//        [--region ap-southeast-1] [--width 1200] [--height 450] [--aws-bin aws] [--aws-arg <đối số thêm, lặp lại được>]
+//        [--region ap-southeast-2] [--width 1200] [--height 450] [--aws-bin aws] [--aws-arg <đối số thêm, lặp lại được>]
 //
 // Cách làm: `aws cloudwatch get-dashboard` rồi, với mỗi widget `metric`, `aws cloudwatch get-metric-widget-image` với MetricWidget =
 // `properties` của widget cộng `start`/`end` tuyệt đối, `width`, `height`. Chỉ ĐỌC: cần đúng hai quyền `cloudwatch:GetDashboard` và
@@ -35,7 +35,7 @@ const execFileAsync = promisify(execFile);
 
 export class UsageError extends Error {}
 
-const DEFAULTS = { dashboard: "dbs-dev-overview", region: "ap-southeast-1", width: 1200, height: 450, awsBin: "aws" };
+const DEFAULTS = { dashboard: "dbs-dev-overview", region: "ap-southeast-2", width: 1200, height: 450, awsBin: "aws" };
 const MIN_WINDOW_SECONDS = 60;
 const SINGLE_VALUE_PERIOD = 300;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47]);

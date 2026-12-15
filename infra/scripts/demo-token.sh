@@ -14,7 +14,7 @@
 # Thoát: 0 in token; 1 chưa seed, Cognito từ chối hoặc trả thử thách; 2 dùng sai.
 set -euo pipefail
 
-REGION="ap-southeast-1"
+REGION="ap-southeast-2"
 SECRET_NAME="${SECRET_NAME:-dbs/dev/demo-accounts}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 

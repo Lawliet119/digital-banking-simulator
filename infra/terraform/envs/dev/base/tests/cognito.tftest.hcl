@@ -2,13 +2,13 @@ mock_provider "aws" {
   # BL-051: ARN SNS giả đúng định dạng cho alarm_actions (provider kiểm định dạng khi apply).
   mock_resource "aws_sns_topic" {
     defaults = {
-      arn = "arn:aws:sns:ap-southeast-1:123456789012:dbs-dev-alarms"
+      arn = "arn:aws:sns:ap-southeast-2:123456789012:dbs-dev-alarms"
     }
   }
   # Giá trị giả đúng định dạng id của Cognito (provider kiểm định dạng khi apply).
   mock_resource "aws_cognito_user_pool" {
     defaults = {
-      id = "ap-southeast-1_ABCDEFGHI"
+      id = "ap-southeast-2_ABCDEFGHI"
     }
   }
 }
@@ -143,7 +143,7 @@ run "issuer_output" {
   command = apply
 
   assert {
-    condition     = output.cognito_issuer == "https://cognito-idp.ap-southeast-1.amazonaws.com/${aws_cognito_user_pool.main.id}"
+    condition     = output.cognito_issuer == "https://cognito-idp.ap-southeast-2.amazonaws.com/${aws_cognito_user_pool.main.id}"
     error_message = "issuer must be https://cognito-idp.<region>.amazonaws.com/<pool id>"
   }
 
@@ -195,7 +195,7 @@ run "cognito_seeder_role" {
         "cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminSetUserPassword", "cognito-idp:AdminAddUserToGroup",
         "cognito-idp:AdminRemoveUserFromGroup", "cognito-idp:AdminUpdateUserAttributes", "cognito-idp:AdminListGroupsForUser", "cognito-idp:AdminUserGlobalSignOut",
       ]) &&
-      one([for st in jsondecode(aws_iam_role_policy.cognito_seeder.policy).Statement : st.Resource if st.Sid == "SeedCognitoUsers"]) == "arn:aws:cognito-idp:ap-southeast-1:123456789012:userpool/${aws_cognito_user_pool.main.id}"
+      one([for st in jsondecode(aws_iam_role_policy.cognito_seeder.policy).Statement : st.Resource if st.Sid == "SeedCognitoUsers"]) == "arn:aws:cognito-idp:ap-southeast-2:123456789012:userpool/${aws_cognito_user_pool.main.id}"
     )
     error_message = "the eight Cognito admin actions on the dbs user pool only"
   }
@@ -205,7 +205,7 @@ run "cognito_seeder_role" {
       toset(one([for st in jsondecode(aws_iam_role_policy.cognito_seeder.policy).Statement : st.Action if st.Sid == "DemoAccountsSecret"])) == toset([
         "secretsmanager:DescribeSecret", "secretsmanager:GetSecretValue", "secretsmanager:CreateSecret", "secretsmanager:PutSecretValue", "secretsmanager:UpdateSecret", "secretsmanager:TagResource",
       ]) &&
-      one([for st in jsondecode(aws_iam_role_policy.cognito_seeder.policy).Statement : st.Resource if st.Sid == "DemoAccountsSecret"]) == ["arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/demo-accounts-*"]
+      one([for st in jsondecode(aws_iam_role_policy.cognito_seeder.policy).Statement : st.Resource if st.Sid == "DemoAccountsSecret"]) == ["arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/demo-accounts-*"]
     )
     error_message = "the six Secrets Manager actions on dbs/dev/demo-accounts-* only"
   }
@@ -216,9 +216,9 @@ run "cognito_seeder_role" {
         "kms:Decrypt", "kms:GenerateDataKey", "kms:DescribeKey",
       ]) &&
       one([for st in jsondecode(aws_iam_role_policy.cognito_seeder.policy).Statement : st.Resource if st.Sid == "KmsForDemoAccountsSecret"]) == [aws_kms_key.main.arn] &&
-      one([for st in jsondecode(aws_iam_role_policy.cognito_seeder.policy).Statement : st.Condition.StringEquals["kms:ViaService"] if st.Sid == "KmsForDemoAccountsSecret"]) == "secretsmanager.ap-southeast-1.amazonaws.com"
+      one([for st in jsondecode(aws_iam_role_policy.cognito_seeder.policy).Statement : st.Condition.StringEquals["kms:ViaService"] if st.Sid == "KmsForDemoAccountsSecret"]) == "secretsmanager.ap-southeast-2.amazonaws.com"
     )
-    error_message = "KmsForDemoAccountsSecret must grant Decrypt, GenerateDataKey and DescribeKey on the CMK only via secretsmanager.ap-southeast-1.amazonaws.com"
+    error_message = "KmsForDemoAccountsSecret must grant Decrypt, GenerateDataKey and DescribeKey on the CMK only via secretsmanager.ap-southeast-2.amazonaws.com"
   }
 
   assert {

@@ -16,7 +16,7 @@ variable "account_id" {
 variable "region" {
   description = "AWS region. Máy tải phải cùng region với ALB (docs/03 §14, DBS-166)."
   type        = string
-  default     = "ap-southeast-1"
+  default     = "ap-southeast-2"
 }
 
 variable "instance_type" {

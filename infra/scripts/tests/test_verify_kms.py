@@ -14,7 +14,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 SCRIPT = HERE.parent / "verify-kms.sh"
 
 CMK_ID = "11111111-2222-3333-4444-555555555555"
-CMK_ARN = f"arn:aws:kms:ap-southeast-1:123456789012:key/{CMK_ID}"
+CMK_ARN = f"arn:aws:kms:ap-southeast-2:123456789012:key/{CMK_ID}"
 
 FAKE_AWS = r'''#!/usr/bin/env python3
 import json, os, sys
@@ -47,16 +47,16 @@ def all_ok_fixture():
         "rds describe-db-instances": f"dbs-dev\tTrue\t{CMK_ARN}\n",
         "elasticache describe-replication-groups": f"dbs-dev\tTrue\t{CMK_ARN}\n",
         "sqs list-queues": (
-            "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events\t"
-            "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events-dlq\t"
-            "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-notification-events\t"
-            "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-notification-events-dlq\n"
+            "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-risk-events\t"
+            "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-risk-events-dlq\t"
+            "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-notification-events\t"
+            "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-notification-events-dlq\n"
         ),
         "sqs get-queue-attributes": {
-            "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events": f"{CMK_ARN}\tfalse\n",
-            "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events-dlq": f"{CMK_ARN}\tfalse\n",
-            "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-notification-events": f"{CMK_ARN}\tfalse\n",
-            "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-notification-events-dlq": f"{CMK_ARN}\tfalse\n",
+            "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-risk-events": f"{CMK_ARN}\tfalse\n",
+            "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-risk-events-dlq": f"{CMK_ARN}\tfalse\n",
+            "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-notification-events": f"{CMK_ARN}\tfalse\n",
+            "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-notification-events-dlq": f"{CMK_ARN}\tfalse\n",
         },
         "secretsmanager list-secrets": (
             f"dbs/dev/redis-auth\t{CMK_ARN}\n"
@@ -135,7 +135,7 @@ class VerifyKms(unittest.TestCase):
 
     # TC-154-10: từng loại sai -> FAIL đúng loại, thoát 1
     def test_02_each_mismatch_exits_1_with_right_fail(self):
-        other_arn = "arn:aws:kms:ap-southeast-1:123456789012:key/99999999-9999-9999-9999-999999999999"
+        other_arn = "arn:aws:kms:ap-southeast-2:123456789012:key/99999999-9999-9999-9999-999999999999"
         cases = [
             ("cmk_disabled", "cmk", {"kms describe-key": f"{CMK_ID}\t{CMK_ARN}\tDisabled\tCUSTOMER\n"}),
             ("cmk_rotation_off", "cmk", {"kms get-key-rotation-status": "False\n"}),
@@ -144,7 +144,7 @@ class VerifyKms(unittest.TestCase):
             ("sqs_sse_sqs", "sqs", {
                 "sqs get-queue-attributes": {
                     **all_ok_fixture()["sqs get-queue-attributes"],
-                    "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events": "None\ttrue\n",
+                    "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-risk-events": "None\ttrue\n",
                 },
             }),
             ("secret_empty_kms", "secrets", {
@@ -206,7 +206,7 @@ class VerifyKms(unittest.TestCase):
             for bad in ("delete", "terminate", "release", "modify", "create", "put", "update", "run-", "stop", "start", "encrypt", "decrypt"):
                 self.assertNotIn(bad, c[1], c)
             self.assertIn("--region", c, c)
-            self.assertEqual(c[c.index("--region") + 1], "ap-southeast-1", c)
+            self.assertEqual(c[c.index("--region") + 1], "ap-southeast-2", c)
 
 
 if __name__ == "__main__":

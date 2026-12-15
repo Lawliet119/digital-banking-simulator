@@ -2,12 +2,12 @@ mock_provider "aws" {
   # BL-051: ARN SNS giả đúng định dạng cho alarm_actions (provider kiểm định dạng khi apply).
   mock_resource "aws_sns_topic" {
     defaults = {
-      arn = "arn:aws:sns:ap-southeast-1:123456789012:dbs-dev-alarms"
+      arn = "arn:aws:sns:ap-southeast-2:123456789012:dbs-dev-alarms"
     }
   }
   mock_resource "aws_cognito_user_pool" {
     defaults = {
-      id = "ap-southeast-1_ABCDEFGHI"
+      id = "ap-southeast-2_ABCDEFGHI"
     }
   }
 }
@@ -99,26 +99,26 @@ run "deploy_policy" {
   }
 
   assert {
-    condition     = anytrue([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement : toset(flatten([s.Action])) == toset(["ecs:DescribeServices", "ecs:UpdateService"]) && s.Resource == "arn:aws:ecs:ap-southeast-1:123456789012:service/dbs-dev/api"])
+    condition     = anytrue([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement : toset(flatten([s.Action])) == toset(["ecs:DescribeServices", "ecs:UpdateService"]) && s.Resource == "arn:aws:ecs:ap-southeast-2:123456789012:service/dbs-dev/api"])
     error_message = "DescribeServices and UpdateService only on the dbs-dev/api service"
   }
 
   # TC-121-11: service worker (DBS-121, BL-242): một statement riêng, đúng một service
   assert {
-    condition     = anytrue([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement : toset(flatten([s.Action])) == toset(["ecs:DescribeServices", "ecs:UpdateService"]) && s.Resource == "arn:aws:ecs:ap-southeast-1:123456789012:service/dbs-dev/worker"])
+    condition     = anytrue([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement : toset(flatten([s.Action])) == toset(["ecs:DescribeServices", "ecs:UpdateService"]) && s.Resource == "arn:aws:ecs:ap-southeast-2:123456789012:service/dbs-dev/worker"])
     error_message = "DescribeServices and UpdateService only on the dbs-dev/worker service, in their own statement"
   }
 
   # TC-460-12: service worker-graph (BL-460): cũng một statement riêng, đúng một service
   assert {
-    condition     = anytrue([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement : toset(flatten([s.Action])) == toset(["ecs:DescribeServices", "ecs:UpdateService"]) && s.Resource == "arn:aws:ecs:ap-southeast-1:123456789012:service/dbs-dev/worker-graph"])
+    condition     = anytrue([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement : toset(flatten([s.Action])) == toset(["ecs:DescribeServices", "ecs:UpdateService"]) && s.Resource == "arn:aws:ecs:ap-southeast-2:123456789012:service/dbs-dev/worker-graph"])
     error_message = "DescribeServices and UpdateService only on the dbs-dev/worker-graph service, in their own statement"
   }
 
   assert {
     condition = anytrue([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement :
       flatten([s.Action]) == ["ecs:TagResource"]
-      && toset(flatten([s.Resource])) == toset(["arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-api:*", "arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-migrate:*", "arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-worker:*", "arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-worker-graph:*"])
+      && toset(flatten([s.Resource])) == toset(["arn:aws:ecs:ap-southeast-2:123456789012:task-definition/dbs-api:*", "arn:aws:ecs:ap-southeast-2:123456789012:task-definition/dbs-migrate:*", "arn:aws:ecs:ap-southeast-2:123456789012:task-definition/dbs-worker:*", "arn:aws:ecs:ap-southeast-2:123456789012:task-definition/dbs-worker-graph:*"])
       && s.Condition.StringEquals["ecs:CreateAction"] == "RegisterTaskDefinition"
     ])
     error_message = "TagResource on dbs-api, dbs-migrate, dbs-worker and dbs-worker-graph task definitions, only at RegisterTaskDefinition"
@@ -170,8 +170,8 @@ run "deploy_policy_migration" {
   assert {
     condition = anytrue([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement :
       flatten([s.Action]) == ["ecs:RunTask"]
-      && s.Resource == "arn:aws:ecs:ap-southeast-1:123456789012:task-definition/dbs-migrate:*"
-      && s.Condition == { ArnEquals = { "ecs:cluster" = "arn:aws:ecs:ap-southeast-1:123456789012:cluster/dbs-dev" } }
+      && s.Resource == "arn:aws:ecs:ap-southeast-2:123456789012:task-definition/dbs-migrate:*"
+      && s.Condition == { ArnEquals = { "ecs:cluster" = "arn:aws:ecs:ap-southeast-2:123456789012:cluster/dbs-dev" } }
     ])
     error_message = "RunTask only on dbs-migrate revisions, with ArnEquals ecs:cluster = the dbs-dev cluster ARN"
   }
@@ -179,8 +179,8 @@ run "deploy_policy_migration" {
   assert {
     condition = anytrue([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement :
       flatten([s.Action]) == ["ecs:StopTask"]
-      && s.Resource == "arn:aws:ecs:ap-southeast-1:123456789012:task/dbs-dev/*"
-      && s.Condition == { ArnEquals = { "ecs:cluster" = "arn:aws:ecs:ap-southeast-1:123456789012:cluster/dbs-dev" } }
+      && s.Resource == "arn:aws:ecs:ap-southeast-2:123456789012:task/dbs-dev/*"
+      && s.Condition == { ArnEquals = { "ecs:cluster" = "arn:aws:ecs:ap-southeast-2:123456789012:cluster/dbs-dev" } }
     ])
     error_message = "StopTask only on tasks of dbs-dev, with the cluster ARN condition"
   }
@@ -188,7 +188,7 @@ run "deploy_policy_migration" {
   assert {
     condition = anytrue([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement :
       flatten([s.Action]) == ["ecs:DescribeTasks"]
-      && s.Resource == "arn:aws:ecs:ap-southeast-1:123456789012:task/dbs-dev/*"
+      && s.Resource == "arn:aws:ecs:ap-southeast-2:123456789012:task/dbs-dev/*"
     ])
     error_message = "DescribeTasks only on tasks of dbs-dev"
   }
@@ -197,7 +197,7 @@ run "deploy_policy_migration" {
     condition = anytrue([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement :
       flatten([s.Action]) == ["ecs:ListTasks"]
       && s.Resource == "*"
-      && s.Condition == { ArnEquals = { "ecs:cluster" = "arn:aws:ecs:ap-southeast-1:123456789012:cluster/dbs-dev" } }
+      && s.Condition == { ArnEquals = { "ecs:cluster" = "arn:aws:ecs:ap-southeast-2:123456789012:cluster/dbs-dev" } }
     ])
     error_message = "ListTasks (no resource-level support) restricted by the cluster ARN condition"
   }
@@ -205,7 +205,7 @@ run "deploy_policy_migration" {
   assert {
     condition = anytrue([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement :
       flatten([s.Action]) == ["ecs:TagResource"]
-      && s.Resource == "arn:aws:ecs:ap-southeast-1:123456789012:task/dbs-dev/*"
+      && s.Resource == "arn:aws:ecs:ap-southeast-2:123456789012:task/dbs-dev/*"
       && s.Condition.StringEquals["ecs:CreateAction"] == "RunTask"
     ])
     error_message = "TagResource on tasks only at RunTask (--propagate-tags keeps the cost tags)"

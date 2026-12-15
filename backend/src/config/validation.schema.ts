@@ -190,7 +190,7 @@ export const validationSchema = Joi.object<Env>({
   REDIS_PORT: Joi.string(),
   REDIS_AUTH_TOKEN: Joi.string(),
 
-  AWS_REGION: Joi.string().default('ap-southeast-1'),
+  AWS_REGION: Joi.string().default('ap-southeast-2'),
   SQS_ENDPOINT: Joi.string().uri().optional(),
   // Only the worker consumes and publishes; an API-only instance never touches SQS.
   SQS_RISK_QUEUE_URL: Joi.string()

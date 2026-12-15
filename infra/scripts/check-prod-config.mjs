@@ -39,13 +39,13 @@ const { composeRedisUrl } = require(resolve(distDir, 'config/compose-redis-url.j
 const { validateEnv, ConfigValidationError } = require(resolve(distDir, 'config/validation.schema.js'));
 
 const PLACEHOLDERS = {
-  DB_HOST: 'dbs-prod.placeholder.ap-southeast-1.rds.amazonaws.com',
-  REDIS_HOST: 'master.dbs-prod.placeholder.apse1.cache.amazonaws.com',
-  SQS_RISK_QUEUE_URL: 'https://sqs.ap-southeast-1.amazonaws.com/000000000000/dbs-prod-risk-events',
-  SQS_NOTIFICATION_QUEUE_URL: 'https://sqs.ap-southeast-1.amazonaws.com/000000000000/dbs-prod-notification-events',
-  COGNITO_USER_POOL_ID: 'ap-southeast-1_PLACEHOLDER',
+  DB_HOST: 'dbs-prod.placeholder.ap-southeast-2.rds.amazonaws.com',
+  REDIS_HOST: 'master.dbs-prod.placeholder.apse2.cache.amazonaws.com',
+  SQS_RISK_QUEUE_URL: 'https://sqs.ap-southeast-2.amazonaws.com/000000000000/dbs-prod-risk-events',
+  SQS_NOTIFICATION_QUEUE_URL: 'https://sqs.ap-southeast-2.amazonaws.com/000000000000/dbs-prod-notification-events',
+  COGNITO_USER_POOL_ID: 'ap-southeast-2_PLACEHOLDER',
   COGNITO_CLIENT_ID: 'placeholderclientid123456',
-  COGNITO_ISSUER: 'https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_PLACEHOLDER',
+  COGNITO_ISSUER: 'https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_PLACEHOLDER',
 };
 
 function runtimeSecretPlaceholder() {
@@ -64,7 +64,7 @@ function buildSelfTestFixture() {
               { name: 'APP_ROLE', value: 'api' },
               { name: 'TRUST_PROXY_HOPS', value: '1' },
               { name: 'PORT', value: '3000' },
-              { name: 'AWS_REGION', value: 'ap-southeast-1' },
+              { name: 'AWS_REGION', value: 'ap-southeast-2' },
               { name: 'LOG_LEVEL', value: 'log' },
               { name: 'COGNITO_USER_POOL_ID', value: null },
               { name: 'COGNITO_CLIENT_ID', value: null },
@@ -81,7 +81,7 @@ function buildSelfTestFixture() {
               { name: 'NODE_ENV', value: 'production' },
               { name: 'APP_ROLE', value: 'worker' },
               { name: 'TRUST_PROXY_HOPS', value: '1' },
-              { name: 'AWS_REGION', value: 'ap-southeast-1' },
+              { name: 'AWS_REGION', value: 'ap-southeast-2' },
               { name: 'LOG_LEVEL', value: 'log' },
               { name: 'COGNITO_USER_POOL_ID', value: null },
               { name: 'COGNITO_CLIENT_ID', value: null },
@@ -98,7 +98,7 @@ function buildSelfTestFixture() {
             ],
             migrate: [
               { name: 'NODE_ENV', value: 'production' },
-              { name: 'AWS_REGION', value: 'ap-southeast-1' },
+              { name: 'AWS_REGION', value: 'ap-southeast-2' },
               { name: 'DB_HOST', value: null },
               { name: 'DB_PORT', value: '5432' },
               { name: 'DB_NAME', value: 'dbs' },

@@ -11,13 +11,13 @@ variable "account_id" {
 variable "region" {
   description = "AWS region."
   type        = string
-  default     = "ap-southeast-1"
+  default     = "ap-southeast-2"
 }
 
 variable "azs" {
   description = "Two availability zones, in order."
   type        = list(string)
-  default     = ["ap-southeast-1a", "ap-southeast-1b"]
+  default     = ["ap-southeast-2a", "ap-southeast-2b"]
 
   validation {
     condition     = length(var.azs) == 2
