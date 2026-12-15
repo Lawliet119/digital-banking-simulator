@@ -1,5 +1,7 @@
 # Quy định Quản trị Dữ liệu AI và Phê duyệt Egress (RSK-05)
 
+> **Lịch sử, đối chiếu 2026-12-07:** tài liệu này ghi lại một chặng của hành trình chấm điểm gian lận (sáu luật R1–R6, rồi model, rồi đồ thị). Từ [ADR-21](../../adr/0021-one-score.md) chỉ còn một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm; luật R1–R6, chạy bóng và các model cũ đã xóa khỏi mã. Số đo bên dưới giữ nguyên làm hồ sơ; thiết kế hiện hành ở [02-architecture](02-architecture.md).
+
 > **Lịch sử (2026-11-28):** đường API AI bên ngoài đã bị bỏ theo [ADR-16](../../adr/0016-rules-only-scoring.md); chấm điểm chỉ còn sáu luật R1–R6. Tài liệu này giữ lại làm hồ sơ.
 
 > **Status:** Approved (techlead xác nhận duyệt ngày 2026-11-22; techlead và chủ sở hữu dữ liệu duyệt; xem §0: chưa chọn ZDR hay 30 ngày, chưa xác minh điều khoản nhà cung cấp, chưa bật egress cho dữ liệu thật) · **Vai soạn:** #4 Fraud · **Người duyệt:** techlead, chủ sở hữu dữ liệu (xác nhận của techlead trong phiên làm việc 2026-11-22, không có chữ ký) · **Cập nhật:** 2026-11-22 · **Liên quan:** [ADR-14](../../adr/0014-fraud-rules-external-ai.md), [Threat Model T25](../../security/threat-model.md), [FRAUD_DETECTION_GUIDE](FRAUD_DETECTION_GUIDE.md)

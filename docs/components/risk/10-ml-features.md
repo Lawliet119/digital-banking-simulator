@@ -1,5 +1,7 @@
 # Mười lăm đặc trưng lịch sử cho lớp ML (ML M2)
 
+> **Lịch sử, đối chiếu 2026-12-07:** tài liệu này ghi lại một chặng của hành trình chấm điểm gian lận (sáu luật R1–R6, rồi model, rồi đồ thị). Từ [ADR-21](../../adr/0021-one-score.md) chỉ còn một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm; luật R1–R6, chạy bóng và các model cũ đã xóa khỏi mã. Số đo bên dưới giữ nguyên làm hồ sơ; thiết kế hiện hành ở [02-architecture](02-architecture.md).
+
 > **Status:** Implemented · **Chặng:** M2 của kế hoạch ML · **Số liệu đo ngày:** 2026-12-02 trên Windows 16 GB, Node 24. Chưa có số đo trên AWS (không dùng AWS ở chặng này).
 
 Mỗi đặc trưng được viết **một lần** bằng TypeScript (`ml-features.ts`, hàm `deriveMlFeatures`) từ một nhóm "số liệu thô" (`MlRawFacts`). Có hai cách lấy số liệu thô, và một test chứng minh hai cách cho cùng kết quả:

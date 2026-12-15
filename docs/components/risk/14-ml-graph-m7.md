@@ -1,5 +1,7 @@
 # Mô hình ML 20 đặc trưng và chấm điểm trễ mốc 24 giờ (ML M7)
 
+> **Lịch sử, đối chiếu 2026-12-07:** tài liệu này ghi lại một chặng của hành trình chấm điểm gian lận (sáu luật R1–R6, rồi model, rồi đồ thị). Từ [ADR-21](../../adr/0021-one-score.md) chỉ còn một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm; luật R1–R6, chạy bóng và các model cũ đã xóa khỏi mã. Số đo bên dưới giữ nguyên làm hồ sơ; thiết kế hiện hành ở [02-architecture](02-architecture.md).
+
 > **Status:** Implemented (pipeline 20 đặc trưng, hỗ trợ model `featureVersion: 2` trong worker, xuất `--ml-graph`, notebook Colab `ml/train-m7.ipynb` và script `ml/holdout-m7.py`)
 
 > **Cập nhật 2026-12-05 ([ADR-21](../../adr/0021-one-score.md)):** model `lgbm-v1/v2/v3`, khối `ml`/`delayedMl`, chế độ chạy bóng, `MlDelayedShadowScorer` và `--ml` của `export-features` đã bị xóa khỏi mã; chỉ còn một model `lgbm-v5-20261205-s20261206` (28 cột) và một điểm 0–100. Tài liệu này giữ lại làm lịch sử của chặng M7: tên file, bộ luật v4/v5 và số liệu bên dưới mô tả hệ thống lúc đó. Hiện hành: [15-delayed-ml-flags](15-delayed-ml-flags.md).
