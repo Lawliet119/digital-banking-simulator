@@ -129,16 +129,22 @@ export class IdentityService {
    * deadlock retry of the callback is safe.
    */
   private lookupOrCreate(sub: string): Promise<string> {
-    return this.tx.run(async manager => {
-      const inserted = await manager.query<IdRow[]>(INSERT_USER_SQL, [sub]);
-      if (inserted.length > 0) return inserted[0].id;
+    return this.tx.run(manager => this.ensureUser(manager, sub));
+  }
 
-      const existing = await manager.query<IdRow[]>(SELECT_USER_SQL, [sub]);
-      if (existing.length > 0) return existing[0].id;
+  /**
+   * The `users.id` of a `sub`, creating the row when it is the first time, inside the caller's transaction.
+   * The workflow that makes a staff account uses it to give the account an id before the person ever signs in.
+   */
+  async ensureUser(manager: EntityManager, sub: string): Promise<string> {
+    const inserted = await manager.query<IdRow[]>(INSERT_USER_SQL, [sub]);
+    if (inserted.length > 0) return inserted[0].id;
 
-      // The row existed at INSERT time and is gone now: it was deleted by hand. Fail loudly (500)
-      // instead of returning an id that points at nothing.
-      throw new Error('users row vanished between INSERT ... ON CONFLICT and SELECT');
-    });
+    const existing = await manager.query<IdRow[]>(SELECT_USER_SQL, [sub]);
+    if (existing.length > 0) return existing[0].id;
+
+    // The row existed at INSERT time and is gone now: it was deleted by hand. Fail loudly (500)
+    // instead of returning an id that points at nothing.
+    throw new Error('users row vanished between INSERT ... ON CONFLICT and SELECT');
   }
 }

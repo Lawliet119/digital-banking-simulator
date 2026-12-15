@@ -545,6 +545,15 @@ sequenceDiagram
 | GET | `/v1/admin/risk-config/approvals` | admin | UC-12 | Cấu hình đang chờ admin thứ hai, rồi các yêu cầu đã quyết gần nhất (tối đa 50); `mine` = người gọi là người nộp, không được tự duyệt. Audit `risk_config.approvals` |
 | POST | `/v1/admin/risk-config/approvals/{id}/approve` | admin | UC-12 | Duyệt cấu hình của admin khác: ghi phiên bản mới cùng transaction với quyết định (tác giả phiên bản là người nộp, người duyệt là actor của audit `risk_config.create` và `risk_config.approve`). Người nộp tự duyệt → 422 `APPROVAL_SELF_DECISION`; đã quyết → 409 `APPROVAL_ALREADY_DECIDED` |
 | POST | `/v1/admin/risk-config/approvals/{id}/reject` | admin | UC-12 | Từ chối cấu hình của admin khác; không ghi phiên bản. Cùng các lỗi như duyệt. Audit `risk_config.reject` |
+| GET | `/v1/workflows/startable` | operator, admin | UC-3 | Các workflow đã publish mà vai trò (và loại maker/checker) của tôi được start, kèm các trường của form start (ADR-25) |
+| POST | `/v1/workflows/{key}/start` | operator, admin | UC-3 | Start một workflow, header `Idempotency-Key` bắt buộc (cùng key trả lại lượt cũ). Trả `202` `{ instanceId, status }`: chạy tới chỗ phải chờ người hoặc tới End; lỗi nghiệp vụ (số tài khoản lạ, tài khoản khóa) là `202` với `status=FAILED` và `errorCode` ở lượt chạy. Sai role hoặc loại → 403 `WORKFLOW_NOT_STARTABLE`; operator chưa vào danh bạ nhân viên → 403 `STAFF_NOT_REGISTERED`; form sai → 422 `WORKFLOW_INPUT_INVALID` kèm `issues`; cùng key nhưng nội dung hoặc workflow khác → 422 `IDEMPOTENCY_KEY_REUSED`; không có workflow → 404 `WORKFLOW_NOT_FOUND`. Audit `workflow.start` |
+| GET | `/v1/workflow-instances` | operator, admin | UC-3 | Tối đa 50 lượt chạy tôi start hoặc có task của tôi, mới trước |
+| GET | `/v1/workflow-instances/{id}` | operator, admin | UC-3 | Một lượt chạy: các trường đã nhập (người duyệt hiện bằng email), dòng thời gian các bước, task đang mở. Không phải của tôi → 404 `WORKFLOW_NOT_FOUND` |
+| GET | `/v1/workflow-tasks` | operator, admin | UC-3 | Task giao cho tôi, `status=open` hoặc `done` |
+| GET | `/v1/workflow-tasks/{id}` | operator, admin | UC-3 | Một task của tôi hoặc của lượt tôi start; số tài khoản kèm tên chủ **đã che** (ADR-22) để người duyệt biết mình duyệt cho ai |
+| POST | `/v1/workflow-tasks/{id}/decide` | operator, admin | UC-3 | Duyệt hoặc từ chối task giao cho tôi, quyết một lần: không phải người được giao → 403 `TASK_NOT_ASSIGNEE`; đã quyết → 409 `TASK_ALREADY_DECIDED`. Duyệt thì workflow chạy tiếp trong cùng transaction (nạp tiền thì ghi sổ, người duyệt là `initiated_by`). Audit `workflow.task.decide` |
+| GET | `/v1/workflow-staff` | operator, admin | UC-3 | Operator theo `role=operator` và `kind=maker\|checker` cho ô chọn người duyệt; không gồm chính tôi |
+| GET | `/v1/workflow-staff/me` | operator, admin | UC-3 | Vai trò và loại maker/checker của tôi, để giao diện biết hiện menu nào |
 | GET | `/health/live`, `/health/ready` | — | — | Cho load balancer |
 
 **Quy ước chung:**
@@ -572,6 +581,14 @@ sequenceDiagram
 | `DEPOSIT_LIMIT_EXCEEDED` | 422 | Lệnh nạp tại quầy lớn hơn `DEPOSIT_LIMIT_PER_TX` | Không tạo lệnh; audit `deposit` `DENIED` |
 | `APPROVAL_ALREADY_DECIDED` | 409 | Yêu cầu maker-checker đã được duyệt hoặc từ chối | Quyết một lần |
 | `APPROVAL_SELF_DECISION` | 422 | Người tạo yêu cầu tự duyệt hoặc tự từ chối | Bốn mắt; DB cũng chặn |
+| `WORKFLOW_NOT_FOUND` | 404 | Workflow, lượt chạy hoặc task không có, hoặc không phải của người gọi | ADR-25 |
+| `WORKFLOW_NOT_STARTABLE` | 403 | Vai trò hoặc loại maker/checker của người gọi không được start workflow này | ADR-25 |
+| `WORKFLOW_INPUT_INVALID` | 422 | Form start (hoặc ghi chú bắt buộc khi duyệt) không hợp lệ; kèm `issues` | ADR-25 |
+| `TASK_NOT_ASSIGNEE` | 403 | Người gọi không phải người được giao task | ADR-25 |
+| `TASK_ALREADY_DECIDED` | 409 | Task đã được duyệt hoặc từ chối | Quyết một lần; DB cũng chặn |
+| `ASSIGNEE_NOT_CHECKER` | 422 | Người được chọn duyệt không phải operator loại checker (mã của lượt chạy `FAILED`) | ADR-25 |
+| `STAFF_NOT_REGISTERED` | 403 | Operator chưa có dòng trong danh bạ nhân viên nên chưa biết là maker hay checker | ADR-25 |
+| `STAFF_ALREADY_EXISTS` | 409 | Email đã có tài khoản nhân viên (mã của lượt chạy `FAILED`) | ADR-25 |
 | `IDEMPOTENCY_KEY_REQUIRED` | 400 | Lệnh chuyển/nạp tiền thiếu header `Idempotency-Key` | BR-07 |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | Cùng `Idempotency-Key` nhưng nội dung khác | BR-07 |
 | `ACCOUNT_LIMIT_REACHED` | 409 | Khách đã có tối đa số tài khoản | BR-14 |
@@ -596,6 +613,17 @@ sequenceDiagram
 | `TRANSACTION_PIN_NOT_SET` | 422 | Khách chưa có mã PIN (hồ sơ tạo trước ADR-18) | Phải dựng lại DB |
 
 Bốn mã đầu cũng là tập `RejectReason`: chuỗi lưu trong database và chuỗi trên đường truyền là một.
+
+### 7.2 Workflow (ADR-25)
+
+Đồ thị `jsonb` gồm năm loại node (`start`, `guard`, `human`, `api`, `end`); mỗi lượt chạy ghim phiên bản đã publish lúc start và chạy trong một transaction cùng sổ cái. Hai workflow gieo sẵn trong migration `1795000050000`:
+
+| Workflow | Ai start | Luồng |
+|---|---|---|
+| `create-staff` | admin | `start (email, role, kind) → api create_staff_account → end`; lỗi → `end(failed)` |
+| `counter-deposit` | operator loại maker | `start → guard (số tiền > ngưỡng)`: không vượt → `api deposit`; vượt → `human` (checker được chỉ định) → duyệt: `api deposit`, từ chối: `end(rejected)` |
+
+Task chỉ giao đích danh, người duyệt phải là operator loại checker và khác người start (CHECK ở DB). Sáu bảng mới là bằng chứng chỉ thêm (trigger chặn `DELETE`, `TRUNCATE`; `graph` của bản đã publish bất biến). Ngoài phạm vi bản này: màn Workflow Builder (PR W2) và gỡ đường nạp tiền cũ (PR W3).
 
 ---
 
@@ -852,7 +880,7 @@ flowchart LR
 | Lớp | Biện pháp | NFR |
 |---|---|---|
 | **Biên** | WAF ([DBS-153](features/DBS-153-waf-alb.md), `modules/waf` + `session/waf.tf`: `AWSManagedRulesCommonRuleSet`, `AWSManagedRulesKnownBadInputsRuleSet`, rate rule 1.000 yêu cầu/5 phút/IP trả 429, chỉ bật tuần 6–8, ngày tắt dự kiến `2026-11-26`); rate limit toàn cục trong app: 10 lệnh chuyển/phút/khách, 100 yêu cầu/phút/IP (R-1). Khi load test, IP của máy chạy k6 được loại khỏi rate rule của WAF qua `waf_rate_limit_exempt_cidrs` và giới hạn theo IP của app được nâng qua biến môi trường; kịch bản `rate-limit` chạy với giá trị mặc định | NFR-SEC-05 |
-| **Định danh** | Cognito với nhóm `customer` / `operator` / `auditor` / `admin`; JWT xác minh bằng JWKS (kiểm `iss`, `client_id`, `token_use = access`, `exp`); vai trò lấy từ `cognito:groups`, token không thuộc nhóm nào (khách tự đăng ký) là `customer`; access token 15 phút, refresh token 1 ngày (ADR-06). Dòng `users` được tạo bằng upsert theo `cognito_sub` ở token hợp lệ đầu tiên của **mọi** vai trò (ánh xạ `sub → users.id` không bao giờ đổi nên cache trong tiến trình). Tài khoản nhân viên (operator, auditor, admin) do Terraform (user pool, nhóm) và script seed (tài khoản demo, mật khẩu ở Secrets Manager) tạo, chưa có giao diện quản lý. Local và test dùng `AUTH_MODE=local` với JWKS cục bộ; staging và production có `AUTH_MODE=local` thì app từ chối khởi động | FR-ID-01, 03 |
+| **Định danh** | Cognito với nhóm `customer` / `operator` / `auditor` / `admin`; JWT xác minh bằng JWKS (kiểm `iss`, `client_id`, `token_use = access`, `exp`); vai trò lấy từ `cognito:groups`, token không thuộc nhóm nào (khách tự đăng ký) là `customer`; access token 15 phút, refresh token 1 ngày (ADR-06). Dòng `users` được tạo bằng upsert theo `cognito_sub` ở token hợp lệ đầu tiên của **mọi** vai trò (ánh xạ `sub → users.id` không bao giờ đổi nên cache trong tiến trình). Tài khoản nhân viên (operator, auditor, admin) tạo bằng workflow `create-staff` (admin start; Cognito `AdminCreateUser` gửi mật khẩu tạm qua email, lần đăng nhập đầu bắt đổi mật khẩu; ADR-25), hoặc do Terraform (user pool, nhóm) và script seed (tài khoản demo, mật khẩu ở Secrets Manager) tạo; loại maker/checker của operator nằm ở `staff_directory`, không phải nhóm Cognito. Local và test dùng `AUTH_MODE=local` với JWKS cục bộ; staging và production có `AUTH_MODE=local` thì app từ chối khởi động | FR-ID-01, 03 |
 | **Thu hồi** | Mốc `sessions_revoked_at` trong DB + cache Redis (mục 6.2) | NFR-SEC-02 |
 | **Phân quyền** | Guard theo vai trò **cộng** kiểm tra sở hữu trong service ở mọi truy vấn theo tài khoản; mã yêu cầu scope theo user; trả 404 cho tài nguyên không thuộc mình | NFR-SEC-01 |
 | **Mã hóa** | TLS ở ALB, tới RDS, tới ElastiCache; mã hóa at-rest bằng CMK KMS cho RDS, ElastiCache, SQS, Secrets Manager (S3 state dùng SSE-S3; nâng cấp CMK ở BACKLOG) | NFR-SEC-03 |

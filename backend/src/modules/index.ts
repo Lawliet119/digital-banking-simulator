@@ -11,6 +11,7 @@ import { RiskModule, RiskWorkerModule } from './risk';
 import { FraudHttpModule } from './risk/fraud-http.module';
 import { LedgerModule, LedgerReconciliationModule } from './ledger';
 import { RiskConfigHttpModule } from './risk/risk-config-http.module';
+import { WorkflowModule } from './workflow';
 
 type ModuleRef = Type<unknown> | DynamicModule;
 
@@ -41,6 +42,7 @@ const apiModules: ModuleRef[] = [
   AuditHttpModule,
   FraudHttpModule,
   NotificationHttpModule,
+  WorkflowModule,
 ];
 
 const workerModules: ModuleRef[] = [

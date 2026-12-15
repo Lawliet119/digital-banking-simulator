@@ -46,6 +46,7 @@
     "migration:run:prod": "node ./node_modules/typeorm/cli.js -d dist/database/data-source.js migration:run"
   },
   "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "^3.1190.0",
     "@aws-sdk/client-kms": "^3.1157.0",
     "@aws-sdk/client-sqs": "^3.1156.0",
     "@nestjs/common": "^11.2.7",

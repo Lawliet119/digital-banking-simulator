@@ -129,11 +129,28 @@ resource "aws_iam_role_policy" "read_redis_auth_secret" {
   })
 }
 
-# Không bao giờ có quyền nào, nhất là SQS (ADR-13: chỉ worker publish và consume). Queue policy ở base/sqs.tf
+# Không có quyền SQS, không bao giờ (ADR-13: chỉ worker publish và consume); quyền duy nhất là quản lý nhân viên của
+# user pool này (`api_user_directory` bên dưới, ADR-25). Queue policy ở base/sqs.tf
 # chặn thêm theo tên role: đổi tên ở đây thì phải sửa ở đó. Không gắn policy hay attachment nào (TC-120-02).
 resource "aws_iam_role" "task" {
   name               = "dbs-dev-api-task"
   assume_role_policy = local.ecs_task_trust
+}
+
+# ADR-25: workflow "Tạo tài khoản nhân viên" gọi AdminCreateUser (Cognito tự sinh và gửi mật khẩu tạm), thêm vào nhóm,
+# và xóa người dùng vừa tạo nếu thêm nhóm lỗi. Chỉ user pool này; không đọc danh sách, không đổi mật khẩu, không SQS.
+resource "aws_iam_role_policy" "api_user_directory" {
+  name = "manage-staff-users"
+  role = aws_iam_role.task.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["cognito-idp:AdminCreateUser", "cognito-idp:AdminAddUserToGroup", "cognito-idp:AdminDeleteUser"]
+      Resource = "arn:aws:cognito-idp:${var.region}:${var.account_id}:userpool/${local.base.cognito_user_pool_id}"
+    }]
+  })
 }
 
 # ---------- worker (service do DBS-121 dựng) ----------

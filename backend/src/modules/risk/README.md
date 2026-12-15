@@ -12,9 +12,9 @@ Phát hiện giao dịch đáng ngờ; nhân viên review và quyết định.
 
 |             |                                                                                                                                                             |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Use case    | UC-9 chấm điểm · UC-10 review cờ · UC-12 cấu hình chấm điểm                                                                                                      |
+| Use case    | UC-9 chấm điểm · UC-10 review cờ · UC-12 cấu hình chấm điểm                                                                                                 |
 | Chạy ở      | **api** (controller review) **+ worker** (consumer chấm điểm); UC-12: API quản trị cấu hình ở api (`/v1/admin/risk-config`), chưa có giao diện web (BL-235) |
-| Sở hữu bảng | `risk_rule_sets`, `risk_decisions`, `fraud_flags`, `delayed_risk_scores` (`fraud_rule_hits` chỉ còn dữ liệu lịch sử)                                         |
+| Sở hữu bảng | `risk_rule_sets`, `risk_decisions`, `fraud_flags`, `delayed_risk_scores` (`fraud_rule_hits` chỉ còn dữ liệu lịch sử)                                        |
 
 Migration DBS-58 tạo ba bảng ban đầu; `1795000037000-AddOneScoreModel` (ML M10) chèn bộ luật v7 (`mode: 'model_only'`), nên DB mới chấm bằng version 7 vì worker đọc version lớn nhất. API operator và worker không thay logic tiền; xem [kiến trúc](../../../../docs/components/risk/02-architecture.md).
 

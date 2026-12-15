@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest';
+import type { Schemas } from '../api/client';
+import {
+  buildStartInput,
+  instanceStatus,
+  missingRequired,
+  outcomeLabel,
+  stripMoney,
+  taskStatus,
+  visibleFields,
+} from './workflow';
+
+type Field = Schemas['StartFieldDto'];
+
+const DEPOSIT: Field[] = [
+  { key: 'accountNumber', label: 'Số tài khoản', type: 'account_number', required: true },
+  { key: 'amount', label: 'Số tiền (₫)', type: 'money', required: true },
+  {
+    key: 'approver',
+    label: 'Người duyệt',
+    type: 'staff',
+    required: false,
+    requiredIf: { field: 'amount', op: '>', value: '100000000' },
+    staffFilter: { role: 'operator', kind: 'checker' },
+  },
+  { key: 'note', label: 'Ghi chú', type: 'text', required: false },
+];
+
+const STAFF: Field[] = [
+  { key: 'email', label: 'Email', type: 'email', required: true },
+  {
+    key: 'role',
+    label: 'Vai trò',
+    type: 'select',
+    required: true,
+    options: ['operator', 'auditor', 'admin'],
+  },
+  {
+    key: 'kind',
+    label: 'Loại operator',
+    type: 'select',
+    required: false,
+    requiredIf: { field: 'role', op: '==', value: 'operator' },
+    options: ['maker', 'checker'],
+  },
+];
+
+const keys = (fields: Field[]) => fields.map(field => field.key);
+
+describe('stripMoney', () => {
+  it('TC-WF-U01 drops dots and spaces so the server gets whole đồng', () => {
+    expect(stripMoney('250.000.000')).toBe('250000000');
+    expect(stripMoney(' 1 000 ')).toBe('1000');
+    expect(stripMoney('abc')).toBe('abc');
+  });
+});
+
+describe('visibleFields', () => {
+  it('TC-WF-U02 hides the kind of an auditor and shows it for an operator', () => {
+    expect(keys(visibleFields(STAFF, { role: 'auditor' }))).toEqual(['email', 'role']);
+    expect(keys(visibleFields(STAFF, { role: 'operator' }))).toEqual(['email', 'role', 'kind']);
+    expect(keys(visibleFields(STAFF, {}))).toEqual(['email', 'role']);
+  });
+
+  it('TC-WF-U03 shows the approver only above the threshold, compared as BigInt', () => {
+    const at = (amount: string) => keys(visibleFields(DEPOSIT, { amount }));
+    expect(at('100000000')).toEqual(['accountNumber', 'amount', 'note']);
+    expect(at('100000001')).toEqual(['accountNumber', 'amount', 'approver', 'note']);
+    expect(at('250.000.000')).toContain('approver');
+    expect(at('9007199254740993000')).toContain('approver');
+    expect(at('')).not.toContain('approver');
+    expect(at('abc')).not.toContain('approver');
+  });
+});
+
+describe('buildStartInput', () => {
+  it('TC-WF-U04 sends only visible, non-empty fields with money and account number cleaned', () => {
+    const input = buildStartInput(DEPOSIT, {
+      accountNumber: '1000 0000 0044',
+      amount: '250.000.000',
+      approver: 'checker-id',
+      note: '  hồ sơ HS-2291 ',
+    });
+    expect(input).toEqual({
+      accountNumber: '100000000044',
+      amount: '250000000',
+      approver: 'checker-id',
+      note: 'hồ sơ HS-2291',
+    });
+  });
+
+  it('TC-WF-U05 drops a hidden field even when it still holds an old value', () => {
+    const input = buildStartInput(DEPOSIT, {
+      accountNumber: '100000000044',
+      amount: '5.000',
+      approver: 'checker-id',
+      note: '',
+    });
+    expect(input).toEqual({ accountNumber: '100000000044', amount: '5000' });
+  });
+});
+
+describe('missingRequired', () => {
+  it('TC-WF-U06 names the empty required fields, including the ones requiredIf makes required', () => {
+    expect(missingRequired(DEPOSIT, { accountNumber: '', amount: '' })).toEqual([
+      'accountNumber',
+      'amount',
+    ]);
+    expect(
+      missingRequired(DEPOSIT, { accountNumber: '100000000044', amount: '200.000.000' }),
+    ).toEqual(['approver']);
+    expect(missingRequired(DEPOSIT, { accountNumber: '100000000044', amount: '1.000' })).toEqual(
+      [],
+    );
+  });
+});
+
+describe('labels', () => {
+  it('TC-WF-U07 shows the run status in Vietnamese', () => {
+    expect(instanceStatus('WAITING')).toEqual({ label: 'Đang chờ duyệt', tone: 'warn' });
+    expect(instanceStatus('COMPLETED')).toEqual({ label: 'Hoàn tất', tone: 'ok' });
+    expect(instanceStatus('REJECTED')).toEqual({ label: 'Từ chối', tone: 'bad' });
+    expect(instanceStatus('FAILED')).toEqual({ label: 'Lỗi', tone: 'bad' });
+  });
+
+  it('TC-WF-U08 shows a task as waiting, approved or rejected', () => {
+    expect(taskStatus({ status: 'OPEN', decision: null })).toEqual({
+      label: 'Chờ duyệt',
+      tone: 'warn',
+    });
+    expect(taskStatus({ status: 'DONE', decision: 'approved' })).toEqual({
+      label: 'Đã duyệt',
+      tone: 'ok',
+    });
+    expect(taskStatus({ status: 'DONE', decision: 'rejected' })).toEqual({
+      label: 'Từ chối',
+      tone: 'bad',
+    });
+  });
+
+  it('TC-WF-U09 labels the outcome of a step and keeps an unknown one as it is', () => {
+    expect(outcomeLabel('true')).toBe('Đúng');
+    expect(outcomeLabel('false')).toBe('Sai');
+    expect(outcomeLabel('next')).toBe('');
+    expect(outcomeLabel('waiting')).toBe('Chờ người duyệt');
+    expect(outcomeLabel('something-new')).toBe('something-new');
+  });
+});

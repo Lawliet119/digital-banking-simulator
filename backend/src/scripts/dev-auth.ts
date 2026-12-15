@@ -9,6 +9,7 @@ import {
   type JWK,
   type KeyLike,
 } from 'jose';
+import { DataSource } from 'typeorm';
 import { LOCAL_CLIENT_ID, LOCAL_ISSUER } from '@config/auth-local';
 import { ROLES, type Role } from '@modules/identity';
 
@@ -178,6 +179,9 @@ export async function mintDevToken(options: MintOptions): Promise<string> {
 export interface TokenArgs {
   role: string;
   sub?: string;
+  /** Maker or checker, for an operator: the account is registered in `staff_directory` (ADR-25). */
+  kind?: 'maker' | 'checker';
+  email?: string;
   iat?: number;
   exp?: number;
   dir?: string;
@@ -219,14 +223,35 @@ function toEpoch(flag: string, text: string | undefined): number | undefined {
 }
 
 export function parseTokenArgs(argv: string[]): TokenArgs {
-  const { values } = readFlags(argv, ['--role', '--sub', '--iat', '--exp', '--dir'], []);
+  const { values } = readFlags(
+    argv,
+    ['--role', '--sub', '--iat', '--exp', '--dir', '--kind', '--email'],
+    [],
+  );
   const role = values.get('--role');
   if (role === undefined) {
     throw new DevAuthError(`--role is required: one of ${ROLES.join(', ')}.`);
   }
+  const kind = values.get('--kind');
+  if (kind !== undefined && kind !== 'maker' && kind !== 'checker') {
+    throw new DevAuthError('--kind must be maker or checker.');
+  }
+  if (kind !== undefined && role !== 'operator') {
+    throw new DevAuthError('--kind is for the operator role only.');
+  }
+  const email = values.get('--email');
+  if (email !== undefined && kind === undefined) {
+    throw new DevAuthError('--email goes with --kind: it names the staff account to register.');
+  }
+  if (email !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new DevAuthError('--email must look like name@domain.');
+  }
   return {
     role,
-    sub: values.get('--sub'),
+    kind,
+    email,
+    // A maker and a checker are different people: the default sub says which one this token is.
+    sub: values.get('--sub') ?? (kind ? `dev-${role}-${kind}` : undefined),
     iat: toEpoch('--iat', values.get('--iat')),
     exp: toEpoch('--exp', values.get('--exp')),
     dir: values.get('--dir'),
@@ -241,6 +266,8 @@ export function parseKeysArgs(argv: string[]): KeysArgs {
 export interface CliIo {
   /** `process.env.NODE_ENV` as the shell gave it. */
   nodeEnv: string | undefined;
+  /** Database to register a staff account in (`--kind`). Without it the SQL is printed to stderr instead. */
+  databaseUrl?: string;
   cwd: string;
   stdout: (text: string) => void;
   stderr: (text: string) => void;
@@ -296,11 +323,50 @@ export async function runKeysCli(argv: string[], io: CliIo): Promise<number> {
   }
 }
 
+/** The statement that registers a dev staff account; `undefined` when the token is not for a staff kind. */
+export function staffRegistrationSql(input: {
+  role: string;
+  kind?: 'maker' | 'checker';
+  sub?: string;
+  email?: string;
+}): { text: string; values: string[] } | undefined {
+  if (input.kind === undefined) return undefined;
+  const sub = input.sub ?? `dev-${input.role}-${input.kind}`;
+  return {
+    text: `WITH u AS (
+      INSERT INTO users (cognito_sub) VALUES ($1)
+      ON CONFLICT (cognito_sub) DO UPDATE SET cognito_sub = EXCLUDED.cognito_sub RETURNING id
+    )
+    INSERT INTO staff_directory (user_id, email, role, kind)
+    SELECT id, $2, $3, $4 FROM u
+    ON CONFLICT (user_id) DO NOTHING`,
+    values: [sub, input.email ?? `${sub}@dbs.local`, input.role, input.kind],
+  };
+}
+
+async function registerStaff(io: CliIo, statement: { text: string; values: string[] }) {
+  if (!io.databaseUrl) {
+    io.stderr(
+      'No DATABASE_URL: the account was not registered. Run this SQL against the dev database:\n' +
+        `${statement.text}\n-- values: ${JSON.stringify(statement.values)}\n`,
+    );
+    return;
+  }
+  const source = await new DataSource({ type: 'postgres', url: io.databaseUrl }).initialize();
+  try {
+    await source.query(statement.text, statement.values);
+  } finally {
+    await source.destroy();
+  }
+}
+
 export async function runTokenCli(argv: string[], io: CliIo): Promise<number> {
   try {
     assertLocalEnvironment(io.nodeEnv);
     const args = parseTokenArgs(argv);
     const token = await mintDevToken({ ...args, dir: keyDirectory(io, args.dir) });
+    const registration = staffRegistrationSql(args);
+    if (registration) await registerStaff(io, registration);
     io.stdout(`${token}\n`); // stdout is the token and nothing else: `$(npm run --silent …)` works
     return 0;
   } catch (error) {

@@ -22,3 +22,4 @@ export { buildHistorySql } from './transaction-history.query';
 export { transferInvolvesAccountSql } from './transfer-involves-account';
 export { transferCorrelationId } from './transfer-correlation';
 export { TransactionItemDto } from './transaction-history.dto';
+export { DepositService } from './deposit.service';

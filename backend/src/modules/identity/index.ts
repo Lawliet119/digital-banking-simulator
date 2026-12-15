@@ -14,3 +14,5 @@ export type { RoleDenial } from './role-denial-audit';
 export { CurrentUser } from './current-user.decorator';
 export type { CurrentUserInfo } from './current-user.decorator';
 export { TokenExpiredError, TokenVerificationError } from './identity.errors';
+export { UserDirectory, UserDirectoryError } from './user-directory';
+export type { StaffRole } from './user-directory';

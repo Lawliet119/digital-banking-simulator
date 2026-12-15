@@ -69,6 +69,10 @@ export const AUDIT_ACTIONS = [
   'risk_config.approve',
   'risk_config.reject',
   'risk_config.approvals',
+  // ADR-25 workflow engine: an admin made a staff account; someone started a workflow; an assignee decided a task.
+  'staff.create',
+  'workflow.start',
+  'workflow.task.decide',
   // Workers (no logged-in user)
   'notification.sent',
   'fraud.flagged',
@@ -105,6 +109,8 @@ export const AUDIT_TARGET_TYPES = [
   'route',
   'transfer',
   'user',
+  'workflow_instance',
+  'workflow_task',
 ] as const;
 
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];

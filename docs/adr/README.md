@@ -30,6 +30,7 @@ Mỗi quyết định kiến trúc quan trọng được ghi thành một ADR th
 | [ADR-22](0022-maker-checker-pii-masking.md) | Maker-checker: nạp trên 100 triệu và mở khóa gian lận cần nhân viên thứ hai (DB chặn tự duyệt); trần nạp 2 tỷ; che tên khách ở mọi màn của khách | Nhóm Cognito `checker` riêng · Lệnh `PENDING` trong `transfers` · Che cả màn nhân viên | Dev | Accepted |
 | [ADR-23](0023-pii-column-encryption.md) | Ngày sinh, địa chỉ, số điện thoại mã hóa AES-256-GCM ở ứng dụng, khóa dữ liệu riêng từng khách; KMS tùy chọn | `pgcrypto` trong DB · Bắt buộc KMS · Một khóa chung | Dev | Accepted |
 | [ADR-24](0024-region-ap-southeast-2.md) | Chuyển vùng AWS sang `ap-southeast-2` vì SCP của account mới chặn `ap-southeast-1` | Chờ nới SCP · Rời Organization | Dev |
+| [ADR-25](0025-workflow-engine.md) | Engine workflow low-code trong ứng dụng (đồ thị `jsonb`, ghim phiên bản, task giao đích danh); operator có loại maker/checker ở `staff_directory`; tạo nhân viên qua Cognito `AdminCreateUser` | Engine ngoài · Luồng viết cứng · Nhóm Cognito mới cho checker | Dev | Accepted |
 
 ADR-14 thay thế riêng phần học tham số `v2` và ONNX `v3` của ADR-08; phần 6 luật `R1–R6` của ADR-08 giữ nguyên làm mặc định (`rule_only`).
 

@@ -28,6 +28,8 @@ const TARGET_ID_FORMATS: Record<AuditTargetType, (id: string) => boolean> = {
   /** `risk_rule_sets.version`, a PostgreSQL integer. */
   risk_rule_set: id => /^[1-9][0-9]{0,9}$/.test(id) && Number(id) <= MAX_INT4,
   /** `<METHOD> <route template>`; `(unknown route)` when Express set no route. Never a URL with a query. */
+  workflow_instance: id => UUID.test(id),
+  workflow_task: id => UUID.test(id),
   route: id => /^[A-Z]{3,7} [^\s?][^?\r\n]{0,254}$/.test(id),
 };
 

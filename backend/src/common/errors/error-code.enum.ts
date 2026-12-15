@@ -35,6 +35,24 @@ export enum ErrorCode {
   /** The operator who filed a request tried to approve or reject it (HTTP 422): four eyes. */
   APPROVAL_SELF_DECISION = 'APPROVAL_SELF_DECISION',
 
+  // ── Workflow engine (ADR-25) ──
+  /** The workflow, instance or task does not exist, or is not the caller's to see (HTTP 404). */
+  WORKFLOW_NOT_FOUND = 'WORKFLOW_NOT_FOUND',
+  /** The caller's role or maker/checker kind may not start this workflow (HTTP 403). */
+  WORKFLOW_NOT_STARTABLE = 'WORKFLOW_NOT_STARTABLE',
+  /** The start form did not pass validation; `issues` lists each field (HTTP 422). */
+  WORKFLOW_INPUT_INVALID = 'WORKFLOW_INPUT_INVALID',
+  /** The caller is not the person the task was given to (HTTP 403). */
+  TASK_NOT_ASSIGNEE = 'TASK_NOT_ASSIGNEE',
+  /** The task was already decided (HTTP 409). */
+  TASK_ALREADY_DECIDED = 'TASK_ALREADY_DECIDED',
+  /** The person named to decide is not a checker (instance error code). */
+  ASSIGNEE_NOT_CHECKER = 'ASSIGNEE_NOT_CHECKER',
+  /** A workflow that needs a maker or checker was started by a staff member with no directory row (HTTP 403). */
+  STAFF_NOT_REGISTERED = 'STAFF_NOT_REGISTERED',
+  /** The email already has a staff account (instance error code). */
+  STAFF_ALREADY_EXISTS = 'STAFF_ALREADY_EXISTS',
+
   // ── Idempotency ──
   /** A transfer or deposit was sent without the `Idempotency-Key` header (HTTP 400). */
   IDEMPOTENCY_KEY_REQUIRED = 'IDEMPOTENCY_KEY_REQUIRED',

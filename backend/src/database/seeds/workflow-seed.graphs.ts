@@ -1,0 +1,183 @@
+/**
+ * The two workflows the migration plants (ADR-25), as the graph JSON the engine reads. Plain data with no
+ * import from a module: a migration must not depend on application code. The graph validator's test
+ * reads the same constants, so what is planted is always a graph that publishes.
+ */
+type Json = Record<string, unknown>;
+
+interface SeedNode {
+  id: string;
+  type: 'start' | 'guard' | 'human' | 'api' | 'end';
+  label: string;
+  position: { x: number; y: number };
+  config: Json;
+}
+interface SeedEdge {
+  id: string;
+  from: string;
+  to: string;
+  label: string;
+}
+export interface SeedGraph {
+  nodes: SeedNode[];
+  edges: SeedEdge[];
+}
+
+const edge = (from: string, label: string, to: string): SeedEdge => ({
+  id: `${from}:${label}`,
+  from,
+  to,
+  label,
+});
+
+export const CREATE_STAFF_GRAPH: SeedGraph = {
+  nodes: [
+    {
+      id: 'start',
+      type: 'start',
+      label: 'Tạo tài khoản nhân viên',
+      position: { x: 20, y: 200 },
+      config: {
+        fields: [
+          { key: 'email', label: 'Email', type: 'email', required: true },
+          {
+            key: 'role',
+            label: 'Vai trò',
+            type: 'select',
+            required: true,
+            options: ['operator', 'auditor', 'admin'],
+          },
+          {
+            key: 'kind',
+            label: 'Loại operator',
+            type: 'select',
+            required: false,
+            options: ['maker', 'checker'],
+            requiredIf: { field: 'role', op: '==', value: 'operator' },
+          },
+        ],
+      },
+    },
+    {
+      id: 'create',
+      type: 'api',
+      label: 'Tạo tài khoản',
+      position: { x: 290, y: 200 },
+      config: {
+        action: 'create_staff_account',
+        params: { email: '{{email}}', role: '{{role}}', kind: '{{kind}}' },
+      },
+    },
+    {
+      id: 'ok',
+      type: 'end',
+      label: 'Hoàn tất',
+      position: { x: 560, y: 120 },
+      config: { result: 'completed' },
+    },
+    {
+      id: 'err',
+      type: 'end',
+      label: 'Lỗi',
+      position: { x: 560, y: 290 },
+      config: { result: 'failed' },
+    },
+  ],
+  edges: [
+    edge('start', 'next', 'create'),
+    edge('create', 'success', 'ok'),
+    edge('create', 'failure', 'err'),
+  ],
+};
+
+const DEPOSIT_PARAMS = {
+  accountNumber: '{{accountNumber}}',
+  amount: '{{amount}}',
+  note: '{{note}}',
+};
+
+export const COUNTER_DEPOSIT_GRAPH: SeedGraph = {
+  nodes: [
+    {
+      id: 'start',
+      type: 'start',
+      label: 'Nạp tiền tại quầy',
+      position: { x: 20, y: 200 },
+      config: {
+        fields: [
+          { key: 'accountNumber', label: 'Số tài khoản', type: 'account_number', required: true },
+          { key: 'amount', label: 'Số tiền (₫)', type: 'money', required: true },
+          {
+            key: 'approver',
+            label: 'Người duyệt',
+            type: 'staff',
+            required: false,
+            requiredIf: { field: 'amount', op: '>', value: '{{limits.depositApprovalThreshold}}' },
+            staffFilter: { role: 'operator', kind: 'checker' },
+          },
+          { key: 'note', label: 'Ghi chú', type: 'text', required: false },
+        ],
+      },
+    },
+    {
+      id: 'big',
+      type: 'guard',
+      label: 'Vượt ngưỡng?',
+      position: { x: 230, y: 200 },
+      config: { left: '{{amount}}', op: '>', right: '{{limits.depositApprovalThreshold}}' },
+    },
+    {
+      id: 'approve',
+      type: 'human',
+      label: 'Duyệt nạp tiền',
+      position: { x: 440, y: 60 },
+      config: { title: 'Duyệt nạp tiền', assignee: 'approver', requireNote: false },
+    },
+    {
+      id: 'pay_approved',
+      type: 'api',
+      label: 'Nạp tiền (đã duyệt)',
+      position: { x: 700, y: 60 },
+      config: { action: 'deposit', params: DEPOSIT_PARAMS },
+    },
+    {
+      id: 'pay_direct',
+      type: 'api',
+      label: 'Nạp tiền',
+      position: { x: 440, y: 340 },
+      config: { action: 'deposit', params: DEPOSIT_PARAMS },
+    },
+    {
+      id: 'ok',
+      type: 'end',
+      label: 'Hoàn tất',
+      position: { x: 940, y: 200 },
+      config: { result: 'completed' },
+    },
+    {
+      id: 'rejected',
+      type: 'end',
+      label: 'Từ chối',
+      position: { x: 700, y: 200 },
+      config: { result: 'rejected' },
+    },
+    {
+      id: 'err',
+      type: 'end',
+      label: 'Lỗi',
+      position: { x: 940, y: 380 },
+      config: { result: 'failed' },
+    },
+  ],
+  edges: [
+    edge('start', 'next', 'big'),
+    edge('big', 'true', 'approve'),
+    edge('big', 'false', 'pay_direct'),
+    edge('approve', 'approved', 'pay_approved'),
+    edge('approve', 'rejected', 'rejected'),
+    edge('pay_approved', 'success', 'ok'),
+    edge('pay_approved', 'failure', 'err'),
+    edge('pay_direct', 'success', 'ok'),
+    edge('pay_direct', 'failure', 'err'),
+  ],
+};

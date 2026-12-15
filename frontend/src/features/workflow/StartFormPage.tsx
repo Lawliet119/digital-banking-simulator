@@ -1,0 +1,201 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { useNavigate, useParams } from 'react-router';
+import { call, callWithMeta, type Schemas } from '../../api/client';
+import { ApiProblem } from '../../api/problem';
+import { useApi } from '../../auth/AuthProvider';
+import { ErrorBanner } from '../../components/ErrorBanner';
+import { Field } from '../../components/Field';
+import { PageHead } from '../../components/ui';
+import { accountNumberError, cleanAccountNumber } from '../../lib/account-number';
+import { beginAttempt, settleAttempt } from '../../lib/idempotency';
+import { formatVnd, parseVndInput } from '../../lib/money';
+import { buildStartInput, missingRequired, staffFilterOf, visibleFields } from '../../lib/workflow';
+import { optionLabel } from './labels';
+
+type StartField = Schemas['StartFieldDto'];
+
+/** A `staff` field: the people the workflow lets me pick (checkers for the approver of a deposit). */
+function StaffSelect({
+  field,
+  value,
+  onChange,
+}: {
+  field: StartField;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const api = useApi();
+  const filter = staffFilterOf(field);
+  const people = useQuery({
+    queryKey: ['workflow', 'staff', filter?.role, filter?.kind],
+    enabled: filter !== undefined,
+    queryFn: () =>
+      call(
+        api.GET('/v1/workflow-staff', {
+          params: {
+            query: { role: 'operator', kind: filter?.kind === 'maker' ? 'maker' : 'checker' },
+          },
+        }),
+      ),
+  });
+  return (
+    <div className="field">
+      <label htmlFor={`f-${field.key}`}>{field.label}</label>
+      <select id={`f-${field.key}`} value={value} onChange={event => onChange(event.target.value)}>
+        <option value="">Chọn {optionLabel(filter?.kind ?? '').toLowerCase()}</option>
+        {(people.data ?? []).map(person => (
+          <option key={person.userId} value={person.userId}>
+            {person.email}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** `/workflow/start/:key`: the start form built from the fields the published version declares. */
+export function StartFormPage() {
+  const { key = '' } = useParams();
+  const api = useApi();
+  const navigate = useNavigate();
+  const startable = useQuery({
+    queryKey: ['workflow', 'startable'],
+    queryFn: () => call(api.GET('/v1/workflows/startable')),
+  });
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [touched, setTouched] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<unknown>();
+
+  const workflow = startable.data?.find(item => item.key === key);
+  const fields = workflow?.fields ?? [];
+  const shown = visibleFields(fields, values);
+  const missing = missingRequired(fields, values);
+  const attempt = `workflow-start:${key}`;
+
+  function set(name: string, value: string) {
+    setValues(current => ({ ...current, [name]: value }));
+  }
+
+  function problemOf(field: StartField): string | undefined {
+    const value = values[field.key] ?? '';
+    if (field.type === 'money' && value && parseVndInput(value) === null)
+      return 'Số tiền không hợp lệ';
+    if (field.type === 'account_number') return accountNumberError(cleanAccountNumber(value));
+    if (touched && missing.includes(field.key)) return 'Bắt buộc';
+    return undefined;
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setTouched(true);
+    const blocked =
+      missing.length > 0 ||
+      shown.some(field => {
+        const value = values[field.key] ?? '';
+        if (field.type === 'money') return value !== '' && parseVndInput(value) === null;
+        if (field.type === 'account_number')
+          return value !== '' && accountNumberError(cleanAccountNumber(value)) !== undefined;
+        return false;
+      });
+    if (blocked || !workflow) return;
+    const idempotencyKey = beginAttempt(attempt);
+    setSending(true);
+    setError(undefined);
+    let status: number | undefined;
+    try {
+      const { data } = await callWithMeta(
+        api.POST('/v1/workflows/{key}/start', {
+          params: { path: { key }, header: { 'Idempotency-Key': idempotencyKey } },
+          body: { input: buildStartInput(fields, values) },
+        }),
+      );
+      status = 202;
+      settleAttempt(attempt, status);
+      void navigate(`/workflow/runs/${data.instanceId}`);
+    } catch (caught) {
+      status = caught instanceof ApiProblem ? caught.status : undefined;
+      settleAttempt(attempt, status);
+      setError(caught);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (startable.isSuccess && !workflow) {
+    return (
+      <>
+        <PageHead title="Start Flow" />
+        <section className="panel" role="alert">
+          Không có workflow này.
+        </section>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <PageHead title={workflow?.name ?? 'Start Flow'} />
+      <ErrorBanner error={startable.error ?? error} />
+      {workflow && (
+        <form className="panel col form" onSubmit={event => void submit(event)} noValidate>
+          {shown.map(field => {
+            const value = values[field.key] ?? '';
+            if (field.type === 'staff')
+              return (
+                <StaffSelect
+                  key={field.key}
+                  field={field}
+                  value={value}
+                  onChange={next => set(field.key, next)}
+                />
+              );
+            if (field.type === 'select')
+              return (
+                <div className="field" key={field.key}>
+                  <label htmlFor={`f-${field.key}`}>{field.label}</label>
+                  <select
+                    id={`f-${field.key}`}
+                    value={value}
+                    onChange={event => set(field.key, event.target.value)}
+                  >
+                    <option value="">Chọn</option>
+                    {(field.options ?? []).map(option => (
+                      <option key={option} value={option}>
+                        {optionLabel(option)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              );
+            const money = field.type === 'money';
+            const parsed = money ? parseVndInput(value) : null;
+            return (
+              <Field
+                key={field.key}
+                label={field.label}
+                value={value}
+                type={field.type === 'email' ? 'email' : 'text'}
+                inputMode={money || field.type === 'account_number' ? 'numeric' : undefined}
+                autoComplete="off"
+                className={money || field.type === 'account_number' ? 'mono' : undefined}
+                hint={parsed ? formatVnd(parsed) : undefined}
+                error={problemOf(field)}
+                onChange={event => set(field.key, event.target.value)}
+              />
+            );
+          })}
+          <div className="row">
+            <button type="submit" disabled={sending}>
+              Bắt đầu
+            </button>
+            <button type="button" className="chip" onClick={() => void navigate('/workflow/start')}>
+              Hủy
+            </button>
+          </div>
+        </form>
+      )}
+    </>
+  );
+}

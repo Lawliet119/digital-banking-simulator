@@ -1,0 +1,185 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
+
+export class StartWorkflowDto {
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    description: 'Values of the fields the Start node declares, as text.',
+    example: { accountNumber: '100000000123', amount: '2500000' },
+  })
+  @IsObject()
+  input!: Record<string, string>;
+}
+
+export class DecideTaskDto {
+  @ApiProperty({ enum: ['approved', 'rejected'] })
+  @IsIn(['approved', 'rejected'])
+  decision!: 'approved' | 'rejected';
+
+  @ApiPropertyOptional({ maxLength: 500, example: 'Hồ sơ đầy đủ' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+export class TaskListQueryDto {
+  @ApiProperty({ enum: ['open', 'done'] })
+  @IsIn(['open', 'done'])
+  status!: 'open' | 'done';
+}
+
+export class StaffQueryDto {
+  @ApiProperty({ enum: ['operator'] })
+  @IsIn(['operator'])
+  role!: 'operator';
+
+  @ApiProperty({ enum: ['maker', 'checker'] })
+  @IsIn(['maker', 'checker'])
+  kind!: 'maker' | 'checker';
+}
+
+export class StartFieldDto {
+  @ApiProperty({ example: 'amount' }) key!: string;
+  @ApiProperty({ example: 'Số tiền (₫)' }) label!: string;
+  @ApiProperty({
+    enum: ['text', 'email', 'money', 'account_number', 'select', 'staff'],
+    example: 'money',
+  })
+  type!: 'text' | 'email' | 'money' | 'account_number' | 'select' | 'staff';
+  @ApiProperty({ example: true }) required!: boolean;
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: true,
+    description: '`{ field, op, value }`: required when the other field matches.',
+    example: { field: 'amount', op: '>', value: '{{limits.depositApprovalThreshold}}' },
+  })
+  requiredIf?: { field: string; op: string; value: string };
+  @ApiPropertyOptional({ type: [String], example: ['maker', 'checker'] }) options?: string[];
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: true,
+    description: '`{ role, kind }`: who may be picked in a staff field.',
+    example: { role: 'operator', kind: 'checker' },
+  })
+  staffFilter?: { role: string; kind: string };
+}
+
+export class StartableWorkflowDto {
+  @ApiProperty({ example: 'counter-deposit' }) key!: string;
+  @ApiProperty({ example: 'Nạp tiền tại quầy' }) name!: string;
+  @ApiProperty({ example: 1 }) version!: number;
+  @ApiProperty({ type: [StartFieldDto] }) fields!: StartFieldDto[];
+}
+
+export class StartResultDto {
+  @ApiProperty({ format: 'uuid', example: '5b0c4c1e-7d7a-4d0e-9a6e-0f1d2b3c4d5e' })
+  instanceId!: string;
+  @ApiProperty({
+    enum: ['RUNNING', 'WAITING', 'COMPLETED', 'REJECTED', 'FAILED'],
+    example: 'WAITING',
+  })
+  status!: string;
+}
+
+export class DecideResultDto {
+  @ApiProperty({
+    enum: ['RUNNING', 'WAITING', 'COMPLETED', 'REJECTED', 'FAILED'],
+    example: 'COMPLETED',
+  })
+  instanceStatus!: string;
+}
+
+export class InstanceSummaryDto {
+  @ApiProperty({ format: 'uuid', example: '5b0c4c1e-7d7a-4d0e-9a6e-0f1d2b3c4d5e' }) id!: string;
+  @ApiProperty({ example: 'counter-deposit' }) workflowKey!: string;
+  @ApiProperty({ example: 'Nạp tiền tại quầy' }) workflowName!: string;
+  @ApiProperty({
+    enum: ['RUNNING', 'WAITING', 'COMPLETED', 'REJECTED', 'FAILED'],
+    example: 'WAITING',
+  })
+  status!: string;
+  @ApiProperty({ example: true }) startedByMe!: boolean;
+  @ApiProperty({ format: 'date-time', example: '2026-12-15T08:30:00.000Z' }) createdAt!: string;
+}
+
+export class StepDto {
+  @ApiProperty({ example: 'big' }) nodeId!: string;
+  @ApiProperty({ example: 'Vượt ngưỡng?' }) nodeLabel!: string;
+  @ApiProperty({ example: 'guard' }) nodeType!: string;
+  @ApiProperty({ example: 'true' }) outcome!: string;
+  @ApiProperty({ nullable: true, type: String, example: null }) errorCode!: string | null;
+  @ApiProperty({ format: 'date-time', example: '2026-12-15T08:30:00.120Z' }) at!: string;
+}
+
+export class FieldValueDto {
+  @ApiProperty({ example: 'amount' }) key!: string;
+  @ApiProperty({ example: 'Số tiền (₫)' }) label!: string;
+  @ApiProperty({ example: 'money' }) type!: string;
+  @ApiProperty({
+    description: 'A staff field shows the person’s email, not their id.',
+    example: '150000000',
+  })
+  value!: string;
+}
+
+export class OpenTaskDto {
+  @ApiProperty({ format: 'uuid', example: '9d1a7f60-5a3e-4c0b-8b6e-1a2b3c4d5e6f' }) id!: string;
+  @ApiProperty({ example: 'checker@dbs.local' }) assigneeEmail!: string;
+}
+
+export class InstanceDetailDto extends InstanceSummaryDto {
+  @ApiProperty({ nullable: true, type: String, example: null }) errorCode!: string | null;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time', example: null })
+  finishedAt!: string | null;
+  @ApiProperty({ type: [FieldValueDto] }) fields!: FieldValueDto[];
+  @ApiProperty({ type: [StepDto] }) steps!: StepDto[];
+  @ApiProperty({ type: OpenTaskDto, nullable: true }) openTask!: OpenTaskDto | null;
+}
+
+export class TaskSummaryDto {
+  @ApiProperty({ format: 'uuid', example: '9d1a7f60-5a3e-4c0b-8b6e-1a2b3c4d5e6f' }) id!: string;
+  @ApiProperty({ format: 'uuid', example: '5b0c4c1e-7d7a-4d0e-9a6e-0f1d2b3c4d5e' })
+  instanceId!: string;
+  @ApiProperty({ example: 'Duyệt nạp tiền' }) title!: string;
+  @ApiProperty({ example: 'Nạp tiền tại quầy' }) workflowName!: string;
+  @ApiProperty({ enum: ['OPEN', 'DONE'], example: 'OPEN' }) status!: string;
+  @ApiProperty({ enum: ['approved', 'rejected'], nullable: true, type: String, example: null })
+  decision!: string | null;
+  @ApiProperty({ nullable: true, type: String, example: 'maker@dbs.local' })
+  startedBy!: string | null;
+  @ApiProperty({ format: 'date-time', example: '2026-12-15T08:30:00.000Z' }) createdAt!: string;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time', example: null })
+  decidedAt!: string | null;
+}
+
+export class TaskAccountDto {
+  @ApiProperty({ example: '100000000123' }) accountNumber!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Masked, like every staff screen (ADR-22).',
+    example: 'Nguyễn ••• Anh',
+  })
+  ownerName!: string | null;
+}
+
+export class TaskDetailDto extends TaskSummaryDto {
+  @ApiProperty({ example: false }) requireNote!: boolean;
+  @ApiProperty({ nullable: true, type: String, example: null }) note!: string | null;
+  @ApiProperty({ type: [FieldValueDto] }) fields!: FieldValueDto[];
+  @ApiProperty({ type: TaskAccountDto, nullable: true }) account!: TaskAccountDto | null;
+}
+
+export class StaffMemberDto {
+  @ApiProperty({ format: 'uuid', example: '3f2504e0-4f89-41d3-9a0c-0305e82c3301' })
+  userId!: string;
+  @ApiProperty({ example: 'checker@dbs.local' }) email!: string;
+}
+
+export class StaffMeDto {
+  @ApiProperty({ enum: ['operator', 'auditor', 'admin'], example: 'operator' }) role!: string;
+  @ApiProperty({ enum: ['maker', 'checker'], nullable: true, type: String, example: 'maker' })
+  kind!: 'maker' | 'checker' | null;
+}

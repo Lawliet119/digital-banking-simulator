@@ -35,6 +35,7 @@ import { TransfersController } from './transfers.controller';
     CustomerInsightsService,
     FundsService,
   ],
+  exports: [DepositService],
   controllers: [
     OperatorDepositsController,
     OperatorApprovalsController,

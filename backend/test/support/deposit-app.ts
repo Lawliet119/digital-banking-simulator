@@ -29,6 +29,7 @@ import { AuditHttpModule } from '@modules/audit/audit-http.module';
 import { NotificationHttpModule } from '@modules/notification';
 import { OutboxModule } from '@modules/outbox';
 import { LedgerModule } from '@modules/ledger';
+import { WorkflowModule } from '@modules/workflow';
 import { FraudHttpModule } from '@modules/risk/fraud-http.module';
 import {
   IdentityModule,
@@ -163,6 +164,8 @@ export async function startDepositApp(
     deposit?: { perTx: bigint; approvalThreshold: bigint };
     /** Maker-checker for unlocking an investigation lock. Default false here, true in production. */
     fourEyesUnlock?: boolean;
+    /** ADR-25: mount the workflow engine and its routes, as `AppModule` does on the API. */
+    workflow?: boolean;
   } = {},
 ): Promise<DepositApp> {
   const issuer = await createDevTokenIssuer(),
@@ -229,6 +232,7 @@ export async function startDepositApp(
         ...(options.fraud ? [FraudHttpModule] : []),
         ...(options.audit ? [AuditHttpModule] : []),
         ...(options.notifications ? [NotificationHttpModule] : []),
+        ...(options.workflow ? [WorkflowModule] : []),
         ...(rateLimit ? [RateLimitModule, HealthModule] : []),
       ],
       // The same order as AppModule: JWT, roles, per-customer transfer limit (the IP limit is the

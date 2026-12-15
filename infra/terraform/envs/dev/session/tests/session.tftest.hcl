@@ -984,7 +984,19 @@ run "dbs120_task_roles" {
       ], aws_iam_role.task.id)
       && aws_iam_role_policy_attachment.worker_sqs.role != aws_iam_role.task.name
     )
-    error_message = "the api task role must be named dbs-dev-api-task and carry no policy"
+    error_message = "the api task role must be named dbs-dev-api-task and carry no policy from the list above"
+  }
+
+  # ADR-25: quyền duy nhất của role api là quản lý nhân viên của user pool này (không SQS, không đọc danh sách)
+  assert {
+    condition = (
+      aws_iam_role_policy.api_user_directory.role == aws_iam_role.task.id
+      && jsondecode(aws_iam_role_policy.api_user_directory.policy).Statement[0].Effect == "Allow"
+      && toset(jsondecode(aws_iam_role_policy.api_user_directory.policy).Statement[0].Action) == toset(["cognito-idp:AdminCreateUser", "cognito-idp:AdminAddUserToGroup", "cognito-idp:AdminDeleteUser"])
+      && jsondecode(aws_iam_role_policy.api_user_directory.policy).Statement[0].Resource == "arn:aws:cognito-idp:ap-southeast-2:123456789012:userpool/ap-southeast-2_ABCDEFGHI"
+      && length(jsondecode(aws_iam_role_policy.api_user_directory.policy).Statement) == 1
+    )
+    error_message = "the api task role may only create, group and delete users of this user pool"
   }
 
   # TC-120-03: role worker có đúng policy SQS của base, không inline policy nào

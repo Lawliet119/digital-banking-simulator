@@ -934,6 +934,190 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/workflows/startable': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The published workflows my role (and maker/checker kind) may start
+     * @description Vai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['WorkflowController_startable_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/workflows/{key}/start': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start a workflow
+     * @description Idempotent: the same Idempotency-Key returns the instance the first call made. The workflow runs until it ends or waits for a person; a business failure (unknown account, locked account) is a 202 with status FAILED and the instance explains it.
+     *
+     *     Vai trò: operator, admin. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 WORKFLOW_NOT_STARTABLE | STAFF_NOT_REGISTERED | FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 422 WORKFLOW_INPUT_INVALID | IDEMPOTENCY_KEY_REUSED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    post: operations['WorkflowController_start_v1'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/workflow-instances': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Instances I started or hold a task of
+     * @description Vai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['WorkflowController_listInstances_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/workflow-instances/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * One instance with its input, its steps and its open task
+     * @description Vai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['WorkflowController_getInstance_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/workflow-tasks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Tasks given to me
+     * @description Vai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['WorkflowController_listTasks_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/workflow-tasks/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * One task, with the account holder masked like every staff screen (ADR-22)
+     * @description Vai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['WorkflowController_getTask_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/workflow-tasks/{id}/decide': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve or reject a task given to me
+     * @description A task is decided once. Approving continues the workflow, which can fail afterwards (the answer then says FAILED).
+     *
+     *     Vai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 TASK_NOT_ASSIGNEE | FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 409 TASK_ALREADY_DECIDED; 422 WORKFLOW_INPUT_INVALID; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    post: operations['WorkflowController_decide_v1'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/workflow-staff': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Operators of a kind, for the "approver" picker; never myself
+     * @description Vai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['WorkflowController_staff_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/workflow-staff/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * My role and maker/checker kind, to know which menu to show
+     * @description Vai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['WorkflowController_me_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2776,6 +2960,300 @@ export interface components {
       /** @example 0 */
       unreadCount: number;
     };
+    StartFieldDto: {
+      /** @example amount */
+      key: string;
+      /** @example Số tiền (₫) */
+      label: string;
+      /**
+       * @example money
+       * @enum {string}
+       */
+      type: 'text' | 'email' | 'money' | 'account_number' | 'select' | 'staff';
+      /** @example true */
+      required: boolean;
+      /**
+       * @description `{ field, op, value }`: required when the other field matches.
+       * @example {
+       *       "field": "amount",
+       *       "op": ">",
+       *       "value": "{{limits.depositApprovalThreshold}}"
+       *     }
+       */
+      requiredIf?: {
+        [key: string]: unknown;
+      };
+      /**
+       * @example [
+       *       "maker",
+       *       "checker"
+       *     ]
+       */
+      options?: string[];
+      /**
+       * @description `{ role, kind }`: who may be picked in a staff field.
+       * @example {
+       *       "role": "operator",
+       *       "kind": "checker"
+       *     }
+       */
+      staffFilter?: {
+        [key: string]: unknown;
+      };
+    };
+    StartableWorkflowDto: {
+      /** @example counter-deposit */
+      key: string;
+      /** @example Nạp tiền tại quầy */
+      name: string;
+      /** @example 1 */
+      version: number;
+      fields: components['schemas']['StartFieldDto'][];
+    };
+    StartWorkflowDto: {
+      /**
+       * @description Values of the fields the Start node declares, as text.
+       * @example {
+       *       "accountNumber": "100000000123",
+       *       "amount": "2500000"
+       *     }
+       */
+      input: {
+        [key: string]: string;
+      };
+    };
+    StartResultDto: {
+      /**
+       * Format: uuid
+       * @example 5b0c4c1e-7d7a-4d0e-9a6e-0f1d2b3c4d5e
+       */
+      instanceId: string;
+      /**
+       * @example WAITING
+       * @enum {string}
+       */
+      status: 'RUNNING' | 'WAITING' | 'COMPLETED' | 'REJECTED' | 'FAILED';
+    };
+    InstanceSummaryDto: {
+      /**
+       * Format: uuid
+       * @example 5b0c4c1e-7d7a-4d0e-9a6e-0f1d2b3c4d5e
+       */
+      id: string;
+      /** @example counter-deposit */
+      workflowKey: string;
+      /** @example Nạp tiền tại quầy */
+      workflowName: string;
+      /**
+       * @example WAITING
+       * @enum {string}
+       */
+      status: 'RUNNING' | 'WAITING' | 'COMPLETED' | 'REJECTED' | 'FAILED';
+      /** @example true */
+      startedByMe: boolean;
+      /**
+       * Format: date-time
+       * @example 2026-12-15T08:30:00.000Z
+       */
+      createdAt: string;
+    };
+    FieldValueDto: {
+      /** @example amount */
+      key: string;
+      /** @example Số tiền (₫) */
+      label: string;
+      /** @example money */
+      type: string;
+      /**
+       * @description A staff field shows the person’s email, not their id.
+       * @example 150000000
+       */
+      value: string;
+    };
+    StepDto: {
+      /** @example big */
+      nodeId: string;
+      /** @example Vượt ngưỡng? */
+      nodeLabel: string;
+      /** @example guard */
+      nodeType: string;
+      /** @example true */
+      outcome: string;
+      /** @example null */
+      errorCode: string | null;
+      /**
+       * Format: date-time
+       * @example 2026-12-15T08:30:00.120Z
+       */
+      at: string;
+    };
+    OpenTaskDto: {
+      /**
+       * Format: uuid
+       * @example 9d1a7f60-5a3e-4c0b-8b6e-1a2b3c4d5e6f
+       */
+      id: string;
+      /** @example checker@dbs.local */
+      assigneeEmail: string;
+    };
+    InstanceDetailDto: {
+      /**
+       * Format: uuid
+       * @example 5b0c4c1e-7d7a-4d0e-9a6e-0f1d2b3c4d5e
+       */
+      id: string;
+      /** @example counter-deposit */
+      workflowKey: string;
+      /** @example Nạp tiền tại quầy */
+      workflowName: string;
+      /**
+       * @example WAITING
+       * @enum {string}
+       */
+      status: 'RUNNING' | 'WAITING' | 'COMPLETED' | 'REJECTED' | 'FAILED';
+      /** @example true */
+      startedByMe: boolean;
+      /**
+       * Format: date-time
+       * @example 2026-12-15T08:30:00.000Z
+       */
+      createdAt: string;
+      /** @example null */
+      errorCode: string | null;
+      /**
+       * Format: date-time
+       * @example null
+       */
+      finishedAt: string | null;
+      fields: components['schemas']['FieldValueDto'][];
+      steps: components['schemas']['StepDto'][];
+      openTask: components['schemas']['OpenTaskDto'] | null;
+    };
+    TaskSummaryDto: {
+      /**
+       * Format: uuid
+       * @example 9d1a7f60-5a3e-4c0b-8b6e-1a2b3c4d5e6f
+       */
+      id: string;
+      /**
+       * Format: uuid
+       * @example 5b0c4c1e-7d7a-4d0e-9a6e-0f1d2b3c4d5e
+       */
+      instanceId: string;
+      /** @example Duyệt nạp tiền */
+      title: string;
+      /** @example Nạp tiền tại quầy */
+      workflowName: string;
+      /**
+       * @example OPEN
+       * @enum {string}
+       */
+      status: 'OPEN' | 'DONE';
+      /**
+       * @example null
+       * @enum {string|null}
+       */
+      decision: 'approved' | 'rejected' | null;
+      /** @example maker@dbs.local */
+      startedBy: string | null;
+      /**
+       * Format: date-time
+       * @example 2026-12-15T08:30:00.000Z
+       */
+      createdAt: string;
+      /**
+       * Format: date-time
+       * @example null
+       */
+      decidedAt: string | null;
+    };
+    TaskAccountDto: {
+      /** @example 100000000123 */
+      accountNumber: string;
+      /**
+       * @description Masked, like every staff screen (ADR-22).
+       * @example Nguyễn ••• Anh
+       */
+      ownerName: string | null;
+    };
+    TaskDetailDto: {
+      /**
+       * Format: uuid
+       * @example 9d1a7f60-5a3e-4c0b-8b6e-1a2b3c4d5e6f
+       */
+      id: string;
+      /**
+       * Format: uuid
+       * @example 5b0c4c1e-7d7a-4d0e-9a6e-0f1d2b3c4d5e
+       */
+      instanceId: string;
+      /** @example Duyệt nạp tiền */
+      title: string;
+      /** @example Nạp tiền tại quầy */
+      workflowName: string;
+      /**
+       * @example OPEN
+       * @enum {string}
+       */
+      status: 'OPEN' | 'DONE';
+      /**
+       * @example null
+       * @enum {string|null}
+       */
+      decision: 'approved' | 'rejected' | null;
+      /** @example maker@dbs.local */
+      startedBy: string | null;
+      /**
+       * Format: date-time
+       * @example 2026-12-15T08:30:00.000Z
+       */
+      createdAt: string;
+      /**
+       * Format: date-time
+       * @example null
+       */
+      decidedAt: string | null;
+      /** @example false */
+      requireNote: boolean;
+      /** @example null */
+      note: string | null;
+      fields: components['schemas']['FieldValueDto'][];
+      account: components['schemas']['TaskAccountDto'] | null;
+    };
+    DecideTaskDto: {
+      /** @enum {string} */
+      decision: 'approved' | 'rejected';
+      /** @example Hồ sơ đầy đủ */
+      note?: string;
+    };
+    DecideResultDto: {
+      /**
+       * @example COMPLETED
+       * @enum {string}
+       */
+      instanceStatus: 'RUNNING' | 'WAITING' | 'COMPLETED' | 'REJECTED' | 'FAILED';
+    };
+    StaffMemberDto: {
+      /**
+       * Format: uuid
+       * @example 3f2504e0-4f89-41d3-9a0c-0305e82c3301
+       */
+      userId: string;
+      /** @example checker@dbs.local */
+      email: string;
+    };
+    StaffMeDto: {
+      /**
+       * @example operator
+       * @enum {string}
+       */
+      role: 'operator' | 'auditor' | 'admin';
+      /**
+       * @example maker
+       * @enum {string|null}
+       */
+      kind: 'maker' | 'checker' | null;
+    };
     ProblemDetailsDto: {
       type: string;
       title: string;
@@ -2792,6 +3270,14 @@ export interface components {
         | 'DEPOSIT_LIMIT_EXCEEDED'
         | 'APPROVAL_ALREADY_DECIDED'
         | 'APPROVAL_SELF_DECISION'
+        | 'WORKFLOW_NOT_FOUND'
+        | 'WORKFLOW_NOT_STARTABLE'
+        | 'WORKFLOW_INPUT_INVALID'
+        | 'TASK_NOT_ASSIGNEE'
+        | 'TASK_ALREADY_DECIDED'
+        | 'ASSIGNEE_NOT_CHECKER'
+        | 'STAFF_NOT_REGISTERED'
+        | 'STAFF_ALREADY_EXISTS'
         | 'IDEMPOTENCY_KEY_REQUIRED'
         | 'IDEMPOTENCY_KEY_REUSED'
         | 'ACCOUNT_LIMIT_REACHED'
@@ -6885,6 +7371,659 @@ export interface operations {
         };
       };
       /** @description SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  WorkflowController_startable_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StartableWorkflowDto'][];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  WorkflowController_start_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': string;
+      };
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StartWorkflowDto'];
+      };
+    };
+    responses: {
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StartResultDto'];
+        };
+      };
+      /** @description IDEMPOTENCY_KEY_REQUIRED or invalid body */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description WORKFLOW_NOT_STARTABLE or STAFF_NOT_REGISTERED */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description WORKFLOW_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description WORKFLOW_INPUT_INVALID, with `issues`; IDEMPOTENCY_KEY_REUSED when the key was used for a different request */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  WorkflowController_listInstances_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InstanceSummaryDto'][];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  WorkflowController_getInstance_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InstanceDetailDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description WORKFLOW_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  WorkflowController_listTasks_v1: {
+    parameters: {
+      query: {
+        status: 'open' | 'done';
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaskSummaryDto'][];
+        };
+      };
+      /** @description status is open or done */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  WorkflowController_getTask_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaskDetailDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description WORKFLOW_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  WorkflowController_decide_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DecideTaskDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DecideResultDto'];
+        };
+      };
+      /** @description Invalid body */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description TASK_NOT_ASSIGNEE */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description WORKFLOW_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Conflict (errorCode TASK_ALREADY_DECIDED) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description WORKFLOW_INPUT_INVALID (a note is required) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  WorkflowController_staff_v1: {
+    parameters: {
+      query: {
+        role: 'operator';
+        kind: 'maker' | 'checker';
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StaffMemberDto'][];
+        };
+      };
+      /** @description role must be operator and kind maker or checker */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  WorkflowController_me_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StaffMeDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
       503: {
         headers: {
           /** @description Seconds to wait before retrying */

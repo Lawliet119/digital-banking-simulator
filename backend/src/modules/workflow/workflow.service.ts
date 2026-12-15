@@ -1,0 +1,514 @@
+import {
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
+import type { EntityManager } from 'typeorm';
+import { limitsConfig } from '@config/limits.config';
+import { TransactionService } from '@database/transaction.service';
+import { accountIdByNumber, AccountHolderReader } from '@modules/accounts';
+import { AuditService } from '@modules/audit';
+import { actorRoleOf } from '@modules/audit';
+import type { CurrentUserInfo } from '@modules/identity';
+import { ErrorCode } from '@common/errors/error-code.enum';
+import { maskedOwner } from '@common/pii';
+import type { HumanConfig, StartConfig, StartField, WorkflowGraph } from './graph/graph.types';
+import { resolveRef } from './graph/expression';
+import { validateStartInput } from './graph/input-validator';
+import { WorkflowEngine } from './engine/workflow-engine';
+import { StaffDirectoryService, type StaffKind } from './staff/staff-directory.service';
+import type {
+  DecideResultDto,
+  FieldValueDto,
+  InstanceDetailDto,
+  InstanceSummaryDto,
+  StaffMemberDto,
+  StaffMeDto,
+  StartableWorkflowDto,
+  StartResultDto,
+  TaskDetailDto,
+  TaskSummaryDto,
+} from './workflow.dto';
+
+const LIST_LIMIT = 50;
+
+const gone = (message: string) =>
+  new NotFoundException({ errorCode: ErrorCode.WORKFLOW_NOT_FOUND, message });
+
+interface Replay {
+  id: string;
+  status: string;
+  key: string;
+  input: Record<string, string>;
+}
+
+const sameInput = (a: Record<string, string>, b: Record<string, string>): boolean => {
+  const keys = Object.keys(a).sort();
+  const other = Object.keys(b).sort();
+  return (
+    keys.length === other.length && keys.every((key, i) => key === other[i] && a[key] === b[key])
+  );
+};
+
+const fieldsOf = (graph: WorkflowGraph): StartField[] =>
+  (graph.nodes.find(node => node.type === 'start')?.config as StartConfig | undefined)?.fields ??
+  [];
+
+@Injectable()
+export class WorkflowService {
+  constructor(
+    private readonly tx: TransactionService,
+    private readonly engine: WorkflowEngine,
+    private readonly staff: StaffDirectoryService,
+    private readonly audit: AuditService,
+    private readonly holders: AccountHolderReader,
+    @Inject(limitsConfig.KEY) private readonly limits: ConfigType<typeof limitsConfig>,
+  ) {}
+
+  /** The published workflows this person may start: their role is in `start_roles` and, when a kind is asked, they have it. */
+  startable(user: CurrentUserInfo): Promise<StartableWorkflowDto[]> {
+    return this.tx.run(async manager => {
+      const rows = await manager.query<
+        {
+          key: string;
+          name: string;
+          startKind: StaffKind | null;
+          version: number;
+          graph: WorkflowGraph;
+        }[]
+      >(
+        `SELECT d.key, d.name, d.start_kind AS "startKind", v.version, v.graph
+           FROM workflow_definitions d
+           JOIN workflow_versions v ON v.definition_id = d.id AND v.status = 'published'
+          WHERE d.start_roles && $1::text[] ORDER BY d.name`,
+        [user.roles],
+      );
+      const mine = await this.staff.find(manager, user.userId);
+      return rows
+        .filter(row => row.startKind === null || mine?.kind === row.startKind)
+        .map(row => ({
+          key: row.key,
+          name: row.name,
+          version: row.version,
+          fields: fieldsOf(row.graph).map(field => this.withLimits(field)),
+        }));
+    });
+  }
+
+  private async findByKey(
+    manager: EntityManager,
+    userId: string,
+    idempotencyKey: string,
+  ): Promise<Replay | undefined> {
+    const rows = await manager.query<Replay[]>(
+      `SELECT i.id, i.status, i.input, d.key
+         FROM workflow_instances i
+         JOIN workflow_versions v ON v.id = i.version_id
+         JOIN workflow_definitions d ON d.id = v.definition_id
+        WHERE i.started_by = $1 AND i.idempotency_key = $2`,
+      [userId, idempotencyKey],
+    );
+    return rows[0];
+  }
+
+  /** `requiredIf` compares with a limit by name in the graph; the form only knows numbers, so the server resolves it. */
+  private withLimits(field: StartField): StartField {
+    if (!field.requiredIf) return field;
+    const value = resolveRef(field.requiredIf.value, {
+      input: {},
+      limits: this.limitsForForms(),
+      actor: '',
+    });
+    return { ...field, requiredIf: { ...field.requiredIf, value } };
+  }
+
+  private limitsForForms(): { depositApprovalThreshold: string } {
+    return { depositApprovalThreshold: this.limits.deposit.approvalThreshold.toString() };
+  }
+
+  start(
+    user: CurrentUserInfo,
+    workflowKey: string,
+    idempotencyKey: string,
+    rawInput: unknown,
+    correlationId: string,
+  ): Promise<StartResultDto> {
+    return this.tx.run(async manager => {
+      const replay = await this.findByKey(manager, user.userId, idempotencyKey);
+
+      const found = await manager.query<
+        {
+          versionId: string;
+          startRoles: string[];
+          startKind: StaffKind | null;
+          graph: WorkflowGraph;
+        }[]
+      >(
+        `SELECT v.id AS "versionId", d.start_roles AS "startRoles", d.start_kind AS "startKind", v.graph
+           FROM workflow_definitions d
+           JOIN workflow_versions v ON v.definition_id = d.id AND v.status = 'published'
+          WHERE d.key = $1`,
+        [workflowKey],
+      );
+      const definition = found[0];
+      if (!definition) throw gone('Workflow does not exist or has no published version');
+      if (!user.roles.some(role => definition.startRoles.includes(role))) {
+        throw new ForbiddenException({
+          errorCode: ErrorCode.WORKFLOW_NOT_STARTABLE,
+          message: 'Your role cannot start this workflow',
+        });
+      }
+      if (definition.startKind !== null) {
+        const mine = await this.staff.find(manager, user.userId);
+        if (!mine) {
+          throw new ForbiddenException({
+            errorCode: ErrorCode.STAFF_NOT_REGISTERED,
+            message: 'Your account is not in the staff directory',
+          });
+        }
+        if (mine.kind !== definition.startKind) {
+          throw new ForbiddenException({
+            errorCode: ErrorCode.WORKFLOW_NOT_STARTABLE,
+            message: 'Your kind of operator cannot start this workflow',
+          });
+        }
+      }
+
+      const checked = await validateStartInput(fieldsOf(definition.graph), rawInput, {
+        starterId: user.userId,
+        limits: this.limitsForForms(),
+        staffLookup: async (userId, filter) => {
+          const row = await this.staff.find(manager, userId);
+          return row?.role === filter.role && row.kind === filter.kind;
+        },
+      });
+      if (!checked.ok) {
+        throw new UnprocessableEntityException({
+          errorCode: ErrorCode.WORKFLOW_INPUT_INVALID,
+          message: 'The form has errors',
+          issues: checked.issues,
+        });
+      }
+
+      // The same key must mean the same request (BR-07): a retry after a lost answer is the first instance,
+      // a corrected form under the old key is refused, never silently answered with the first request.
+      const answer = (found: Replay): StartResultDto => {
+        if (found.key !== workflowKey || !sameInput(found.input, checked.input)) {
+          throw new UnprocessableEntityException({
+            errorCode: ErrorCode.IDEMPOTENCY_KEY_REUSED,
+            message: 'This Idempotency-Key was used for a different request',
+          });
+        }
+        return { instanceId: found.id, status: found.status };
+      };
+      if (replay) return answer(replay);
+
+      const inserted = await manager.query<{ id: string }[]>(
+        `INSERT INTO workflow_instances (version_id, started_by, status, input, idempotency_key)
+         VALUES ($1, $2, 'RUNNING', $3::jsonb, $4)
+         ON CONFLICT (started_by, idempotency_key) DO NOTHING RETURNING id`,
+        [definition.versionId, user.userId, JSON.stringify(checked.input), idempotencyKey],
+      );
+      if (!inserted[0]) {
+        // A parallel request with the same key committed first.
+        const winner = await this.findByKey(manager, user.userId, idempotencyKey);
+        if (!winner) throw new Error('Idempotency conflict without a winner');
+        return answer(winner);
+      }
+      const instanceId = inserted[0].id;
+      await this.audit.record(manager, {
+        actor: user.userId,
+        role: actorRoleOf(user.roles),
+        action: 'workflow.start',
+        outcome: 'SUCCESS',
+        target: { type: 'workflow_instance', id: instanceId },
+        correlationId,
+      });
+      const status = await this.engine.run(manager, instanceId, {
+        correlationId,
+        starterRoles: user.roles,
+      });
+      return { instanceId, status };
+    });
+  }
+
+  listInstances(user: CurrentUserInfo): Promise<InstanceSummaryDto[]> {
+    return this.tx.run(async manager => {
+      const rows = await manager.query<
+        {
+          id: string;
+          key: string;
+          name: string;
+          status: string;
+          startedBy: string;
+          createdAt: Date;
+        }[]
+      >(
+        `SELECT i.id, d.key, d.name, i.status, i.started_by AS "startedBy", i.created_at AS "createdAt"
+           FROM workflow_instances i
+           JOIN workflow_versions v ON v.id = i.version_id
+           JOIN workflow_definitions d ON d.id = v.definition_id
+          WHERE i.started_by = $1
+             OR EXISTS (SELECT 1 FROM workflow_tasks t WHERE t.instance_id = i.id AND t.assignee_id = $1)
+          ORDER BY i.created_at DESC, i.id LIMIT $2`,
+        [user.userId, LIST_LIMIT],
+      );
+      return rows.map(row => ({
+        id: row.id,
+        workflowKey: row.key,
+        workflowName: row.name,
+        status: row.status,
+        startedByMe: row.startedBy === user.userId,
+        createdAt: row.createdAt.toISOString(),
+      }));
+    });
+  }
+
+  getInstance(user: CurrentUserInfo, id: string): Promise<InstanceDetailDto> {
+    return this.tx.run(async manager => {
+      const rows = await manager.query<
+        {
+          id: string;
+          key: string;
+          name: string;
+          status: string;
+          startedBy: string;
+          input: Record<string, string>;
+          errorCode: string | null;
+          createdAt: Date;
+          finishedAt: Date | null;
+          graph: WorkflowGraph;
+        }[]
+      >(
+        `SELECT i.id, d.key, d.name, i.status, i.started_by AS "startedBy", i.input,
+                i.error_code AS "errorCode", i.created_at AS "createdAt", i.finished_at AS "finishedAt", v.graph
+           FROM workflow_instances i
+           JOIN workflow_versions v ON v.id = i.version_id
+           JOIN workflow_definitions d ON d.id = v.definition_id
+          WHERE i.id = $1 AND (i.started_by = $2
+             OR EXISTS (SELECT 1 FROM workflow_tasks t WHERE t.instance_id = i.id AND t.assignee_id = $2))`,
+        [id, user.userId],
+      );
+      const row = rows[0];
+      if (!row) throw gone('Workflow instance not found');
+      const labels = new Map(row.graph.nodes.map(node => [node.id, node.label]));
+      const steps = await manager.query<
+        { nodeId: string; nodeType: string; outcome: string; errorCode: string | null; at: Date }[]
+      >(
+        `SELECT node_id AS "nodeId", node_type AS "nodeType", outcome, error_code AS "errorCode", at
+           FROM workflow_steps WHERE instance_id = $1 ORDER BY id`,
+        [id],
+      );
+      const open = await manager.query<{ id: string; email: string }[]>(
+        `SELECT t.id, s.email FROM workflow_tasks t JOIN staff_directory s ON s.user_id = t.assignee_id
+          WHERE t.instance_id = $1 AND t.status = 'OPEN'`,
+        [id],
+      );
+      return {
+        id: row.id,
+        workflowKey: row.key,
+        workflowName: row.name,
+        status: row.status,
+        startedByMe: row.startedBy === user.userId,
+        createdAt: row.createdAt.toISOString(),
+        errorCode: row.errorCode,
+        finishedAt: row.finishedAt?.toISOString() ?? null,
+        fields: await this.describe(manager, row.graph, row.input),
+        steps: steps.map(step => ({
+          nodeId: step.nodeId,
+          nodeLabel: labels.get(step.nodeId) ?? step.nodeId,
+          nodeType: step.nodeType,
+          outcome: step.outcome,
+          errorCode: step.errorCode,
+          at: step.at.toISOString(),
+        })),
+        openTask: open[0] ? { id: open[0].id, assigneeEmail: open[0].email } : null,
+      };
+    });
+  }
+
+  listTasks(user: CurrentUserInfo, status: 'open' | 'done'): Promise<TaskSummaryDto[]> {
+    return this.tx.run(async manager => {
+      const rows = await manager.query<TaskRow[]>(
+        `${TASK_SELECT} WHERE t.assignee_id = $1 AND t.status = $2
+          ORDER BY t.created_at DESC, t.id LIMIT $3`,
+        [user.userId, status === 'open' ? 'OPEN' : 'DONE', LIST_LIMIT],
+      );
+      return rows.map(toSummary);
+    });
+  }
+
+  getTask(user: CurrentUserInfo, id: string): Promise<TaskDetailDto> {
+    return this.tx.run(async manager => {
+      const rows = await manager.query<TaskRow[]>(
+        `${TASK_SELECT} WHERE t.id = $1 AND (t.assignee_id = $2 OR i.started_by = $2)`,
+        [id, user.userId],
+      );
+      const row = rows[0];
+      if (!row) throw gone('Task not found');
+      const human = row.graph.nodes.find(node => node.id === row.nodeId)?.config as HumanConfig;
+      const fields = await this.describe(manager, row.graph, row.input);
+      const accountField = fieldsOf(row.graph).find(field => field.type === 'account_number');
+      const accountNumber = accountField ? row.input[accountField.key] : undefined;
+      let account: TaskDetailDto['account'] = null;
+      if (accountNumber) {
+        const accountId = await accountIdByNumber(manager, accountNumber);
+        const holder = accountId
+          ? (await this.holders.holdersOf(manager, [accountId])).get(accountId)
+          : undefined;
+        account = { accountNumber, ownerName: maskedOwner(holder?.ownerName) };
+      }
+      return {
+        ...toSummary(row),
+        requireNote: human?.requireNote ?? false,
+        note: row.note,
+        fields,
+        account,
+      };
+    });
+  }
+
+  decide(
+    user: CurrentUserInfo,
+    taskId: string,
+    body: { decision: 'approved' | 'rejected'; note?: string },
+    correlationId: string,
+  ): Promise<DecideResultDto> {
+    return this.tx.run(async manager => {
+      const rows = await manager.query<
+        {
+          instanceId: string;
+          assigneeId: string;
+          status: string;
+          nodeId: string;
+          graph: WorkflowGraph;
+        }[]
+      >(
+        `SELECT t.instance_id AS "instanceId", t.assignee_id AS "assigneeId", t.status, t.node_id AS "nodeId", v.graph
+           FROM workflow_tasks t
+           JOIN workflow_instances i ON i.id = t.instance_id
+           JOIN workflow_versions v ON v.id = i.version_id
+          WHERE t.id = $1 FOR UPDATE OF t`,
+        [taskId],
+      );
+      const task = rows[0];
+      if (!task) throw gone('Task not found');
+      if (task.assigneeId !== user.userId) {
+        throw new ForbiddenException({
+          errorCode: ErrorCode.TASK_NOT_ASSIGNEE,
+          message: 'This task was not given to you',
+        });
+      }
+      if (task.status !== 'OPEN') {
+        throw new HttpException(
+          { errorCode: ErrorCode.TASK_ALREADY_DECIDED, message: 'This task was already decided' },
+          HttpStatus.CONFLICT,
+        );
+      }
+      const human = task.graph.nodes.find(node => node.id === task.nodeId)?.config as HumanConfig;
+      const note = body.note?.trim() ?? '';
+      if (human?.requireNote && note.length === 0) {
+        throw new UnprocessableEntityException({
+          errorCode: ErrorCode.WORKFLOW_INPUT_INVALID,
+          message: 'A note is required',
+          issues: [{ field: 'note', code: 'REQUIRED' }],
+        });
+      }
+      await manager.query(
+        `UPDATE workflow_tasks SET status = 'DONE', decision = $2, note = $3, decided_at = clock_timestamp()
+          WHERE id = $1`,
+        [taskId, body.decision, note.length > 0 ? note : null],
+      );
+      await this.audit.record(manager, {
+        actor: user.userId,
+        role: actorRoleOf(user.roles),
+        action: 'workflow.task.decide',
+        outcome: 'SUCCESS',
+        target: { type: 'workflow_task', id: taskId },
+        correlationId,
+      });
+      const instanceStatus = await this.engine.run(manager, task.instanceId, {
+        correlationId,
+        starterRoles: user.roles,
+      });
+      return { instanceStatus };
+    });
+  }
+
+  staffForPicker(
+    user: CurrentUserInfo,
+    query: { role: 'operator'; kind: StaffKind },
+  ): Promise<StaffMemberDto[]> {
+    return this.tx.run(manager => this.staff.list(manager, query, user.userId));
+  }
+
+  me(user: CurrentUserInfo): Promise<StaffMeDto> {
+    return this.tx.run(async manager => {
+      const row = await this.staff.find(manager, user.userId);
+      if (row) return { role: row.role, kind: row.kind };
+      return { role: user.roles[0] ?? 'operator', kind: null };
+    });
+  }
+
+  /** The start form as the person saw it: labels, and an email where the value is a staff id. */
+  private async describe(
+    manager: EntityManager,
+    graph: WorkflowGraph,
+    input: Record<string, string>,
+  ): Promise<FieldValueDto[]> {
+    const out: FieldValueDto[] = [];
+    for (const field of fieldsOf(graph)) {
+      const raw = input[field.key];
+      if (raw === undefined) continue;
+      const value =
+        field.type === 'staff' ? ((await this.staff.find(manager, raw))?.email ?? raw) : raw;
+      out.push({ key: field.key, label: field.label, type: field.type, value });
+    }
+    return out;
+  }
+}
+
+interface TaskRow {
+  id: string;
+  instanceId: string;
+  nodeId: string;
+  title: string | null;
+  workflowName: string;
+  status: string;
+  decision: string | null;
+  note: string | null;
+  startedBy: string | null;
+  createdAt: Date;
+  decidedAt: Date | null;
+  input: Record<string, string>;
+  graph: WorkflowGraph;
+}
+
+const TASK_SELECT = `SELECT t.id, t.instance_id AS "instanceId", t.node_id AS "nodeId",
+       (SELECT n->'config'->>'title' FROM jsonb_array_elements(v.graph->'nodes') n WHERE n->>'id' = t.node_id) AS title,
+       d.name AS "workflowName", t.status, t.decision, t.note, sd.email AS "startedBy",
+       t.created_at AS "createdAt", t.decided_at AS "decidedAt", i.input, v.graph
+  FROM workflow_tasks t
+  JOIN workflow_instances i ON i.id = t.instance_id
+  JOIN workflow_versions v ON v.id = i.version_id
+  JOIN workflow_definitions d ON d.id = v.definition_id
+  LEFT JOIN staff_directory sd ON sd.user_id = i.started_by`;
+
+function toSummary(row: TaskRow): TaskSummaryDto {
+  return {
+    id: row.id,
+    instanceId: row.instanceId,
+    title: row.title ?? row.workflowName,
+    workflowName: row.workflowName,
+    status: row.status,
+    decision: row.decision,
+    startedBy: row.startedBy,
+    createdAt: row.createdAt.toISOString(),
+    decidedAt: row.decidedAt?.toISOString() ?? null,
+  };
+}
