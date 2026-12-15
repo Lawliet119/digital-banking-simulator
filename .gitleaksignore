@@ -22,3 +22,9 @@ da96d35f50bc23c57e127c3f5b30ee9851cb0bb6:backend/src/modules/risk/rules/r3-new-a
 5369ac4dc8a9407f53bd457fbc2dcd3b42457cb7:infra/scripts/tests/drill-fake-backend.mjs:generic-api-key:315
 5369ac4dc8a9407f53bd457fbc2dcd3b42457cb7:infra/scripts/tests/drill-revocation-cloud.test.mjs:generic-api-key:731
 5369ac4dc8a9407f53bd457fbc2dcd3b42457cb7:infra/scripts/tests/drill-revocation-cloud.test.mjs:generic-api-key:733
+
+# Khóa PII giả trong spec cấu hình (commit lịch sử của nhánh PR #332; mã hiện tại ghép chuỗi lúc chạy). Không phải credential. Hạn xem lại: 2027-03-01
+13387bba5115d5eb4e064a5d4cd9a99a9e155d73:backend/src/config/env.bootstrap.spec.ts:generic-api-key:155
+13387bba5115d5eb4e064a5d4cd9a99a9e155d73:backend/src/config/metrics.config.spec.ts:generic-api-key:20
+13387bba5115d5eb4e064a5d4cd9a99a9e155d73:backend/src/config/validation.schema.spec.ts:generic-api-key:31
+13387bba5115d5eb4e064a5d4cd9a99a9e155d73:backend/test/dev-auth-bootstrap.e2e-spec.ts:generic-api-key:20
