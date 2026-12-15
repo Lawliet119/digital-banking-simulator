@@ -17,6 +17,7 @@ interface Item {
   status: string;
   ownerName: string;
   donationAccount: boolean;
+  fundsOpenAt: string | null;
   fundsAvailableAt: string | null;
 }
 const FUNDING = '00000000-0000-4000-8000-000000000001';
@@ -24,6 +25,7 @@ const KEYS = [
   'accountNumber',
   'donationAccount',
   'fundsAvailableAt',
+  'fundsOpenAt',
   'id',
   'ownerName',
   'status',
@@ -118,6 +120,7 @@ describe('DBS-88 operator account search', () => {
             status: 'ACTIVE',
             ownerName: 'Trần ••• Phương',
             donationAccount: false,
+            fundsOpenAt: null,
             fundsAvailableAt: null,
           },
         ],

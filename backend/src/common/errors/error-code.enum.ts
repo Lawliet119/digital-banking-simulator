@@ -22,7 +22,7 @@ export enum ErrorCode {
   LIMIT_PER_DAY_EXCEEDED = 'LIMIT_PER_DAY_EXCEEDED',
   /** Source balance is lower than the amount. BR-03. */
   INSUFFICIENT_FUNDS = 'INSUFFICIENT_FUNDS',
-  /** The destination is a donation account whose drive has ended (`funds_available_at` passed). ADR-17. */
+  /** No longer returned (ADR-17): a fund takes transfers after its drive. Kept for transfers stored with it. */
   FUND_CLOSED = 'FUND_CLOSED',
   /** The source is a donation account still in its drive: it may pay out from `funds_available_at`. ADR-17. */
   FUND_NOT_AVAILABLE = 'FUND_NOT_AVAILABLE',

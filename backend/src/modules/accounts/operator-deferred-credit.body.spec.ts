@@ -8,10 +8,14 @@ describe('parseDeferredCreditBody (ADR-17, end of the donation drive)', () => {
   it('TC-FUND-10 enable: absent keeps, null clears, an ISO time with a zone sets', () => {
     expect(parseDeferredCreditBody({ reason: 'x' }, true)).toEqual({
       reason: 'x',
+      opensAt: undefined,
       availableAt: undefined,
     });
-    expect(parseDeferredCreditBody({ reason: 'x', availableAt: null }, true)).toEqual({
+    expect(
+      parseDeferredCreditBody({ reason: 'x', opensAt: null, availableAt: null }, true),
+    ).toEqual({
       reason: 'x',
+      opensAt: null,
       availableAt: null,
     });
     expect(
@@ -31,13 +35,19 @@ describe('parseDeferredCreditBody (ADR-17, end of the donation drive)', () => {
       expect(() => parseDeferredCreditBody({ reason: 'x', availableAt }, true)).toThrow(
         BadRequestException,
       );
+      expect(() => parseDeferredCreditBody({ reason: 'x', opensAt: availableAt }, true)).toThrow(
+        BadRequestException,
+      );
     }
   });
 
-  it('TC-FUND-12 disable takes no availableAt, and the reason rules are unchanged', () => {
+  it('TC-FUND-12 disable takes no drive times, and the reason rules are unchanged', () => {
     expect(() =>
       parseDeferredCreditBody({ reason: 'x', availableAt: '2026-12-31T23:59:00Z' }, false),
     ).toThrow(BadRequestException);
+    expect(() => parseDeferredCreditBody({ reason: 'x', opensAt: null }, false)).toThrow(
+      BadRequestException,
+    );
     expect(() => parseDeferredCreditBody({ availableAt: null }, true)).toThrow(BadRequestException);
     expect(() => parseDeferredCreditBody({ reason: 'x', other: 1 }, true)).toThrow(
       BadRequestException,

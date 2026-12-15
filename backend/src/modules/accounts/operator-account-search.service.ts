@@ -66,7 +66,8 @@ export class OperatorAccountSearchService {
   ): Promise<OperatorAccountSearchDto> {
     return this.tx.run(async manager => {
       const { sql, parameters } = buildSearchSql(search);
-      const rows: (Omit<OperatorAccountDto, 'fundsAvailableAt'> & {
+      const rows: (Omit<OperatorAccountDto, 'fundsOpenAt' | 'fundsAvailableAt'> & {
+        fundsOpenAt: Date | null;
         fundsAvailableAt: Date | null;
       })[] = await manager.query(sql, parameters);
       // Copy field by field: only what is named here can leave the service.
@@ -77,6 +78,7 @@ export class OperatorAccountSearchService {
         status: row.status,
         ownerName: maskName(row.ownerName, 'Khách hàng'),
         donationAccount: row.donationAccount,
+        fundsOpenAt: row.fundsOpenAt?.toISOString() ?? null,
         fundsAvailableAt: row.fundsAvailableAt?.toISOString() ?? null,
       }));
       await this.audit.record(manager, {

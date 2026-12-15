@@ -28,9 +28,19 @@ export class FundSummaryDto {
     type: String,
     format: 'date-time',
     nullable: true,
+    example: '2026-12-01T00:00:00.000Z',
+    description:
+      'Start of the donation drive: earlier transfers are not counted; null when not set',
+  })
+  opensAt!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
     example: '2026-12-31T17:00:00.000Z',
     description:
-      'End of the donation drive: no donation is accepted from then on; null when not set',
+      'End of the donation drive: later transfers still arrive but are not counted; null when not set',
   })
   availableAt!: string | null;
 }

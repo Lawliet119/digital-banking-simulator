@@ -83,6 +83,7 @@ describe('funds API (ADR-17 UI)', () => {
           totalReceived: '250000',
           donations: 2,
           lastMinute: 2,
+          opensAt: null,
           availableAt: null,
         },
       ],
@@ -212,7 +213,7 @@ describe('funds API (ADR-17 UI)', () => {
     expect(search.body.items[0]).toMatchObject({ id: fund.accountId, donationAccount: true });
   });
 
-  it('TC-FUND-20 before the end of the drive a fund only receives, from it on it only pays out', async () => {
+  it('TC-FUND-20 a fund pays out only after its drive, and still receives then', async () => {
     const donor = await customer('Nguoi Ung Ho', '1000000'),
       fund = await customer('Quy Dot Mau'),
       relief = await customer('Diem Nhan Mau');
@@ -238,11 +239,22 @@ describe('funds API (ADR-17 UI)', () => {
     const search = await get(`/v1/operator/accounts?q=${fund.accountId}`, operator).expect(200);
     expect(search.body.items[0].fundsAvailableAt).toBe(future);
 
-    // The operator ends the drive now: donations are refused, the fund may pay out.
-    await enable(new Date(Date.now() - 1000).toISOString());
-    const late = await transfer(donor, fund, '50000').expect(422);
-    expect(late.body.errorCode).toBe('FUND_CLOSED');
+    // The operator ends the drive now: the fund may pay out, and a late transfer still arrives.
+    await enable(new Date().toISOString());
+    await transfer(donor, fund, '50000').expect(201);
+    await db.runner.query('SELECT * FROM settle_pending_credits($1::uuid, 100)', [fund.accountId]);
     await transfer(fund, relief, '100000').expect(201);
+    // The fund page keeps the figures of the drive; the balance is the real one.
+    const closed = await get(`/v1/funds/${fund.accountId}`, donor.token).expect(200);
+    expect(closed.body).toMatchObject({
+      totalReceived: '300000',
+      donations: 1,
+      balance: '250000',
+    });
+    expect(closed.body.recent.map((r: { amount: string }) => r.amount)).toEqual(['300000']);
+    expect(
+      closed.body.perMinute.reduce((n: number, m: { donations: number }) => n + m.donations, 0),
+    ).toBe(1);
 
     const rejected = await db.runner.query(
       `SELECT reject_reason AS reason FROM transfers
@@ -250,7 +262,7 @@ describe('funds API (ADR-17 UI)', () => {
         ORDER BY created_at`,
       [fund.accountId],
     );
-    expect(rejected).toEqual([{ reason: 'FUND_NOT_AVAILABLE' }, { reason: 'FUND_CLOSED' }]);
+    expect(rejected).toEqual([{ reason: 'FUND_NOT_AVAILABLE' }]);
 
     // An ordinary account again: the end is cleared and both directions work.
     await post(
@@ -271,6 +283,43 @@ describe('funds API (ADR-17 UI)', () => {
       { reason: 'Het dot', availableAt: future },
       null,
     ).expect(400);
+  }, 60000);
+
+  it('TC-FUND-22 the drive has a start: earlier transfers arrive but are not counted', async () => {
+    const donor = await customer('Nguoi Ung Ho', '1000000'),
+      fund = await customer('Quy Co Ngay Mo');
+    const enable = (times: object) =>
+      post(
+        `/v1/operator/accounts/${fund.accountId}/deferred-credit/enable`,
+        operator,
+        { reason: 'Dot ung ho', ...times },
+        null,
+      );
+    const hour = 3_600_000;
+    const at = (offset: number) => new Date(Date.now() + offset).toISOString();
+    const opensAt = at(hour),
+      availableAt = at(2 * hour);
+    const set = await enable({ opensAt, availableAt }).expect(200);
+    expect(set.body).toMatchObject({ opensAt, availableAt });
+    const search = await get(`/v1/operator/accounts?q=${fund.accountId}`, operator).expect(200);
+    expect(search.body.items[0]).toMatchObject({
+      fundsOpenAt: opensAt,
+      fundsAvailableAt: availableAt,
+    });
+
+    await transfer(donor, fund, '10000').expect(201);
+    const listed = await get('/v1/funds', donor.token).expect(200);
+    expect(listed.body.items[0]).toMatchObject({ opensAt, totalReceived: '0', donations: 0 });
+
+    // The end must follow the start, also when only one of the two is sent.
+    await enable({ opensAt: at(3 * hour) }).expect(400);
+    await enable({ availableAt: opensAt }).expect(400);
+
+    // Opened now: only what arrives from here on counts.
+    await enable({ opensAt: new Date().toISOString() }).expect(200);
+    await transfer(donor, fund, '20000').expect(201);
+    const open = await get(`/v1/funds/${fund.accountId}`, donor.token).expect(200);
+    expect(open.body).toMatchObject({ totalReceived: '20000', donations: 1, availableAt });
   }, 60000);
 
   it('TC-FUND-21 the full schema keeps transfers.reject_reason in step with REJECT_REASONS', async () => {
