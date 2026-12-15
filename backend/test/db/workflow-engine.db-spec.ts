@@ -414,6 +414,57 @@ describe('Workflow engine', () => {
     }
   });
 
+  it('TC-WF-118 an approval above the counter cap ends FAILED with DEPOSIT_LIMIT_EXCEEDED, audited, not a 500', async () => {
+    const maker = await person('operator', 'maker');
+    const checker = await person('operator', 'checker');
+    const target = await account();
+    const started = await start(maker, 'counter-deposit', {
+      accountNumber: target.number,
+      amount: '3000000000',
+      approver: checker.id,
+    }).expect(202);
+    const [task] = await tasksOf(started.body.instanceId);
+    const done = await decide(checker, task.id, 'approved').expect(200);
+    expect(done.body).toEqual({ instanceStatus: 'FAILED' });
+    expect(await status(started.body.instanceId)).toEqual({
+      status: 'FAILED',
+      errorCode: 'DEPOSIT_LIMIT_EXCEEDED',
+    });
+    expect(await balance(target.accountId)).toBe('0');
+    const denied = (await q(
+      "SELECT count(*)::int AS n FROM audit_log WHERE action='deposit' AND outcome='DENIED' AND target_id=$1",
+      [target.accountId],
+    )) as { n: number }[];
+    expect(denied[0].n).toBe(1);
+  });
+
+  it('TC-WF-119 the same Idempotency-Key with a different body is refused, not answered with the first instance', async () => {
+    const maker = await person('operator', 'maker');
+    const first = await account();
+    const second = await account();
+    const key = randomUUID();
+    await start(
+      maker,
+      'counter-deposit',
+      { accountNumber: first.number, amount: '5000000' },
+      key,
+    ).expect(202);
+    const again = await start(
+      maker,
+      'counter-deposit',
+      { accountNumber: second.number, amount: '50000000' },
+      key,
+    ).expect(422);
+    expect(again.body.errorCode).toBe('IDEMPOTENCY_KEY_REUSED');
+    expect(await balance(second.accountId)).toBe('0');
+    await start(
+      maker,
+      'counter-deposit',
+      { accountNumber: first.number, amount: '5000000' },
+      key,
+    ).expect(202);
+  });
+
   it('TC-WF-117 the audit lines carry the workflow key and the decision, never the input', async () => {
     const maker = await person('operator', 'maker');
     const target = await account();

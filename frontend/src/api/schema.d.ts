@@ -967,7 +967,7 @@ export interface paths {
      * Start a workflow
      * @description Idempotent: the same Idempotency-Key returns the instance the first call made. The workflow runs until it ends or waits for a person; a business failure (unknown account, locked account) is a 202 with status FAILED and the instance explains it.
      *
-     *     Vai trò: operator, admin. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 WORKFLOW_NOT_STARTABLE | STAFF_NOT_REGISTERED | FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 422 WORKFLOW_INPUT_INVALID; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: operator, admin. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 WORKFLOW_NOT_STARTABLE | STAFF_NOT_REGISTERED | FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 422 WORKFLOW_INPUT_INVALID | IDEMPOTENCY_KEY_REUSED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['WorkflowController_start_v1'];
     delete?: never;
@@ -7503,7 +7503,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetailsDto'];
         };
       };
-      /** @description WORKFLOW_INPUT_INVALID, with `issues` */
+      /** @description WORKFLOW_INPUT_INVALID, with `issues`; IDEMPOTENCY_KEY_REUSED when the key was used for a different request */
       422: {
         headers: {
           [name: string]: unknown;

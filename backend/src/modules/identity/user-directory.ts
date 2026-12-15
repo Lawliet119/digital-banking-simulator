@@ -23,6 +23,8 @@ export class UserDirectoryError extends Error {
  */
 export abstract class UserDirectory {
   abstract createUser(input: { email: string; role: StaffRole }): Promise<{ sub: string }>;
+  /** Takes back an account whose database rows could not be written; best effort, never throws. */
+  abstract removeUser(email: string): Promise<void>;
 }
 
 /**
@@ -90,11 +92,24 @@ export class CognitoUserDirectory extends UserDirectory {
       throw new UserDirectoryError('PROVIDER_FAILED', (error as Error).message);
     }
   }
+
+  async removeUser(email: string): Promise<void> {
+    try {
+      const { client, poolId } = this.connection();
+      await client.send(new AdminDeleteUserCommand({ UserPoolId: poolId, Username: email }));
+    } catch {
+      // Best effort: the caller is already failing and must report its own error.
+    }
+  }
 }
 
 /** AUTH_MODE=local: no pool, no mail. The new user gets a `sub` and a token comes from `npm run auth:dev-token`. */
 export class LocalUserDirectory extends UserDirectory {
   createUser(_input: { email: string; role: StaffRole }): Promise<{ sub: string }> {
     return Promise.resolve({ sub: randomUUID() });
+  }
+
+  removeUser(): Promise<void> {
+    return Promise.resolve();
   }
 }

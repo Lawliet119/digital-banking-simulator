@@ -261,4 +261,41 @@ describe('Workflow engine schema', () => {
       await fresh.drop();
     }
   });
+
+  it('TC-WF-11 dbs_readonly reads the run and task skeleton but not the typed values or free-text notes', async () => {
+    const can = async (table: string, column: string) =>
+      (
+        (await q('SELECT has_column_privilege($1,$2,$3,$4) AS ok', [
+          'dbs_readonly',
+          `public.${table}`,
+          column,
+          'SELECT',
+        ])) as { ok: boolean }[]
+      )[0].ok;
+    for (const [table, column] of [
+      ['workflow_instances', 'status'],
+      ['workflow_instances', 'error_code'],
+      ['workflow_tasks', 'decision'],
+      ['workflow_steps', 'outcome'],
+      ['workflow_versions', 'graph'],
+    ]) {
+      expect([table, column, await can(table, column)]).toEqual([table, column, true]);
+    }
+    for (const [table, column] of [
+      ['workflow_instances', 'input'],
+      ['workflow_instances', 'context'],
+      ['workflow_tasks', 'note'],
+    ]) {
+      expect([table, column, await can(table, column)]).toEqual([table, column, false]);
+    }
+    expect(
+      (
+        (await q(
+          `SELECT has_table_privilege('dbs_readonly','public.staff_directory','SELECT') AS ok`,
+        )) as {
+          ok: boolean;
+        }[]
+      )[0].ok,
+    ).toBe(false);
+  });
 });

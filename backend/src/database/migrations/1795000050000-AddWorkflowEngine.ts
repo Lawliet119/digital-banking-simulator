@@ -275,8 +275,12 @@ export class AddWorkflowEngine1795000050000 implements MigrationInterface {
           GRANT USAGE ON SEQUENCE public.workflow_steps_id_seq TO dbs_api;
         END IF;
         IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'dbs_readonly') THEN
-          GRANT SELECT ON public.workflow_definitions, public.workflow_versions,
-            public.workflow_instances, public.workflow_tasks, public.workflow_steps TO dbs_readonly;
+          -- Not the typed values (emails, account numbers, amounts: input, context) nor the free-text note.
+          GRANT SELECT ON public.workflow_definitions, public.workflow_versions, public.workflow_steps TO dbs_readonly;
+          GRANT SELECT (id, version_id, started_by, status, current_node, idempotency_key, error_code, created_at, finished_at)
+            ON public.workflow_instances TO dbs_readonly;
+          GRANT SELECT (id, instance_id, node_id, assignee_id, status, decision, created_at, decided_at)
+            ON public.workflow_tasks TO dbs_readonly;
         END IF;
       END $$`);
   }

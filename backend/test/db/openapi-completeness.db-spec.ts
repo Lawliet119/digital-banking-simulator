@@ -36,7 +36,7 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
     '400': ['IDEMPOTENCY_KEY_REQUIRED'],
     '403': ['WORKFLOW_NOT_STARTABLE', 'STAFF_NOT_REGISTERED'],
     '404': ['WORKFLOW_NOT_FOUND'],
-    '422': ['WORKFLOW_INPUT_INVALID'],
+    '422': ['WORKFLOW_INPUT_INVALID', 'IDEMPOTENCY_KEY_REUSED'],
   },
   'GET /v1/workflow-instances/{id}': { '404': ['WORKFLOW_NOT_FOUND'] },
   'GET /v1/workflow-tasks/{id}': { '404': ['WORKFLOW_NOT_FOUND'] },

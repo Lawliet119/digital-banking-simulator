@@ -11351,7 +11351,7 @@
     },
     "/v1/workflows/{key}/start": {
       "post": {
-        "description": "Idempotent: the same Idempotency-Key returns the instance the first call made. The workflow runs until it ends or waits for a person; a business failure (unknown account, locked account) is a 202 with status FAILED and the instance explains it.\n\nVai trò: operator, admin. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 WORKFLOW_NOT_STARTABLE | STAFF_NOT_REGISTERED | FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 422 WORKFLOW_INPUT_INVALID; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "Idempotent: the same Idempotency-Key returns the instance the first call made. The workflow runs until it ends or waits for a person; a business failure (unknown account, locked account) is a 202 with status FAILED and the instance explains it.\n\nVai trò: operator, admin. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 WORKFLOW_NOT_STARTABLE | STAFF_NOT_REGISTERED | FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 422 WORKFLOW_INPUT_INVALID | IDEMPOTENCY_KEY_REUSED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "WorkflowController_start_v1",
         "parameters": [
           {
@@ -11523,7 +11523,7 @@
             }
           },
           "422": {
-            "description": "WORKFLOW_INPUT_INVALID, with `issues`",
+            "description": "WORKFLOW_INPUT_INVALID, with `issues`; IDEMPOTENCY_KEY_REUSED when the key was used for a different request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11537,6 +11537,16 @@
                       "status": 422,
                       "detail": "The request was understood but refused",
                       "errorCode": "WORKFLOW_INPUT_INVALID",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "IDEMPOTENCY_KEY_REUSED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unprocessable Entity",
+                      "status": 422,
+                      "detail": "The request was understood but refused",
+                      "errorCode": "IDEMPOTENCY_KEY_REUSED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -11634,7 +11644,8 @@
             "WORKFLOW_NOT_FOUND"
           ],
           "422": [
-            "WORKFLOW_INPUT_INVALID"
+            "WORKFLOW_INPUT_INVALID",
+            "IDEMPOTENCY_KEY_REUSED"
           ],
           "429": [
             "RATE_LIMITED"

@@ -103,6 +103,24 @@ describe('CognitoUserDirectory', () => {
   });
 });
 
+describe('CognitoUserDirectory.removeUser', () => {
+  it('TC-WF-55 deletes the account and never throws, even when Cognito or the pool id fails', async () => {
+    const { client, sent } = fakeClient(() => ({}));
+    await new CognitoUserDirectory('ap-southeast-2_abc', client).removeUser('quang@dbs.local');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toBeInstanceOf(AdminDeleteUserCommand);
+    expect(sent[0].input).toMatchObject({ Username: 'quang@dbs.local' });
+
+    const failing = fakeClient(() => {
+      throw named('InternalErrorException');
+    });
+    await expect(
+      new CognitoUserDirectory('ap-southeast-2_abc', failing.client).removeUser('a@b.c'),
+    ).resolves.toBeUndefined();
+    await expect(new CognitoUserDirectory(undefined).removeUser('a@b.c')).resolves.toBeUndefined();
+  });
+});
+
 describe('LocalUserDirectory', () => {
   it('TC-WF-54 makes a UUID sub without touching the network', async () => {
     const directory = new LocalUserDirectory();

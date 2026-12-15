@@ -23,6 +23,25 @@ class FailingDirectory extends UserDirectory {
   createUser(_input: { email: string; role: StaffRole }): Promise<{ sub: string }> {
     return Promise.reject(new UserDirectoryError('PROVIDER_FAILED', 'down'));
   }
+  removeUser(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+/** Makes the account, then loses a race: someone else writes the same email before our insert. */
+class RacingDirectory extends UserDirectory {
+  readonly removed: string[] = [];
+  constructor(private readonly beforeReturn: (email: string) => Promise<void>) {
+    super();
+  }
+  async createUser(input: { email: string; role: StaffRole }): Promise<{ sub: string }> {
+    await this.beforeReturn(input.email);
+    return { sub: randomUUID() };
+  }
+  removeUser(email: string): Promise<void> {
+    this.removed.push(email);
+    return Promise.resolve();
+  }
 }
 
 /** The two actions a workflow can call (ADR-25), against the real ledger and the real migrations. */
@@ -272,5 +291,29 @@ describe('Workflow actions', () => {
     const after = (await q('SELECT count(*)::int AS n FROM users')) as { n: number }[];
     expect(after[0].n).toBe(before[0].n + 1); // only the starter made by this test
     expect(await q(`SELECT 1 FROM staff_directory WHERE email = 'down@dbs.local'`)).toEqual([]);
+  });
+
+  it('TC-WF-88 takes the identity-provider account back when the database write fails', async () => {
+    const racing = new RacingDirectory(async email => {
+      const other = await user();
+      await q(`INSERT INTO staff_directory (user_id,email,role) VALUES ($1,$2,'auditor')`, [
+        other,
+        email,
+      ]);
+    });
+    const action = new CreateStaffAction(
+      racing,
+      get(IdentityService),
+      new StaffDirectoryService(),
+      get(AuditService),
+    );
+    const starterId = await user();
+    const instanceId = await instance(starterId);
+    await expect(
+      run(m =>
+        action.run(ctx(m, { starterId, instanceId }), { email: 'race@dbs.local', role: 'admin' }),
+      ),
+    ).rejects.toThrow();
+    expect(racing.removed).toEqual(['race@dbs.local']);
   });
 });

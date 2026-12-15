@@ -52,22 +52,30 @@ export class CreateStaffAction implements WorkflowAction {
       }
       throw error;
     }
-    const userId = await this.identity.ensureUser(ctx.manager, sub);
-    await this.staff.insert(ctx.manager, {
-      userId,
-      email,
-      role: role as 'operator' | 'auditor' | 'admin',
-      kind: kind as StaffKind | null,
-      viaInstance: ctx.instanceId,
-    });
-    await this.audit.record(ctx.manager, {
-      actor: ctx.starterId,
-      role: 'admin',
-      action: 'staff.create',
-      outcome: 'SUCCESS',
-      target: { type: 'user', id: userId },
-      correlationId: ctx.correlationId,
-    });
+    // The account now exists outside the database. If anything below fails the transaction rolls back (and
+    // may run again), so take the account back first: otherwise a mailed password signs in to a user with
+    // no directory row and no audit line, and the same email can never be created again.
+    try {
+      const userId = await this.identity.ensureUser(ctx.manager, sub);
+      await this.staff.insert(ctx.manager, {
+        userId,
+        email,
+        role: role as 'operator' | 'auditor' | 'admin',
+        kind: kind as StaffKind | null,
+        viaInstance: ctx.instanceId,
+      });
+      await this.audit.record(ctx.manager, {
+        actor: ctx.starterId,
+        role: 'admin',
+        action: 'staff.create',
+        outcome: 'SUCCESS',
+        target: { type: 'user', id: userId },
+        correlationId: ctx.correlationId,
+      });
+    } catch (error) {
+      await this.directory.removeUser(email);
+      throw error;
+    }
     return { ok: true };
   }
 }

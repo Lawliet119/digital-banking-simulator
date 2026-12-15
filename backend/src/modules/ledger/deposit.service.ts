@@ -164,15 +164,24 @@ export class DepositService {
     return (amount as bigint) > (this.limits.deposit.perTx as bigint);
   }
 
-  private auditCounterLimit(actor: string, toId: string, correlationId: string): Promise<void> {
-    return this.audit.recordDenied({
+  /** Outside a transaction (the old route) through `recordDenied`; inside the engine's, with its manager. */
+  private auditCounterLimit(
+    actor: string,
+    toId: string,
+    correlationId: string,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const entry = {
       actor,
-      role: 'operator',
-      action: 'deposit',
-      target: { type: 'account', id: toId },
+      role: 'operator' as const,
+      action: 'deposit' as const,
+      target: { type: 'account' as const, id: toId },
       correlationId,
       metadata: { id: toId, reason: ErrorCode.DEPOSIT_LIMIT_EXCEEDED },
-    });
+    };
+    return manager
+      ? this.audit.record(manager, { ...entry, outcome: 'DENIED' })
+      : this.audit.recordDenied(entry);
   }
 
   /**
@@ -193,7 +202,7 @@ export class DepositService {
   ): Promise<{ transferId: string | null; errorCode: string | null }> {
     const { actor, instanceId, nodeId, toId, amount, correlationId } = input;
     if (this.exceedsCounterLimit(amount)) {
-      await this.auditCounterLimit(actor, toId, correlationId);
+      await this.auditCounterLimit(actor, toId, correlationId, manager);
       return { transferId: null, errorCode: ErrorCode.DEPOSIT_LIMIT_EXCEEDED };
     }
     const key = `wf:${instanceId}:${nodeId}`;

@@ -40,6 +40,21 @@ const LIST_LIMIT = 50;
 const gone = (message: string) =>
   new NotFoundException({ errorCode: ErrorCode.WORKFLOW_NOT_FOUND, message });
 
+interface Replay {
+  id: string;
+  status: string;
+  key: string;
+  input: Record<string, string>;
+}
+
+const sameInput = (a: Record<string, string>, b: Record<string, string>): boolean => {
+  const keys = Object.keys(a).sort();
+  const other = Object.keys(b).sort();
+  return (
+    keys.length === other.length && keys.every((key, i) => key === other[i] && a[key] === b[key])
+  );
+};
+
 const fieldsOf = (graph: WorkflowGraph): StartField[] =>
   (graph.nodes.find(node => node.type === 'start')?.config as StartConfig | undefined)?.fields ??
   [];
@@ -85,6 +100,22 @@ export class WorkflowService {
     });
   }
 
+  private async findByKey(
+    manager: EntityManager,
+    userId: string,
+    idempotencyKey: string,
+  ): Promise<Replay | undefined> {
+    const rows = await manager.query<Replay[]>(
+      `SELECT i.id, i.status, i.input, d.key
+         FROM workflow_instances i
+         JOIN workflow_versions v ON v.id = i.version_id
+         JOIN workflow_definitions d ON d.id = v.definition_id
+        WHERE i.started_by = $1 AND i.idempotency_key = $2`,
+      [userId, idempotencyKey],
+    );
+    return rows[0];
+  }
+
   /** `requiredIf` compares with a limit by name in the graph; the form only knows numbers, so the server resolves it. */
   private withLimits(field: StartField): StartField {
     if (!field.requiredIf) return field;
@@ -108,11 +139,7 @@ export class WorkflowService {
     correlationId: string,
   ): Promise<StartResultDto> {
     return this.tx.run(async manager => {
-      const replay = await manager.query<{ id: string; status: string }[]>(
-        'SELECT id, status FROM workflow_instances WHERE started_by = $1 AND idempotency_key = $2',
-        [user.userId, idempotencyKey],
-      );
-      if (replay[0]) return { instanceId: replay[0].id, status: replay[0].status };
+      const replay = await this.findByKey(manager, user.userId, idempotencyKey);
 
       const found = await manager.query<
         {
@@ -168,6 +195,19 @@ export class WorkflowService {
         });
       }
 
+      // The same key must mean the same request (BR-07): a retry after a lost answer is the first instance,
+      // a corrected form under the old key is refused, never silently answered with the first request.
+      const answer = (found: Replay): StartResultDto => {
+        if (found.key !== workflowKey || !sameInput(found.input, checked.input)) {
+          throw new UnprocessableEntityException({
+            errorCode: ErrorCode.IDEMPOTENCY_KEY_REUSED,
+            message: 'This Idempotency-Key was used for a different request',
+          });
+        }
+        return { instanceId: found.id, status: found.status };
+      };
+      if (replay) return answer(replay);
+
       const inserted = await manager.query<{ id: string }[]>(
         `INSERT INTO workflow_instances (version_id, started_by, status, input, idempotency_key)
          VALUES ($1, $2, 'RUNNING', $3::jsonb, $4)
@@ -175,12 +215,10 @@ export class WorkflowService {
         [definition.versionId, user.userId, JSON.stringify(checked.input), idempotencyKey],
       );
       if (!inserted[0]) {
-        // A parallel request with the same key committed first: its instance is the answer.
-        const winner = await manager.query<{ id: string; status: string }[]>(
-          'SELECT id, status FROM workflow_instances WHERE started_by = $1 AND idempotency_key = $2',
-          [user.userId, idempotencyKey],
-        );
-        return { instanceId: winner[0].id, status: winner[0].status };
+        // A parallel request with the same key committed first.
+        const winner = await this.findByKey(manager, user.userId, idempotencyKey);
+        if (!winner) throw new Error('Idempotency conflict without a winner');
+        return answer(winner);
       }
       const instanceId = inserted[0].id;
       await this.audit.record(manager, {

@@ -74,7 +74,7 @@ export class WorkflowController {
     400: [ErrorCode.IDEMPOTENCY_KEY_REQUIRED],
     403: [ErrorCode.WORKFLOW_NOT_STARTABLE, ErrorCode.STAFF_NOT_REGISTERED],
     404: [ErrorCode.WORKFLOW_NOT_FOUND],
-    422: [ErrorCode.WORKFLOW_INPUT_INVALID],
+    422: [ErrorCode.WORKFLOW_INPUT_INVALID, ErrorCode.IDEMPOTENCY_KEY_REUSED],
   })
   @ApiOperation({
     summary: 'Start a workflow',
@@ -91,7 +91,10 @@ export class WorkflowController {
   @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED / TOKEN_EXPIRED' })
   @ApiForbiddenResponse({ description: 'WORKFLOW_NOT_STARTABLE or STAFF_NOT_REGISTERED' })
   @ApiNotFoundResponse({ description: 'WORKFLOW_NOT_FOUND' })
-  @ApiUnprocessableEntityResponse({ description: 'WORKFLOW_INPUT_INVALID, with `issues`' })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'WORKFLOW_INPUT_INVALID, with `issues`; IDEMPOTENCY_KEY_REUSED when the key was used for a different request',
+  })
   start(
     @CurrentUser() user: CurrentUserInfo,
     @Param('key') key: string,
