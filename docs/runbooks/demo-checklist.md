@@ -20,7 +20,7 @@ Biến của `session` (ghi vào một file `demo.tfvars` ngoài repo, **dùng l
 
 ```hcl
 account_id           = "<account-id>"
-state_bucket         = "dbs-tfstate-<account-id>-ap-southeast-1"
+state_bucket         = "dbs-tfstate-<account-id>-ap-southeast-2"
 image_tag            = "<sha-40-ky-tu>"
 desired_count        = 0      # bước 1d đổi thành 1
 worker_desired_count = 0      # bước 1d đổi thành 1
@@ -34,7 +34,7 @@ graph_delayed_mark_ms = 180000 # chấm ML sau 3 phút thay vì 24 giờ, chỉ 
 
 RDS, Valkey để mặc định (`db.t4g.micro` Single-AZ, không replica): đủ cho demo, rẻ nhất. Không thêm `api_extra_environment` (chỉ dùng khi đo tải).
 
-- [ ] **1a.** Tài khoản và vùng đúng: `aws sts get-caller-identity`, `ap-southeast-1`.
+- [ ] **1a.** Tài khoản và vùng đúng: `aws sts get-caller-identity`, `ap-southeast-2`.
 - [ ] **1b.** `terraform -chdir=infra/terraform/envs/dev/session plan -var-file=<demo.tfvars> -out=demo.tfplan`, đọc kết quả: **75 thêm, 0 đổi, 0 xóa**, không có `aws_nat_gateway`, không VPC endpoint (4 giây); rồi `terraform … apply demo.tfplan` (**8 phút 52 giây**; RDS và Valkey lâu nhất).
 - [ ] **1c.** Role DB rồi migration: `bash infra/scripts/db-roles.sh` (**54 giây**, log «Đã đặt LOGIN và mật khẩu cho dbs_api, dbs_worker, dbs_migrator»), `IMAGE_TAG=<sha> bash .github/scripts/migrate.sh` (**53 giây**, «Migration xong»).
 - [ ] **1d.** Đổi `desired_count = 1`, `worker_desired_count = 1` trong `demo.tfvars`, `apply` lại (**10 giây**, 2 đổi); `/health/ready` qua ALB trả 200 sau **37 giây**. Service mới tạo ở phiên này dùng đúng `image_tag`, không cần `deploy.sh`.

@@ -28,7 +28,7 @@ Security group và subnet group (ECS, RDS, ElastiCache, ALB) nằm ở `base` (m
 ## Quy ước
 
 - Terraform `>= 1.11` (khóa state bằng file khóa S3, không cần DynamoDB), provider `hashicorp/aws ~> 6.0` (`session` thêm `hashicorp/tls ~> 4.0` cho chứng chỉ self-signed của dev). Commit `.terraform.lock.hcl`.
-- Region `ap-southeast-1`. Tên tài nguyên có tiền tố `dbs-<env>-`. Ngoại lệ: repo ECR `dbs-api`, vì một repo dùng chung cho dev và prod (`prod/session` dùng lại `base` của dev).
+- Region `ap-southeast-2`. Tên tài nguyên có tiền tố `dbs-<env>-`. Ngoại lệ: repo ECR `dbs-api`, vì một repo dùng chung cho dev và prod (`prod/session` dùng lại `base` của dev). Từ 2026-12-15 vùng là Sydney, không còn Singapore ([ADR-24](../../docs/adr/0024-region-ap-southeast-2.md)); mọi số đo, giá và báo cáo trước ngày đó là của `ap-southeast-1`.
 - Tag bắt buộc trên mọi tài nguyên hỗ trợ tag, đặt bằng `default_tags` của provider: `project=dbs`, `env=dev|prod`, `owner=platform` ([ADR-11](../../docs/adr/0011-aws-managed-session-based.md)). Bucket state dùng chung cho dev và prod nên mang `env=dev`.
 - **Không commit** `*.tfvars`, `terraform.tfstate`, `backend.hcl` (đã có trong `.gitignore`). Dùng `*.example` làm mẫu.
 - **Không tạo NAT Gateway** và không tạo VPC interface endpoint ([ADR-10](../../docs/adr/0010-fargate-egress-public-subnet.md)). Task ECS ở public subnet, security group chỉ nhận từ ALB.
@@ -38,7 +38,7 @@ Security group và subnet group (ECS, RDS, ElastiCache, ALB) nằm ở `base` (m
 
 ## State
 
-Bucket `dbs-tfstate-<account-id>-ap-southeast-1`: versioning, mã hóa SSE-S3, chặn public, từ chối truy cập không TLS, khóa state bằng `use_lockfile`, `prevent_destroy`. Mỗi stack một key:
+Bucket `dbs-tfstate-<account-id>-ap-southeast-2`: versioning, mã hóa SSE-S3, chặn public, từ chối truy cập không TLS, khóa state bằng `use_lockfile`, `prevent_destroy`. Mỗi stack một key:
 
 | Stack | Key |
 |---|---|
@@ -71,7 +71,7 @@ terraform init -migrate-state -force-copy -backend-config=backend.hcl
 rm -f terraform.tfstate terraform.tfstate.backup
 ```
 
-Kiểm tra: `aws s3 ls s3://dbs-tfstate-<account-id>-ap-southeast-1/` thấy `bootstrap.tfstate`.
+Kiểm tra: `aws s3 ls s3://dbs-tfstate-<account-id>-ap-southeast-2/` thấy `bootstrap.tfstate`.
 
 ## Thứ tự dựng và xóa (dev)
 
@@ -95,10 +95,10 @@ terraform apply base.tfplan
 cd ../session
 cp backend.hcl.example backend.hcl
 terraform init -backend-config=backend.hcl
-terraform plan -var account_id=<account-id> -var state_bucket=dbs-tfstate-<account-id>-ap-southeast-1 -var image_tag=<sha-40-ky-tu>
-terraform apply -var account_id=<account-id> -var state_bucket=dbs-tfstate-<account-id>-ap-southeast-1 -var image_tag=<sha-40-ky-tu>
+terraform plan -var account_id=<account-id> -var state_bucket=dbs-tfstate-<account-id>-ap-southeast-2 -var image_tag=<sha-40-ky-tu>
+terraform apply -var account_id=<account-id> -var state_bucket=dbs-tfstate-<account-id>-ap-southeast-2 -var image_tag=<sha-40-ky-tu>
 # xong việc: một lệnh xóa toàn bộ phần tính tiền (ALB, ECS, chứng chỉ)
-terraform destroy -var account_id=<account-id> -var state_bucket=dbs-tfstate-<account-id>-ap-southeast-1 -var image_tag=<sha-40-ky-tu>
+terraform destroy -var account_id=<account-id> -var state_bucket=dbs-tfstate-<account-id>-ap-southeast-2 -var image_tag=<sha-40-ky-tu>
 ```
 
 ### Dashboard CloudWatch (DBS-145, DBS-178)
@@ -226,7 +226,7 @@ Mật khẩu nằm ở Secrets Manager `dbs/dev/demo-accounts` (secret là ngu�
 [profile dbs-seeder]
 role_arn       = <output cognito_seeder_role_arn>
 source_profile = <profile của người chạy, ví dụ dbs-admin>
-region         = ap-southeast-1
+region         = ap-southeast-2
 ```
 
 ```bash
@@ -431,13 +431,13 @@ Rủi ro chấp nhận cho môi trường test: đoạn CloudFront tới ALB đi
 
 ```bash
 # cùng bộ biến lúc dựng, không -target
-terraform destroy -var account_id=<account-id> -var state_bucket=dbs-tfstate-<account-id>-ap-southeast-1 -var image_tag=<sha-40-ky-tu>
+terraform destroy -var account_id=<account-id> -var state_bucket=dbs-tfstate-<account-id>-ap-southeast-2 -var image_tag=<sha-40-ky-tu>
 AWS_PROFILE=dbs-admin bash infra/scripts/verify-clean.sh
 ```
 
 **Đo thật:** `destroy` 30 tài nguyên mất **4 phút 50 giây** (ALB 17 giây, RDS 1 phút 51 giây, Valkey 4 phút 14 giây); `verify-clean.sh` sau đó thoát 0 (15 giây), cùng các lệnh `describe-*` độc lập đều đếm 0 và `terraform state list` của `session` rỗng (`bằng chứng` *(đã lưu lịch sử git)*).
 
-[`infra/scripts/verify-clean.sh`](../scripts/verify-clean.sh) chỉ đọc (chỉ `describe-*` và `list-*`, luôn `--region ap-southeast-1`) và quét **cả tài khoản** mười ba loại tính tiền: NAT Gateway, load balancer, RDS (instance, cluster, snapshot thủ công, bản sao lưu tự động), ElastiCache (nhóm, cluster, snapshot), ECS (service `desiredCount > 0` hoặc task đang chạy; cluster rỗng miễn phí), Elastic IP, ENI `available`, WAF vùng, VPC interface endpoint và EC2, EBS volume và snapshot. Thoát 0 là sạch; 1 là còn thứ tính tiền (tên nằm trong dòng `FAIL`); 2 là có loại không kiểm được (thiếu quyền, hết hạn credential) và **không** kết luận sạch. Tag listing không đủ vì bỏ sót ENI và EIP. Ngay sau `destroy`, ENI `available` hoặc bản sao lưu RDS `deleting` là tạm thời: đợi vài phút rồi chạy lại. Khi stack đang bật, `FAIL` ở load-balancer, rds, elasticache, elastic-ip (hai IP công khai của ALB) và rds-automated-backup là đúng. Phần giữ lại (VPC, ECR, KMS, Cognito, SQS, secret, log group) không bị tính là tồn dư. Test: `python3 infra/scripts/tests/test_verify_clean.py` (`aws` giả, không cần credential).
+[`infra/scripts/verify-clean.sh`](../scripts/verify-clean.sh) chỉ đọc (chỉ `describe-*` và `list-*`, luôn `--region ap-southeast-2`) và quét **cả tài khoản** mười ba loại tính tiền: NAT Gateway, load balancer, RDS (instance, cluster, snapshot thủ công, bản sao lưu tự động), ElastiCache (nhóm, cluster, snapshot), ECS (service `desiredCount > 0` hoặc task đang chạy; cluster rỗng miễn phí), Elastic IP, ENI `available`, WAF vùng, VPC interface endpoint và EC2, EBS volume và snapshot. Thoát 0 là sạch; 1 là còn thứ tính tiền (tên nằm trong dòng `FAIL`); 2 là có loại không kiểm được (thiếu quyền, hết hạn credential) và **không** kết luận sạch. Tag listing không đủ vì bỏ sót ENI và EIP. Ngay sau `destroy`, ENI `available` hoặc bản sao lưu RDS `deleting` là tạm thời: đợi vài phút rồi chạy lại. Khi stack đang bật, `FAIL` ở load-balancer, rds, elasticache, elastic-ip (hai IP công khai của ALB) và rds-automated-backup là đúng. Phần giữ lại (VPC, ECR, KMS, Cognito, SQS, secret, log group) không bị tính là tồn dư. Test: `python3 infra/scripts/tests/test_verify_clean.py` (`aws` giả, không cần credential).
 
 ### Seed dữ liệu demo trên cloud (BL-252)
 
@@ -514,7 +514,7 @@ Chạy từ Git Bash trên Windows: `db-roles.sh` và `migrate.sh` cần `python
 Stack `envs/prod/session` (state key `prod/session.tfstate`) dùng lại VPC, subnet, ECR, KMS CMK `alias/dbs-dev`, SG và Cognito từ `dev/base` qua `terraform_remote_state`, và tự tạo các tài nguyên riêng để cô lập phiên: SQS + DLQ + queue policy (`dbs-prod-*`), secret Valkey (`dbs/prod/redis-auth`, `recovery_window_in_days = 0`), log group (`/dbs/prod/{api,worker}`).
 
 - **Giá trị production:** `NODE_ENV=production` (Swagger tắt), `TRUST_PROXY_HOPS=1`, `DATABASE_SSL=true`, Valkey TLS `required` (`rediss://`), RDS PostgreSQL 17 `db.t4g.small` Multi-AZ (backup 7 ngày, `rds.force_ssl=1`), Valkey 1 primary + 1 replica ghim ở 2 AZ khác nhau (`preferred_cache_cluster_azs`), `desired_count` ∈ `{0} ∪ [2, 4]`, `worker_desired_count` ∈ `[0, 2]`, tổng ≤ 6. Service `api` lăn `100%/200%` khi `desired_count <= 2` và `50%/100%` khi `> 2`.
-- **Chứng chỉ TLS:** bắt buộc truyền `certificate_arn` (ACM cùng tài khoản và vùng `ap-southeast-1`, không dùng chứng chỉ tự ký). RDS và Valkey `depends_on` listener HTTPS để fail-fast nếu chứng chỉ không hợp lệ.
+- **Chứng chỉ TLS:** bắt buộc truyền `certificate_arn` (ACM cùng tài khoản và vùng `ap-southeast-2`, không dùng chứng chỉ tự ký). RDS và Valkey `depends_on` listener HTTPS để fail-fast nếu chứng chỉ không hợp lệ.
 - **Lưu ý dùng chung `dev/base`:**
   - Dùng chung Cognito user pool: tài khoản demo dev và token dev dùng được trên prod.
   - App phát EMF vào cùng namespace `DBS/Backend` (chưa có chiều môi trường): **không chạy dev và prod cùng lúc** khi đo SLO.

@@ -16,7 +16,7 @@ variable "account_id" {
 variable "region" {
   description = "AWS region."
   type        = string
-  default     = "ap-southeast-1"
+  default     = "ap-southeast-2"
 }
 
 variable "image_tag" {

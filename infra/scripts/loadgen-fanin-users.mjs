@@ -21,7 +21,7 @@ import { readSecret, login, expOf } from "./loadgen-tokens.mjs";
 
 const run = promisify(execFile);
 const require = createRequire(import.meta.url);
-const REGION = "ap-southeast-1";
+const REGION = "ap-southeast-2";
 export const PREFIX = "load-fanin-";
 export const POP_PREFIX = "load-pop-";
 export const TEMP_PREFIXES = [PREFIX, POP_PREFIX];

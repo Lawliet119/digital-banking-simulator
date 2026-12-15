@@ -3,7 +3,7 @@ mock_provider "aws" {}
 mock_provider "tls" {}
 
 variables {
-  state_bucket = "dbs-tfstate-123456789012-ap-southeast-1"
+  state_bucket = "dbs-tfstate-123456789012-ap-southeast-2"
   account_id   = "123456789012"
   image_tag    = "0000000000000000000000000000000000000000"
   # Ngày thật làm check "waf_off_date" báo lỗi; run nào kiểm cảnh báo thì tự đặt ngày đã qua.
@@ -15,7 +15,7 @@ override_resource {
   target          = aws_lb.main
   override_during = plan
   values = {
-    arn        = "arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:loadbalancer/app/dbs-dev/0123456789abcdef"
+    arn        = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:loadbalancer/app/dbs-dev/0123456789abcdef"
     arn_suffix = "app/dbs-dev/0123456789abcdef"
   }
 }
@@ -24,7 +24,7 @@ override_resource {
   target          = aws_lb_target_group.api
   override_during = plan
   values = {
-    arn        = "arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:targetgroup/dbs-dev-api/0123456789abcdef"
+    arn        = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:targetgroup/dbs-dev-api/0123456789abcdef"
     arn_suffix = "targetgroup/dbs-dev-api/0123456789abcdef"
   }
 }
@@ -32,7 +32,7 @@ override_resource {
 override_resource {
   target = aws_acm_certificate.dev
   values = {
-    arn = "arn:aws:acm:ap-southeast-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+    arn = "arn:aws:acm:ap-southeast-2:123456789012:certificate/00000000-0000-0000-0000-000000000000"
   }
 }
 
@@ -55,8 +55,8 @@ override_resource {
   target = aws_db_instance.main
   values = {
     master_user_secret = [{
-      secret_arn    = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
-      kms_key_id    = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      secret_arn    = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:rds!db-00000000-0000-0000-0000-000000000000-AbCdEf"
+      kms_key_id    = "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
       secret_status = "active"
     }]
   }
@@ -68,32 +68,32 @@ override_data {
       vpc_id                  = "vpc-0abc"
       public_subnet_ids       = ["subnet-pub-a", "subnet-pub-b"]
       private_subnet_ids      = ["subnet-prv-a", "subnet-prv-b"]
-      ecr_repository_url      = "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/dbs-api"
-      ecr_repository_arn      = "arn:aws:ecr:ap-southeast-1:123456789012:repository/dbs-api"
+      ecr_repository_url      = "123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/dbs-api"
+      ecr_repository_arn      = "arn:aws:ecr:ap-southeast-2:123456789012:repository/dbs-api"
       alb_security_group_id   = "sg-alb"
       api_security_group_id   = "sg-api"
       api_log_group_name      = "/dbs/dev/api"
-      api_log_group_arn       = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/api"
-      cognito_user_pool_id    = "ap-southeast-1_ABCDEFGHI"
+      api_log_group_arn       = "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/api"
+      cognito_user_pool_id    = "ap-southeast-2_ABCDEFGHI"
       cognito_client_id       = "abcdefghij1234567890"
-      cognito_issuer          = "https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_ABCDEFGHI"
-      kms_key_arn             = "arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+      cognito_issuer          = "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_ABCDEFGHI"
+      kms_key_arn             = "arn:aws:kms:ap-southeast-2:123456789012:key/00000000-0000-0000-0000-000000000000"
       db_subnet_group_name    = "dbs-dev"
       db_security_group_id    = "sg-db"
       redis_subnet_group_name = "dbs-dev"
       redis_security_group_id = "sg-redis"
-      redis_auth_secret_arn   = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
+      redis_auth_secret_arn   = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:dbs/dev/redis-auth-AbCdEf"
       # DBS-120/121: output của base mà iam.tf và worker.tf đọc.
       worker_sqs_policy_arn      = "arn:aws:iam::123456789012:policy/dbs-dev-worker-sqs"
       worker_security_group_id   = "sg-worker"
       worker_log_group_name      = "/dbs/dev/worker"
-      worker_log_group_arn       = "arn:aws:logs:ap-southeast-1:123456789012:log-group:/dbs/dev/worker"
-      sqs_risk_queue_url         = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-risk-events"
-      sqs_notification_queue_url = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-notification-events"
-      sqs_graph_queue_url        = "https://sqs.ap-southeast-1.amazonaws.com/123456789012/dbs-dev-graph-events"
+      worker_log_group_arn       = "arn:aws:logs:ap-southeast-2:123456789012:log-group:/dbs/dev/worker"
+      sqs_risk_queue_url         = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-risk-events"
+      sqs_notification_queue_url = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-notification-events"
+      sqs_graph_queue_url        = "https://sqs.ap-southeast-2.amazonaws.com/123456789012/dbs-dev-graph-events"
       # DBS-145: dashboard đọc tên DLQ từ base.
       # BL-051: alarm của session gửi vào topic SNS của base.
-      alarm_topic_arn = "arn:aws:sns:ap-southeast-1:123456789012:dbs-dev-alarms"
+      alarm_topic_arn = "arn:aws:sns:ap-southeast-2:123456789012:dbs-dev-alarms"
       sqs_dlq_names = {
         risk         = "dbs-dev-risk-events-dlq"
         notification = "dbs-dev-notification-events-dlq"
@@ -142,7 +142,7 @@ run "dashboard_shape" {
   }
 
   assert {
-    condition     = alltrue([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w.properties.region == "ap-southeast-1" if w.type == "metric"])
+    condition     = alltrue([for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w.properties.region == "ap-southeast-2" if w.type == "metric"])
     error_message = "every metric widget must pin the region"
   }
 
@@ -302,7 +302,7 @@ run "dashboard_outputs" {
   command = plan
 
   assert {
-    condition     = output.dashboard_name == "dbs-dev-overview" && strcontains(output.dashboard_url, "ap-southeast-1") && strcontains(output.dashboard_url, "dbs-dev-overview")
+    condition     = output.dashboard_name == "dbs-dev-overview" && strcontains(output.dashboard_url, "ap-southeast-2") && strcontains(output.dashboard_url, "dbs-dev-overview")
     error_message = "dashboard outputs"
   }
 }
@@ -440,7 +440,7 @@ run "infra_dashboard_shape" {
   }
 
   assert {
-    condition     = alltrue([for w in jsondecode(aws_cloudwatch_dashboard.infra.dashboard_body).widgets : w.properties.region == "ap-southeast-1" if w.type == "metric"])
+    condition     = alltrue([for w in jsondecode(aws_cloudwatch_dashboard.infra.dashboard_body).widgets : w.properties.region == "ap-southeast-2" if w.type == "metric"])
     error_message = "every infra metric widget must pin the region"
   }
 
@@ -540,7 +540,7 @@ run "dashboard_alarm_status_widget" {
   assert {
     condition = alltrue([
       for a in [for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "alarm"][0].properties.alarms :
-      startswith(a, "arn:aws:cloudwatch:ap-southeast-1:123456789012:alarm:dbs-dev-")
+      startswith(a, "arn:aws:cloudwatch:ap-southeast-2:123456789012:alarm:dbs-dev-")
     ])
     error_message = "every alarm ARN is arn:aws:cloudwatch:<region>:<account>:alarm:dbs-dev-..."
   }
@@ -595,7 +595,7 @@ run "dashboard_alarm_arns_follow_account" {
   assert {
     condition = alltrue([
       for a in [for w in jsondecode(aws_cloudwatch_dashboard.overview.dashboard_body).widgets : w if w.type == "alarm"][0].properties.alarms :
-      startswith(a, "arn:aws:cloudwatch:ap-southeast-1:210987654321:alarm:")
+      startswith(a, "arn:aws:cloudwatch:ap-southeast-2:210987654321:alarm:")
     ])
     error_message = "alarm ARNs follow var.account_id and the region"
   }

@@ -132,7 +132,7 @@ class DemoToken(unittest.TestCase):
                                                           ["cognito-idp", "initiate-auth"]])
         for c in calls:
             a = c["argv"]
-            self.assertEqual(a[a.index("--region") + 1], "ap-southeast-1")
+            self.assertEqual(a[a.index("--region") + 1], "ap-southeast-2")
 
     def test_08_password_never_on_argv_env_or_disk(self):
         e = self.env()

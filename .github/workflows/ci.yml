@@ -310,7 +310,7 @@ jobs:
       LOG_LEVEL: warn
       DATABASE_URL: postgres://banking:banking_local_only@localhost:5432/banking
       REDIS_URL: redis://localhost:6379
-      AWS_REGION: ap-southeast-1
+      AWS_REGION: ap-southeast-2
       AWS_ACCESS_KEY_ID: local
       AWS_SECRET_ACCESS_KEY: local
       SQS_ENDPOINT: http://localhost:9324

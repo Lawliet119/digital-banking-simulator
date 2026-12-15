@@ -29,6 +29,7 @@ Mỗi quyết định kiến trúc quan trọng được ghi thành một ADR th
 | [ADR-21](0021-one-score.md) | Một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm ở t=0, 1 ngày, 7 ngày (mở cờ từ 50, mức cao từ 80); bỏ sáu luật, ScoringService và ba model cũ; bộ luật v7 `model_only` | Luật quyết định, model tham khảo (ADR-20) · Cột luật 0/1 làm đặc trưng · Sáu cột thô, một điểm | Dev | Accepted |
 | [ADR-22](0022-maker-checker-pii-masking.md) | Maker-checker: nạp trên 100 triệu và mở khóa gian lận cần nhân viên thứ hai (DB chặn tự duyệt); trần nạp 2 tỷ; che tên khách ở mọi màn của khách | Nhóm Cognito `checker` riêng · Lệnh `PENDING` trong `transfers` · Che cả màn nhân viên | Dev | Accepted |
 | [ADR-23](0023-pii-column-encryption.md) | Ngày sinh, địa chỉ, số điện thoại mã hóa AES-256-GCM ở ứng dụng, khóa dữ liệu riêng từng khách; KMS tùy chọn | `pgcrypto` trong DB · Bắt buộc KMS · Một khóa chung | Dev | Accepted |
+| [ADR-24](0024-region-ap-southeast-2.md) | Chuyển vùng AWS sang `ap-southeast-2` vì SCP của account mới chặn `ap-southeast-1` | Chờ nới SCP · Rời Organization | Dev |
 
 ADR-14 thay thế riêng phần học tham số `v2` và ONNX `v3` của ADR-08; phần 6 luật `R1–R6` của ADR-08 giữ nguyên làm mặc định (`rule_only`).
 

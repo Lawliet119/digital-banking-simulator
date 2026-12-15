@@ -2,20 +2,20 @@ mock_provider "aws" {}
 
 variables {
   name         = "dbs-dev-waf"
-  resource_arn = "arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:loadbalancer/app/dbs-dev/0123456789abcdef"
+  resource_arn = "arn:aws:elasticloadbalancing:ap-southeast-2:123456789012:loadbalancer/app/dbs-dev/0123456789abcdef"
 }
 
 override_resource {
   target = aws_wafv2_web_acl.main
   values = {
-    arn = "arn:aws:wafv2:ap-southeast-1:123456789012:regional/webacl/dbs-dev-waf/00000000-0000-0000-0000-000000000000"
+    arn = "arn:aws:wafv2:ap-southeast-2:123456789012:regional/webacl/dbs-dev-waf/00000000-0000-0000-0000-000000000000"
   }
 }
 
 override_resource {
   target = aws_wafv2_ip_set.rate_limit_exempt[0]
   values = {
-    arn = "arn:aws:wafv2:ap-southeast-1:123456789012:regional/ipset/dbs-dev-waf-rate-limit-exempt/11111111-1111-1111-1111-111111111111"
+    arn = "arn:aws:wafv2:ap-southeast-2:123456789012:regional/ipset/dbs-dev-waf-rate-limit-exempt/11111111-1111-1111-1111-111111111111"
   }
 }
 

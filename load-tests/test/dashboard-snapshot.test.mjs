@@ -43,7 +43,7 @@ const metricWidget = (title, extra = {}, y = 0, x = 0) => ({
   height: 6,
   properties: {
     title,
-    region: "ap-southeast-1",
+    region: "ap-southeast-2",
     view: "timeSeries",
     period: 60,
     metrics: [["DBS/Backend", "http_requests_total", { stat: "Sum" }]],
@@ -56,7 +56,7 @@ const DASHBOARD = {
   periodOverride: "inherit",
   widgets: [
     { type: "text", x: 0, y: 0, width: 24, height: 2, properties: { markdown: "## Tiêu đề" } },
-    { type: "alarm", x: 0, y: 2, width: 12, height: 6, properties: { title: "Trạng thái alarm", alarms: ["arn:aws:cloudwatch:ap-southeast-1:123456789012:alarm:dbs-dev-x"] } },
+    { type: "alarm", x: 0, y: 2, width: 12, height: 6, properties: { title: "Trạng thái alarm", alarms: ["arn:aws:cloudwatch:ap-southeast-2:123456789012:alarm:dbs-dev-x"] } },
     metricWidget("Lưu lượng: request mỗi giây", {}, 8, 0),
     metricWidget("Độ trễ toàn dịch vụ (ms)", { period: 300 }, 8, 8),
     metricWidget("Cờ / 1.000 giao dịch, 1 giờ gần nhất", { view: "singleValue", setPeriodToTimeRange: true, start: "-PT1H", end: "P0D" }, 8, 16),
@@ -92,7 +92,7 @@ const collect = () => {
 test("parseArgs applies the defaults and accepts an absolute window", () => {
   const opts = parseArgs(baseArgs("anh"));
   assert.equal(opts.dashboard, "dbs-dev-overview");
-  assert.equal(opts.region, "ap-southeast-1");
+  assert.equal(opts.region, "ap-southeast-2");
   assert.equal(opts.width, 1200);
   assert.equal(opts.height, 450);
   assert.equal(opts.start, "2026-11-22T10:00:00.000Z");
@@ -105,7 +105,7 @@ test("parseArgs applies the defaults and accepts an absolute window", () => {
 
 test("parseArgs takes every option, including repeated --aws-arg and an offset time zone", () => {
   const opts = parseArgs([
-    "--dashboard", "dbs-dev-infra", "--region", "ap-southeast-2", "--profile", "dbs",
+    "--dashboard", "dbs-dev-infra", "--region", "ap-southeast-1", "--profile", "dbs",
     "--start", "2026-11-22T17:00:00+07:00", "--end", "2026-11-22T17:15:00+07:00", "--out", "x",
     "--width", "900", "--height", "300", "--aws-bin", "node", "--aws-arg", "a.mjs", "--aws-arg", "b",
   ]);
@@ -279,7 +279,7 @@ test("snapshotDashboard renders every metric widget, skips text and alarm, and r
     for (const c of calls.filter((x) => x.widget)) {
       assert.equal(c.widget.start, "2026-11-22T10:00:00.000Z");
       assert.equal(c.widget.end, "2026-11-22T10:15:00.000Z");
-      assert.equal(c.widget.region, "ap-southeast-1");
+      assert.equal(c.widget.region, "ap-southeast-2");
       assert.equal(existsSync(c.widgetPath), false, "tệp tạm phải bị xóa");
     }
     const single = calls.find((c) => c.widget?.title?.startsWith("Cờ / 1.000"));
@@ -387,7 +387,7 @@ test("aws is called without a shell: the MetricWidget JSON stays out of argv and
   const out = tmp();
   try {
     const { run, calls } = fakeRun();
-    const opts = parseArgs([...baseArgs(out), "--profile", "dbs", "--region", "ap-southeast-1", "--aws-bin", "node", "--aws-arg", "fake.mjs"]);
+    const opts = parseArgs([...baseArgs(out), "--profile", "dbs", "--region", "ap-southeast-2", "--aws-bin", "node", "--aws-arg", "fake.mjs"]);
     await snapshotDashboard({ run, opts, log: () => {} });
     for (const c of calls) {
       assert.equal(c.file, "node");
@@ -407,14 +407,14 @@ test("aws is called without a shell: the MetricWidget JSON stays out of argv and
 test("each widget is rendered in its own region, whatever --region says", async () => {
   const out = tmp();
   try {
-    const dashboard = { widgets: [metricWidget("Ở Singapore", { region: "ap-southeast-1" })] };
+    const dashboard = { widgets: [metricWidget("Ở Sydney", { region: "ap-southeast-2" })] };
     const { run, calls } = fakeRun({ dashboard });
     await snapshotDashboard({ run, opts: parseArgs([...baseArgs(out), "--region", "us-east-1"]), log: () => {} });
     const dash = calls.find((c) => c.args.includes("get-dashboard"));
     const image = calls.find((c) => c.args.includes("get-metric-widget-image"));
     assert.equal(dash.args[dash.args.indexOf("--region") + 1], "us-east-1");
-    assert.equal(image.args[image.args.indexOf("--region") + 1], "ap-southeast-1");
-    assert.equal(image.widget.region, "ap-southeast-1");
+    assert.equal(image.args[image.args.indexOf("--region") + 1], "ap-southeast-2");
+    assert.equal(image.widget.region, "ap-southeast-2");
   } finally {
     rmSync(out, { recursive: true, force: true });
   }

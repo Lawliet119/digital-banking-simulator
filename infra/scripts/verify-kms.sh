@@ -8,7 +8,7 @@
 #        2 không có FAIL nhưng có loại không kiểm được (thiếu quyền, hết hạn credential).
 set -uo pipefail
 
-REGION="ap-southeast-1"
+REGION="ap-southeast-2"
 KMS_ALIAS="alias/dbs-dev"
 FAILS=()
 ERRS=()

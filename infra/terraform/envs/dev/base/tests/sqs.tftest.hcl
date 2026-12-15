@@ -2,14 +2,14 @@ mock_provider "aws" {
   # BL-051: ARN SNS giả đúng định dạng cho alarm_actions (provider kiểm định dạng khi apply).
   mock_resource "aws_sns_topic" {
     defaults = {
-      arn = "arn:aws:sns:ap-southeast-1:123456789012:dbs-dev-alarms"
+      arn = "arn:aws:sns:ap-southeast-2:123456789012:dbs-dev-alarms"
     }
   }
   # Giá trị giả đúng định dạng id của Cognito: khi nhánh này nằm cùng stack có Cognito (DBS-54),
   # provider kiểm định dạng khi apply. Không ảnh hưởng gì khi stack chưa có Cognito.
   mock_resource "aws_cognito_user_pool" {
     defaults = {
-      id = "ap-southeast-1_ABCDEFGHI"
+      id = "ap-southeast-2_ABCDEFGHI"
     }
   }
 }
@@ -146,9 +146,9 @@ run "worker_policy" {
     condition = (
       toset(one([for st in jsondecode(aws_iam_policy.worker_sqs.policy).Statement : st.Action if st.Sid == "KmsForSqs"])) == toset(["kms:GenerateDataKey", "kms:Decrypt"]) &&
       one([for st in jsondecode(aws_iam_policy.worker_sqs.policy).Statement : st.Resource if st.Sid == "KmsForSqs"]) == [aws_kms_key.main.arn] &&
-      one([for st in jsondecode(aws_iam_policy.worker_sqs.policy).Statement : st.Condition.StringEquals["kms:ViaService"] if st.Sid == "KmsForSqs"]) == "sqs.ap-southeast-1.amazonaws.com"
+      one([for st in jsondecode(aws_iam_policy.worker_sqs.policy).Statement : st.Condition.StringEquals["kms:ViaService"] if st.Sid == "KmsForSqs"]) == "sqs.ap-southeast-2.amazonaws.com"
     )
-    error_message = "KmsForSqs must grant GenerateDataKey and Decrypt on the CMK only via sqs.ap-southeast-1.amazonaws.com"
+    error_message = "KmsForSqs must grant GenerateDataKey and Decrypt on the CMK only via sqs.ap-southeast-2.amazonaws.com"
   }
 
   assert {

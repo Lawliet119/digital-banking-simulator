@@ -17,7 +17,7 @@ export const CUSTOMER_LABELS = {
   customer2: "demo-customer-thu-ha",
   customer3: "demo-customer-van-binh",
 };
-const REGION = "ap-southeast-1";
+const REGION = "ap-southeast-2";
 const JWT = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
 export function readSecret(name = "dbs/dev/demo-accounts") {
