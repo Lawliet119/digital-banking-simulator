@@ -1,0 +1,75 @@
+/** The graph of a workflow and the configuration of its nodes (ADR-25, spec §3). */
+export type NodeType = 'start' | 'guard' | 'human' | 'api' | 'end';
+export type EdgeLabel = 'next' | 'true' | 'false' | 'approved' | 'rejected' | 'success' | 'failure';
+
+/** The outgoing edges every node of a type must have, and nothing else. */
+export const OUT_LABELS: Record<NodeType, readonly EdgeLabel[]> = {
+  start: ['next'],
+  guard: ['true', 'false'],
+  human: ['approved', 'rejected'],
+  api: ['success', 'failure'],
+  end: [],
+};
+
+export type FieldType = 'text' | 'email' | 'money' | 'account_number' | 'select' | 'staff';
+
+export interface StaffFilter {
+  role: 'operator';
+  kind: 'maker' | 'checker';
+}
+
+/** A field is required, or required when another field has a value (`>` compares whole numbers). */
+export interface RequiredIf {
+  field: string;
+  op: '==' | '!=' | '>';
+  value: string;
+}
+
+export interface StartField {
+  key: string;
+  label: string;
+  type: FieldType;
+  required: boolean;
+  requiredIf?: RequiredIf;
+  options?: string[];
+  staffFilter?: StaffFilter;
+}
+
+export interface StartConfig {
+  fields: StartField[];
+}
+export interface GuardConfig {
+  left: string;
+  op: '>' | '>=' | '<' | '<=' | '==' | '!=';
+  right: string;
+}
+export interface HumanConfig {
+  title: string;
+  assignee: string;
+  requireNote: boolean;
+}
+export interface ApiConfig {
+  action: string;
+  params: Record<string, string>;
+}
+export interface EndConfig {
+  result: 'completed' | 'rejected' | 'failed';
+}
+
+export interface GraphNode {
+  id: string;
+  type: NodeType;
+  label: string;
+  position: { x: number; y: number };
+  config: unknown;
+}
+export interface GraphEdge {
+  id: string;
+  from: string;
+  to: string;
+  label: EdgeLabel;
+}
+export interface WorkflowGraph {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
