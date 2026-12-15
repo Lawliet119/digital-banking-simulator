@@ -10,6 +10,7 @@ import {
   maxTransfers,
   SCENARIOS,
   FANIN_MIN_SENDERS,
+  fanInDonors,
 } from "../lib/config.js";
 
 const require = createRequire(import.meta.url);
@@ -172,4 +173,55 @@ test("aggregateLines gives each fan-in phase its own plateau with its own droppe
   assert.equal(agg.plateaus.fanin_p400.meetsDoD3, false);
   assert.equal(agg.plateaus["120"].requests, 2);
   assert.equal(agg.plateaus["120"].droppedIterations, 0);
+});
+
+test("fan-in without the fund payout (FANIN_SPEND=0) drops only the spend scenario", () => {
+  const w = workload("fan-in", false, { spend: false });
+  assert.equal(w.scenarios.fanin_spend, undefined);
+  assert(w.scenarios.fanin_p300 && w.scenarios.fanin_burst1 && w.scenarios.fanin_owner_read);
+  assert.equal(Object.keys(w.scenarios).length, Object.keys(workload("fan-in").scenarios).length - 1);
+  assert(workload("fan-in", false, { spend: true }).scenarios.fanin_spend); // default unchanged
+});
+
+test("fan-in with the population background swaps only the ordinary traffic for the J1/J2/J3 session mix", () => {
+  const base = workload("fan-in");
+  const w = workload("fan-in", false, { background: "population" });
+  for (const k of ["read_120", "write_120"]) assert.equal(w.scenarios[k], undefined);
+  assert.equal(w.scenarios.j1_120.exec, "journey1");
+  assert.equal(w.scenarios.j2_120.exec, "journey2");
+  assert.equal(w.scenarios.j3_120.exec, "journey3");
+  for (const k of ["j1_120", "j2_120", "j3_120"]) {
+    assert.equal(w.scenarios[k].duration, "1800s");
+    assert.equal(w.scenarios[k].tags.plateau, "120"); // the same plateau tag as the 3-customer background
+    assert(w.scenarios[k].maxVUs >= w.scenarios[k].preAllocatedVUs);
+  }
+  // about 11.9 transfers/s and 108 reads/s: the J2 share of 120 RPS
+  const sessionsPerSecond = (w.scenarios.j1_120.rate + w.scenarios.j2_120.rate + w.scenarios.j3_120.rate) / 1000;
+  assert(Math.abs(sessionsPerSecond - 120 / 5.55) < 0.05);
+  // every fund phase and threshold is untouched
+  for (const k of Object.keys(base.scenarios).filter((k) => k.startsWith("fanin_")))
+    assert.deepEqual(w.scenarios[k], base.scenarios[k]);
+  assert.deepEqual(w.thresholds, base.thresholds);
+  assert.equal(workload("fan-in", false, { background: "" }).scenarios.read_120.rate, base.scenarios.read_120.rate);
+});
+
+test("fan-in with population donors: the customers donate, there are no own senders", () => {
+  const pop = (customers, senders = []) => ({
+    population: { clean: customers.length },
+    customers,
+    fanIn: { fund: party(10), relief: party(11), senders, donors: "population" },
+  });
+  const customers = Array.from({ length: 8 }, (_, i) => party(200 + i));
+  const f = pop(customers);
+  assert.doesNotThrow(() => validateFanIn(f, 5));
+  assert.equal(fanInDonors(f), customers); // the same people that carry the background
+  const own = fixture(5);
+  assert.equal(fanInDonors(own), own.fanIn.senders); // without the flag the donors are the own senders
+  assert.throws(() => validateFanIn(pop(customers.slice(0, 3)), 5), /population donors/); // too few people
+  assert.throws(() => validateFanIn(pop(customers, [party(300)]), 5), /population donors/); // own senders are not allowed
+  assert.throws(() => validateFanIn({ ...f, population: undefined }, 5), /population donors/);
+  // The accounts of the fund and the relief point still must not be a customer's.
+  assert.throws(() => validateFanIn(pop([...customers.slice(1), party(10)]), 5), /distinct/);
+  // A VU checks the fixture before the shared array of customers exists.
+  assert.doesNotThrow(() => validateFanIn({ ...f, customers: undefined }, 5));
 });

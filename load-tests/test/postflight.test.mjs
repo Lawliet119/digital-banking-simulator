@@ -8,6 +8,8 @@ const {
   assertMerchantBalance,
   assertTransferCount,
   waitPendingCredits,
+  assertSettled,
+  settleLagFrom,
 } = require("../postflight.cjs");
 
 test("P0-F populationRequiredBudget scales conservatively and fits 50M clean deposit", () => {
@@ -57,12 +59,29 @@ test("P0-F waitPendingCredits polls until 0 or returns unsettled after timeout",
     pollMs: 5,
     queryPending: async () => counts[Math.min(i++, counts.length - 1)],
   });
-  assert.deepEqual(ok, { pending: 0, settled: true });
+  assert.equal(ok.pendingAtStop, 3);
+  assert.equal(ok.pending, 0);
+  assert.equal(ok.settled, true);
+  assert(ok.drainMs >= 0);
+  assert.equal(assertSettled(ok), ok);
 
   const stuck = await waitPendingCredits({
     timeoutMs: 20,
     pollMs: 5,
     queryPending: async () => 5,
   });
-  assert.deepEqual(stuck, { pending: 5, settled: false });
+  assert.equal(stuck.pendingAtStop, 5);
+  assert.equal(stuck.pending, 5);
+  assert.equal(stuck.settled, false);
+  // P0-2: left-over rows fail the run with the count, instead of reconciling half-settled data.
+  assert.throws(() => assertSettled(stuck), /5 rows left \(5 at stop\)/);
+});
+
+test("P0-3 settleLagFrom reports lag percentiles and credits written per second", () => {
+  assert.deepEqual(
+    settleLagFrom({ rows: 1200, p50: 0.4, p95: 1.1, max: 2.5, spanSeconds: 600 }),
+    { rows: 1200, lagSeconds: { p50: 0.4, p95: 1.1, max: 2.5 }, settledPerSecond: 2 },
+  );
+  // No rows: no division by zero.
+  assert.equal(settleLagFrom({ rows: 0, p50: 0, p95: 0, max: 0, spanSeconds: 0 }).settledPerSecond, 0);
 });

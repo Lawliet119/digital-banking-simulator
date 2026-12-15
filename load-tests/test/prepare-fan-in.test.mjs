@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { fanInTransfers, AMOUNT } from "../lib/config.js";
 
 const require = createRequire(import.meta.url);
-const { plannedParties, senderDeposit } = require("../prepare-fan-in.cjs");
+const { plannedParties, senderDeposit, enableDonationAccount } = require("../prepare-fan-in.cjs");
 
 // person() loads the made-up ID cards from backend TypeScript: run it the way run.cjs runs prepare (ts-node registers).
 function people(count) {
@@ -55,4 +55,45 @@ test("senderDeposit covers twice each sender's share of the plan, at least 5.000
   assert(full >= BigInt(Math.ceil(fanInTransfers() / 200)) * 1000n * 2n);
   assert(full <= 200000000n); // stays under the daily limit
   assert.equal(senderDeposit(fanInTransfers(true), 20, AMOUNT), "5000000");
+});
+
+// P0-1: the fund must become a donation account, or the run measures the old row-lock path.
+function fakeApi(accountJson, enableStatus = 200) {
+  const seen = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    seen.push({ url: String(url), method: init.method || "GET", body: init.body && JSON.parse(init.body), auth: init.headers.Authorization });
+    const enable = String(url).endsWith("/deferred-credit/enable");
+    return new Response(JSON.stringify(enable ? {} : accountJson), { status: enable ? enableStatus : 200 });
+  };
+  return { seen, restore: () => (globalThis.fetch = original) };
+}
+
+test("enableDonationAccount: operator enables with a reason, then reads the fund back", async () => {
+  const api = fakeApi({ donationAccount: true });
+  try {
+    await enableDonationAccount("http://api", "op-token", { accountId: "fund-1", token: "fund-token" });
+  } finally {
+    api.restore();
+  }
+  assert.equal(api.seen[0].url, "http://api/v1/operator/accounts/fund-1/deferred-credit/enable");
+  assert.equal(api.seen[0].method, "POST");
+  assert.equal(api.seen[0].auth, "Bearer op-token");
+  assert(api.seen[0].body.reason.length >= 10);
+  assert.equal("availableAt" in api.seen[0].body, false); // the fund must be able to pay out during the run
+  assert.equal(api.seen[1].url, "http://api/v1/accounts/fund-1");
+  assert.equal(api.seen[1].auth, "Bearer fund-token");
+});
+
+test("enableDonationAccount: stops when enable fails or the fund is not a donation account", async () => {
+  let api = fakeApi({ donationAccount: false });
+  await assert.rejects(
+    enableDonationAccount("http://api", "t", { accountId: "f", token: "u" }).finally(api.restore),
+    /not a donation account/,
+  );
+  api = fakeApi({ donationAccount: true }, 403);
+  await assert.rejects(
+    enableDonationAccount("http://api", "t", { accountId: "f", token: "u" }).finally(api.restore),
+    /Cannot enable deferred credit on the fund \(403\)/,
+  );
 });
