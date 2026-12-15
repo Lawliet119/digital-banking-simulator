@@ -1,0 +1,26 @@
+import { Module } from '@nestjs/common';
+import { AccountsModule } from '@modules/accounts';
+import { AuditModule } from '@modules/audit';
+import { IdentityModule } from '@modules/identity';
+import { LedgerModule } from '@modules/ledger';
+import { CreateStaffAction } from './actions/create-staff.action';
+import { ActionCatalogService } from './actions/catalog';
+import { DepositAction } from './actions/deposit.action';
+import { WorkflowEngine } from './engine/workflow-engine';
+import { StaffDirectoryService } from './staff/staff-directory.service';
+import { WorkflowController } from './workflow.controller';
+import { WorkflowService } from './workflow.service';
+
+@Module({
+  imports: [AccountsModule, AuditModule, IdentityModule, LedgerModule],
+  controllers: [WorkflowController],
+  providers: [
+    StaffDirectoryService,
+    CreateStaffAction,
+    DepositAction,
+    ActionCatalogService,
+    WorkflowEngine,
+    WorkflowService,
+  ],
+})
+export class WorkflowModule {}

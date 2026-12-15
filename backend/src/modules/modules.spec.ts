@@ -3,6 +3,7 @@ import { AuditModule } from './audit';
 import { AuditHttpModule } from './audit/audit-http.module';
 import { HealthModule } from './health';
 import { AccountsModule } from '@modules/accounts';
+import { WorkflowModule } from '@modules/workflow';
 import { LedgerReconciliationModule } from './ledger';
 import { modulesForRole } from './index';
 import { OutboxModule } from './outbox';
@@ -33,6 +34,11 @@ describe('modulesForRole', () => {
     expect(modulesForRole(AppRole.Api)).toContain(AccountsModule);
     expect(modulesForRole(AppRole.Both)).toContain(AccountsModule);
     expect(modulesForRole(AppRole.Worker)).not.toContain(AccountsModule);
+  });
+  it('ADR-25 the workflow engine serves HTTP: loads in api/both, not in worker', () => {
+    expect(modulesForRole(AppRole.Api)).toContain(WorkflowModule);
+    expect(modulesForRole(AppRole.Both)).toContain(WorkflowModule);
+    expect(modulesForRole(AppRole.Worker)).not.toContain(WorkflowModule);
   });
   it('the api reads notifications; only the worker consumes them', () => {
     expect(modulesForRole(AppRole.Api)).toContain(NotificationHttpModule);

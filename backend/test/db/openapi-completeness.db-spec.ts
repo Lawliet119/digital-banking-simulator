@@ -32,6 +32,20 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 
 /** The codes only one route can return: the golden table the enricher output is compared with. */
 const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
+  'POST /v1/workflows/{key}/start': {
+    '400': ['IDEMPOTENCY_KEY_REQUIRED'],
+    '403': ['WORKFLOW_NOT_STARTABLE', 'STAFF_NOT_REGISTERED'],
+    '404': ['WORKFLOW_NOT_FOUND'],
+    '422': ['WORKFLOW_INPUT_INVALID'],
+  },
+  'GET /v1/workflow-instances/{id}': { '404': ['WORKFLOW_NOT_FOUND'] },
+  'GET /v1/workflow-tasks/{id}': { '404': ['WORKFLOW_NOT_FOUND'] },
+  'POST /v1/workflow-tasks/{id}/decide': {
+    '403': ['TASK_NOT_ASSIGNEE'],
+    '404': ['WORKFLOW_NOT_FOUND'],
+    '409': ['TASK_ALREADY_DECIDED'],
+    '422': ['WORKFLOW_INPUT_INVALID'],
+  },
   'GET /v1/accounts/lookup': {
     '404': ['ACCOUNT_NOT_FOUND'],
   },
@@ -83,7 +97,11 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
   },
   'POST /v1/operator/fraud-flags/{transferId}/review': { '409': ['FLAG_ALREADY_REVIEWED'] },
 };
-const IDEMPOTENT = ['POST /v1/transfers', 'POST /v1/operator/deposits'];
+const IDEMPOTENT = [
+  'POST /v1/transfers',
+  'POST /v1/operator/deposits',
+  'POST /v1/workflows/{key}/start',
+];
 
 /** First JSON path where two values differ, or undefined when deep-equal. */
 function firstDifference(a: unknown, b: unknown, path = '$'): string | undefined {
@@ -260,7 +278,7 @@ describe('DBS-137 the OpenAPI document is complete and agrees with docs/03', () 
     expect(problems).toEqual([]);
   });
 
-  it('TC-137-04 Idempotency-Key is a required 1-128 header on exactly the two money endpoints; the bearer scheme is declared', () => {
+  it('TC-137-04 Idempotency-Key is a required 1-128 header on exactly the money and workflow-start endpoints; the bearer scheme is declared', () => {
     const withHeader = operations
       .filter(({ op }) =>
         ((op.parameters ?? []) as Json[]).some(
