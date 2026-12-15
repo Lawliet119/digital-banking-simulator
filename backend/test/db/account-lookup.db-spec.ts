@@ -209,6 +209,7 @@ describe('account number and recipient lookup', () => {
           ownerName: 'Đặng ••• Bảo',
           donationAccount: false,
           fundsAvailableAt: null,
+          fundsOpenAt: null,
         },
       ]);
       const rows = await q(

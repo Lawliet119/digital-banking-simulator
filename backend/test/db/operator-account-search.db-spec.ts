@@ -24,8 +24,8 @@ const FUNDING = '00000000-0000-4000-8000-000000000001';
 const KEYS = [
   'accountNumber',
   'donationAccount',
-  'fundsOpenAt',
   'fundsAvailableAt',
+  'fundsOpenAt',
   'id',
   'ownerName',
   'status',
