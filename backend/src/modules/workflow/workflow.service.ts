@@ -18,6 +18,7 @@ import type { CurrentUserInfo } from '@modules/identity';
 import { ErrorCode } from '@common/errors/error-code.enum';
 import { maskedOwner } from '@common/pii';
 import type { HumanConfig, StartConfig, StartField, WorkflowGraph } from './graph/graph.types';
+import { resolveRef } from './graph/expression';
 import { validateStartInput } from './graph/input-validator';
 import { WorkflowEngine } from './engine/workflow-engine';
 import { StaffDirectoryService, type StaffKind } from './staff/staff-directory.service';
@@ -79,9 +80,24 @@ export class WorkflowService {
           key: row.key,
           name: row.name,
           version: row.version,
-          fields: fieldsOf(row.graph),
+          fields: fieldsOf(row.graph).map(field => this.withLimits(field)),
         }));
     });
+  }
+
+  /** `requiredIf` compares with a limit by name in the graph; the form only knows numbers, so the server resolves it. */
+  private withLimits(field: StartField): StartField {
+    if (!field.requiredIf) return field;
+    const value = resolveRef(field.requiredIf.value, {
+      input: {},
+      limits: this.limitsForForms(),
+      actor: '',
+    });
+    return { ...field, requiredIf: { ...field.requiredIf, value } };
+  }
+
+  private limitsForForms(): { depositApprovalThreshold: string } {
+    return { depositApprovalThreshold: this.limits.deposit.approvalThreshold.toString() };
   }
 
   start(
@@ -138,7 +154,7 @@ export class WorkflowService {
 
       const checked = await validateStartInput(fieldsOf(definition.graph), rawInput, {
         starterId: user.userId,
-        limits: { depositApprovalThreshold: this.limits.deposit.approvalThreshold.toString() },
+        limits: this.limitsForForms(),
         staffLookup: async (userId, filter) => {
           const row = await this.staff.find(manager, userId);
           return row?.role === filter.role && row.kind === filter.kind;
