@@ -1,0 +1,67 @@
+# ADR-25: Engine workflow low-code cho tạo nhân viên và nạp tiền tại quầy
+
+- Trạng thái: Accepted
+- Ngày: 2026-12-15
+- Người quyết định: techlead
+
+## Bối cảnh
+
+Hai nghiệp vụ nhạy cảm đang được viết cứng:
+
+1. **Nạp tiền tại quầy trên ngưỡng** đi qua `approval_requests` (ADR-22): luồng "gửi, chờ người thứ hai duyệt, ghi sổ" nằm trong `DepositService` và `ApprovalsService`. Muốn đổi ngưỡng, thêm bước hoặc đổi người duyệt đều phải sửa code.
+2. **Tài khoản nhân viên** do Terraform và script seed tạo, chưa có giao diện (docs/03 §12). Không có chỗ nào ghi nhân viên là người làm hay người duyệt.
+
+Chủ dự án muốn một **workflow low-code**: luồng là một đồ thị node, hệ thống chạy từng node, bước cần người thì thành task giao đích danh. Đây là mô phỏng kiểu "My Tasks / Start Flow / Workflow Builder" của các hệ thống ngân hàng lõi, chỉ lấy phần workflow.
+
+## Quyết định
+
+### Engine trong chính ứng dụng, không dùng engine ngoài
+
+Module `workflow` mới (`backend/src/modules/workflow`). Đồ thị lưu `jsonb` trong PostgreSQL, năm loại node: `start`, `guard`, `human`, `api`, `end`. Mỗi lượt chạy **ghim vào phiên bản đã publish lúc start**, nên publish bản mới không đổi lượt đang chờ. `human` tạo task giao đích danh cho một operator; `api` gọi một hành động trong **danh sách cố định trong code** (`create_staff_account`, `deposit`), không có URL tùy ý.
+
+- Engine chạy trong **một transaction**, khóa dòng instance `FOR UPDATE`, đi tới chỗ phải chờ người hoặc tới `end`. Duyệt task cũng chạy engine trong transaction của quyết định, nên không có trạng thái "đã duyệt mà chưa có tiền".
+- So sánh tiền ở node `guard` dùng `BigInt`, không dùng số thực.
+- `deposit` gọi `DepositService.postForWorkflow` với khóa chống trùng `wf:<instanceId>:<nodeId>`: chạy lại không ghi có hai lần. Hạn mức mỗi giao dịch và trần nạp vẫn áp dụng.
+- Bảng mới (migration `1795000050000`): `workflow_definitions`, `workflow_versions`, `workflow_instances`, `workflow_tasks`, `workflow_steps`, `staff_directory`. Chỉ thêm và đổi trạng thái theo chiều cho phép; trigger chặn sửa `graph` của bản đã publish, chặn người duyệt trùng người start, chặn quyết định hai lần, chặn `DELETE` và `TRUNCATE`.
+
+### Loại maker/checker là thuộc tính trong DB, role vẫn ở token
+
+Operator có hai loại do **admin gán lúc tạo tài khoản**: **maker** (start) và **checker** (duyệt). Loại nằm ở `staff_directory.kind`, không phải nhóm Cognito mới, và không đổi được sau khi tạo. Quyền thật vẫn theo nhóm trong token (database-design §13 điểm 15 giữ nguyên: không có `users.role`). Operator chưa có dòng trong `staff_directory` không start và không duyệt được (`STAFF_NOT_REGISTERED`, đóng theo mặc định).
+
+### Hai workflow gieo sẵn (migration)
+
+- **`create-staff`**: chỉ `admin` start; vai trò `operator`, `auditor` hoặc `admin` (không `customer`); `kind` bắt buộc khi và chỉ khi `role = operator`. Không cần admin thứ hai duyệt.
+- **`counter-deposit`**: operator loại maker start và **chỉ định** một checker; ngưỡng `DEPOSIT_APPROVAL_THRESHOLD` (hiện 100 triệu) là node `guard`: không vượt ngưỡng thì ghi có ngay, vượt thì dừng ở task của checker. Workflow này **thay hẳn** đường nạp tiền cũ; việc gỡ đường cũ làm ở PR W3.
+
+### Tạo người dùng qua Cognito, mật khẩu tạm do Cognito gửi
+
+Cổng `UserDirectory` (module identity): bản Cognito gọi `AdminCreateUser` (`DesiredDeliveryMediums = EMAIL`, không đặt `TemporaryPassword`), `AdminAddUserToGroup`, và `AdminDeleteUser` để bù trừ khi thêm nhóm lỗi. Người dùng ở trạng thái `FORCE_CHANGE_PASSWORD`: Cognito tự sinh và gửi mật khẩu tạm, lần đăng nhập đầu bắt đổi mật khẩu (trang đăng nhập đã xử lý `NEW_PASSWORD_REQUIRED`). **Hệ thống không bao giờ thấy mật khẩu tạm.** Bản local chỉ sinh `sub` để lấy token dev.
+
+Role API trên AWS có thêm đúng một policy `manage-staff-users` (ba hành động trên, chỉ trên user pool này); không có quyền SQS. Terraform và `terraform test` đã viết, **chưa apply**.
+
+### Audit
+
+`workflow.start`, `workflow.task.decide`, `staff.create` (bản builder sau này thêm `workflow.version.*`). Dòng audit chỉ mang `id` và `reason` theo khóa metadata cho phép: không chứa email, số tài khoản hay số tiền.
+
+## Hệ quả
+
+- Đổi ngưỡng, thêm bước duyệt hay đổi người duyệt không cần sửa code engine; thêm hành động mới phải sửa code (danh sách cố định) để builder không thể gọi thứ chưa được rà soát.
+- Màn **Workflow Builder** (canvas SVG tự vẽ, không thêm thư viện) làm ở PR W2; PR W1 chạy được ngay nhờ hai bản published gieo sẵn.
+- Thêm bảng mới và một nhóm màn hình; không thêm dịch vụ AWS, chi phí Cognito chỉ tính MAU khi người mới đăng nhập.
+
+### Rủi ro đã biết, đã chấp nhận
+
+- **Một admin có thể tự cấp admin cho người khác** (không duyệt hai người). Mọi lần tạo đều ghi audit `staff.create`.
+- **Thư mật khẩu tạm không tới thì chưa có chức năng gửi lại** (hiệu lực 7 ngày); ngoài phạm vi bản này.
+- `staff_directory.role` có thể lệch nếu ai đó đổi nhóm trực tiếp trên Cognito. Quyền thật theo token nên không có lỗ hổng, chỉ lệch ô chọn người duyệt.
+- Tài khoản nhân viên tạo ngoài workflow (tài khoản demo) phải được script `infra/scripts/seed-staff-directory.sh` ghi vào `staff_directory`, nếu không sẽ bị `STAFF_NOT_REGISTERED`.
+
+## Các phương án đã loại
+
+| Phương án | Vì sao loại |
+|---|---|
+| Engine ngoài (Camunda, Temporal, Step Functions) | Thêm dịch vụ và chi phí AWS cho hai luồng nhỏ; không nằm cùng transaction với sổ cái nên mất tính "duyệt và ghi tiền là một commit" |
+| Giữ luồng viết cứng, chỉ thêm trang | Không đạt yêu cầu "low-code": đổi luồng vẫn phải sửa code |
+| Loại maker/checker là nhóm Cognito mới | Phải sửa Terraform và chạm user pool; cần luồng cấp quyền riêng và admin thứ hai |
+| Hàng đợi "Available to Claim" cho checker | Người duyệt không đích danh nên khó kiểm bốn mắt và khó biết ai chịu trách nhiệm; chọn chỉ định đích danh |
+| URL tùy ý ở node `api` | Builder thành đường gọi dịch vụ bất kỳ từ role API |
