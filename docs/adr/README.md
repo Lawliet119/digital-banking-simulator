@@ -28,6 +28,7 @@ Mỗi quyết định kiến trúc quan trọng được ghi thành một ADR th
 | [ADR-20](0020-one-model-three-marks.md) | Một model `lgbm-v3-20261204` chấm lại ở t=0 (tham khảo), 1 ngày và 7 ngày (mở cờ); bộ luật v6 có một khối `model`; hồ sơ tự đóng sau 7 ngày hoặc khi review; M8 NO-GO, M9 GO | Giữ hai model · Một model hai mốc (M8) · Một model ba mốc | Dev | Superseded (ADR-21) |
 | [ADR-21](0021-one-score.md) | Một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm ở t=0, 1 ngày, 7 ngày (mở cờ từ 50, mức cao từ 80); bỏ sáu luật, ScoringService và ba model cũ; bộ luật v7 `model_only` | Luật quyết định, model tham khảo (ADR-20) · Cột luật 0/1 làm đặc trưng · Sáu cột thô, một điểm | Dev | Accepted |
 | [ADR-22](0022-maker-checker-pii-masking.md) | Maker-checker: nạp trên 100 triệu và mở khóa gian lận cần nhân viên thứ hai (DB chặn tự duyệt); trần nạp 2 tỷ; che tên khách ở mọi màn của khách | Nhóm Cognito `checker` riêng · Lệnh `PENDING` trong `transfers` · Che cả màn nhân viên | Dev | Accepted |
+| [ADR-23](0023-pii-column-encryption.md) | Ngày sinh, địa chỉ, số điện thoại mã hóa AES-256-GCM ở ứng dụng, khóa dữ liệu riêng từng khách; KMS tùy chọn | `pgcrypto` trong DB · Bắt buộc KMS · Một khóa chung | Dev | Accepted |
 
 ADR-14 thay thế riêng phần học tham số `v2` và ONNX `v3` của ADR-08; phần 6 luật `R1–R6` của ADR-08 giữ nguyên làm mặc định (`rule_only`).
 

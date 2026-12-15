@@ -10,10 +10,15 @@ import type { ConfigType } from '@nestjs/config';
 import { createHmac } from 'node:crypto';
 import type { EntityManager } from 'typeorm';
 import { idCardConfig } from '@config/id-card.config';
-import { DEVELOPMENT_ID_CARD_HMAC_KEY } from '@config/validation.schema';
+import { piiConfig } from '@config/pii.config';
+import {
+  DEVELOPMENT_ID_CARD_HMAC_KEY,
+  DEVELOPMENT_PII_ENCRYPTION_KEY,
+} from '@config/validation.schema';
 import { TransactionService } from '@database/transaction.service';
 import { ErrorCode } from '@common/errors/error-code.enum';
 import { PgErrorCode } from '@common/utils/pg-error.util';
+import { createPiiCipher, type PiiCipher } from '@common/pii';
 import { AuditService, type AuditAction } from '@modules/audit';
 import { CustomerProfileDto } from './customer-profile.dto';
 import { parseIdCardQr, type IdCard, type IdCardProblem } from '@common/id-card/id-card';
@@ -23,21 +28,26 @@ import { TransactionPinService } from './transaction-pin.service';
 interface ProfileRow {
   id: string;
   fullName: string;
-  dateOfBirth: string | null;
   gender: 'MALE' | 'FEMALE' | null;
-  permanentAddress: string | null;
   idIssuedOn: string | null;
   idNumberLast4: string | null;
-  phoneNumber: string | null;
+  piiDek: Buffer | null;
+  piiData: Buffer | null;
   verifiedAt: Date | null;
   hasTransactionPin: boolean;
   createdAt: Date;
 }
 
-const COLUMNS = `id, full_name AS "fullName", to_char(date_of_birth, 'YYYY-MM-DD') AS "dateOfBirth",
-  gender, permanent_address AS "permanentAddress",
+/** The fields sealed together in `customers.pii_data` (ADR-23). */
+interface CustomerPii {
+  dateOfBirth: string | null;
+  permanentAddress: string | null;
+  phoneNumber: string | null;
+}
+
+const COLUMNS = `id, full_name AS "fullName", gender,
   to_char(id_issued_on, 'YYYY-MM-DD') AS "idIssuedOn", id_number_last4 AS "idNumberLast4",
-  phone_number AS "phoneNumber", verified_at AS "verifiedAt",
+  pii_dek AS "piiDek", pii_data AS "piiData", verified_at AS "verifiedAt",
   pin_hash IS NOT NULL AS "hasTransactionPin", created_at AS "createdAt"`;
 const SELECT_PROFILE = `SELECT ${COLUMNS} FROM customers WHERE user_id = $1`;
 const ID_NUMBER_UNIQUE = 'customers_id_number_hmac_key';
@@ -58,6 +68,8 @@ const PROBLEM: Record<IdCardProblem['kind'], { errorCode: ErrorCode; message: st
 
 @Injectable()
 export class CustomerProfileService {
+  private readonly cipher: PiiCipher;
+
   constructor(
     private readonly tx: TransactionService,
     private readonly audit: AuditService,
@@ -67,7 +79,15 @@ export class CustomerProfileService {
     @Optional()
     @Inject(idCardConfig.KEY)
     private readonly idCard?: ConfigType<typeof idCardConfig>,
-  ) {}
+    @Optional()
+    @Inject(piiConfig.KEY)
+    pii?: ConfigType<typeof piiConfig>,
+  ) {
+    const deployed = ['staging', 'production'].includes(process.env.NODE_ENV ?? '');
+    this.cipher = createPiiCipher(
+      pii ?? { encryptionKey: deployed ? undefined : DEVELOPMENT_PII_ENCRYPTION_KEY },
+    );
+  }
 
   /**
    * Sign-up: creates the profile from the ID card QR, or returns the caller's existing profile
@@ -80,7 +100,7 @@ export class CustomerProfileService {
     correlationId: string,
   ): Promise<CustomerProfileDto> {
     const existing = await this.readOwn(userId, correlationId);
-    if (existing) return this.response(existing);
+    if (existing) return this.response(existing, userId);
 
     const card = this.readCard(input.idCardQr);
     const phone = normalizePhoneNumber(input.phoneNumber);
@@ -93,26 +113,32 @@ export class CustomerProfileService {
     const hmac = this.hmac(card.idNumber);
     // ADR-18: refuse a weak PIN before anything is written; the birth date comes from the card.
     const pinHash = this.pin.hashForSignUp(userId, input.transactionPin, card.dateOfBirth);
+    // Sealed before the transaction: with KMS this is a network call that must not hold a connection.
+    const pii: CustomerPii = {
+      dateOfBirth: card.dateOfBirth,
+      permanentAddress: card.permanentAddress,
+      phoneNumber: phone,
+    };
+    const sealed = await this.cipher.seal(userId.toLowerCase(), pii);
 
     try {
-      return await this.tx.run(async manager => {
+      const created = await this.tx.run(async manager => {
         const inserted: ProfileRow[] = await manager.query(
-          `INSERT INTO customers (user_id, full_name, date_of_birth, gender, permanent_address,
-             id_issued_on, id_number_hmac, id_number_last4, phone_number, verified_at, pin_hash)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10)
+          `INSERT INTO customers (user_id, full_name, gender, id_issued_on, id_number_hmac,
+             id_number_last4, verified_at, pin_hash, pii_dek, pii_data)
+           VALUES ($1, $2, $3, $4, $5, $6, now(), $7, $8, $9)
            ON CONFLICT (user_id) DO NOTHING
            RETURNING ${COLUMNS}`,
           [
             userId,
             card.fullName,
-            card.dateOfBirth,
             card.gender,
-            card.permanentAddress,
             card.issuedOn,
             hmac,
             card.idNumber.slice(-4),
-            phone,
             pinHash,
+            sealed.dek,
+            sealed.data,
           ],
         );
         // Lost a race with our own second request: a separate statement sees the winner.
@@ -128,14 +154,15 @@ export class CustomerProfileService {
           correlationId,
           inserted.length ? 'customer.created' : 'customer.read',
         );
-        return this.response(profile);
+        return profile;
       });
+      return await this.response(created, userId);
     } catch (error) {
       if (violates(error, ID_NUMBER_UNIQUE)) {
         // Two first requests of the SAME user race: PostgreSQL may report the card index before the
         // user_id arbiter. The winner's profile is then ours, so answer as a replay would.
         const own = await this.readOwn(userId, correlationId);
-        if (own) return this.response(own);
+        if (own) return this.response(own, userId);
         throw new ConflictException({
           errorCode: ErrorCode.ID_CARD_ALREADY_USED,
           message: 'This ID card already belongs to another customer',
@@ -145,13 +172,10 @@ export class CustomerProfileService {
     }
   }
 
-  get(userId: string, correlationId: string): Promise<CustomerProfileDto> {
-    return this.tx.run(async manager => {
-      const rows: ProfileRow[] = await manager.query(SELECT_PROFILE, [userId]);
-      if (!rows[0]) throw new NotFoundException('Customer profile not found');
-      await this.record(manager, userId, rows[0].id, correlationId, 'customer.read');
-      return this.response(rows[0]);
-    });
+  async get(userId: string, correlationId: string): Promise<CustomerProfileDto> {
+    const row = await this.readOwn(userId, correlationId);
+    if (!row) throw new NotFoundException('Customer profile not found');
+    return this.response(row, userId);
   }
 
   /** The caller's profile with its read audit, or undefined (and no audit) when there is none. */
@@ -199,16 +223,24 @@ export class CustomerProfileService {
     });
   }
 
-  private response(row: ProfileRow): CustomerProfileDto {
+  /** Opens the sealed fields; a row with none (made before sign-up by ID card) shows them as null. */
+  private async response(row: ProfileRow, userId: string): Promise<CustomerProfileDto> {
+    const pii =
+      row.piiDek && row.piiData
+        ? await this.cipher.open<CustomerPii>(userId.toLowerCase(), {
+            dek: row.piiDek,
+            data: row.piiData,
+          })
+        : undefined;
     return {
       id: row.id,
       fullName: row.fullName,
-      dateOfBirth: row.dateOfBirth,
+      dateOfBirth: pii?.dateOfBirth ?? null,
       gender: row.gender,
-      permanentAddress: row.permanentAddress,
+      permanentAddress: pii?.permanentAddress ?? null,
       idIssuedOn: row.idIssuedOn,
       idNumberLast4: row.idNumberLast4,
-      phoneNumber: row.phoneNumber,
+      phoneNumber: pii?.phoneNumber ?? null,
       verifiedAt: row.verifiedAt ? row.verifiedAt.toISOString() : null,
       hasTransactionPin: row.hasTransactionPin,
       createdAt: row.createdAt.toISOString(),

@@ -67,6 +67,8 @@ export interface Env {
   COGNITO_CLIENT_ID?: string;
   COGNITO_ISSUER?: string;
   ID_CARD_HMAC_KEY?: string;
+  PII_ENCRYPTION_KEY?: string;
+  PII_KMS_KEY_ID?: string;
   TRANSACTION_PIN_ENFORCED: boolean;
   FOUR_EYES_UNLOCK: boolean;
   FOUR_EYES_RISK_CONFIG: boolean;
@@ -109,6 +111,8 @@ const isDeployed = Joi.valid('staging', 'production');
 
 /** Not a secret: only for development and test databases (see ID_CARD_HMAC_KEY). */
 export const DEVELOPMENT_ID_CARD_HMAC_KEY = 'development-only-id-card-hmac-key-not-secret';
+/** Not a secret: only for development and test databases (see PII_ENCRYPTION_KEY). */
+export const DEVELOPMENT_PII_ENCRYPTION_KEY = 'development-only-pii-encryption-key-not-secret';
 
 export const validationSchema = Joi.object<Env>({
   NODE_ENV: Joi.string()
@@ -251,6 +255,19 @@ export const validationSchema = Joi.object<Env>({
       then: Joi.when('APP_ROLE', { is: Joi.valid('api', 'both'), then: Joi.required() }),
       otherwise: Joi.string().min(32).default(DEVELOPMENT_ID_CARD_HMAC_KEY),
     }),
+
+  // ADR-23: the PII columns are sealed with a key derived from this secret. Same rule as the HMAC key
+  // above: a deployed api must be given one, elsewhere a public development key is used. It must
+  // outlive the data: without it the sealed columns cannot be read.
+  PII_ENCRYPTION_KEY: Joi.string()
+    .min(32)
+    .when('NODE_ENV', {
+      is: isDeployed,
+      then: Joi.when('APP_ROLE', { is: Joi.valid('api', 'both'), then: Joi.required() }),
+      otherwise: Joi.string().min(32).default(DEVELOPMENT_PII_ENCRYPTION_KEY),
+    }),
+  // Optional: AWS KMS key that wraps the data keys of new rows. Empty means the local key above.
+  PII_KMS_KEY_ID: Joi.string().allow('').max(2048),
 
   // ADR-18: every transfer must carry the customer's transaction PIN. `false` exists ONLY so the
   // test suites that post hundreds of transfers need not each carry a PIN; only NODE_ENV=test accepts `false`,

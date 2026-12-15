@@ -17,6 +17,7 @@ const deployed = {
   COGNITO_CLIENT_ID: 'client-id',
   COGNITO_ISSUER: 'https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_abc',
   ID_CARD_HMAC_KEY: 'test-id-card-hmac-key-at-least-32-chars',
+  PII_ENCRYPTION_KEY: 'test-pii-encryption-key-at-least-32-chars',
 };
 
 /** A path nobody would guess, so "the output does not contain it" proves something. */

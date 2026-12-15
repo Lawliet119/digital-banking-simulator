@@ -112,6 +112,9 @@ const NETWORK_CODE = /^(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|ENOTFOUND|EAI_
 const NEO4J_CODE =
   /^Neo\.(?:ClientError|ClientNotification|TransientError|DatabaseError)\.[A-Za-z]{1,40}\.[A-Za-z]{1,80}$/;
 
+/** PiiCipherError (ADR-23): a fixed word, so a wrong or missing key is visible in the logs. */
+const PII_CODE = /^PII_CIPHER_FAILED$/;
+
 /** First `code` on the error or what it wraps, in the order pg-error.util walks it. */
 function findCode(error: unknown): { code: string; fromDriver: boolean } | undefined {
   let current: unknown = error;
@@ -151,7 +154,8 @@ export function safeErrorMetadata(error: unknown): { errorType: string; code?: s
       ((found.fromDriver && DRIVER_SQLSTATE.test(found.code)) ||
         BARE_SQLSTATE.test(found.code) ||
         NETWORK_CODE.test(found.code) ||
-        NEO4J_CODE.test(found.code));
+        NEO4J_CODE.test(found.code) ||
+        PII_CODE.test(found.code));
     return {
       errorType: error instanceof Error || record.errorType === 'Error' ? 'Error' : 'NonError',
       ...(validCode ? { code: found.code } : {}),
