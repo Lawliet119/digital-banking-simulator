@@ -4,6 +4,7 @@ import { parse } from 'dotenv';
 import {
   ConfigValidationError,
   DEVELOPMENT_ID_CARD_HMAC_KEY,
+  DEVELOPMENT_PII_ENCRYPTION_KEY,
   validateEnv,
 } from './validation.schema';
 
@@ -27,6 +28,7 @@ const production = {
   COGNITO_CLIENT_ID: 'client-id',
   COGNITO_ISSUER: 'https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_abc',
   ID_CARD_HMAC_KEY: 'test-id-card-hmac-key-at-least-32-chars',
+  PII_ENCRYPTION_KEY: 'p'.repeat(32),
 };
 
 describe('validateEnv', () => {
@@ -302,6 +304,24 @@ describe('validateEnv', () => {
         SQS_NOTIFICATION_QUEUE_URL: 'https://sqs.test/notification',
       });
       expect(worker.ID_CARD_HMAC_KEY).toBeUndefined();
+    });
+
+    it('requires the PII encryption key on a deployed api, not on a deployed worker', () => {
+      const { PII_ENCRYPTION_KEY: _k, ...missing } = production;
+      expect(() => validateEnv(missing)).toThrow(/PII_ENCRYPTION_KEY/);
+      expect(() => validateEnv({ ...missing, APP_ROLE: 'api' })).toThrow(/PII_ENCRYPTION_KEY/);
+      expect(() => validateEnv({ ...production, PII_ENCRYPTION_KEY: 'too-short' })).toThrow(
+        /PII_ENCRYPTION_KEY/,
+      );
+      const worker = validateEnv({
+        ...missing,
+        APP_ROLE: 'worker',
+        SQS_RISK_QUEUE_URL: 'https://sqs.test/risk',
+        SQS_NOTIFICATION_QUEUE_URL: 'https://sqs.test/notification',
+      });
+      expect(worker.PII_ENCRYPTION_KEY).toBeUndefined();
+      expect(validateEnv(base).PII_ENCRYPTION_KEY).toBe(DEVELOPMENT_PII_ENCRYPTION_KEY);
+      expect(validateEnv({ ...base, PII_KMS_KEY_ID: '' }).PII_KMS_KEY_ID).toBe('');
     });
 
     it('uses the public development key outside a deployed environment', () => {
