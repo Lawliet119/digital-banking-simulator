@@ -2197,3 +2197,7 @@ tr.click:hover {
 .form {
   max-width: 34rem;
 }
+
+.nav-group-head .grow {
+  text-align: left;
+}
