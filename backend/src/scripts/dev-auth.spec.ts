@@ -16,7 +16,9 @@ import {
   generateDevKeys,
   mintDevToken,
   parseKeysArgs,
+  DevAuthError,
   parseTokenArgs,
+  staffRegistrationSql,
   runKeysCli,
   runTokenCli,
 } from './dev-auth';
@@ -162,6 +164,48 @@ describe('mintDevToken (TC-53-15, TC-53-16)', () => {
 
   it('TC-53-20 names auth:dev-keys when there is no private key yet', async () => {
     await expect(mintDevToken({ dir, role: 'operator' })).rejects.toThrow(/auth:dev-keys/);
+  });
+});
+
+describe('staff flags of auth:dev-token (ADR-25)', () => {
+  it('TC-WF-70 reads --kind and --email, and names the sub after the kind when none is given', () => {
+    expect(
+      parseTokenArgs(['--role', 'operator', '--kind', 'checker', '--email', 'a@dbs.local']),
+    ).toMatchObject({
+      role: 'operator',
+      kind: 'checker',
+      email: 'a@dbs.local',
+      sub: 'dev-operator-checker',
+    });
+    expect(parseTokenArgs(['--role', 'operator', '--kind', 'maker', '--sub', 'hoa']).sub).toBe(
+      'hoa',
+    );
+  });
+
+  it.each([
+    ['a kind that is neither maker nor checker', ['--role', 'operator', '--kind', 'boss']],
+    ['a kind on a role that is not operator', ['--role', 'admin', '--kind', 'maker']],
+    ['an email without an at sign', ['--role', 'operator', '--kind', 'maker', '--email', 'hoa']],
+    ['an email without a kind', ['--role', 'operator', '--email', 'a@dbs.local']],
+  ])('TC-WF-71 refuses %s', (_name, argv) => {
+    expect(() => parseTokenArgs(argv)).toThrow(DevAuthError);
+  });
+
+  it('TC-WF-72 builds the SQL that registers the account, and nothing when no kind is given', () => {
+    expect(staffRegistrationSql({ role: 'admin' })).toBeUndefined();
+    const sql = staffRegistrationSql({
+      role: 'operator',
+      kind: 'checker',
+      sub: 'dev-operator-checker',
+      email: 'dev-operator-checker@dbs.local',
+    });
+    expect(sql?.text).toMatch(/INSERT INTO staff_directory/);
+    expect(sql?.values).toEqual([
+      'dev-operator-checker',
+      'dev-operator-checker@dbs.local',
+      'operator',
+      'checker',
+    ]);
   });
 });
 
