@@ -35,3 +35,17 @@ run "cost_allocation_tags_active" {
     error_message = "cost allocation tags must match the default_tags keys"
   }
 }
+
+# Account thành viên của Organization không được đổi tag chi phí: tắt được bằng biến.
+run "cost_allocation_tags_can_be_disabled" {
+  command = apply
+
+  variables {
+    manage_cost_allocation_tags = false
+  }
+
+  assert {
+    condition     = length(aws_ce_cost_allocation_tag.this) == 0
+    error_message = "no cost allocation tag must be managed when manage_cost_allocation_tags is false"
+  }
+}
