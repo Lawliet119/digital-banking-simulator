@@ -4,6 +4,7 @@ import { AuditService } from '@modules/audit';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
+import { fundAccount } from '../support/fund';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 type Target = Awaited<ReturnType<typeof seedDepositTarget>> & { token: string };
@@ -26,7 +27,7 @@ async function limited<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T
 }
 
 describe('DBS-80 cross transfers, deadlock retry and database timeouts on the real transfer flow', () => {
-  let db: TempDatabase, app: App, fast: App, operator: string;
+  let db: TempDatabase, app: App, fast: App;
   const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
   const balance = async (id: string): Promise<string> =>
     ((await q('SELECT balance::text AS b FROM accounts WHERE id=$1', [id])) as { b: string }[])[0]
@@ -51,13 +52,7 @@ describe('DBS-80 cross transfers, deadlock retry and database timeouts on the re
       .send({ fromAccountId: a.accountId, toAccountId: to, amount });
   async function target(via: App = app, amount = '0'): Promise<Target> {
     const row = await seedDepositTarget(db.runner);
-    if (amount !== '0')
-      await request(app.url)
-        .post('/v1/operator/deposits')
-        .auth(operator, { type: 'bearer' })
-        .set('Idempotency-Key', randomUUID())
-        .send({ toAccountId: row.accountId, amount })
-        .expect(201);
+    if (amount !== '0') await fundAccount(app, row.accountId, amount);
     return { ...row, token: await via.issuer.token('customer', { sub: row.sub }) };
   }
 
@@ -97,7 +92,6 @@ describe('DBS-80 cross transfers, deadlock retry and database timeouts on the re
     fast = await startDepositApp(db.url, {
       timeouts: { lockTimeoutMs: 300, statementTimeoutMs: 300, idleInTransactionTimeoutMs: 300 },
     });
-    operator = await app.issuer.token('operator', { sub: randomUUID() });
   });
   afterEach(async () => {
     jest.restoreAllMocks();

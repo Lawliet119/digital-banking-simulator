@@ -4,6 +4,7 @@ import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
 import { counterOf, ledgerTruth } from '../support/daily-debit-counter';
+import { fundAccount } from '../support/fund';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 type Target = Awaited<ReturnType<typeof seedDepositTarget>> & { token: string };
@@ -14,19 +15,14 @@ type Target = Awaited<ReturnType<typeof seedDepositTarget>> & { token: string };
  * parallel transfers, and AC-5.6 / NFR-COR-03 hold.
  */
 describe('BL-418 the day counter through the real transfer flow', () => {
-  let db: TempDatabase, app: App, operator: string;
+  let db: TempDatabase, app: App;
   const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
 
   async function target(amount = '0'): Promise<Target> {
     const row = await seedDepositTarget(db.runner);
     for (let left = BigInt(amount); left > 0n; left -= 100_000_000n) {
       const part = left > 100_000_000n ? 100_000_000n : left;
-      await request(app.url)
-        .post('/v1/operator/deposits')
-        .auth(operator, { type: 'bearer' })
-        .set('Idempotency-Key', randomUUID())
-        .send({ toAccountId: row.accountId, amount: part.toString() })
-        .expect(201);
+      await fundAccount(app, row.accountId, part.toString());
     }
     return { ...row, token: await app.issuer.token('customer', { sub: row.sub }) };
   }
@@ -47,7 +43,6 @@ describe('BL-418 the day counter through the real transfer flow', () => {
     await migrate(db.url);
     // a pool above the 40 requests of TC-418-09 released together
     app = await startDepositApp(db.url, { poolMax: 60 });
-    operator = await app.issuer.token('operator', { sub: randomUUID() });
   });
   afterEach(async () => {
     jest.restoreAllMocks();

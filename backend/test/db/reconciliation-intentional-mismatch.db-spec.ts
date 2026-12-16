@@ -11,6 +11,7 @@ import {
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
+import { fundAccount } from '../support/fund';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 type Target = Awaited<ReturnType<typeof seedDepositTarget>> & { token: string };
@@ -56,7 +57,6 @@ interface ReconciliationRunRecord {
 describe('DBS-118: intentional mismatch and concurrent transfers lifecycle', () => {
   let db: TempDatabase;
   let app: App;
-  let operatorToken: string;
   let service: ReconciliationService;
   let userA: Target;
   let userB: Target;
@@ -67,12 +67,7 @@ describe('DBS-118: intentional mismatch and concurrent transfers lifecycle', () 
   async function createCustomerTarget(initialDeposit = '0'): Promise<Target> {
     const row = await seedDepositTarget(db.runner);
     if (initialDeposit !== '0') {
-      await request(app.url)
-        .post('/v1/operator/deposits')
-        .auth(operatorToken, { type: 'bearer' })
-        .set('Idempotency-Key', randomUUID())
-        .send({ toAccountId: row.accountId, amount: initialDeposit })
-        .expect(201);
+      await fundAccount(app, row.accountId, initialDeposit);
     }
     const token = await app.issuer.token('customer', { sub: row.sub });
     return { ...row, token };
@@ -89,7 +84,6 @@ describe('DBS-118: intentional mismatch and concurrent transfers lifecycle', () 
     db = await createTempDatabase();
     await migrate(db.url);
     app = await startDepositApp(db.url);
-    operatorToken = await app.issuer.token('operator', { sub: randomUUID() });
 
     const tx = new TransactionService(db.runner.connection, {
       url: db.url,
@@ -220,19 +214,9 @@ describe('DBS-118: intentional mismatch and concurrent transfers lifecycle', () 
     otherUsers.push(userC, userD, userE);
 
     // Also fund userA and userB with additional amounts for the concurrent transfer batch
-    await request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operatorToken, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: userA.accountId, amount: '10000000' })
-      .expect(201);
+    await fundAccount(app, userA.accountId, '10000000');
 
-    await request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operatorToken, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: userB.accountId, amount: '5000000' })
-      .expect(201);
+    await fundAccount(app, userB.accountId, '5000000');
 
     // userB (Thu Hà) acts as the HOT account receiving frequent transfers
     const hotAccount = userB;
@@ -315,7 +299,6 @@ describe('DBS-118: intentional mismatch and concurrent transfers lifecycle', () 
 describe('DBS-118: boundary case - large signed integer precision', () => {
   let db: TempDatabase;
   let app: App;
-  let operatorToken: string;
   let service: ReconciliationService;
   let userA: Target;
   let userB: Target;
@@ -326,7 +309,6 @@ describe('DBS-118: boundary case - large signed integer precision', () => {
     db = await createTempDatabase();
     await migrate(db.url);
     app = await startDepositApp(db.url);
-    operatorToken = await app.issuer.token('operator', { sub: randomUUID() });
 
     const tx = new TransactionService(db.runner.connection, {
       url: db.url,
@@ -357,12 +339,7 @@ describe('DBS-118: boundary case - large signed integer precision', () => {
     });
 
     const rowA = await seedDepositTarget(db.runner);
-    await request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operatorToken, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: rowA.accountId, amount: '5000000' })
-      .expect(201);
+    await fundAccount(app, rowA.accountId, '5000000');
     userA = { ...rowA, token: await app.issuer.token('customer', { sub: rowA.sub }) };
 
     const rowB = await seedDepositTarget(db.runner);

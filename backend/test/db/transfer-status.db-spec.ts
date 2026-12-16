@@ -3,6 +3,7 @@ import request from 'supertest';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
+import { fundAccount, postFixtureDeposit } from '../support/fund';
 import { checkLedgerInvariants } from '../support/invariants';
 import { insertFlaggedDecision } from '../support/risk-decisions';
 
@@ -12,21 +13,16 @@ const FUNDING = '00000000-0000-4000-8000-000000000001';
 
 /** DBS-87 UC-7: status of one transfer, for its sender and (once COMPLETED) its recipient only. */
 describe('DBS-87 transfer status (UC-7)', () => {
-  let db: TempDatabase, app: App, operator: string;
+  let db: TempDatabase, app: App;
   const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
   const get = async (row: Row, id: string) =>
     request(app.url)
       .get(`/v1/transfers/${id}`)
       .auth(await app.issuer.token('customer', { sub: row.sub }), { type: 'bearer' });
-  const deposit = (to: string, amount: string) =>
-    request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operator, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: to, amount });
+  const deposit = (to: string, amount: string) => postFixtureDeposit(app, to, amount);
   const funded = async (amount: string, status: 'ACTIVE' | 'LOCKED' = 'ACTIVE'): Promise<Row> => {
     const row = await seedDepositTarget(db.runner);
-    expect((await deposit(row.accountId, amount)).status).toBe(201);
+    await fundAccount(app, row.accountId, amount);
     if (status === 'LOCKED')
       await q("UPDATE accounts SET status='LOCKED' WHERE id=$1", [row.accountId]);
     return row;
@@ -42,7 +38,6 @@ describe('DBS-87 transfer status (UC-7)', () => {
     db = await createTempDatabase();
     await migrate(db.url);
     app = await startDepositApp(db.url);
-    operator = await app.issuer.token('operator', { sub: randomUUID() });
   });
   afterEach(async () => {
     const result = await checkLedgerInvariants(db.runner);
@@ -161,11 +156,11 @@ describe('DBS-87 transfer status (UC-7)', () => {
   it('TC-87-10 a deposit is readable by the receiver and hides the funding account; a refused deposit by nobody', async () => {
     const hai = await seedDepositTarget(db.runner);
     const made = await deposit(hai.accountId, '2500000');
-    expect(made.status).toBe(201);
-    const res = await get(hai, made.body.transferId as string);
+    expect(made.errorCode).toBeNull();
+    const res = await get(hai, made.transferId);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
-      transferId: made.body.transferId,
+      transferId: made.transferId,
       type: 'DEPOSIT',
       status: 'COMPLETED',
       amount: '2500000',
@@ -176,10 +171,10 @@ describe('DBS-87 transfer status (UC-7)', () => {
     expect(JSON.stringify(res.body)).not.toContain(FUNDING);
     const locked = await funded('1000', 'LOCKED');
     const refused = await deposit(locked.accountId, '100');
-    expect(refused.status).toBe(422);
-    expect((await get(locked, refused.body.transferId as string)).status).toBe(403);
+    expect(refused.errorCode).toBe('ACCOUNT_NOT_ACTIVE');
+    expect((await get(locked, refused.transferId)).status).toBe(403);
     await db.runner.query("UPDATE accounts SET status='ACTIVE' WHERE id=$1", [locked.accountId]);
-    expect((await get(locked, refused.body.transferId as string)).status).toBe(404);
+    expect((await get(locked, refused.transferId)).status).toBe(404);
   });
 
   it('TC-87-09 AC-10.2 the status carries nothing about fraud flags', async () => {

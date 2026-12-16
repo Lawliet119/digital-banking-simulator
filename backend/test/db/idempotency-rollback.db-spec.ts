@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
+import { fundAccount } from '../support/fund';
 
 type Target = Awaited<ReturnType<typeof seedDepositTarget>> & { token: string };
 
@@ -21,7 +22,7 @@ const ROUNDS = 20;
  *      B waiting for A's transaction.
  */
 describe('DBS-81 original rolls back or commits while an identical request waits on its key', () => {
-  let db: TempDatabase, app: Awaited<ReturnType<typeof startDepositApp>>, operator: string;
+  let db: TempDatabase, app: Awaited<ReturnType<typeof startDepositApp>>;
   const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
   const balance = async (id: string): Promise<string> =>
     ((await q('SELECT balance::text AS b FROM accounts WHERE id=$1', [id])) as { b: string }[])[0]
@@ -31,13 +32,7 @@ describe('DBS-81 original rolls back or commits while an identical request waits
 
   async function target(amount = '0'): Promise<Target> {
     const row = await seedDepositTarget(db.runner);
-    if (amount !== '0')
-      await request(app.url)
-        .post('/v1/operator/deposits')
-        .auth(operator, { type: 'bearer' })
-        .set('Idempotency-Key', randomUUID())
-        .send({ toAccountId: row.accountId, amount })
-        .expect(201);
+    if (amount !== '0') await fundAccount(app, row.accountId, amount);
     return { ...row, token: await app.issuer.token('customer', { sub: row.sub }) };
   }
   /** Lazy supertest request turned into a started promise, so the test can go on while it runs. */
@@ -156,7 +151,6 @@ describe('DBS-81 original rolls back or commits while an identical request waits
     db = await createTempDatabase();
     await migrate(db.url);
     app = await startDepositApp(db.url);
-    operator = await app.issuer.token('operator', { sub: randomUUID() });
   });
   afterEach(async () => {
     const result = await checkLedgerInvariants(db.runner);

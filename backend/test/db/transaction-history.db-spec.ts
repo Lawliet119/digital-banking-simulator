@@ -6,6 +6,7 @@ import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { postBackdatedTransfer } from '../support/backdated-transfer';
 import { checkLedgerInvariants } from '../support/invariants';
 import { insertFlaggedDecision } from '../support/risk-decisions';
+import { fundAccount } from '../support/fund';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 type Row = Awaited<ReturnType<typeof seedDepositTarget>>;
@@ -39,7 +40,7 @@ const ITEM_KEYS = [
 
 /** DBS-87 UC-6: history of an owned account over real HTTP, real JWT and real PostgreSQL. */
 describe('DBS-87 transaction history (UC-6)', () => {
-  let db: TempDatabase, app: App, operator: string;
+  let db: TempDatabase, app: App;
   const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
   const token = (row: Row) => app.issuer.token('customer', { sub: row.sub });
   /** The response, with `.expect(status)` like supertest (the token is signed asynchronously). */
@@ -56,13 +57,7 @@ describe('DBS-87 transaction history (UC-6)', () => {
       },
     });
   };
-  const deposit = (to: string, amount: string) =>
-    request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operator, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: to, amount })
-      .expect(201);
+  const deposit = (to: string, amount: string) => fundAccount(app, to, amount);
   const funded = async (amount: string): Promise<Row> => {
     const row = await seedDepositTarget(db.runner);
     await deposit(row.accountId, amount);
@@ -96,7 +91,6 @@ describe('DBS-87 transaction history (UC-6)', () => {
     db = await createTempDatabase();
     await migrate(db.url);
     app = await startDepositApp(db.url);
-    operator = await app.issuer.token('operator', { sub: randomUUID() });
   });
   afterEach(async () => {
     const result = await checkLedgerInvariants(db.runner);

@@ -8,12 +8,13 @@ import { SENT_TODAY_SQL, SyncGuardService } from '@modules/ledger';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { loadDailyDebitLedger, planNodes } from '../support/daily-debit-fixture';
+import { fundAccount } from '../support/fund';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 type Row = Awaited<ReturnType<typeof seedDepositTarget>>;
 
 describe('DBS-84 daily limit: index-only scan, clock read after the lock, only debits count', () => {
-  let db: TempDatabase, app: App, operator: string;
+  let db: TempDatabase, app: App;
   const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
   const tx = () => app.app.get(TransactionService, { strict: false });
   const accounts = () => app.app.get(AccountsService, { strict: false });
@@ -21,13 +22,7 @@ describe('DBS-84 daily limit: index-only scan, clock read after the lock, only d
   const clock = () => app.app.get(Clock, { strict: false });
   const DAY_MS = 86_400_000;
 
-  const deposit = (to: string, amount: string) =>
-    request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operator, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: to, amount })
-      .expect(201);
+  const deposit = (to: string, amount: string) => fundAccount(app, to, amount);
   const send = async (from: Row, to: string, amount: string) =>
     request(app.url)
       .post('/v1/transfers')
@@ -39,7 +34,6 @@ describe('DBS-84 daily limit: index-only scan, clock read after the lock, only d
     db = await createTempDatabase();
     await migrate(db.url);
     app = await startDepositApp(db.url);
-    operator = await app.issuer.token('operator', { sub: randomUUID() });
   });
   afterEach(() => jest.restoreAllMocks());
   afterAll(async () => {

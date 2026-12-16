@@ -4,6 +4,7 @@ import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-
 import { startDepositApp, type DepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
 import { SAMPLE_TRANSACTION_PIN, sampleSignUp } from '../../src/common/id-card/id-card-sample';
+import { fundAccount } from '../support/fund';
 
 /**
  * ADR-18: the transaction PIN, with enforcement ON (every other suite runs the fixture with it off).
@@ -16,7 +17,6 @@ type Customer = { token: string; sub: string; accountId: string; customerId: str
 describe('ADR-18 transaction PIN (enforced)', () => {
   let db: TempDatabase;
   let app: DepositApp;
-  let operator: string;
   const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
   const post = (path: string, token: string, body: object, key: string | null = randomUUID()) => {
     const req = request(app.url).post(path).auth(token, { type: 'bearer' });
@@ -30,11 +30,7 @@ describe('ADR-18 transaction PIN (enforced)', () => {
       200,
     );
     const opened = await post('/v1/accounts', token, { type: 'CHECKING' }, null).expect(201);
-    if (deposit !== '0')
-      await post('/v1/operator/deposits', operator, {
-        toAccountId: opened.body.id,
-        amount: deposit,
-      }).expect(201);
+    if (deposit !== '0') await fundAccount(app, opened.body.id, deposit);
     return { token, sub, accountId: opened.body.id, customerId: profile.body.id } as Customer;
   }
   const send = (
@@ -70,7 +66,6 @@ describe('ADR-18 transaction PIN (enforced)', () => {
     db = await createTempDatabase();
     await migrate(db.url);
     app = await startDepositApp(db.url, { pinEnforced: true });
-    operator = await app.issuer.token('operator', { sub: randomUUID() });
   }, 120000);
   afterAll(async () => {
     await app?.close();
