@@ -283,6 +283,17 @@ const nodeOf = (graph: SeedGraph, id: string): SeedNode => {
 };
 const fieldsIn = (graph: SeedGraph): Json[] => nodeOf(graph, 'start').config.fields as Json[];
 
+const text = (key: string, label: string): Json => ({ key, label, type: 'text', required: true });
+/** Puts fields into the Start form right before the field named. */
+const addFields = (graph: SeedGraph, before: string, fields: Json[]): void => {
+  const all = fieldsIn(graph);
+  all.splice(
+    all.findIndex(field => field.key === before),
+    0,
+    ...fields,
+  );
+};
+
 /**
  * `counter-deposit` with the threshold held against the account's day: the Guard and the rule of the
  * approver field compare with what is left today, not with the whole threshold.
@@ -292,5 +303,79 @@ export const COUNTER_DEPOSIT_DAILY_GRAPH: SeedGraph = (() => {
   const approver = fieldsIn(graph).find(field => field.key === 'approver') as Json;
   approver.requiredIf = { field: 'amount', op: '>', value: '{{limits.depositApprovalRemaining}}' };
   nodeOf(graph, 'big').config.right = '{{limits.depositApprovalRemaining}}';
+  return graph;
+})();
+
+/** `counter-deposit` asking who paid in and, when a checker must approve, where the money is from. */
+export const COUNTER_DEPOSIT_PAYER_GRAPH: SeedGraph = (() => {
+  const graph = clone(COUNTER_DEPOSIT_DAILY_GRAPH);
+  addFields(graph, 'approver', [
+    text('payerName', 'Họ tên người nộp'),
+    { key: 'payerIdNumber', label: 'CCCD người nộp', type: 'id_number', required: true },
+    {
+      key: 'fundsSource',
+      label: 'Nguồn tiền',
+      type: 'select',
+      required: false,
+      requiredIf: { field: 'amount', op: '>', value: '{{limits.depositApprovalRemaining}}' },
+      options: ['salary', 'business', 'savings', 'asset_sale', 'gift', 'other'],
+    },
+  ]);
+  return graph;
+})();
+
+/** `fraud-review` with a reason from a closed list, what the reason is about, and a note to lock for good. */
+export const FRAUD_REVIEW_REASON_GRAPH: SeedGraph = (() => {
+  const graph = clone(FRAUD_REVIEW_GRAPH);
+  const when = (value: string) => ({ field: 'reason', op: '==', value });
+  addFields(graph, 'checker', [
+    {
+      key: 'reason',
+      label: 'Lý do',
+      type: 'select',
+      required: true,
+      options: ['customer_report', 'police_request', 'fraud_flag', 'aml', 'other'],
+    },
+    {
+      key: 'fraudFlag',
+      label: 'Cờ gian lận',
+      type: 'fraud_flag',
+      required: false,
+      requiredIf: when('fraud_flag'),
+    },
+    {
+      key: 'graphAlert',
+      label: 'Cảnh báo rửa tiền',
+      type: 'graph_alert',
+      required: false,
+      requiredIf: when('aml'),
+    },
+    {
+      key: 'policeRef',
+      label: 'Số công văn',
+      type: 'text',
+      required: false,
+      requiredIf: when('police_request'),
+    },
+  ]);
+  nodeOf(graph, 'decide').config.requireApproveNote = true;
+  return graph;
+})();
+
+/** `create-staff` with who the employee is: name, employee code and branch. */
+export const CREATE_STAFF_PROFILE_GRAPH: SeedGraph = (() => {
+  const graph = clone(CREATE_STAFF_GRAPH);
+  fieldsIn(graph).push(
+    text('fullName', 'Họ tên'),
+    text('employeeCode', 'Mã nhân viên'),
+    text('branch', 'Chi nhánh'),
+  );
+  const create = nodeOf(graph, 'create');
+  create.config.params = {
+    ...(create.config.params as Json),
+    fullName: '{{fullName}}',
+    employeeCode: '{{employeeCode}}',
+    branch: '{{branch}}',
+  };
   return graph;
 })();

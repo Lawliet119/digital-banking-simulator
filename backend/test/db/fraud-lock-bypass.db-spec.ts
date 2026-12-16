@@ -73,7 +73,7 @@ describe('fraud lock bypass', () => {
       .post('/v1/workflows/fraud-review/start')
       .auth(maker.token, { type: 'bearer' })
       .set('Idempotency-Key', randomUUID())
-      .send({ input: { accountNumber: account.n, checker: checker.id } })
+      .send({ input: { accountNumber: account.n, checker: checker.id, reason: 'other' } })
       .expect(202);
     const [task] = (await q('SELECT id FROM workflow_tasks WHERE instance_id = $1', [
       started.body.instanceId,
@@ -81,7 +81,7 @@ describe('fraud lock bypass', () => {
     await request(app.url)
       .post(`/v1/workflow-tasks/${task.id}/decide`)
       .auth(checker.token, { type: 'bearer' })
-      .send({ decision: 'approved' })
+      .send({ decision: 'approved', note: 'Đã kiểm tra' })
       .expect(200);
     expect(await rowOf(accountId)).toEqual({ status: 'LOCKED', lockReason: 'CONFIRMED_FRAUD' });
 

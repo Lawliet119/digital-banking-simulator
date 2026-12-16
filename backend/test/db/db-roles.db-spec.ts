@@ -485,7 +485,10 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
                 has_table_privilege('dbs_readonly', 'public.workflow_steps', 'SELECT') AS "readonlySteps",
                 has_column_privilege('dbs_readonly', 'public.workflow_instances', 'status', 'SELECT') AS "readonlyStatus",
                 has_column_privilege('dbs_readonly', 'public.workflow_instances', 'context', 'SELECT') AS "readonlyContext",
-                has_column_privilege('dbs_readonly', 'public.workflow_tasks', 'note', 'SELECT') AS "readonlyNote"`,
+                has_column_privilege('dbs_readonly', 'public.workflow_tasks', 'note', 'SELECT') AS "readonlyNote",
+                has_table_privilege('dbs_api', 'public.workflow_instance_secrets', 'SELECT, INSERT') AS secrets,
+                has_table_privilege('dbs_api', 'public.workflow_instance_secrets', 'UPDATE') AS "secretsUpdate",
+                has_table_privilege('dbs_readonly', 'public.workflow_instance_secrets', 'SELECT') AS "readonlySecrets"`,
       )) as Record<string, boolean>[];
       expect(row).toEqual({
         reviewLock: true,
@@ -501,6 +504,9 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
         readonlyStatus: true,
         readonlyContext: false,
         readonlyNote: false,
+        secrets: true,
+        secretsUpdate: false,
+        readonlySecrets: false,
       });
     } finally {
       await own.drop();

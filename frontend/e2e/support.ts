@@ -78,7 +78,14 @@ export async function deposit(
   const api = asUser(request, await tokenFor(request, 'operator', freshSub('operator'), 'maker'));
   const response = await api.post(
     '/v1/workflows/counter-deposit/start',
-    { input: { accountNumber: account.accountNumber, amount } },
+    {
+      input: {
+        accountNumber: account.accountNumber,
+        amount,
+        payerName: 'Người nộp e2e',
+        payerIdNumber: '000000000000',
+      },
+    },
     { 'Idempotency-Key': randomUUID() },
   );
   expect(response.status()).toBe(202);
@@ -122,7 +129,7 @@ export async function reviewLock(
   const checker = await staffMember(request, 'checker');
   const started = await maker.api.post(
     '/v1/workflows/fraud-review/start',
-    { input: { accountNumber: account.accountNumber, checker: checker.userId } },
+    { input: { accountNumber: account.accountNumber, checker: checker.userId, reason: 'other' } },
     { 'Idempotency-Key': randomUUID() },
   );
   expect(started.status()).toBe(202);
@@ -137,7 +144,10 @@ export async function reviewLock(
       item => item.instanceId === instanceId,
     );
     expect(task).toBeDefined();
-    const res = await checker.api.post(`/v1/workflow-tasks/${task?.id}/decide`, { decision });
+    const res = await checker.api.post(`/v1/workflow-tasks/${task?.id}/decide`, {
+      decision,
+      note: 'Đã kiểm tra (e2e)',
+    });
     expect(res.status()).toBe(200);
   };
   return { maker, checker, confirm: () => decide('approved'), release: () => decide('rejected') };

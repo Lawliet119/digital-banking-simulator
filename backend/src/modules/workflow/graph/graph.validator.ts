@@ -46,7 +46,17 @@ const RESERVED_KEYS = new Set([
   // The forms and the engine read values with `values[key]`: on a plain object these already have one.
   ...Object.getOwnPropertyNames(Object.prototype),
 ]);
-const FIELD_TYPES = new Set(['text', 'email', 'money', 'account_number', 'select', 'staff']);
+const FIELD_TYPES = new Set([
+  'text',
+  'email',
+  'money',
+  'account_number',
+  'select',
+  'staff',
+  'id_number',
+  'fraud_flag',
+  'graph_alert',
+]);
 const REQUIRED_IF_OPS = new Set(['==', '!=', '>']);
 const GUARD_OPS = new Set(['>', '>=', '<', '<=', '==', '!=']);
 const END_RESULTS = new Set(['completed', 'rejected', 'failed']);
@@ -376,7 +386,11 @@ export function validateGraph(
       for (const value of Object.values(params)) checkRefs(node, value);
     } else if (type === 'human') {
       const config = node.config as Partial<HumanConfig>;
-      if (!isText(config.title) || typeof config.requireNote !== 'boolean') {
+      if (
+        !isText(config.title) ||
+        typeof config.requireNote !== 'boolean' ||
+        (config.requireApproveNote !== undefined && typeof config.requireApproveNote !== 'boolean')
+      ) {
         badConfig(node, 'needs a title, and whether a note is required');
       }
       const labels: unknown[] = [config.approveLabel, config.rejectLabel];

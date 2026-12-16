@@ -10981,6 +10981,212 @@
         }
       }
     },
+    "/v1/workflow-account-context": {
+      "get": {
+        "description": "For the start form: the name under the number, and the flag or alert a lock is about.\n\nVai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "operationId": "WorkflowController_accountContext_v1",
+        "parameters": [
+          {
+            "name": "accountNumber",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^[0-9]{12}$",
+              "example": "100000000123",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountContextDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "accountNumber is 12 digits",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "The request is invalid",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED / TOKEN_EXPIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "UNAUTHENTICATED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "TOKEN_EXPIRED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "TOKEN_EXPIRED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "SESSION_REVOKED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "The access token is missing, invalid, expired or revoked",
+                      "errorCode": "SESSION_REVOKED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "detail": "The caller's role is not allowed to use this endpoint",
+                      "errorCode": "FORBIDDEN",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests (errorCode RATE_LIMITED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests, retry later",
+                      "errorCode": "RATE_LIMITED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "examples": {
+                  "SERVICE_TEMPORARILY_UNAVAILABLE": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "Temporarily unavailable, retry with the same Idempotency-Key where one applies",
+                      "errorCode": "SERVICE_TEMPORARILY_UNAVAILABLE",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Who holds an account number (masked), with its fraud flags and money-laundering alerts",
+        "tags": [
+          "workflows"
+        ],
+        "x-roles": [
+          "operator",
+          "admin"
+        ],
+        "x-error-codes": {
+          "401": [
+            "UNAUTHENTICATED",
+            "TOKEN_EXPIRED",
+            "SESSION_REVOKED"
+          ],
+          "403": [
+            "FORBIDDEN"
+          ],
+          "429": [
+            "RATE_LIMITED"
+          ],
+          "503": [
+            "SERVICE_TEMPORARILY_UNAVAILABLE"
+          ]
+        }
+      }
+    },
     "/v1/workflow-staff": {
       "get": {
         "operationId": "WorkflowController_staff_v1",
@@ -16731,7 +16937,10 @@
               "money",
               "account_number",
               "select",
-              "staff"
+              "staff",
+              "id_number",
+              "fraud_flag",
+              "graph_alert"
             ],
             "example": "money"
           },
@@ -16912,7 +17121,7 @@
           },
           "value": {
             "type": "string",
-            "description": "A staff field shows the person’s email, not their id.",
+            "description": "A staff field shows the person’s email, not their id. A citizen id is masked, except to the checker of an open task of the run.",
             "example": "150000000"
           }
         },
@@ -17149,6 +17358,133 @@
           "ownerName"
         ]
       },
+      "ReviewTransactionDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "DEPOSIT"
+          },
+          "direction": {
+            "type": "string",
+            "example": "CREDIT"
+          },
+          "amount": {
+            "type": "string",
+            "example": "2500000"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "example": "Tiền hàng"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-16T08:30:00.000Z"
+          }
+        },
+        "required": [
+          "type",
+          "direction",
+          "amount",
+          "note",
+          "createdAt"
+        ]
+      },
+      "AccountFraudFlagDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The flagged transfer",
+            "example": "7d2f4c6e-1a3b-4c5d-8e9f-0a1b2c3d4e5f"
+          },
+          "riskLevel": {
+            "type": "string",
+            "example": "HIGH"
+          },
+          "status": {
+            "type": "string",
+            "example": "OPEN"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-16T08:30:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "riskLevel",
+          "status",
+          "createdAt"
+        ]
+      },
+      "AccountGraphAlertDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "pattern": {
+            "type": "string",
+            "example": "PASS_THROUGH"
+          },
+          "status": {
+            "type": "string",
+            "example": "OPEN"
+          },
+          "detectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-16T08:30:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "pattern",
+          "status",
+          "detectedAt"
+        ]
+      },
+      "TaskReviewDto": {
+        "type": "object",
+        "properties": {
+          "balance": {
+            "type": "string",
+            "example": "2501000",
+            "description": "Whole VND"
+          },
+          "transactions": {
+            "description": "Newest first, at most 10",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewTransactionDto"
+            }
+          },
+          "fraudFlags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountFraudFlagDto"
+            }
+          },
+          "graphAlerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountGraphAlertDto"
+            }
+          }
+        },
+        "required": [
+          "balance",
+          "transactions",
+          "fraudFlags",
+          "graphAlerts"
+        ]
+      },
       "TaskDetailDto": {
         "type": "object",
         "properties": {
@@ -17236,6 +17572,21 @@
                 "$ref": "#/components/schemas/TaskAccountDto"
               }
             ]
+          },
+          "requireApproveNote": {
+            "type": "boolean",
+            "example": false,
+            "description": "A note is required to approve, not to reject."
+          },
+          "review": {
+            "nullable": true,
+            "description": "The account’s money and risk, for the checker of this open task; `null` otherwise.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskReviewDto"
+              }
+            ]
           }
         },
         "required": [
@@ -17253,7 +17604,9 @@
           "rejectLabel",
           "note",
           "fields",
-          "account"
+          "account",
+          "requireApproveNote",
+          "review"
         ]
       },
       "DecideTaskDto": {
@@ -17306,6 +17659,34 @@
         },
         "required": [
           "remaining"
+        ]
+      },
+      "AccountContextDto": {
+        "type": "object",
+        "properties": {
+          "ownerName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Masked, like every staff screen (ADR-22). `null` when no customer has the number.",
+            "example": "Nguyễn ••• Anh"
+          },
+          "fraudFlags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountFraudFlagDto"
+            }
+          },
+          "graphAlerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountGraphAlertDto"
+            }
+          }
+        },
+        "required": [
+          "ownerName",
+          "fraudFlags",
+          "graphAlerts"
         ]
       },
       "StaffMemberDto": {

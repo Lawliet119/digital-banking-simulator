@@ -547,6 +547,7 @@ sequenceDiagram
 | GET | `/v1/workflow-tasks/{id}` | operator, admin | UC-3 | Một task của tôi hoặc của lượt tôi start; số tài khoản kèm tên chủ **đã che** (ADR-22) để người duyệt biết mình duyệt cho ai |
 | POST | `/v1/workflow-tasks/{id}/decide` | operator, admin | UC-3 | Duyệt hoặc từ chối task giao cho tôi, quyết một lần: không phải người được giao → 403 `TASK_NOT_ASSIGNEE`; đã quyết → 409 `TASK_ALREADY_DECIDED`. Duyệt thì workflow chạy tiếp trong cùng transaction (nạp tiền thì ghi sổ, người duyệt là `initiated_by`). Audit `workflow.task.decide` |
 | GET | `/v1/workflow-deposit-allowance` | operator, admin | UC-3 | Số tiền còn được nạp hôm nay vào tài khoản `accountNumber` mà chưa cần checker: ngưỡng duyệt trừ tổng nạp tại quầy trong ngày và các lượt nạp đang chờ duyệt (ADR-25) |
+| GET | `/v1/workflow-account-context` | operator, admin | UC-3 | Chủ tài khoản (đã che, ADR-22), cờ gian lận và cảnh báo rửa tiền của tài khoản `accountNumber`, cho form khởi chạy workflow (ADR-25) |
 | GET | `/v1/workflow-staff` | operator, admin | UC-3 | Operator theo `role=operator` và `kind=maker\|checker` cho ô chọn người duyệt; không gồm chính tôi |
 | GET | `/v1/workflow-staff/me` | operator, admin | UC-3 | Vai trò và loại maker/checker của tôi, để giao diện biết hiện menu nào |
 | GET | `/v1/admin/workflows` | admin | UC-12 | Mọi workflow, kèm số của bản đang publish (ADR-25) |

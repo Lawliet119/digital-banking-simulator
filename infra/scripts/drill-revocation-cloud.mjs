@@ -587,7 +587,7 @@ class Drill {
     const r = await this.api("POST", "/v1/workflows/fraud-review/start", {
       token: makerToken,
       headers: { "idempotency-key": randomUUID() },
-      body: { input: { accountNumber: this.state.targetNumber, checker: this.state.checkerId } },
+      body: { input: { accountNumber: this.state.targetNumber, checker: this.state.checkerId, reason: "other" } },
     });
     this.expect(r, 202, what);
     if (r.json?.status !== "WAITING") throw new AssertionFail(`${what}: workflow fraud-review không dừng ở quyết định của checker (status ${r.json?.status ?? "không có"}); tài khoản chưa vào khóa xem xét`);

@@ -229,6 +229,13 @@ BEGIN
       ON public.workflow_tasks TO dbs_readonly;
   END IF;
 END $$;
+-- ADR-25 (migration 1795000053000): sealed values of a run (citizen ids). Insert-only; nothing for dbs_readonly.
+DO $$
+BEGIN
+  IF to_regclass('public.workflow_instance_secrets') IS NOT NULL THEN
+    GRANT SELECT, INSERT ON public.workflow_instance_secrets TO dbs_api;
+  END IF;
+END $$;
 -- ADR-26 (migration 1795000051000): the run that holds a review lock, written with accounts.status.
 DO $$
 BEGIN

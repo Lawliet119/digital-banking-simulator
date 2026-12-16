@@ -20,6 +20,8 @@ async function openForm(page: Page, accountNumber: string, amount: string) {
   await expect(page).toHaveURL(/\/workflow\/start\/counter-deposit$/);
   await page.getByLabel('Số tài khoản').fill(accountNumber);
   await page.getByLabel('Số tiền (₫)').fill(amount);
+  await page.getByLabel('Họ tên người nộp').fill('Đỗ Văn Nộp');
+  await page.getByLabel('CCCD người nộp').fill('079203004567');
 }
 
 test('counter deposit: a maker pays in below the threshold through Start Flow', async ({
@@ -46,6 +48,7 @@ test('counter deposit: above the threshold the money waits for the checker, who 
   const checker = await staff(request, 'checker');
   await signIn(page, 'operator', maker.sub);
   await openForm(page, owner.accountNumber, '150.000.000');
+  await page.getByLabel('Nguồn tiền').selectOption({ label: 'Tiền tiết kiệm' });
   await page.getByLabel('Người duyệt').selectOption({ label: checker.email });
   await page.getByRole('button', { name: 'Bắt đầu' }).click();
   await expect(page).toHaveURL(/\/workflow\/runs\/[0-9a-f-]{36}$/);
@@ -56,6 +59,8 @@ test('counter deposit: above the threshold the money waits for the checker, who 
   await desk.goto('/workflow/tasks');
   await desk.getByTestId('task-row').filter({ hasText: maker.email }).click();
   await expect(desk.getByText(owner.accountNumber)).toBeVisible();
+  await expect(desk.getByText('079203004567')).toBeVisible();
+  await expect(desk.getByTestId('review-balance')).toBeVisible();
   await desk.getByRole('button', { name: 'Duyệt', exact: true }).click();
   await expect(desk).toHaveURL(/\/workflow\/tasks$/);
   await expect.poll(() => balances(request, owner)).toEqual(['150000000']);

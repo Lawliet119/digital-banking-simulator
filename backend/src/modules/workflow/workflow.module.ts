@@ -11,7 +11,9 @@ import { ConfirmLockAction } from './actions/confirm-lock.action';
 import { DepositAction } from './actions/deposit.action';
 import { ReleaseLockAction } from './actions/release-lock.action';
 import { ReviewLockAction } from './actions/review-lock.action';
+import { AccountContextReader } from './account-context.reader';
 import { DepositAllowance } from './deposit-allowance';
+import { InstanceSecrets } from './instance-secrets';
 import { WorkflowEngine } from './engine/workflow-engine';
 import { StaffDirectoryService } from './staff/staff-directory.service';
 import { WorkflowController } from './workflow.controller';
@@ -23,6 +25,8 @@ import { WorkflowService } from './workflow.service';
   providers: [
     StaffDirectoryService,
     DepositAllowance,
+    AccountContextReader,
+    InstanceSecrets,
     CreateStaffAction,
     DepositAction,
     ReviewLockAction,

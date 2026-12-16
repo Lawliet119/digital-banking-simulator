@@ -17,6 +17,7 @@ async function startReview(page: Page, owner: Customer, checkerEmail: string) {
   await page.getByRole('link', { name: 'Khóa xem xét' }).click();
   await expect(page).toHaveURL(/\/workflow\/start\/fraud-review\?accountNumber=\d{12}$/);
   await expect(page.getByLabel('Số tài khoản')).toHaveValue(owner.accountNumber);
+  await page.getByLabel('Lý do').selectOption({ label: 'Khác' });
   await page.getByLabel('Người quyết định').selectOption({ label: checkerEmail });
   await page.getByRole('button', { name: 'Bắt đầu' }).click();
   await expect(page).toHaveURL(/\/workflow\/runs\/[0-9a-f-]{36}$/);
@@ -33,7 +34,13 @@ async function openTask(page: Page, owner: Customer, makerEmail: string) {
 }
 
 async function decide(page: Page, label: 'Khóa thật' | 'Bỏ khóa') {
-  await page.getByRole('button', { name: label, exact: true }).click();
+  const button = page.getByRole('button', { name: label, exact: true });
+  if (label === 'Khóa thật') {
+    // Making the lock permanent needs a note; lifting it does not.
+    await expect(button).toBeDisabled();
+    await page.getByLabel('Ghi chú').fill('Đã đối chiếu sao kê');
+  }
+  await button.click();
   await expect(page).toHaveURL(/\/workflow\/tasks$/);
 }
 

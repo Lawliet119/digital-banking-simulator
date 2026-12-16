@@ -22,12 +22,15 @@ import { maskedOwner } from '@common/pii';
 import type { HumanConfig, StartConfig, StartField, WorkflowGraph } from './graph/graph.types';
 import { refsIn, REMAINING_REF, resolveRef } from './graph/expression';
 import { validateStartInput, type InputIssue } from './graph/input-validator';
+import { AccountContextReader } from './account-context.reader';
 import { DepositAllowance } from './deposit-allowance';
+import { InstanceSecrets, splitSecrets } from './instance-secrets';
 import { noteIssues } from './actions/transfer-note';
 import { runWithAfterCommit } from './engine/after-commit';
 import { WorkflowEngine } from './engine/workflow-engine';
 import { StaffDirectoryService, type StaffKind } from './staff/staff-directory.service';
 import type {
+  AccountContextDto,
   DecideResultDto,
   DepositAllowanceDto,
   FieldValueDto,
@@ -92,6 +95,8 @@ export class WorkflowService {
     private readonly audit: AuditService,
     private readonly holders: AccountHolderReader,
     private readonly allowance: DepositAllowance,
+    private readonly secrets: InstanceSecrets,
+    private readonly accountContexts: AccountContextReader,
     @Inject(limitsConfig.KEY) private readonly limits: ConfigType<typeof limitsConfig>,
   ) {}
 
@@ -148,6 +153,7 @@ export class WorkflowService {
    * limit or a retired approver since the first call does not turn a retry into an error.
    */
   private async replayOf(
+    manager: EntityManager,
     found: Replay,
     workflowKey: string,
     rawInput: unknown,
@@ -163,7 +169,15 @@ export class WorkflowService {
       limits: this.limitsForForms(),
       staffLookup: () => Promise.resolve(true),
     });
-    if (found.key !== workflowKey || !checked.ok || !sameInput(found.input, checked.input)) {
+    const given = checked.ok ? splitSecrets(fields, checked.input) : null;
+    // The row holds a citizen id masked, so two ids with the same last digits are told apart by the sealed one.
+    if (
+      found.key !== workflowKey ||
+      !given ||
+      !sameInput(found.input, given.stored) ||
+      (Object.keys(given.secrets).length > 0 &&
+        !sameInput(await this.secrets.open(manager, found.id), given.secrets))
+    ) {
       throw new UnprocessableEntityException({
         errorCode: ErrorCode.IDEMPOTENCY_KEY_REUSED,
         message: 'This Idempotency-Key was used for a different request',
@@ -189,6 +203,10 @@ export class WorkflowService {
       actor: '',
     });
     return { ...field, requiredIf: { ...field.requiredIf, value } };
+  }
+
+  accountContext(accountNumber: string): Promise<AccountContextDto> {
+    return this.tx.run(manager => this.accountContexts.context(manager, accountNumber));
   }
 
   /** What a maker may still deposit into an account today without naming a checker. */
@@ -244,7 +262,7 @@ export class WorkflowService {
       this.tx,
       async (manager, afterCommit) => {
         const replay = await this.findByKey(manager, user.userId, idempotencyKey);
-        if (replay) return this.replayOf(replay, workflowKey, rawInput, user.userId);
+        if (replay) return this.replayOf(manager, replay, workflowKey, rawInput, user.userId);
 
         const found = await manager.query<
           {
@@ -298,6 +316,8 @@ export class WorkflowService {
             const row = await this.staff.find(manager, userId);
             return row?.role === filter.role && row.kind === filter.kind;
           },
+          referenceLookup: (kind, value, accountNumber) =>
+            this.accountContexts.refersTo(manager, kind, value, accountNumber),
         });
         const issues: InputIssue[] = checked.ok
           ? noteIssues(definition.graph, checked.input)
@@ -310,19 +330,21 @@ export class WorkflowService {
           });
         }
 
+        const { stored, secrets } = splitSecrets(fieldsOf(definition.graph), checked.input);
         const inserted = await manager.query<{ id: string }[]>(
           `INSERT INTO workflow_instances (version_id, started_by, status, input, idempotency_key)
          VALUES ($1, $2, 'RUNNING', $3::jsonb, $4)
          ON CONFLICT (started_by, idempotency_key) DO NOTHING RETURNING id`,
-          [definition.versionId, user.userId, JSON.stringify(checked.input), idempotencyKey],
+          [definition.versionId, user.userId, JSON.stringify(stored), idempotencyKey],
         );
         if (!inserted[0]) {
           // A parallel request with the same key committed first.
           const winner = await this.findByKey(manager, user.userId, idempotencyKey);
           if (!winner) throw new Error('Idempotency conflict without a winner');
-          return this.replayOf(winner, workflowKey, rawInput, user.userId);
+          return this.replayOf(manager, winner, workflowKey, rawInput, user.userId);
         }
         const instanceId = inserted[0].id;
+        await this.secrets.save(manager, instanceId, secrets);
         await this.audit.record(manager, {
           actor: user.userId,
           role: actorRoleOf(user.roles),
@@ -457,7 +479,10 @@ export class WorkflowService {
       const row = rows[0];
       if (!row) throw gone('Task not found');
       const human = row.graph.nodes.find(node => node.id === row.nodeId)?.config as HumanConfig;
-      const fields = await this.describe(manager, row.graph, row.input);
+      // Only the checker who still has to decide sees the citizen id and the account's money.
+      const deciding = row.assigneeId === user.userId && row.status === 'OPEN';
+      const revealed = deciding ? await this.secrets.open(manager, row.instanceId) : {};
+      const fields = await this.describe(manager, row.graph, { ...row.input, ...revealed });
       const accountField = fieldsOf(row.graph).find(field => field.type === 'account_number');
       const accountNumber = accountField ? row.input[accountField.key] : undefined;
       let account: TaskDetailDto['account'] = null;
@@ -471,6 +496,11 @@ export class WorkflowService {
       return {
         ...toSummary(row),
         requireNote: human?.requireNote ?? false,
+        requireApproveNote: human?.requireApproveNote ?? false,
+        review:
+          deciding && accountNumber
+            ? await this.accountContexts.review(manager, accountNumber)
+            : null,
         approveLabel: human?.approveLabel ?? null,
         rejectLabel: human?.rejectLabel ?? null,
         note: row.note,
@@ -521,7 +551,9 @@ export class WorkflowService {
         }
         const human = task.graph.nodes.find(node => node.id === task.nodeId)?.config as HumanConfig;
         const note = body.note?.trim() ?? '';
-        if (human?.requireNote && note.length === 0) {
+        const needsNote =
+          human?.requireNote || (body.decision === 'approved' && human?.requireApproveNote);
+        if (needsNote && note.length === 0) {
           throw new UnprocessableEntityException({
             errorCode: ErrorCode.WORKFLOW_INPUT_INVALID,
             message: 'A note is required',
@@ -589,6 +621,7 @@ interface TaskRow {
   id: string;
   instanceId: string;
   nodeId: string;
+  assigneeId: string;
   title: string | null;
   workflowName: string;
   status: string;
@@ -601,7 +634,7 @@ interface TaskRow {
   graph: WorkflowGraph;
 }
 
-const TASK_SELECT = `SELECT t.id, t.instance_id AS "instanceId", t.node_id AS "nodeId",
+const TASK_SELECT = `SELECT t.id, t.instance_id AS "instanceId", t.node_id AS "nodeId", t.assignee_id AS "assigneeId",
        (SELECT n->'config'->>'title' FROM jsonb_array_elements(v.graph->'nodes') n WHERE n->>'id' = t.node_id) AS title,
        d.name AS "workflowName", t.status, t.decision, t.note, sd.email AS "startedBy",
        t.created_at AS "createdAt", t.decided_at AS "decidedAt", i.input, v.graph

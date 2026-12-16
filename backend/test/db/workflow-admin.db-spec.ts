@@ -204,7 +204,7 @@ describe('Workflow admin API', () => {
         createdAt: expect.any(String),
       });
       expect(list.body).toContainEqual(
-        expect.objectContaining({ key: 'counter-deposit', publishedVersion: 2 }),
+        expect.objectContaining({ key: 'counter-deposit', publishedVersion: 3 }),
       );
     });
 

@@ -6,9 +6,8 @@ import { ApiProblem, describeError } from '../../api/problem';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { PageHead, Tag } from '../../components/ui';
-import { formatVnd } from '../../lib/money';
 import { POLL_INTERVAL_MS } from '../../lib/polling';
-import { instanceStatus } from '../../lib/workflow';
+import { fieldDisplay, instanceStatus } from '../../lib/workflow';
 import { Timeline } from './Timeline';
 
 const failureText = (code: string) =>
@@ -55,7 +54,7 @@ export function RunPage() {
                 <Fragment key={field.key}>
                   <dt>{field.label}</dt>
                   <dd className={field.type === 'account_number' ? 'mono' : undefined}>
-                    {field.type === 'money' ? formatVnd(field.value) : field.value || '–'}
+                    {fieldDisplay(field)}
                   </dd>
                 </Fragment>
               ))}

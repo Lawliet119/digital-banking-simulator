@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Schemas } from '../api/client';
 import {
+  fieldDisplay,
+  idNumberError,
+  noteMissing,
   buildStartInput,
   instanceStatus,
   missingRequired,
@@ -174,5 +177,38 @@ describe('labels', () => {
     expect(outcomeLabel('next')).toBe('');
     expect(outcomeLabel('waiting')).toBe('Chờ người duyệt');
     expect(outcomeLabel('something-new')).toBe('something-new');
+  });
+});
+
+describe('business fields', () => {
+  it('TC-WF-U30 a citizen id is twelve digits, spaces aside', () => {
+    expect(idNumberError('0792 0300 4567')).toBeUndefined();
+    expect(idNumberError('')).toBeUndefined();
+    expect(idNumberError('07920300456')).toBe('CCCD gồm 12 chữ số');
+    expect(idNumberError('07920300456a')).toBe('CCCD gồm 12 chữ số');
+  });
+
+  it('TC-WF-U31 a citizen id is sent without the spaces it was typed with', () => {
+    const fields = [{ key: 'id', label: 'CCCD', type: 'id_number', required: true }] as Parameters<
+      typeof buildStartInput
+    >[0];
+    expect(buildStartInput(fields, { id: '0792 0300 4567' })).toEqual({ id: '079203004567' });
+  });
+
+  it('TC-WF-U32 approving waits for a note when the step asks for one; rejecting does not', () => {
+    const task = { requireNote: false, requireApproveNote: true };
+    expect(noteMissing(task, 'approved', '  ')).toBe(true);
+    expect(noteMissing(task, 'approved', 'Đã đối chiếu')).toBe(false);
+    expect(noteMissing(task, 'rejected', '')).toBe(false);
+    expect(noteMissing({ requireNote: true, requireApproveNote: false }, 'rejected', '')).toBe(
+      true,
+    );
+  });
+
+  it('TC-WF-U33 a value of a list shows in words, money as money, the rest as it is', () => {
+    expect(fieldDisplay({ type: 'select', value: 'police_request' })).toBe('Công an yêu cầu');
+    expect(fieldDisplay({ type: 'select', value: 'savings' })).toBe('Tiền tiết kiệm');
+    expect(fieldDisplay({ type: 'text', value: 'other' })).toBe('other');
+    expect(fieldDisplay({ type: 'text', value: '' })).toBe('–');
   });
 });

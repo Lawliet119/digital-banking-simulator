@@ -6,8 +6,8 @@ import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { PageHead, Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
-import { formatVnd } from '../../lib/money';
-import { taskStatus } from '../../lib/workflow';
+import { fieldDisplay, noteMissing, taskStatus } from '../../lib/workflow';
+import { TaskReview } from './TaskReview';
 
 /** `/workflow/tasks/:id`: what I am asked to approve, who it is for (name masked), and the decision. */
 export function TaskPage() {
@@ -36,8 +36,6 @@ export function TaskPage() {
   const data = task.data;
   const status = data ? taskStatus(data) : undefined;
   const open = data?.status === 'OPEN';
-  const needsNote = Boolean(data?.requireNote) && note.trim() === '';
-
   return (
     <>
       <PageHead
@@ -79,7 +77,7 @@ export function TaskPage() {
                 .map(field => (
                   <Fragment key={field.key}>
                     <dt>{field.label}</dt>
-                    <dd>{field.type === 'money' ? formatVnd(field.value) : field.value || '–'}</dd>
+                    <dd>{fieldDisplay(field)}</dd>
                   </Fragment>
                 ))}
               <Fragment>
@@ -111,7 +109,7 @@ export function TaskPage() {
                 <div className="row">
                   <button
                     type="button"
-                    disabled={decide.isPending || needsNote}
+                    disabled={decide.isPending || noteMissing(data, 'approved', note)}
                     onClick={() => decide.mutate('approved')}
                   >
                     {data.approveLabel ?? 'Duyệt'}
@@ -119,7 +117,7 @@ export function TaskPage() {
                   <button
                     type="button"
                     className="chip"
-                    disabled={decide.isPending || needsNote}
+                    disabled={decide.isPending || noteMissing(data, 'rejected', note)}
                     onClick={() => decide.mutate('rejected')}
                   >
                     {data.rejectLabel ?? 'Từ chối'}
@@ -132,6 +130,7 @@ export function TaskPage() {
           </section>
         </div>
       )}
+      {data?.review && <TaskReview review={data.review} />}
       <p>
         <Link to="/workflow/tasks">← My Tasks</Link>
       </p>
