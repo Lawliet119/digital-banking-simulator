@@ -35,7 +35,7 @@ Phần E cần worker chạy để có `notification.sent` và `fraud.flagged`. 
 export API=http://localhost:3000
 tok() { npm run --silent auth:dev-token -- --role "$1" ${2:+--sub "$2"}; }
 export AN=$(tok customer tran-van-an) BINH=$(tok customer nguyen-thi-binh)
-export OP=$(tok operator) AUD=$(tok auditor)
+export OP=$(npm run --silent auth:dev-token -- --role operator --sub demo4-operator --kind maker) AUD=$(tok auditor)
 ```
 
 **Dữ liệu mở màn** (chạy một lần; dùng hai khách mới để cờ gian lận xuất hiện đúng như [DBS-135 M-135-01..02](../features/DBS-135-trace-by-correlation-id.md#5-test-thủ-công)):
@@ -43,8 +43,8 @@ export OP=$(tok operator) AUD=$(tok auditor)
 | Việc | Lệnh | Kết quả mong đợi |
 |---|---|---|
 | Onboard hai khách | `curl -sS -X POST $API/v1/customers/me -H "Authorization: Bearer $AN" -H 'Content-Type: application/json' -d '{"idCardQr":"001090012345||Trần Văn An|15031990|Nam|Số 1 Đường Mẫu, Hà Nội|01072021","phoneNumber":"0912345678"}'`; tương tự với `$BINH` và `-d '{"idCardQr":"001195067890||Nguyễn Thị Bình|20081995|Nữ|Số 2 Đường Mẫu, Hà Nội|01072021","phoneNumber":"0987654321"}'` (đăng ký bằng QR CCCD, xem ghi chú dưới bảng) | 200, `fullName` lấy từ thẻ |
-| Mở tài khoản | `curl -sS -X POST $API/v1/accounts -H "Authorization: Bearer $AN" -H 'Content-Type: application/json' -d '{"type":"CHECKING"}'`; tương tự với `$BINH` | 201; ghi `id` thành `AN_ACC`, `BINH_ACC` |
-| Nạp tiền cho An | `curl -sS -X POST $API/v1/operator/deposits -H "Authorization: Bearer $OP" -H 'Idempotency-Key: demo4-dep-1' -H 'Content-Type: application/json' -d "{\"toAccountId\":\"$AN_ACC\",\"amount\":\"21000000\"}"` | 201 `COMPLETED` |
+| Mở tài khoản | `curl -sS -X POST $API/v1/accounts -H "Authorization: Bearer $AN" -H 'Content-Type: application/json' -d '{"type":"CHECKING"}'`; tương tự với `$BINH` | 201; ghi `id` thành `AN_ACC`, `BINH_ACC` và `accountNumber` của An thành `AN_NO` |
+| Nạp tiền cho An (workflow `counter-deposit`, `$OP` là maker) | `curl -sS -X POST $API/v1/workflows/counter-deposit/start -H "Authorization: Bearer $OP" -H 'Idempotency-Key: demo4-dep-1' -H 'Content-Type: application/json' -d "{\"input\":{\"accountNumber\":\"$AN_NO\",\"amount\":\"21000000\"}}"` | 202 `COMPLETED` |
 | An chuyển cho Bình | `curl -sS -i -X POST $API/v1/transfers -H "Authorization: Bearer $AN" -H 'Idempotency-Key: demo4-K1' -H 'Content-Type: application/json' -d "{\"fromAccountId\":\"$AN_ACC\",\"toAccountId\":\"$BINH_ACC\",\"amount\":\"20000000\"}"` | 201 `COMPLETED`; ghi `transferId` thành `T` và header `X-Correlation-Id` thành `C` |
 
 Từ giao diện v2 (PR #262) khách đăng ký bằng chuỗi trong mã QR trên CCCD gắn chip và số điện thoại, không gửi họ tên: tên lấy từ thẻ. Hai chuỗi QR dưới đây là thẻ mẫu hợp lệ (không phải người thật). Một số CCCD chỉ mở được một khách: chạy lại trên cùng DB với `sub` khác sẽ nhận 409, khi đó đổi 6 số cuối của số thẻ.
@@ -87,7 +87,7 @@ Giới hạn khi giải thích: thu hồi dựa trên mốc `users.sessions_revo
 
 | Bước | Làm | Kết quả mong đợi | Test chứng minh |
 |---|---|---|---|
-| D1 | Auditor thử từng route ghi, ví dụ `curl -sS -i -X POST $API/v1/operator/deposits -H "Authorization: Bearer $AUD" -H 'Idempotency-Key: demo4-aud' -H 'Content-Type: application/json' -d "{\"toAccountId\":\"$BINH_ACC\",\"amount\":\"1000\"}"`; lặp với `/v1/transfers`, `/v1/accounts`, `/v1/customers/me`, `lock`, `unlock`, `fraud-flags/<id>/review` | Cả bảy route: 403 `FORBIDDEN`; số dòng của `transfers`, `ledger_entries`, `accounts`, `customers`, `outbox_events`, `fraud_flags` không đổi; `audit_log` chỉ tăng đúng một dòng `access.denied` cho mỗi lần bị từ chối | TC-158-02 (`test/security/security-boundaries.db-spec.ts`), TC-159-10 |
+| D1 | Auditor thử từng route ghi, ví dụ `curl -sS -i -X POST $API/v1/workflows/counter-deposit/start -H "Authorization: Bearer $AUD" -H 'Idempotency-Key: demo4-aud' -H 'Content-Type: application/json' -d "{\"input\":{\"accountNumber\":\"$AN_NO\",\"amount\":\"1000\"}}"`; lặp với `/v1/transfers`, `/v1/accounts`, `/v1/customers/me`, `lock`, `unlock`, `fraud-flags/<id>/review` | Cả bảy route: 403 `FORBIDDEN`; số dòng của `transfers`, `ledger_entries`, `accounts`, `customers`, `outbox_events`, `fraud_flags` không đổi; `audit_log` chỉ tăng đúng một dòng `access.denied` cho mỗi lần bị từ chối | TC-158-02 (`test/security/security-boundaries.db-spec.ts`), TC-159-10 |
 | D2 | Auditor gửi `POST`, `PUT`, `PATCH`, `DELETE` tới `/v1/audit/entries` | 404: API không có route sửa hay xóa nhật ký; băm toàn bộ `audit_log` trước và sau bằng nhau | TC-103-16 (`test/db/audit-search.http.db-spec.ts`) |
 | D3 | Customer, operator, admin gọi `GET /v1/audit/entries` | 403 `FORBIDDEN` (kể cả khi gắn "auditor" vào header, query hoặc thân) | TC-103-07 |
 | D4 | Ngay cả người có quyền DB cũng không sửa được: `docker compose exec postgres psql -U banking -d banking -c "UPDATE audit_log SET outcome='SUCCESS' WHERE id=(SELECT min(id) FROM audit_log)"` | `ERROR: UPDATE on audit_log is not allowed (append-only)`; `DELETE` và `TRUNCATE` cũng bị chặn | TC-27-04, TC-27-05, TC-27-06 (`test/db/append-only.db-spec.ts`, có `audit_log`) |

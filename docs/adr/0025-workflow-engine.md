@@ -75,6 +75,15 @@ Admin dựng, kiểm tra, publish và ngừng workflow trên giao diện (`/work
 - **Body lưu nháp chịu giới hạn JSON chung của ứng dụng (100 KB)**: lớn hơn thì 413, trước khi tới giới hạn 256 KiB của đồ thị.
 - **Workflow chỉ cho `auditor` start thì chưa ai start được**: API start của nhân viên chỉ nhận operator và admin.
 
+## Cập nhật 2026-12-16: gỡ đường nạp cũ (PR W3)
+
+`counter-deposit` là đường nạp tiền duy nhất.
+
+- **Đã gỡ:** `POST /v1/operator/deposits`, trang `/operator/deposit` và nhánh `DEPOSIT` của hàng chờ `/v1/operator/approvals`. `DepositService` chỉ còn `postForWorkflow`. Hàng chờ operator chỉ còn yêu cầu `UNLOCK`; hàng chờ cấu hình rủi ro không đổi.
+- **Dữ liệu cũ giữ nguyên**, không xóa hay sửa dòng nào. Dòng `approval_requests` loại `DEPOSIT` (kể cả đang `PENDING` lúc deploy) không được liệt kê, duyệt hay từ chối (404) và không sinh tiền; khách cần nạp thì maker start một lượt mới. Audit và transfer cũ vẫn đọc được.
+- **Seed, e2e và đo tải nạp qua route start.** Sub operator của chúng phải có trong `staff_directory` với loại maker (local: `auth:dev-token --kind maker`; AWS: `infra/scripts/seed-staff-directory.sh`), và số tiền nạp bằng máy phải không vượt ngưỡng duyệt, nếu không lượt chạy dừng chờ checker.
+- **Rủi ro đã biết:** admin ngừng `counter-deposit` hoặc publish một bản hỏng thì không còn đường nạp tiền nào cho tới khi publish lại một bản chạy được. Rollback code về trước PR này không cần migration.
+
 ## Các phương án đã loại
 
 | Phương án | Vì sao loại |

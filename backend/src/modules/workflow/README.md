@@ -1,6 +1,6 @@
 # workflow
 
-Engine workflow low-code (ADR-25): đồ thị node lưu trong DB, mỗi lượt chạy ghim vào phiên bản đã publish lúc start. Hai workflow gieo sẵn: `create-staff` (admin) và `counter-deposit` (operator maker start, checker được chỉ định duyệt trên ngưỡng `DEPOSIT_APPROVAL_THRESHOLD`).
+Engine workflow low-code (ADR-25): đồ thị node lưu trong DB, mỗi lượt chạy ghim vào phiên bản đã publish lúc start. Hai workflow gieo sẵn: `create-staff` (admin) và `counter-deposit` (operator maker start, checker được chỉ định duyệt trên ngưỡng `DEPOSIT_APPROVAL_THRESHOLD`). `counter-deposit` là đường nạp tiền duy nhất: seed, e2e và đo tải cũng nạp qua route start, nên token operator của chúng phải là maker trong `staff_directory`.
 
 - `graph/`: kiểu đồ thị, biểu thức `{{…}}`, so sánh Guard bằng `BigInt`, kiểm tra đầu vào form start, kiểm tra đồ thị trước khi publish. Hàm thuần, không đụng DB.
 - `actions/`: danh sách hành động cố định (`create_staff_account`, `deposit`); builder không thêm được hành động.

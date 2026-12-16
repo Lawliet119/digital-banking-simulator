@@ -104,9 +104,9 @@ aws ecs describe-services --cluster dbs-dev --services api worker --query 'servi
 Chạy một giao dịch mẫu sau rollback để xác nhận luồng tiền bình thường. Dùng một cặp tài khoản của khách demo, token qua biến môi trường (không in, không dán vào ticket):
 1. `GET /v1/accounts` thấy số dư trước sự cố còn nguyên vẹn (số dư đã ghi **trước** khi deploy lỗi).
 2. Replay đúng lệnh chuyển tiền đã gửi trước sự cố, **cùng `Idempotency-Key` và cùng body** → `201` với đúng `transferId` cũ, số dư **cả hai** tài khoản không đổi thêm.
-3. Nạp tiền mới (`POST /v1/operator/deposits`) và chuyển tiền mới (`POST /v1/transfers`, khóa mới) → `201 COMPLETED`, số dư hai tài khoản khớp từng đồng.
+3. Nạp tiền mới (`POST /v1/workflows/counter-deposit/start`, token operator loại maker → `202 COMPLETED`) và chuyển tiền mới (`POST /v1/transfers`, khóa mới → `201 COMPLETED`), số dư hai tài khoản khớp từng đồng.
 
-Các bước 1–3 được tự động hóa trong Phase A và D của [`drill.sh`](../deliverables/P3-rollback-drill/drill.sh) (xem phần dùng và yêu cầu Linux trong header của nó).
+Các bước 1–3 từng được tự động hóa trong Phase A và D của [`drill.sh`](../deliverables/P3-rollback-drill/drill.sh); script đó còn gọi route nạp cũ, xem ghi chú ở header trước khi chạy lại.
 
 ## Khi không rollback được
 

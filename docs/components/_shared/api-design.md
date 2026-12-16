@@ -20,7 +20,7 @@
 | `Authorization` | Request | Có (trừ `/health/*`) | `Bearer <Cognito_RS256_Access_Token>`. Xác thực qua [`JwtAuthGuard`](../../../backend/src/modules/identity/jwt-auth.guard.ts) + [`JwksVerifierService`](../../../backend/src/modules/identity/jwks-verifier.service.ts). Chỉ chấp nhận token có `token_use = "access"`. |
 | `X-Correlation-Id` | Cả hai | Tự sinh nếu thiếu | UUID chuẩn (`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`). Nếu client gửi giá trị không khớp UUID (hoặc quá 64 ký tự), [`correlationIdMiddleware`](../../../backend/src/common/middleware/correlation-id.middleware.ts) sẽ bỏ qua và tự sinh `randomUUID()` mới để chống log injection. Luôn trả lại ở header phản hồi và trong body lỗi. |
 | `X-Request-Id` | Request | Tùy chọn | Bí danh dự phòng nếu thiếu `X-Correlation-Id`. |
-| `Idempotency-Key` | Request | Bắt buộc ở `POST /v1/transfers` và `POST /v1/operator/deposits` | Chuỗi `1..128` ký tự (sau `trim()`). Phạm vi khóa là `(user_id, idem_key)` được giữ ít nhất 7 ngày (cấu hình `IDEMPOTENCY_KEY_RETENTION_DAYS`, chỉ thành lệnh mới khi key hết hạn và đã bị dọn) ([ADR-05](../../adr/0005-idempotency-in-postgres.md)). Thiếu header trả `400 IDEMPOTENCY_KEY_REQUIRED`; quá 128 ký tự trả `400`; trùng key + cùng body trả lại đúng kết quả cũ; trùng key + khác body trả `422 IDEMPOTENCY_KEY_REUSED`. |
+| `Idempotency-Key` | Request | Bắt buộc ở `POST /v1/transfers` và `POST /v1/workflows/:key/start` | Chuỗi `1..128` ký tự (sau `trim()`). Phạm vi khóa là `(user_id, idem_key)` được giữ ít nhất 7 ngày (cấu hình `IDEMPOTENCY_KEY_RETENTION_DAYS`, chỉ thành lệnh mới khi key hết hạn và đã bị dọn) ([ADR-05](../../adr/0005-idempotency-in-postgres.md)). Thiếu header trả `400 IDEMPOTENCY_KEY_REQUIRED`; quá 128 ký tự trả `400`; trùng key + cùng body trả lại đúng kết quả cũ; trùng key + khác body trả `422 IDEMPOTENCY_KEY_REUSED`. |
 | `Retry-After` | Response | Khi `429` hoặc `503` | Số giây nguyên mà client cần chờ trước khi gửi lại request (ví dụ: số giây còn lại của phút hiện tại khi `429 RATE_LIMITED`, hoặc `1` / `5` giây khi `503 SERVICE_TEMPORARILY_UNAVAILABLE`). |
 | `Cache-Control` | Response | Ở các GET nhạy cảm | Giá trị `no-store` trên lịch sử giao dịch, trạng thái lệnh chuyển, tìm kiếm tài khoản của operator và nhật ký kiểm toán. |
 
@@ -91,7 +91,7 @@ Khi lỗi do `ValidationPipe` (400), phản hồi có thêm mảng `errors: stri
 | `LIMIT_PER_TX_EXCEEDED` | `422` | Số tiền vượt `TRANSFER_LIMIT_PER_TX` (mặc định `50000000` VND = 50 triệu). | Có (`transferId` trả kèm trong body 422) |
 | `LIMIT_PER_DAY_EXCEEDED` | `422` | Tổng tiền chuyển thành công trong ngày (giờ VN) cộng lệnh hiện tại vượt `TRANSFER_LIMIT_PER_DAY` (mặc định `200000000` VND = 200 triệu). | Có (`transferId` trả kèm trong body 422) |
 | `INSUFFICIENT_FUNDS` | `422` | Số dư tài khoản nguồn nhỏ hơn `amount`. | Có (`transferId` trả kèm trong body 422) |
-| `IDEMPOTENCY_KEY_REQUIRED` | `400` | Thiếu hoặc rỗng header `Idempotency-Key` trên `POST /v1/transfers` hoặc `POST /v1/operator/deposits`. | Không |
+| `IDEMPOTENCY_KEY_REQUIRED` | `400` | Thiếu hoặc rỗng header `Idempotency-Key` trên `POST /v1/transfers` hoặc `POST /v1/workflows/:key/start`. | Không |
 | `IDEMPOTENCY_KEY_REUSED` | `422` | Gửi lại cùng `(userId, Idempotency-Key)` khi key còn được giữ (tối thiểu 7 ngày) nhưng khác endpoint hoặc khác nội dung body (`request_hash`). | Không |
 | `ACCOUNT_LIMIT_REACHED` | `409` | Khách hàng đã có đủ 3 tài khoản (tính cả `ACTIVE` và `LOCKED`) khi gọi `POST /v1/accounts`. | Không |
 | `ACCOUNT_NOT_FOUND` | `404` | `GET /v1/accounts/lookup`: không có tài khoản khách nào mang số này. Tài khoản SYSTEM cũng trả mã này nên không phân biệt được. | Không |
@@ -120,7 +120,7 @@ Khi lỗi do `ValidationPipe` (400), phản hồi có thêm mảng `errors: stri
 | 9 | `GET /v1/accounts/:id/transactions` | `customer` | UC-6 | `100/phút/IP` | — | `account.transactions` | **Implemented** ([DBS-87](../../features/DBS-87-history-and-transfer-status.md)) |
 | 10 | `POST /v1/transfers` | `customer` | UC-5 | `100/phút/IP` + `10/phút/khách` | Bắt buộc (`Idempotency-Key`) | `transfer` | **Implemented** ([DBS-61](../../features/DBS-61-customer-transfers.md)) |
 | 11 | `GET /v1/transfers/:id` | `customer` | UC-7 | `100/phút/IP` | — | `transfer.read` | **Implemented** ([DBS-87](../../features/DBS-87-history-and-transfer-status.md)) |
-| 12 | `POST /v1/operator/deposits` | `operator` | UC-3 | `100/phút/IP` | Bắt buộc (`Idempotency-Key`) | `deposit` | **Implemented** ([DBS-60](../../features/DBS-60-operator-deposits.md)) |
+| 12 | `POST /v1/workflows/counter-deposit/start` | `operator` (maker) | UC-3 | `100/phút/IP` | Bắt buộc (`Idempotency-Key`) | `workflow.start`, `deposit` | **Implemented** ([ADR-25](../../adr/0025-workflow-engine.md); thay route của [DBS-60](../../features/DBS-60-operator-deposits.md)) |
 | 13 | `GET /v1/operator/accounts` | `operator` | UC-3, UC-11 | `100/phút/IP` | — | `operator.account.search` | **Implemented** ([DBS-88](../../features/DBS-88-operator-account-search.md)) |
 | 14 | `GET /v1/audit/entries` | `auditor` | UC-8 | `100/phút/IP` | — | `audit.search` | **Implemented** ([DBS-103](../../features/DBS-103-audit-search.md)) |
 | 15 | `POST /v1/operator/accounts/:id/lock` | `operator` | UC-11 | `100/phút/IP` | Idempotent theo trạng thái | `account.lock` | **Implemented** (DBS-113, `docs/03` §6.2, §7) |
@@ -374,23 +374,22 @@ Khi lỗi do `ValidationPipe` (400), phản hồi có thêm mảng `errors: stri
 
 ---
 
-### 4.5. Nhóm Nghiệp vụ Operator Đã Triển khai ([`OperatorDepositsController`](../../../backend/src/modules/ledger/operator-deposits.controller.ts), [`OperatorAccountsController`](../../../backend/src/modules/accounts/operator-accounts.controller.ts))
+### 4.5. Nhóm Nghiệp vụ Operator Đã Triển khai ([`WorkflowController`](../../../backend/src/modules/workflow/workflow.controller.ts), [`OperatorAccountsController`](../../../backend/src/modules/accounts/operator-accounts.controller.ts))
 
-#### `POST /v1/operator/deposits` (UC-3: Nạp tiền tại quầy từ tài khoản hệ thống `SYSTEM_CASH`)
-- **Auth:** `@Roles('operator')`.
+#### `POST /v1/workflows/counter-deposit/start` (UC-3: Nạp tiền tại quầy, [ADR-25](../../adr/0025-workflow-engine.md))
+- **Auth:** `@Roles('operator')`, và người gọi phải là loại maker trong `staff_directory`.
 - **Required Header:** `Idempotency-Key: <string 1..128 chars>`.
-- **Request Body ([`DepositDto`](../../../backend/src/modules/ledger/deposit.dto.ts)):**
+- **Request Body:**
   ```json
   {
-    "toAccountId": "2e859a80-d4d0-471d-8cee-e9d0de9d4bc7",
-    "amount": "1000000"
+    "input": { "accountNumber": "100000000001", "amount": "1000000" }
   }
   ```
-- **Hành vi:** Khoá tài khoản `SYSTEM_CASH` và `toAccountId` theo thứ tự UUID tăng dần; nếu `toAccountId` không tồn tại, đang `LOCKED` hoặc là tài khoản `SYSTEM`, lưu dòng `transfers (type = 'DEPOSIT', status = 'REJECTED', reject_reason = 'ACCOUNT_NOT_ACTIVE')` và trả `422 ACCOUNT_NOT_ACTIVE` kèm `transferId`. Nếu hợp lệ, ghi bút toán kép (`DEBIT` tài khoản `SYSTEM_CASH`, `CREDIT` tài khoản khách), ghi `outbox_events (TransferCompleted)`, lưu `idempotency_keys` và `audit_log` trong cùng transaction.
-- **Response `201 Created` ([`DepositResultDto`](../../../backend/src/modules/ledger/deposit.dto.ts)):**
+- **Hành vi:** Tạo một lượt chạy của bản workflow đang published. Với bản gieo sẵn, số tiền không vượt `DEPOSIT_APPROVAL_THRESHOLD` được ghi sổ ngay trong request; trên ngưỡng thì lượt chạy chờ checker được chỉ định duyệt ở My Tasks. Ghi sổ qua `DepositService.postForWorkflow`: bút toán kép từ tài khoản `funding`, `outbox_events (TransferCompleted)` và `audit_log` trong cùng transaction.
+- **Response `202 Accepted`:**
   ```json
   {
-    "transferId": "3f4e5d6c-7b8a-4910-9a1b-2c3d4e5f6a7b",
+    "instanceId": "3f4e5d6c-7b8a-4910-9a1b-2c3d4e5f6a7b",
     "status": "COMPLETED"
   }
   ```

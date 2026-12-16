@@ -388,12 +388,13 @@ sequenceDiagram
     API-->>APP: 200 danh sách tài khoản, không kèm số dư
     NV->>APP: Nhận tiền mặt tại quầy, chọn tài khoản vừa tìm, nhập số tiền, bấm Nạp
     APP->>APP: Tạo Idempotency-Key K mới
-    APP->>EDGE: POST /v1/operator/deposits<br/>Bearer token, Idempotency-Key K
+    APP->>EDGE: POST /v1/workflows/counter-deposit/start<br/>Bearer token, Idempotency-Key K
     EDGE->>API: Lọc request, chuyển tiếp
     API->>API: identity: xác minh token, vai trò phải là operator
-    opt Vai trò không phải operator
+    opt Vai trò không phải operator, hoặc operator không phải maker
         API-->>APP: 403, ghi nhật ký truy cập bị từ chối
     end
+    Note over API,DB: workflow (ADR-25): trên DEPOSIT_APPROVAL_THRESHOLD lượt chạy dừng ở task của checker được chỉ định,<br/>các bước ghi sổ dưới đây chạy trong transaction của lệnh duyệt
     API->>RD: identity: kiểm tra mốc thu hồi và rate limit (lỗi thì đọc PostgreSQL)
     RD-->>API: Hợp lệ
     API->>DB: BEGIN (READ COMMITTED)
@@ -401,16 +402,16 @@ sequenceDiagram
     API->>DB: accounts: SELECT FOR UPDATE tài khoản funding và tài khoản khách, theo thứ tự id
     API->>API: ledger: chỉ kiểm tra tài khoản khách còn ACTIVE, bỏ qua số dư và hạn mức của funding
     alt Tài khoản khách bị khóa
-        API->>DB: INSERT transfers REJECTED (ACCOUNT_NOT_ACTIVE), audit_log, lưu response vào key K
+        API->>DB: INSERT transfers REJECTED (ACCOUNT_NOT_ACTIVE), audit_log, lượt chạy FAILED
         API->>DB: COMMIT
-        API-->>APP: 422 ACCOUNT_NOT_ACTIVE kèm transferId
+        API-->>APP: 202 instanceId, FAILED (ACCOUNT_NOT_ACTIVE)
         APP-->>NV: Báo không nạp được vì tài khoản không hợp lệ
     else Hợp lệ
         API->>DB: INSERT transfers loại DEPOSIT và 2 ledger_entries (Nợ funding, Có khách)
         API->>DB: UPDATE balance của funding và của khách
-        API->>DB: INSERT outbox_events (TransferCompleted), audit_log (người thực hiện là nhân viên), lưu response vào key K
+        API->>DB: INSERT outbox_events (TransferCompleted), audit_log (người thực hiện là nhân viên), lượt chạy COMPLETED
         API->>DB: COMMIT
-        API-->>APP: 201 transferId, COMPLETED
+        API-->>APP: 202 instanceId, COMPLETED
         APP-->>NV: In biên nhận nạp tiền
         Note over WRK,Q: Phần bất đồng bộ giống 6.3. Risk nhận sự kiện nhưng bỏ qua DEPOSIT
         WRK->>Q: Relay gửi TransferCompleted tới risk-events và notification-events

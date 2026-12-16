@@ -86,7 +86,7 @@ export API=http://localhost:3000
 tok() { npm run --silent auth:dev-token -- --role "$1" ${2:+--sub "$2"}; }
 field() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[process.argv[1]]))' "$1"; }
 RUN=$(date +%s)
-export AN=$(tok customer "demo-an-$RUN") BINH=$(tok customer "demo-binh-$RUN") OP=$(tok operator) AUD=$(tok auditor)
+export AN=$(tok customer "demo-an-$RUN") BINH=$(tok customer "demo-binh-$RUN") OP=$(npm run --silent auth:dev-token -- --role operator --sub demo-midterm-operator --kind maker) AUD=$(tok auditor)
 ```
 
 `--sub` **khác nhau** cho An và Bình là bắt buộc: thiếu thì cả hai là cùng một người (`dev-customer`), hai tài khoản cùng chủ và luật R5, R6 không áp dụng nên không có cờ.
@@ -105,7 +105,8 @@ Mong đợi: 200 với `fullName` lấy từ thẻ (`"Trần Văn An"`), `idNumb
 ### Bước 2 · Mở tài khoản
 
 ```bash
-AN_ACC=$(curl -sS -X POST $API/v1/accounts -H "Authorization: Bearer $AN" -H 'Content-Type: application/json' -d '{"type":"CHECKING"}' | field id)
+AN_JSON=$(curl -sS -X POST $API/v1/accounts -H "Authorization: Bearer $AN" -H 'Content-Type: application/json' -d '{"type":"CHECKING"}')
+AN_ACC=$(echo "$AN_JSON" | field id); AN_NO=$(echo "$AN_JSON" | field accountNumber)
 BINH_ACC=$(curl -sS -X POST $API/v1/accounts -H "Authorization: Bearer $BINH" -H 'Content-Type: application/json' -d '{"type":"CHECKING"}' | field id)
 echo "AN_ACC=$AN_ACC BINH_ACC=$BINH_ACC"
 ```
@@ -115,10 +116,12 @@ Mong đợi: hai mã tài khoản; mỗi tài khoản `status: "ACTIVE"`, `balan
 ### Bước 3 · Nạp tiền
 
 ```bash
-curl -sS -X POST $API/v1/operator/deposits -H "Authorization: Bearer $OP" -H "Idempotency-Key: mid-dep-$RUN" -H 'Content-Type: application/json' -d "{\"toAccountId\":\"$AN_ACC\",\"amount\":\"21000000\"}"
+curl -sS -X POST $API/v1/workflows/counter-deposit/start -H "Authorization: Bearer $OP" -H "Idempotency-Key: mid-dep-$RUN" -H 'Content-Type: application/json' -d "{\"input\":{\"accountNumber\":\"$AN_NO\",\"amount\":\"21000000\"}}"
 ```
 
-Mong đợi: 201 `{"transferId":"<uuid>","status":"COMPLETED"}`.
+Nạp tại quầy là workflow `counter-deposit` (ADR-25): `$OP` phải là token operator loại maker (`npm run --silent auth:dev-token -- --role operator --sub <sub> --kind maker`), nếu không sẽ nhận 403 `STAFF_NOT_REGISTERED`.
+
+Mong đợi: 202 `{"instanceId":"<uuid>","status":"COMPLETED"}`.
 
 ### Bước 4 · Chuyển tiền (ghi `C` và `T`)
 
@@ -267,7 +270,8 @@ export BINH=$(dkr bash infra/scripts/demo-token.sh --role customer3)
 RUN=$(date +%s); export AN_EMAIL="demo-an-$RUN@dbs.invalid"
 export AN=$(MSYS_NO_PATHCONV=1 docker run --rm -e AWS_PROFILE -e AWS_DEFAULT_REGION=ap-southeast-1 -e COGNITO_CLIENT_ID -e COGNITO_USER_POOL_ID -e AN_EMAIL -v "$HOME/.aws:/root/.aws:ro" -v "$PWD:/sp:ro" dbs-awscli bash /sp/an-signup.sh)
 # Bước 1 chỉ onboard An; Bước 2: An mở CHECKING mới, Bình dùng CHECKING của seed
-AN_ACC=$(curl -sS -X POST $API/v1/accounts -H "Authorization: Bearer $AN" -H 'Content-Type: application/json' -d '{"type":"CHECKING"}' | field id)
+AN_JSON=$(curl -sS -X POST $API/v1/accounts -H "Authorization: Bearer $AN" -H 'Content-Type: application/json' -d '{"type":"CHECKING"}')
+AN_ACC=$(echo "$AN_JSON" | field id); AN_NO=$(echo "$AN_JSON" | field accountNumber)
 BINH_ACC=$(curl -sS $API/v1/accounts -H "Authorization: Bearer $BINH" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);console.log((Array.isArray(a)?a:a.items).find(x=>x.type==="CHECKING").id)})')
 ```
 
