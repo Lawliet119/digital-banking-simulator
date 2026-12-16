@@ -1,5 +1,5 @@
 /**
- * The `Idempotency-Key` of a money form (`POST /v1/transfers`, `POST /v1/operator/deposits`).
+ * The `Idempotency-Key` of a money form (`POST /v1/transfers`, `POST /v1/workflows/{key}/start`).
  *
  * One key per attempt to do one thing. Pressing the button again after a network error, a
  * timeout, a 5xx or a 429 must send the SAME key: the server may have done it already, and only

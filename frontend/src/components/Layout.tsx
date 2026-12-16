@@ -28,7 +28,6 @@ const LINKS: Record<Role, Link[]> = {
   ],
   operator: [
     { to: '/operator/accounts', label: 'Tìm tài khoản', icon: 'search' },
-    { to: '/operator/deposit', label: 'Nạp tiền', icon: 'plus' },
     { to: '/operator/approvals', label: 'Chờ duyệt', icon: 'check' },
     { to: '/operator/fraud-flags', label: 'Cờ gian lận', icon: 'flag' },
     { to: '/operator/graph-alerts', label: 'Cảnh báo đồ thị', icon: 'network' },

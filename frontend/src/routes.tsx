@@ -17,7 +17,6 @@ import { HomeRedirect } from './features/HomeRedirect';
 import { LandingPage } from './features/landing/LandingPage';
 import { LoginPage } from './features/LoginPage';
 import { AuditPage } from './features/staff/AuditPage';
-import { DepositPage } from './features/staff/DepositPage';
 import { ApprovalsPage } from './features/staff/ApprovalsPage';
 import { FraudFlagDetailPage } from './features/staff/FraudFlagDetailPage';
 import { FraudFlagsPage } from './features/staff/FraudFlagsPage';
@@ -66,7 +65,6 @@ export const router = createBrowserRouter([
       { path: 'notifications', element: customer(<NotificationsPage />) },
       { path: 'profile', element: customer(<ProfilePage />) },
       { path: 'operator/accounts', element: only('operator', <OperatorAccountsPage />) },
-      { path: 'operator/deposit', element: only('operator', <DepositPage />) },
       { path: 'operator/approvals', element: only('operator', <ApprovalsPage />) },
       { path: 'operator/fraud-flags', element: only('operator', <FraudFlagsPage />) },
       {
