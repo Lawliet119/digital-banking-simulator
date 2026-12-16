@@ -1,0 +1,62 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { asUser, customerWithAccount, freshSub, signIn, tokenFor, type Customer } from './support';
+
+/** A staff member of this kind: the token request registers them in `staff_directory`. */
+async function staff(request: APIRequestContext, kind: 'maker' | 'checker') {
+  const sub = freshSub('operator');
+  await tokenFor(request, 'operator', sub, kind);
+  return { sub, email: `${sub}@dbs.local` };
+}
+
+async function balances(request: APIRequestContext, owner: Customer) {
+  const api = asUser(request, await tokenFor(request, 'customer', owner.sub));
+  const accounts = (await (await api.get('/v1/accounts')).json()) as { balance: string }[];
+  return accounts.map(account => account.balance);
+}
+
+async function openForm(page: Page, accountNumber: string, amount: string) {
+  await page.goto('/workflow/start');
+  await page.getByTestId('flow-card').filter({ hasText: 'Nạp tiền' }).click();
+  await expect(page).toHaveURL(/\/workflow\/start\/counter-deposit$/);
+  await page.getByLabel('Số tài khoản').fill(accountNumber);
+  await page.getByLabel('Số tiền (₫)').fill(amount);
+}
+
+test('counter deposit: a maker pays in below the threshold through Start Flow', async ({
+  page,
+  request,
+}) => {
+  const owner = await customerWithAccount(request, 'Bùi Nhận Nạp');
+  const maker = await staff(request, 'maker');
+  await signIn(page, 'operator', maker.sub);
+  await openForm(page, owner.accountNumber, '3.000.000');
+  await page.getByRole('button', { name: 'Bắt đầu' }).click();
+  await expect(page).toHaveURL(/\/workflow\/runs\/[0-9a-f-]{36}$/);
+  await expect.poll(() => balances(request, owner)).toEqual(['3000000']);
+});
+
+test('counter deposit: above the threshold the money waits for the checker, who approves in My Tasks', async ({
+  page,
+  browser,
+  request,
+}) => {
+  test.slow(); // two signed-in staff, each token from a fresh CLI process
+  const owner = await customerWithAccount(request, 'Trịnh Chờ Duyệt');
+  const maker = await staff(request, 'maker');
+  const checker = await staff(request, 'checker');
+  await signIn(page, 'operator', maker.sub);
+  await openForm(page, owner.accountNumber, '150.000.000');
+  await page.getByLabel('Người duyệt').selectOption({ label: checker.email });
+  await page.getByRole('button', { name: 'Bắt đầu' }).click();
+  await expect(page).toHaveURL(/\/workflow\/runs\/[0-9a-f-]{36}$/);
+  expect(await balances(request, owner)).toEqual(['0']);
+
+  const desk = await (await browser.newContext()).newPage();
+  await signIn(desk, 'operator', checker.sub);
+  await desk.goto('/workflow/tasks');
+  await desk.getByTestId('task-row').filter({ hasText: maker.email }).click();
+  await expect(desk.getByText(owner.accountNumber)).toBeVisible();
+  await desk.getByRole('button', { name: 'Duyệt', exact: true }).click();
+  await expect(desk).toHaveURL(/\/workflow\/tasks$/);
+  await expect.poll(() => balances(request, owner)).toEqual(['150000000']);
+});

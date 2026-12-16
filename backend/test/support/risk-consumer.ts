@@ -15,6 +15,7 @@ import { RiskMetrics } from '@modules/risk/risk.metrics';
 import { RiskScoringConsumer } from '@modules/risk/risk-scoring.consumer';
 import type { startDepositApp } from './deposit-app';
 import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
+import { fundAccount } from './fund';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 const unavailable = () => Promise.reject(new RedisUnavailableError('UNAVAILABLE'));
@@ -85,7 +86,7 @@ export function buildRiskConsumer(
 }
 
 /** HTTP helpers on the real deposit app: onboarding, accounts, deposits and transfers. */
-export function riskFixtures(app: App, operatorToken: string) {
+export function riskFixtures(app: App) {
   return {
     async customer(fullName: string, types: string[] = ['CHECKING']) {
       const sub = randomUUID();
@@ -107,12 +108,7 @@ export function riskFixtures(app: App, operatorToken: string) {
       return { sub, token, accounts };
     },
     async deposit(accountId: string, amount: string) {
-      await request(app.url)
-        .post('/v1/operator/deposits')
-        .auth(operatorToken, { type: 'bearer' })
-        .set('Idempotency-Key', randomUUID())
-        .send({ toAccountId: accountId, amount })
-        .expect(201);
+      await fundAccount(app, accountId, amount);
     },
     async transfer(token: string, fromAccountId: string, toAccountId: string, amount: string) {
       const res = await request(app.url)

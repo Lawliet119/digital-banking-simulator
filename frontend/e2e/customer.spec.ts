@@ -71,7 +71,7 @@ test('stage E: transfer by account number, confirm the name, see COMPLETED and t
 }) => {
   const sender = await customerWithAccount(request, 'Nguyễn Gửi');
   const receiver = await customerWithAccount(request, 'Trần Thị Nhận');
-  await deposit(request, sender.accountId, '1000000');
+  await deposit(request, sender, '1000000');
 
   await signIn(page, 'customer', sender.sub);
   await expect(page.getByTestId('balance')).toHaveText('1.000.000 ₫');
@@ -103,7 +103,7 @@ test('stage E: a transfer above the balance shows the reason and moves no money'
 }) => {
   const sender = await customerWithAccount(request, 'Phạm Thiếu');
   const receiver = await customerWithAccount(request, 'Đỗ Nhận');
-  await deposit(request, sender.accountId, '100000');
+  await deposit(request, sender, '100000');
 
   await signIn(page, 'customer', sender.sub);
   await page.goto('/transfer');
@@ -141,7 +141,7 @@ test('stage E: the answer is lost after "Chuyển"; pressing again sends the sam
 }) => {
   const sender = await customerWithAccount(request, 'Hoàng Mất Mạng');
   const receiver = await customerWithAccount(request, 'Lý Nhận Một Lần');
-  await deposit(request, sender.accountId, '500000');
+  await deposit(request, sender, '500000');
   const keys: string[] = [];
   let dropped = false;
   await page.route('**/v1/transfers', async route => {
@@ -201,7 +201,7 @@ test('stage E: a wrong PIN moves nothing and keeps the form; the right one sends
 }) => {
   const sender = await customerWithAccount(request, 'Phạm Nhập Sai');
   const receiver = await customerWithAccount(request, 'Đỗ Nhận Nội Dung');
-  await deposit(request, sender.accountId, '300000');
+  await deposit(request, sender, '300000');
   const keys: string[] = [];
   await page.route('**/v1/transfers', route => {
     keys.push(route.request().headers()['idempotency-key'] ?? '');
@@ -245,7 +245,7 @@ test('stage E: a wrong PIN moves nothing and keeps the form; the right one sends
 test('stage E: five wrong PINs lock transfers with a clear message', async ({ page, request }) => {
   const sender = await customerWithAccount(request, 'Vũ Khóa Pin');
   const receiver = await customerWithAccount(request, 'Vũ Nhận Pin');
-  await deposit(request, sender.accountId, '300000');
+  await deposit(request, sender, '300000');
   await signIn(page, 'customer', sender.sub);
   await page.goto('/transfer');
   await page.getByLabel('Số tài khoản nhận').fill(receiver.accountNumber);

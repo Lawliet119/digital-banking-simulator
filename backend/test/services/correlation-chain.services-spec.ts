@@ -13,6 +13,7 @@ import { clearOutbox } from '../support/outbox-fixtures';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { startElasticMqContainer, type StartedElasticMq } from '../support/elasticmq.container';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
+import { accountNumberOf, registerMaker, startCounterDeposit } from '../support/counter-deposit';
 import { expectLedgerInvariantsAfterEach } from '../support/ledger-invariants';
 
 type Row = Record<string, unknown>;
@@ -70,18 +71,24 @@ describe('correlationId across API → outbox → SQS → consumer (real Postgre
       }
     }
   }
-  function deposit(
+  async function deposit(
     accountId: string,
     key: string,
     headers: Record<string, string> = {},
-  ): request.Test {
-    return request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operatorToken, { type: 'bearer' })
-      .set('Idempotency-Key', key)
-      .set(headers)
-      .send({ toAccountId: accountId, amount: '5000000' });
+    expected: 'COMPLETED' | 'FAILED' = 'COMPLETED',
+  ): Promise<request.Response> {
+    const number = await accountNumberOf(q, accountId);
+    const res = await startCounterDeposit(app.url, operatorToken, number, '5000000', {
+      key,
+      headers,
+    }).expect(202);
+    expect((res.body as Row).status).toBe(expected);
+    return res;
   }
+  const actionsOf = async (id: string) =>
+    (await q('SELECT action FROM audit_log WHERE correlation_id = $1 ORDER BY action', [id])).map(
+      row => row.action,
+    );
   const countBy = async (table: string, column: string, id: string) =>
     (
       (await q(`SELECT count(*)::int AS n FROM ${table} WHERE ${column} = $1`, [id]))[0] as {
@@ -122,8 +129,10 @@ describe('correlationId across API → outbox → SQS → consumer (real Postgre
     };
     relay = new OutboxRelayService(tx, sqs, config);
     consumer = new FlakyNotificationConsumer(tx, sqs, config, new AuditService(tx));
-    app = await startDepositApp(db.url);
-    operatorToken = await app.issuer.token('operator', { sub: randomUUID() });
+    app = await startDepositApp(db.url, { workflow: true });
+    const operatorSub = randomUUID();
+    operatorToken = await app.issuer.token('operator', { sub: operatorSub });
+    await registerMaker(q, operatorSub);
   });
   afterAll(async () => {
     await app?.close();
@@ -155,14 +164,14 @@ describe('correlationId across API → outbox → SQS → consumer (real Postgre
     const res = await deposit(target.accountId, randomUUID(), {
       'X-Correlation-Id': clientCorrelation,
       'X-Request-Id': clientRequest,
-    }).expect(201);
+    });
     const id = String(res.headers['x-correlation-id']);
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     expect([clientCorrelation, clientRequest]).not.toContain(id);
 
-    // 1. API side: the same id in every table written by the request.
+    // 1. API side: the same id in every table written by the request (the start and the deposit it runs).
+    expect(await actionsOf(id)).toEqual(['deposit', 'workflow.start']);
     for (const [table, column] of [
-      ['audit_log', 'correlation_id'],
       ['outbox_events', 'correlation_id'],
       ['outbox_events', "payload->>'correlationId'"],
       ['transfers', 'correlation_id'],
@@ -171,6 +180,9 @@ describe('correlationId across API → outbox → SQS → consumer (real Postgre
       for (const foreign of [clientCorrelation, clientRequest]) {
         expect(await countBy(table, column, foreign)).toBe(0);
       }
+    }
+    for (const foreign of [clientCorrelation, clientRequest]) {
+      expect(await actionsOf(foreign)).toEqual([]);
     }
 
     // 2. Relay: both queues get the event with the same id in body and attribute.
@@ -229,7 +241,7 @@ describe('correlationId across API → outbox → SQS → consumer (real Postgre
 
   it('TC-134-11 a failed attempt rolls back; the redelivery has the same id, one set of rows and its log', async () => {
     const target = await seedDepositTarget(db.runner);
-    const res = await deposit(target.accountId, randomUUID()).expect(201);
+    const res = await deposit(target.accountId, randomUUID());
     const id = String(res.headers['x-correlation-id']);
     await relay.relayOnce();
     await readAll(riskUrl, true);
@@ -249,7 +261,7 @@ describe('correlationId across API → outbox → SQS → consumer (real Postgre
 
   it('TC-134-12 the same event delivered twice has one set of rows and one log line', async () => {
     const target = await seedDepositTarget(db.runner);
-    const res = await deposit(target.accountId, randomUUID()).expect(201);
+    const res = await deposit(target.accountId, randomUUID());
     const id = String(res.headers['x-correlation-id']);
     await relay.relayOnce();
     await readAll(riskUrl, true);
@@ -273,18 +285,22 @@ describe('correlationId across API → outbox → SQS → consumer (real Postgre
   it('TC-134-13 a replay writes nothing new; a refused deposit is audited with its id and emits nothing', async () => {
     const target = await seedDepositTarget(db.runner);
     const key = randomUUID();
-    const first = await deposit(target.accountId, key).expect(201);
-    const replay = await deposit(target.accountId, key).expect(201);
+    const first = await deposit(target.accountId, key);
+    const replay = await deposit(target.accountId, key);
     const replayId = String(replay.headers['x-correlation-id']);
     expect(replayId).not.toBe(String(first.headers['x-correlation-id']));
     expect(await countBy('audit_log', 'correlation_id', replayId)).toBe(0);
     expect(await countBy('outbox_events', 'correlation_id', replayId)).toBe(0);
 
     const locked = await seedDepositTarget(db.runner, 'LOCKED');
-    const refused = await deposit(locked.accountId, randomUUID()).expect(422);
+    const refused = await deposit(locked.accountId, randomUUID(), {}, 'FAILED');
     const refusedId = String(refused.headers['x-correlation-id']);
-    expect((refused.body as Row).errorCode).toBe('ACCOUNT_NOT_ACTIVE');
-    expect(await countBy('audit_log', 'correlation_id', refusedId)).toBe(1);
+    expect(
+      await q('SELECT error_code FROM workflow_instances WHERE id = $1', [
+        (refused.body as Row).instanceId,
+      ]),
+    ).toEqual([{ error_code: 'ACCOUNT_NOT_ACTIVE' }]);
+    expect(await actionsOf(refusedId)).toEqual(['deposit', 'workflow.start']);
     expect(await countBy('outbox_events', 'correlation_id', refusedId)).toBe(0);
     expect(await countBy('notification_log', 'correlation_id', refusedId)).toBe(0);
   });

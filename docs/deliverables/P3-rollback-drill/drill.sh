@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Ghi chú 2026-12-16: route `POST /v1/operator/deposits` mà script này gọi đã được gỡ (ADR-25, PR W3). Script giữ nguyên
+# như bản đã chạy để lấy số đo; muốn chạy lại phải đổi bước nạp sang `POST /v1/workflows/counter-deposit/start`.
+#
 # DBS-156: kịch bản diễn tập rollback ECS Fargate (api + worker) về task definition cũ, đo thời gian và kiểm một giao
 # dịch mẫu sau rollback. Quy trình vận hành thật nằm ở docs/runbooks/rollback.md; file này là kịch bản ĐÃ CHẠY để lấy
 # số đo, không phải công cụ vận hành.

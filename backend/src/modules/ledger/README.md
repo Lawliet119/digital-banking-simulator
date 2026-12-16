@@ -24,17 +24,19 @@ Migration `AddAppendOnlyTriggers1792627200002` bật hai trigger cho mỗi bản
 
 ## Export công khai (`index.ts`)
 
-`LedgerModule` phục vụ operator deposit, customer transfer, lịch sử và trạng thái giao dịch ở api/both; không nạp HTTP ledger trong worker. `LedgerReconciliationModule` (job đối soát) chỉ nằm ở `workerModules`. Ngoài hai module, `index.ts` export: `ReconciliationService`, `RECONCILIATION_CHECK_SQL`, `classifyReconciliationSnapshot` và các kiểu của kết quả đối soát; `SyncGuardService`, `SENT_TODAY_SQL`; `buildHistorySql`, `TransactionItemDto` (module `risk` dùng để dựng lịch sử cho fraud); `transferCorrelationId`.
+`LedgerModule` phục vụ ghi sổ nạp tiền cho workflow, hàng chờ duyệt mở khóa, customer transfer, lịch sử và trạng thái giao dịch ở api/both; không nạp HTTP ledger trong worker. `LedgerReconciliationModule` (job đối soát) chỉ nằm ở `workerModules`. Ngoài hai module, `index.ts` export: `ReconciliationService`, `RECONCILIATION_CHECK_SQL`, `classifyReconciliationSnapshot` và các kiểu của kết quả đối soát; `SyncGuardService`, `SENT_TODAY_SQL`; `buildHistorySql`, `TransactionItemDto` (module `risk` dùng để dựng lịch sử cho fraud); `transferCorrelationId`.
 
 `transferCorrelationId(manager, transferId)` (DBS-135) trả `transfers.correlation_id` trên `manager` của người gọi (`undefined` nếu không có giao dịch). Module khác (hiện là `risk`, khi ghi audit của review) gọi hàm này thay vì đọc bảng `transfers`.
 
-## Nạp tiền bản thô (DBS-60)
+## Nạp tiền (DBS-60, ADR-25)
 
-`POST /v1/operator/deposits` chỉ operator; body `{toAccountId,amount}` với amount là chuỗi VND dương chuẩn, header `Idempotency-Key` bắt buộc, 1–128 ký tự. Transaction reserve key → `AccountsService.lockForUpdate` theo id → kiểm đích ACTIVE → transfer DEPOSIT +hai ledger lines +hai cập nhật số dư qua AccountsService → audit → TransferCompleted qua OutboxWriter → lưu response key → commit. SYSTEM funding được âm và bỏ qua hạn mức/số dư nguồn.
+Ledger không có route nạp tiền. Người ghi tiền nạp duy nhất là `DepositService.postForWorkflow`, do engine của module `workflow` gọi trong transaction của nó (workflow `counter-deposit`: `POST /v1/workflows/counter-deposit/start`). Ngưỡng duyệt do node Guard của workflow quyết định; trần `DEPOSIT_LIMIT_PER_TX` vẫn kiểm ở ledger (vượt trần: audit `DENIED`, trả `DEPOSIT_LIMIT_EXCEEDED`, không có dòng transfer). Route cũ `POST /v1/operator/deposits` đã gỡ ngày 2026-12-16.
 
-Đích LOCKED/missing/SYSTEM: ghi transfer REJECTED +audit +key, commit rồi 422 ACCOUNT_NOT_ACTIVE; không bút toán/sự kiện/đổi tiền. Metadata audit giữ UUID đích yêu cầu khi FK đích NULL. Funding thiếu/hỏng hoặc lỗi ghi bất kỳ trả 500 (lỗi tạm thời: 503), toàn bộ transaction/key rollback. Thư viện money giữ bigint/string, cả giá trị >2^53; ledger không ghi `accounts` trực tiếp (chỉ qua `AccountsService`), và chỉ đọc thẳng ở tra cứu lệnh (`transfer-query.service.ts`) và job đối soát.
+Trong transaction của engine: reserve key `wf:<instance>:<node>` → `AccountsService.lockForUpdate` theo id → kiểm đích ACTIVE → transfer DEPOSIT + hai ledger lines + hai cập nhật số dư qua AccountsService → audit → TransferCompleted qua OutboxWriter → lưu kết quả của key. SYSTEM funding được âm và bỏ qua hạn mức/số dư nguồn.
 
-Idempotency (ADR-05): cùng key và cùng body trả lại đúng kết quả lần đầu mà không nạp lần hai (cả 422 đã lưu, cùng `transferId`); cùng key khác body trả 422 `IDEMPOTENCY_KEY_REUSED`. Key theo từng actor nên không lộ kết quả của người khác. Phần dùng chung (đặt chỗ key, hash, ghi transfer, sổ kép, lưu kết quả) nằm ở `ledger-posting.service.ts`. Event dùng fromUserId null/sameOwner false, fromBalanceBefore có dấu và occurredAt từ DB, mọi thời gian ISO Z. Test thật/fault rollback và bằng chứng ở [DBS-60](../../../../docs/features/DBS-60-operator-deposits.md).
+Đích LOCKED/missing/SYSTEM: ghi transfer REJECTED + audit + key, trả `errorCode` `ACCOUNT_NOT_ACTIVE` cho engine; không bút toán/sự kiện/đổi tiền. Metadata audit giữ UUID đích yêu cầu khi FK đích NULL. Funding thiếu/hỏng hoặc lỗi ghi bất kỳ làm rollback toàn bộ transaction của engine. Thư viện money giữ bigint/string, cả giá trị >2^53; ledger không ghi `accounts` trực tiếp (chỉ qua `AccountsService`), và chỉ đọc thẳng ở tra cứu lệnh (`transfer-query.service.ts`) và job đối soát.
+
+Idempotency của request (ADR-05) nằm ở route start của workflow: gửi lại cùng key trả cùng lượt chạy. Phần dùng chung với chuyển tiền (đặt chỗ key, hash, ghi transfer, sổ kép, lưu kết quả) nằm ở `ledger-posting.service.ts`. Event dùng fromUserId null/sameOwner false, fromBalanceBefore có dấu và occurredAt từ DB, mọi thời gian ISO Z. Test với PostgreSQL thật ở `test/db/deposit-posting.db-spec.ts` và `test/db/workflow-engine.db-spec.ts`.
 
 ## Chuyển tiền bản thô (DBS-61)
 

@@ -4,6 +4,7 @@ import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-
 import { startDepositApp, type DepositApp } from '../support/deposit-app';
 import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 import { REJECT_REASONS } from '../../src/common/errors/reject-reason';
+import { fundAccount } from '../support/fund';
 
 /**
  * ADR-17 UI: the "Quỹ" menu reads donation accounts. Any customer may read them; donor names are
@@ -27,11 +28,7 @@ describe('funds API (ADR-17 UI)', () => {
     const token = await app.issuer.token('customer', { sub: randomUUID() });
     await post('/v1/customers/me', token, sampleSignUp(name), null).expect(200);
     const opened = await post('/v1/accounts', token, { type: 'CHECKING' }, null).expect(201);
-    if (deposit !== '0')
-      await post('/v1/operator/deposits', operator, {
-        toAccountId: opened.body.id,
-        amount: deposit,
-      }).expect(201);
+    if (deposit !== '0') await fundAccount(app, opened.body.id, deposit);
     return { token, accountId: opened.body.id };
   }
   const transfer = (from: Customer, to: Customer, amount: string) =>

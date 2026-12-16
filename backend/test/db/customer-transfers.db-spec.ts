@@ -10,11 +10,12 @@ import {
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
+import { fundAccount } from '../support/fund';
 
 const FUNDING = '00000000-0000-4000-8000-000000000001';
 type Target = Awaited<ReturnType<typeof seedDepositTarget>> & { token: string };
 describe('DBS-61 customer transfers: actual JWT/HTTP/PG double entry', () => {
-  let db: TempDatabase, app: Awaited<ReturnType<typeof startDepositApp>>, operator: string;
+  let db: TempDatabase, app: Awaited<ReturnType<typeof startDepositApp>>;
   const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
   const balance = async (id: string): Promise<string> => {
     const rows = (await q('SELECT balance::text FROM accounts WHERE id=$1', [id])) as {
@@ -37,20 +38,13 @@ describe('DBS-61 customer transfers: actual JWT/HTTP/PG double entry', () => {
   async function target(amount = '0', status: 'ACTIVE' | 'LOCKED' = 'ACTIVE'): Promise<Target> {
     const row = await seedDepositTarget(db.runner, status);
     const token = await app.issuer.token('customer', { sub: row.sub });
-    if (amount !== '0')
-      await request(app.url)
-        .post('/v1/operator/deposits')
-        .auth(operator, { type: 'bearer' })
-        .set('Idempotency-Key', randomUUID())
-        .send({ toAccountId: row.accountId, amount })
-        .expect(201);
+    if (amount !== '0') await fundAccount(app, row.accountId, amount);
     return { ...row, token };
   }
   beforeAll(async () => {
     db = await createTempDatabase();
     await migrate(db.url);
     app = await startDepositApp(db.url);
-    operator = await app.issuer.token('operator', { sub: randomUUID() });
   });
   afterEach(async () => {
     const result = await checkLedgerInvariants(db.runner);
@@ -589,18 +583,12 @@ describe('DBS-61 customer transfers: actual JWT/HTTP/PG double entry', () => {
       capApp = await startDepositApp(capDb.url);
       const a = await seedDepositTarget(capDb.runner),
         b = await seedDepositTarget(capDb.runner);
-      const op = await capApp.issuer.token('operator', { sub: randomUUID() }),
-        jwt = await capApp.issuer.token('customer', { sub: a.sub });
+      const jwt = await capApp.issuer.token('customer', { sub: a.sub });
       for (const [to, amount] of [
         [a.accountId, '1'],
         [b.accountId, '9223372036854775807'],
       ])
-        await request(capApp.url)
-          .post('/v1/operator/deposits')
-          .auth(op, { type: 'bearer' })
-          .set('Idempotency-Key', randomUUID())
-          .send({ toAccountId: to, amount })
-          .expect(201);
+        await fundAccount(capApp, to, amount);
       const key = randomUUID();
       await request(capApp.url)
         .post('/v1/transfers')
@@ -703,12 +691,7 @@ describe('DBS-61 customer transfers: actual JWT/HTTP/PG double entry', () => {
       b = await target(),
       key = randomUUID();
     await transfer(a, b.accountId, '5000', key).expect(422);
-    await request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operator, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: a.accountId, amount: '100000' })
-      .expect(201);
+    await fundAccount(app, a.accountId, '100000');
     const again = await transfer(a, b.accountId, '5000', key).expect(422);
     expect(again.body.errorCode).toBe('INSUFFICIENT_FUNDS');
     expect(await balance(a.accountId)).toBe('101000');
@@ -916,13 +899,7 @@ describe('DBS-61 customer transfers: actual JWT/HTTP/PG double entry', () => {
   it('TC-84-07 deposits received do not count against the daily limit of the receiver', async () => {
     const a = await target(),
       b = await target();
-    for (let i = 0; i < 3; i++)
-      await request(app.url)
-        .post('/v1/operator/deposits')
-        .auth(operator, { type: 'bearer' })
-        .set('Idempotency-Key', randomUUID())
-        .send({ toAccountId: a.accountId, amount: '100000000' })
-        .expect(201); // 300,000,000 received, above the 200,000,000 day limit
+    for (let i = 0; i < 3; i++) await fundAccount(app, a.accountId, '100000000'); // 300,000,000 received, above the 200,000,000 day limit
     for (let i = 0; i < 4; i++) await transfer(a, b.accountId, '50000000').expect(201);
     const res = await transfer(a, b.accountId, '1').expect(422);
     expect(res.body.errorCode).toBe('LIMIT_PER_DAY_EXCEEDED');

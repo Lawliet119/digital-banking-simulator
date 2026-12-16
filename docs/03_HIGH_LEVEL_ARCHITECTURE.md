@@ -388,12 +388,13 @@ sequenceDiagram
     API-->>APP: 200 danh sách tài khoản, không kèm số dư
     NV->>APP: Nhận tiền mặt tại quầy, chọn tài khoản vừa tìm, nhập số tiền, bấm Nạp
     APP->>APP: Tạo Idempotency-Key K mới
-    APP->>EDGE: POST /v1/operator/deposits<br/>Bearer token, Idempotency-Key K
+    APP->>EDGE: POST /v1/workflows/counter-deposit/start<br/>Bearer token, Idempotency-Key K
     EDGE->>API: Lọc request, chuyển tiếp
     API->>API: identity: xác minh token, vai trò phải là operator
-    opt Vai trò không phải operator
+    opt Vai trò không phải operator, hoặc operator không phải maker
         API-->>APP: 403, ghi nhật ký truy cập bị từ chối
     end
+    Note over API,DB: workflow (ADR-25): trên DEPOSIT_APPROVAL_THRESHOLD lượt chạy dừng ở task của checker được chỉ định,<br/>các bước ghi sổ dưới đây chạy trong transaction của lệnh duyệt
     API->>RD: identity: kiểm tra mốc thu hồi và rate limit (lỗi thì đọc PostgreSQL)
     RD-->>API: Hợp lệ
     API->>DB: BEGIN (READ COMMITTED)
@@ -401,16 +402,16 @@ sequenceDiagram
     API->>DB: accounts: SELECT FOR UPDATE tài khoản funding và tài khoản khách, theo thứ tự id
     API->>API: ledger: chỉ kiểm tra tài khoản khách còn ACTIVE, bỏ qua số dư và hạn mức của funding
     alt Tài khoản khách bị khóa
-        API->>DB: INSERT transfers REJECTED (ACCOUNT_NOT_ACTIVE), audit_log, lưu response vào key K
+        API->>DB: INSERT transfers REJECTED (ACCOUNT_NOT_ACTIVE), audit_log, lượt chạy FAILED
         API->>DB: COMMIT
-        API-->>APP: 422 ACCOUNT_NOT_ACTIVE kèm transferId
+        API-->>APP: 202 instanceId, FAILED (ACCOUNT_NOT_ACTIVE)
         APP-->>NV: Báo không nạp được vì tài khoản không hợp lệ
     else Hợp lệ
         API->>DB: INSERT transfers loại DEPOSIT và 2 ledger_entries (Nợ funding, Có khách)
         API->>DB: UPDATE balance của funding và của khách
-        API->>DB: INSERT outbox_events (TransferCompleted), audit_log (người thực hiện là nhân viên), lưu response vào key K
+        API->>DB: INSERT outbox_events (TransferCompleted), audit_log (người thực hiện là nhân viên), lượt chạy COMPLETED
         API->>DB: COMMIT
-        API-->>APP: 201 transferId, COMPLETED
+        API-->>APP: 202 instanceId, COMPLETED
         APP-->>NV: In biên nhận nạp tiền
         Note over WRK,Q: Phần bất đồng bộ giống 6.3. Risk nhận sự kiện nhưng bỏ qua DEPOSIT
         WRK->>Q: Relay gửi TransferCompleted tới risk-events và notification-events
@@ -517,10 +518,9 @@ sequenceDiagram
 | GET | `/v1/transfers/{id}` | customer | UC-7 | Người gửi xem mọi trạng thái; người nhận chỉ xem lệnh `COMPLETED`; mọi trường hợp khác (không tồn tại, của người khác, id sai) là cùng một 404 + audit `DENIED` `transfer.read`. Lệnh `REJECTED` có `rejectReason` nhưng **không bao giờ có id đích** (đích không tồn tại, `funding` hay LOCKED không phân biệt được); lệnh `DEPOSIT` không lộ tài khoản `funding`. Không có trường nào về cờ gian lận. Audit `transfer.read` cùng transaction |
 | GET | `/v1/notifications` | customer | UC-5, UC-11 | Thông báo của chính người gọi, mới nhất trước theo thời điểm sự kiện (`occurred_at, id`, BL-211); phân trang cursor (gắn với bộ lọc), `limit` 1–50 (mặc định 20), `filter` = `all`\|`in`\|`out`\|`account`, tham số lạ → 400. Trả `{items, nextCursor, unreadCount}`; mỗi dòng có `id, kind, message, occurredAt, read, accountNumber, transfer`; `transfer` (hoặc null) gồm chiều, số tiền và số dư sau **đọc từ sổ cái**, tên đã che và số tài khoản bên kia (null khi nạp tiền). Không trả `event_id`, `correlation_id`, không có gì về cờ hay lý do khóa (BR-13). Không audit (dữ liệu của chính mình) |
 | POST | `/v1/notifications/read` | customer | UC-5 | Body đúng `{upToId}`; đánh dấu đã đọc thông báo đó và các thông báo cũ hơn **của chính người gọi**, trả `{unreadCount}`; id của người khác không đổi gì. `dbs_api` chỉ có `UPDATE (read_at)` |
-| POST | `/v1/operator/deposits` | operator | UC-3 | **Bắt buộc** `Idempotency-Key` 1–128, body `toAccountId` + amount string; 201 `COMPLETED`; đích locked/missing/SYSTEM → 422 `ACCOUNT_NOT_ACTIVE` + `transferId` (lệnh bị từ chối vẫn được commit). Cùng key và cùng body → trả lại kết quả lần đầu, không nạp lần hai; cùng key khác body → 422 `IDEMPOTENCY_KEY_REUSED`. Trên `DEPOSIT_LIMIT_PER_TX` (mặc định 2 tỷ) → 422 `DEPOSIT_LIMIT_EXCEEDED`, chỉ ghi audit `DENIED`. Trên `DEPOSIT_APPROVAL_THRESHOLD` (mặc định 100 triệu) → 202 `{status: PENDING_APPROVAL, approvalId}`: chưa có tiền, chờ nhân viên thứ hai duyệt (maker-checker); gửi lại cùng key trả cùng yêu cầu |
-| GET | `/v1/operator/approvals` | operator | UC-3, UC-11 | Hàng chờ maker-checker: tối đa 50 yêu cầu, `PENDING` trước (cũ trước), rồi yêu cầu đã quyết. Mỗi dòng: loại (`DEPOSIT`, `UNLOCK`), tài khoản, chủ, số tiền hoặc lý do, `mine` (người gọi là người tạo, không được tự duyệt). Audit `approval.list` |
-| POST | `/v1/operator/approvals/{id}/approve` | operator | UC-3, UC-11 | Duyệt yêu cầu của nhân viên khác; hành động chạy ngay trong cùng transaction với quyết định: nạp tiền thì ghi sổ (người duyệt là `initiated_by`, key chống trùng là id yêu cầu), mở khóa thì đổi `ACTIVE`. Người tạo tự duyệt → 422 `APPROVAL_SELF_DECISION` (DB cũng chặn bằng CHECK `approval_requests_four_eyes`); đã quyết → 409 `APPROVAL_ALREADY_DECIDED`. Audit `approval.approve` |
-| POST | `/v1/operator/approvals/{id}/reject` | operator | UC-3, UC-11 | Từ chối yêu cầu của nhân viên khác; không đổi gì khác. Cùng các lỗi như duyệt. Audit `approval.reject` |
+| GET | `/v1/operator/approvals` | operator | UC-11 | Hàng chờ maker-checker mở khóa: tối đa 50 yêu cầu `UNLOCK`, `PENDING` trước (cũ trước), rồi yêu cầu đã quyết. Mỗi dòng: tài khoản, chủ, lý do, `mine` (người gọi là người tạo, không được tự duyệt). Dòng `DEPOSIT` có từ trước ADR-25 giữ làm lịch sử, không liệt kê. Audit `approval.list` |
+| POST | `/v1/operator/approvals/{id}/approve` | operator | UC-11 | Duyệt yêu cầu mở khóa của nhân viên khác; tài khoản đổi `ACTIVE` trong cùng transaction với quyết định. Người tạo tự duyệt → 422 `APPROVAL_SELF_DECISION` (DB cũng chặn bằng CHECK `approval_requests_four_eyes`); đã quyết → 409 `APPROVAL_ALREADY_DECIDED`; yêu cầu loại khác `UNLOCK` → 404. Audit `approval.approve` |
+| POST | `/v1/operator/approvals/{id}/reject` | operator | UC-11 | Từ chối yêu cầu của nhân viên khác; không đổi gì khác. Cùng các lỗi như duyệt. Audit `approval.reject` |
 | GET | `/v1/operator/accounts` | operator | UC-3, UC-11 | Tìm tài khoản của khách bằng `q`: một UUID đầy đủ là `accountId`, đúng 12 chữ số là số tài khoản (khớp chính xác), còn lại là khớp một phần, không phân biệt hoa thường **và không phân biệt dấu** (tìm `nguyen` ra `Nguyễn`; `lower(unaccent())` trên cả tên khách và từ khóa, BL-178), trên tên khách (`%`, `_` là chữ thường). Tối đa 20 kết quả theo `full_name, created_at, id`; mỗi phần tử chỉ có `id`, `accountNumber`, `type`, `status`, `ownerName` (**không** số dư; không có tài khoản `funding`; tài khoản LOCKED có). `q` 1–100 ký tự, thiếu hoặc sai → 400. Chỉ operator (customer, auditor, admin → 403). Mỗi lần tra cứu hợp lệ, kể cả rỗng, ghi audit `operator.account.search` cùng transaction (BR-10): người tra, `count`, và `accountId` hoặc 32 ký tự đầu của SHA-256 từ khóa; **không** lưu tên khách (PII). Audit lỗi → 500, không trả dữ liệu. Không có index trên `customers.full_name` (database-design §6.2) |
 | GET | `/v1/operator/accounts/{id}/owner-name` | operator | UC-3, UC-11 | **Hiện đầy đủ** họ tên chủ tài khoản (P3, ADR-22). Mọi màn nhân viên chỉ thấy tên che dạng `Nguyễn ••• Anh` (kể cả `ownerName` ở tìm kiếm tài khoản, chi tiết cờ, đồ thị, hàng chờ duyệt); lời gọi này trả `{ accountId, ownerName }` đầy đủ và ghi audit `pii.reveal` (người xem, tài khoản bị xem, **không** có tên) cùng transaction: audit lỗi → 500, không trả tên. Không có khách (SYSTEM) hoặc không tồn tại → 404; id sai → 400 |
 | POST | `/v1/operator/accounts/{id}/lock` | operator | UC-11 | Bắt buộc `{ reason }` (NFC+trim, 1–200 ký tự), tùy chọn `note` cùng luật (BL-472). Giao diện chỉ gửi một trong năm mã `CONFIRMED_FRAUD`, `SUSPICIOUS_ACTIVITY`, `COMPLIANCE_HOLD`, `CUSTOMER_REQUEST`, `OPERATOR_LOCK`; chữ tự do cũ vẫn nhận và tính là `OPERATOR_LOCK`. Mã được lưu ở `accounts.lock_reason` (khóa lại thay mã, mở khóa xóa); ghi chú chỉ vào dấu vân tay audit cùng lý do (`metadata.id` = SHA-256 của `reason` + xuống dòng + `note`), không lưu dạng rõ. Một transaction (`FOR UPDATE OF a`): đổi `accounts.status = 'LOCKED'` + cập nhật `users.sessions_revoked_at = clock_timestamp()` (thu hồi ngay mọi token có `iat <= floor(sessions_revoked_at)` ở `JwtAuthGuard`) + ghi `audit_log` `account.lock` (`metadata.reason` thuộc `AuditReason`, `metadata.id` là 32 hex SHA-256 chuỗi lý do) + phát `AccountStatusChanged` (`newStatus = 'LOCKED'`, không có `reason` — BR-13). Trả 200 `{ id, type, status, updatedAt }` (không `balance`); đã `LOCKED` sẵn thì không phát thêm event hay đổi `sessions_revoked_at` nhưng vẫn ghi audit. Xem [DBS-113](features/DBS-113-lock-unlock-account.md) |

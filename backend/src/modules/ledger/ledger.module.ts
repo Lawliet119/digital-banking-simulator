@@ -10,7 +10,6 @@ import { DepositService } from './deposit.service';
 import { ApprovalsService } from './approvals.service';
 import { OperatorApprovalsController } from './operator-approvals.controller';
 import { LedgerPostingService } from './ledger-posting.service';
-import { OperatorDepositsController } from './operator-deposits.controller';
 import { SyncGuardService } from './sync-guard.service';
 import { AccountConcurrencyLimiter } from './account-concurrency.limiter';
 import { FundsController } from './funds.controller';
@@ -37,7 +36,6 @@ import { TransfersController } from './transfers.controller';
   ],
   exports: [DepositService],
   controllers: [
-    OperatorDepositsController,
     OperatorApprovalsController,
     TransfersController,
     FundsController,

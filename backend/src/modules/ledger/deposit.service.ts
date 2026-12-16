@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable, UnprocessableEntityException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { type ConfigType } from '@nestjs/config';
 import type { EntityManager } from 'typeorm';
 import { limitsConfig } from '@config/limits.config';
-import { TransactionService } from '@database/transaction.service';
-import { AccountsService, ApprovalRequestStore, type PendingApprovalDto } from '@modules/accounts';
+import { AccountsService } from '@modules/accounts';
 import { AuditService } from '@modules/audit';
 import { OutboxWriter } from '@modules/outbox';
 import { ErrorCode } from '@common/errors/error-code.enum';
@@ -14,174 +13,40 @@ import {
   formatBalance,
   formatMoney,
   parseBalance,
-  parsePositiveMoney,
 } from '@common/money';
 import type { TransferCompleted } from '@common/events';
-import { DepositDto, DepositResultDto } from './deposit.dto';
-import {
-  FUNDING_ACCOUNT_ID,
-  LedgerPostingService,
-  type StoredResponse,
-} from './ledger-posting.service';
+import { FUNDING_ACCOUNT_ID, LedgerPostingService } from './ledger-posting.service';
 import type { Money } from '@common/money';
-
-type Outcome =
-  | { kind: 'replay'; stored: StoredResponse }
-  | { kind: 'done'; rejected: boolean; result: Record<string, unknown> };
-
-/** The stored answer of a deposit that waits for a second operator (replayed as 202). */
-const PENDING_CODE = 202;
 
 @Injectable()
 export class DepositService {
   constructor(
-    private readonly tx: TransactionService,
     private readonly accounts: AccountsService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxWriter,
     private readonly posting: LedgerPostingService,
-    private readonly approvals: ApprovalRequestStore,
     @Inject(limitsConfig.KEY) private readonly limits: ConfigType<typeof limitsConfig>,
   ) {}
-
-  /**
-   * UC-3 with the counter controls: above `DEPOSIT_LIMIT_PER_TX` the deposit is refused (422
-   * DEPOSIT_LIMIT_EXCEEDED, audited, no transfer row); above `DEPOSIT_APPROVAL_THRESHOLD` it is filed
-   * for a second operator (202 PENDING_APPROVAL) and posts only when approved. Both answers are stored
-   * under the Idempotency-Key, so a retry never files twice.
-   */
-  async deposit(
-    actor: string,
-    key: string,
-    body: DepositDto,
-    correlationId: string,
-  ): Promise<DepositResultDto | PendingApprovalDto> {
-    const amount = parsePositiveMoney(body.amount),
-      toId = body.toAccountId.toLowerCase();
-    const hash = this.posting.hashRequest('/v1/operator/deposits', {
-      amount: formatMoney(amount),
-      toAccountId: toId,
-    });
-    const { approvalThreshold } = this.limits.deposit;
-    await this.assertWithinCounterLimit(actor, toId, amount, correlationId);
-    if ((amount as bigint) > (approvalThreshold as bigint)) {
-      const filed = await this.tx.run(async manager => {
-        const stored = await this.posting.claimKey(manager, actor, key, hash);
-        if (stored) return stored;
-        const request = await this.approvals.insert(manager, {
-          kind: 'DEPOSIT',
-          accountId: toId,
-          amount: formatMoney(amount),
-          reason: null,
-          makerUserId: actor,
-        });
-        await this.audit.record(manager, {
-          actor,
-          role: 'operator',
-          action: 'approval.request',
-          outcome: 'SUCCESS',
-          target: { type: 'approval_request', id: request.id },
-          correlationId,
-          metadata: { id: toId },
-        });
-        const answer: StoredResponse = {
-          code: PENDING_CODE,
-          body: { status: 'PENDING_APPROVAL', approvalId: request.id },
-        };
-        await manager.query(
-          'UPDATE idempotency_keys SET response_code=$3,response_body=$4::jsonb WHERE user_id=$1 AND idem_key=$2',
-          [actor, key, answer.code, JSON.stringify(answer.body)],
-        );
-        return answer;
-      });
-      if (filed.code === PENDING_CODE) return filed.body as unknown as PendingApprovalDto;
-      return this.posting.replay<DepositResultDto>(filed);
-    }
-    const outcome = await this.tx.run<Outcome>(async manager => {
-      const stored = await this.posting.claimKey(manager, actor, key, hash);
-      if (stored) {
-        if (stored.code === PENDING_CODE)
-          return { kind: 'done', rejected: false, result: stored.body };
-        return { kind: 'replay', stored };
-      }
-      return this.post(manager, { actor, key, toId, amount, correlationId });
-    });
-    // The rejection, its audit and the key are committed before the 422 leaves.
-    if (outcome.kind === 'replay') return this.posting.replay<DepositResultDto>(outcome.stored);
-    if (outcome.rejected) throw new UnprocessableEntityException(outcome.result);
-    return outcome.result as unknown as DepositResultDto;
-  }
-
-  /**
-   * The checker approves a filed deposit: the posting runs in the caller's transaction, under the
-   * approval row lock, with the checker as the actor and the approval id as the idempotency key.
-   * Returns the transfer id, or the reject reason when the destination is no longer ACTIVE (the
-   * REJECTED transfer is stored like any deposit and the request is still APPROVED).
-   */
-  async postApproved(
-    manager: EntityManager,
-    input: {
-      checker: string;
-      approvalId: string;
-      toId: string;
-      amount: Money;
-      correlationId: string;
-    },
-  ): Promise<{ transferId: string; rejected: boolean }> {
-    const key = `approval:${input.approvalId}`;
-    const hash = this.posting.hashRequest('/v1/operator/deposits', {
-      amount: formatMoney(input.amount),
-      toAccountId: input.toId,
-    });
-    const stored = await this.posting.claimKey(manager, input.checker, key, hash);
-    if (stored) throw new Error('Approval was already posted');
-    const done = await this.post(manager, {
-      actor: input.checker,
-      key,
-      toId: input.toId,
-      amount: input.amount,
-      correlationId: input.correlationId,
-    });
-    return { transferId: String(done.result.transferId), rejected: done.rejected };
-  }
-
-  /** The hard cap of a counter deposit: refused (422, audited, no transfer row) above `DEPOSIT_LIMIT_PER_TX`. */
-  private async assertWithinCounterLimit(
-    actor: string,
-    toId: string,
-    amount: Money,
-    correlationId: string,
-  ): Promise<void> {
-    if (!this.exceedsCounterLimit(amount)) return;
-    await this.auditCounterLimit(actor, toId, correlationId);
-    throw new UnprocessableEntityException({
-      errorCode: ErrorCode.DEPOSIT_LIMIT_EXCEEDED,
-      message: 'Deposit amount is above the counter limit',
-    });
-  }
 
   private exceedsCounterLimit(amount: Money): boolean {
     return (amount as bigint) > (this.limits.deposit.perTx as bigint);
   }
 
-  /** Outside a transaction (the old route) through `recordDenied`; inside the engine's, with its manager. */
   private auditCounterLimit(
+    manager: EntityManager,
     actor: string,
     toId: string,
     correlationId: string,
-    manager?: EntityManager,
   ): Promise<void> {
-    const entry = {
+    return this.audit.record(manager, {
       actor,
-      role: 'operator' as const,
-      action: 'deposit' as const,
-      target: { type: 'account' as const, id: toId },
+      role: 'operator',
+      action: 'deposit',
+      outcome: 'DENIED',
+      target: { type: 'account', id: toId },
       correlationId,
       metadata: { id: toId, reason: ErrorCode.DEPOSIT_LIMIT_EXCEEDED },
-    };
-    return manager
-      ? this.audit.record(manager, { ...entry, outcome: 'DENIED' })
-      : this.audit.recordDenied(entry);
+    });
   }
 
   /**
@@ -202,7 +67,7 @@ export class DepositService {
   ): Promise<{ transferId: string | null; errorCode: string | null }> {
     const { actor, instanceId, nodeId, toId, amount, correlationId } = input;
     if (this.exceedsCounterLimit(amount)) {
-      await this.auditCounterLimit(actor, toId, correlationId, manager);
+      await this.auditCounterLimit(manager, actor, toId, correlationId);
       return { transferId: null, errorCode: ErrorCode.DEPOSIT_LIMIT_EXCEEDED };
     }
     const key = `wf:${instanceId}:${nodeId}`;

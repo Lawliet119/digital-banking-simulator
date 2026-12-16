@@ -8,12 +8,17 @@ export type DevRole = (typeof DEV_ROLES)[number];
 
 const SUB = /^[A-Za-z0-9-]{1,64}$/;
 
-export type DevTokenRequest = { role: DevRole; sub: string } | { error: string };
+/** What an operator does in a workflow. `--kind` also registers the token's subject as staff. */
+const DEV_KINDS = ['maker', 'checker'] as const;
+export type DevKind = (typeof DEV_KINDS)[number];
 
-/** Reads and checks `?role=&sub=`. Pure, so the rules are tested without a server. */
+export type DevTokenRequest = { role: DevRole; sub: string; kind?: DevKind } | { error: string };
+
+/** Reads and checks `?role=&sub=[&kind=]`. Pure, so the rules are tested without a server. */
 export function parseDevTokenQuery(search: URLSearchParams): DevTokenRequest {
   const keys = [...search.keys()];
-  if (keys.some(key => key !== 'role' && key !== 'sub')) return { error: 'unknown parameter' };
+  if (keys.some(key => key !== 'role' && key !== 'sub' && key !== 'kind'))
+    return { error: 'unknown parameter' };
   if (search.getAll('role').length !== 1 || search.getAll('sub').length !== 1) {
     return { error: 'role and sub are each required once' };
   }
@@ -21,14 +26,20 @@ export function parseDevTokenQuery(search: URLSearchParams): DevTokenRequest {
   const sub = search.get('sub') ?? '';
   if (!(DEV_ROLES as readonly string[]).includes(role)) return { error: 'unknown role' };
   if (!SUB.test(sub)) return { error: 'sub must match ^[A-Za-z0-9-]{1,64}$' };
-  return { role: role as DevRole, sub };
+  const kinds = search.getAll('kind');
+  if (kinds.length === 0) return { role: role as DevRole, sub };
+  const kind = kinds[0] ?? '';
+  if (kinds.length !== 1 || !(DEV_KINDS as readonly string[]).includes(kind))
+    return { error: 'kind must be maker or checker, once' };
+  if (role !== 'operator') return { error: 'only an operator has a kind' };
+  return { role, sub, kind: kind as DevKind };
 }
 
 /**
  * Arguments of the token CLI, run with the current Node directly (no shell, no `npm.cmd`): every
  * value is one array element, never part of a command string.
  */
-export function tokenCommand(role: DevRole, sub: string): string[] {
+export function tokenCommand(role: DevRole, sub: string, kind?: DevKind): string[] {
   return [
     '-r',
     'ts-node/register',
@@ -39,6 +50,7 @@ export function tokenCommand(role: DevRole, sub: string): string[] {
     role,
     '--sub',
     sub,
+    ...(kind ? ['--kind', kind] : []),
   ];
 }
 
@@ -69,7 +81,7 @@ export function devAuthPlugin(
         if ('error' in parsed) return reply(400, parsed);
         execFile(
           process.execPath,
-          tokenCommand(parsed.role, parsed.sub),
+          tokenCommand(parsed.role, parsed.sub, parsed.kind),
           {
             cwd: backendDir,
             env: { ...process.env, NODE_ENV: 'development' },

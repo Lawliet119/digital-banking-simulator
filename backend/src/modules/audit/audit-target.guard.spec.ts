@@ -23,7 +23,7 @@ const VALID: Record<AuditTargetType, string[]> = {
   workflow_instance: [UUID],
   workflow_task: [UUID],
   workflow_version: [UUID],
-  route: ['GET /v1/audit/entries', 'POST /v1/operator/deposits', 'GET (unknown route)'],
+  route: ['GET /v1/audit/entries', 'POST /v1/workflows/:key/start', 'GET (unknown route)'],
 };
 
 const INVALID: Record<AuditTargetType, string[]> = {

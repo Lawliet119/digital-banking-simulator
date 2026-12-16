@@ -51,7 +51,7 @@ describe('DBS-70 Demo Data Seed CLI (offline e2e)', () => {
           {
             toAccountId: '22222222-2222-4222-8222-222222222222',
             amount: '50000000',
-            transferId: null,
+            instanceId: null,
             status: SEED_STEP_SKIPPED,
             skipped: true,
           },
@@ -315,6 +315,7 @@ describe('DBS-70 Demo Data Seed CLI (offline e2e)', () => {
             accounts: [
               {
                 id: '22222222-2222-4222-8222-222222222222',
+                accountNumber: '100000000006',
                 type: 'CHECKING',
                 status: 'ACTIVE',
                 reused: false,
@@ -327,7 +328,7 @@ describe('DBS-70 Demo Data Seed CLI (offline e2e)', () => {
           {
             toAccountId: '22222222-2222-4222-8222-222222222222',
             amount: '50000000',
-            transferId: '33333333-3333-4333-8333-333333333333',
+            instanceId: '33333333-3333-4333-8333-333333333333',
             status: 'COMPLETED',
           },
         ],

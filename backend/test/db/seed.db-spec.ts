@@ -1,5 +1,6 @@
 import { OPERATOR_SUB, runSeed, SEED_CUSTOMERS, type SeedTokens } from '../../src/scripts/seed';
 import { startDepositApp } from '../support/deposit-app';
+import { registerMaker } from '../support/counter-deposit';
 import { checkLedgerInvariants } from '../support/invariants';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 
@@ -22,7 +23,8 @@ describe('DBS-70 seed.ts: demo data creation via HTTP API (PostgreSQL integratio
   beforeAll(async () => {
     db = await createTempDatabase();
     await migrate(db.url);
-    app = await startDepositApp(db.url);
+    app = await startDepositApp(db.url, { workflow: true });
+    await registerMaker((sql, args) => db.runner.query(sql, args), 'demo-operator');
 
     const operatorToken = await app.issuer.token('operator', { sub: OPERATOR_SUB });
     const customers: Record<string, string> = {};

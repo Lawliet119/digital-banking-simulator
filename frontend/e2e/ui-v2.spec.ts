@@ -54,7 +54,7 @@ test('UI v2: both sides see amount and counterparty; summaries, limit and recent
   test.setTimeout(150_000);
   const sender = await customerWithAccount(request, 'Giang Gửi Tiền');
   const receiver = await customerWithAccount(request, 'Quách Nhận Tiền');
-  await deposit(request, sender.accountId, '1000000');
+  await deposit(request, sender, '1000000');
   await transfer(request, sender, receiver.accountId, '250000');
   const api = asUser(request, await tokenFor(request, 'customer', sender.sub));
   const limits = (await (await api.get(`/v1/accounts/${sender.accountId}/limits`)).json()) as {
@@ -112,7 +112,7 @@ test('UI v2: the flag list names both sides; the auditor opens one record', asyn
   test.setTimeout(120_000);
   const sender = await customerWithAccount(request, 'Cờ Người Gửi');
   const receiver = await customerWithAccount(request, 'Cờ Người Nhận');
-  await deposit(request, sender.accountId, '21000000');
+  await deposit(request, sender, '21000000');
   const sent = await transfer(request, sender, receiver.accountId, '20000000');
 
   await signIn(page, 'operator', freshSub('operator'));

@@ -74,8 +74,8 @@ test("P0-C runInjection executes all 6 patterns including mid-run ATO_DRAIN and 
     const fakeCall = async (_base, path, _tok, opts) => {
       calls.push({ path, body: opts?.body });
       if (path === "/v1/customers/me") return { status: 201, json: { id: "cust-1" } };
-      if (path === "/v1/accounts") return { status: 201, json: { id: uuid(9000 + txSeq++) } };
-      if (path === "/v1/operator/deposits") return { status: 201, json: { transferId: uuid(8000 + txSeq++) } };
+      if (path === "/v1/accounts") return { status: 201, json: { id: uuid(9000 + txSeq++), accountNumber: "100000000006" } };
+      if (path === "/v1/workflows/counter-deposit/start") return { status: 202, json: { instanceId: uuid(8000 + txSeq++), status: "COMPLETED" } };
       if (path === "/v1/transfers") return { status: 201, json: { status: "COMPLETED", transferId: uuid(txSeq++) } };
       throw new Error(`Unexpected path ${path}`);
     };
@@ -100,13 +100,22 @@ test("P0-C runInjection executes all 6 patterns including mid-run ATO_DRAIN and 
     assert.equal(entries.length, 6);
     assert(entries.every((e) => e.label === "FRAUD"));
     // Verify ATO_DRAIN opened a fresh account and deposited 13M then drained 12M
-    const atoDeposit = calls.find((c) => c.path === "/v1/operator/deposits");
-    assert.equal(atoDeposit.body.amount, "13000000");
+    const atoDeposit = calls.find((c) => c.path === "/v1/workflows/counter-deposit/start");
+    assert.deepEqual(atoDeposit.body.input, { accountNumber: "100000000006", amount: "13000000" });
     const atoEntry = entries.find((e) => e.pattern === "ATO_DRAIN");
     assert.equal(atoEntry.steps[0].amount, "12000000");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("counterDeposit stops on a run that did not complete, and on a refused request", async () => {
+  const { counterDeposit } = createRequire(import.meta.url)("../lib/counter-deposit.cjs");
+  const account = { accountNumber: "100000000006" };
+  const waiting = async () => ({ status: 202, json: { instanceId: "run-1", status: "WAITING" } });
+  await assert.rejects(counterDeposit(waiting, "http://api", "t", account, "150000000", "k"), /run-1 is WAITING/);
+  const refused = async () => ({ status: 403, json: { errorCode: "STAFF_NOT_REGISTERED" } });
+  await assert.rejects(counterDeposit(refused, "http://api", "t", account, "1000", "k"), /403 STAFF_NOT_REGISTERED/);
 });
 
 test("P0-C evaluator (A13): measures t=0, 24h, 168h, graph alerts and separates density-induced (>269 RPS) clean flags", () => {

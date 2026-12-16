@@ -9,6 +9,7 @@ import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
 import { SUSPENDED_READ_ROUTES } from '../../src/modules/accounts/suspended-customer.guard';
+import { fundAccount, postFixtureDeposit } from '../support/fund';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 
@@ -49,12 +50,8 @@ describe('DBS-113 operator account lock and unlock', () => {
       .auth(token, { type: 'bearer' })
       .send(body as object);
 
-  const deposit = (toAccountId: string, amount: string, token = operatorToken) =>
-    request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(token, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId, amount });
+  const deposit = (toAccountId: string, amount: string) =>
+    postFixtureDeposit(app, toAccountId, amount);
 
   const transfer = (fromAccountId: string, toAccountId: string, amount: string, token: string) =>
     request(app.url)
@@ -96,7 +93,7 @@ describe('DBS-113 operator account lock and unlock', () => {
 
   it('TC-113-01 locks an ACTIVE account in one transaction: status=LOCKED, sessions_revoked_at, audit_log, and AccountStatusChanged outbox (including uppercase :id)', async () => {
     const minhAnh = await customer('Nguyễn Minh Anh');
-    await deposit(minhAnh.accountId, '2000000').expect(201);
+    await fundAccount(app, minhAnh.accountId, '2000000');
 
     const [beforeUser] = await q('SELECT sessions_revoked_at FROM users WHERE id = $1', [
       minhAnh.userId,
@@ -304,8 +301,8 @@ describe('DBS-113 operator account lock and unlock', () => {
   it('TC-113-04 revokes active sessions on lock (AC-11.1) and rejects transfers/deposits to or from a LOCKED account until unlocked (AC-11.2)', async () => {
     const a = await customer('Phạm Quốc Bảo');
     const b = await customer('Đặng Ngọc Mai');
-    await deposit(a.accountId, '1000000').expect(201);
-    await deposit(b.accountId, '500000').expect(201);
+    await fundAccount(app, a.accountId, '1000000');
+    await fundAccount(app, b.accountId, '500000');
 
     await lockReq(a.accountId, { reason: 'CONFIRMED_FRAUD' }).expect(200);
 
@@ -333,8 +330,8 @@ describe('DBS-113 operator account lock and unlock', () => {
     const aToB = await transfer(a.accountId, b.accountId, '100000', freshTokenA).expect(403);
     expect(aToB.body.errorCode).toBe(ErrorCode.ACCOUNT_SUSPENDED);
 
-    const depLocked = await deposit(a.accountId, '50000').expect(422);
-    expect(depLocked.body.errorCode).toBe(ErrorCode.ACCOUNT_NOT_ACTIVE);
+    const depLocked = await deposit(a.accountId, '50000');
+    expect(depLocked.errorCode).toBe(ErrorCode.ACCOUNT_NOT_ACTIVE);
 
     const [balA, balB] = await Promise.all([
       q('SELECT balance FROM accounts WHERE id = $1', [a.accountId]),
@@ -366,8 +363,8 @@ describe('DBS-113 operator account lock and unlock', () => {
       second,
       a.customerId,
     ]);
-    await deposit(second, '300000').expect(201);
-    await deposit(b.accountId, '300000').expect(201);
+    await fundAccount(app, second, '300000');
+    await fundAccount(app, b.accountId, '300000');
 
     await lockReq(a.accountId, { reason: 'CONFIRMED_FRAUD' }).expect(200);
     const [userRow] = await q('SELECT sessions_revoked_at FROM users WHERE id = $1', [a.userId]);
@@ -410,7 +407,7 @@ describe('DBS-113 operator account lock and unlock', () => {
     // Other customers and staff are untouched; a transfer to the customer's ACTIVE account still works.
     await request(app.url).get('/v1/accounts').auth(tokenB, { type: 'bearer' }).expect(200);
     await transfer(b.accountId, second, '10000', tokenB).expect(201);
-    await deposit(second, '10000').expect(201);
+    await fundAccount(app, second, '10000');
 
     await unlockReq(a.accountId, { reason: 'CUSTOMER_REQUEST' }).expect(200);
     await asA('get', '/v1/customers/me').expect(200);
@@ -419,7 +416,7 @@ describe('DBS-113 operator account lock and unlock', () => {
   it('TC-M10-P1-01 (BL-468) a blocked write leaves one customer.suspended_attempt line per user and minute, a blocked read none', async () => {
     const a = await customer('Đinh Văn Thử');
     const b = await customer('Mai Thị Nhận');
-    await deposit(a.accountId, '300000').expect(201);
+    await fundAccount(app, a.accountId, '300000');
     await lockReq(a.accountId, { reason: 'CONFIRMED_FRAUD' }).expect(200);
     const [userRow] = await q('SELECT sessions_revoked_at FROM users WHERE id = $1', [a.userId]);
     const fresh = Math.floor((userRow.sessions_revoked_at as Date).getTime() / 1000) + 1;
@@ -475,7 +472,7 @@ describe('DBS-113 operator account lock and unlock', () => {
     const b = await customer('Trần Văn Đích');
     for (const [reason, blocks, stored] of cases) {
       const a = await customer(`Khách ${stored}`);
-      await deposit(a.accountId, '200000').expect(201);
+      await fundAccount(app, a.accountId, '200000');
       await lockReq(a.accountId, { reason }).expect(200);
       const [row] = await q(
         'SELECT a.lock_reason, u.sessions_revoked_at FROM accounts a, users u WHERE a.id = $1 AND u.id = $2',
@@ -553,7 +550,7 @@ describe('DBS-113 operator account lock and unlock', () => {
 
   it('TC-M10-P4-01 (BL-473) a suspended customer reads exactly the allowlisted routes; every other customer route of the OpenAPI document answers 403 ACCOUNT_SUSPENDED', async () => {
     const a = await customer('Kiều Chỉ Đọc');
-    await deposit(a.accountId, '250000').expect(201);
+    await fundAccount(app, a.accountId, '250000');
     await lockReq(a.accountId, { reason: 'CONFIRMED_FRAUD' }).expect(200);
     const [{ id: transferId }] = await q(
       "SELECT id::text AS id FROM transfers WHERE to_account_id = $1 AND type = 'DEPOSIT'",
@@ -626,7 +623,7 @@ describe('DBS-113 operator account lock and unlock', () => {
   it('TC-113-05 never leaks the lock reason or its fingerprint in outbox events or any customer response (BR-13, T14)', async () => {
     const a = await customer('Vũ Thanh Tùng');
     const b = await customer('Ngô Bảo Châu');
-    await deposit(a.accountId, '1000000').expect(201);
+    await fundAccount(app, a.accountId, '1000000');
 
     // BL-472: a blocking code with a free note; the note joins the reason in the audit fingerprint only.
     const secretReason = 'Nghi ngờ gian lận rửa tiền hồ sơ AML-998877';

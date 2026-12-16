@@ -147,6 +147,7 @@ export interface SeedOptions {
 
 export interface SeedAccountResult {
   id: string;
+  accountNumber: string;
   type: 'CHECKING' | 'SAVINGS';
   status: string;
   reused: boolean;
@@ -166,8 +167,8 @@ export const SEED_STEP_SKIPPED = 'SKIPPED_ALREADY_APPLIED';
 export interface SeedDepositResult {
   toAccountId: string;
   amount: string;
-  /** `null` when the step was skipped (nothing was sent, so there is no transfer to name). */
-  transferId: string | null;
+  /** The `counter-deposit` run; `null` when the step was skipped (nothing was sent). */
+  instanceId: string | null;
   status: string;
   /** BL-213: the balance already reflected this deposit, so it was not sent again. */
   skipped?: boolean;
@@ -202,6 +203,7 @@ export class SeedError extends Error {
 
 interface RawAccountDto {
   id: string;
+  accountNumber: string;
   type: 'CHECKING' | 'SAVINGS' | 'SYSTEM';
   status: string;
   balance?: string;
@@ -276,6 +278,61 @@ export async function requestJson<T>(
   }
 
   return { status: response.status, data: parsed as T };
+}
+
+function subjectOf(token: string): string {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()) as {
+      sub?: unknown;
+    };
+    return typeof payload.sub === 'string' ? payload.sub : OPERATOR_SUB;
+  } catch {
+    return OPERATOR_SUB;
+  }
+}
+
+/**
+ * Puts money into an account the way the counter does (ADR-25): starts the `counter-deposit`
+ * workflow as a maker. Demo amounts are below the approval threshold, so the answer must already be
+ * COMPLETED; anything else stops the caller.
+ */
+export async function counterDeposit(
+  baseUrl: string,
+  token: string,
+  account: { accountNumber: string },
+  amount: string,
+  idempotencyKey: string,
+): Promise<{ instanceId: string }> {
+  let data: { instanceId: string; status: string };
+  try {
+    ({ data } = await requestJson<{ instanceId: string; status: string }>(
+      `${baseUrl}/v1/workflows/counter-deposit/start`,
+      'POST',
+      token,
+      { input: { accountNumber: account.accountNumber, amount } },
+      idempotencyKey,
+    ));
+  } catch (error) {
+    const body =
+      error instanceof SeedError ? (error.responseBody as { errorCode?: string }) : undefined;
+    if (error instanceof SeedError && body?.errorCode === 'STAFF_NOT_REGISTERED') {
+      throw new SeedError(
+        `${error.message}\nThe operator of the seed is not a registered maker. ` +
+          `Local: npm run auth:dev-token -- --role operator --kind maker --sub ${subjectOf(token)} ` +
+          `(with DATABASE_URL set). Cloud: infra/scripts/seed-staff-directory.sh.`,
+        error.status,
+        error.responseBody,
+      );
+    }
+    throw error;
+  }
+  if (data.status !== 'COMPLETED') {
+    throw new SeedError(
+      `Deposit of ${amount} to ${account.accountNumber} did not complete: counter-deposit run ` +
+        `${data.instanceId} is ${data.status}. Open the run to see why.`,
+    );
+  }
+  return { instanceId: data.instanceId };
 }
 
 export async function resolveTokens(
@@ -443,11 +500,13 @@ export async function runSeed(
     for (const accPlan of plan.accounts) {
       const match = existingAccounts.find(a => a.type === accPlan.type);
       let accountId: string;
+      let accountNumber: string;
       let status: string;
       let reused: boolean;
 
       if (match) {
         accountId = match.id;
+        accountNumber = match.accountNumber;
         status = match.status;
         reused = true;
       } else {
@@ -458,6 +517,7 @@ export async function runSeed(
           { type: accPlan.type },
         );
         accountId = openRes.data.id;
+        accountNumber = openRes.data.accountNumber;
         status = openRes.data.status;
         reused = false;
         existingAccounts.push(openRes.data);
@@ -465,6 +525,7 @@ export async function runSeed(
 
       const accResult: SeedAccountResult = {
         id: accountId,
+        accountNumber,
         type: accPlan.type,
         status,
         reused,
@@ -533,26 +594,26 @@ export async function runSeed(
         depositResults.push({
           toAccountId: acc.id,
           amount: accPlan.initialDeposit,
-          transferId: null,
+          instanceId: null,
           status: SEED_STEP_SKIPPED,
           skipped: true,
         });
         continue;
       }
 
-      const depositRes = await requestJson<RawTransferResultDto>(
-        `${baseUrl}/v1/operator/deposits`,
-        'POST',
+      const { instanceId } = await counterDeposit(
+        baseUrl,
         tokens.operator,
-        { toAccountId: acc.id, amount: accPlan.initialDeposit },
+        acc,
+        accPlan.initialDeposit,
         accPlan.depositIdempotencyKey,
       );
 
       depositResults.push({
         toAccountId: acc.id,
         amount: accPlan.initialDeposit,
-        transferId: depositRes.data.transferId,
-        status: depositRes.data.status,
+        instanceId,
+        status: 'COMPLETED',
       });
     }
   }
@@ -799,8 +860,8 @@ export function formatReport(report: SeedReport): string {
   lines.push(`OPERATOR DEPOSITS (${report.deposits.length} transactions):`);
   for (const d of report.deposits) {
     const amountStr = `${Number(d.amount).toLocaleString('vi-VN')} VND`;
-    const tx = d.skipped ? 'skipped (balance already reflects it)' : d.transferId;
-    lines.push(`• Target: ${d.toAccountId} | Amount: ${amountStr} | Tx: ${tx}`);
+    const run = d.skipped ? 'skipped (balance already reflects it)' : d.instanceId;
+    lines.push(`• Target: ${d.toAccountId} | Amount: ${amountStr} | Run: ${run}`);
   }
 
   lines.push('');

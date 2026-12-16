@@ -8,7 +8,7 @@ export interface RoleDenial {
   readonly roles: readonly Role[];
   /** HTTP verb. */
   readonly method: string;
-  /** The route template (`/v1/operator/deposits`), never the URL: a query string can carry anything. */
+  /** The route template (`/v1/workflows/:key/start`), never the URL: a query string can carry anything. */
   readonly route: string;
   /** Server-generated request code (`correlationIdMiddleware`). */
   readonly correlationId: string;

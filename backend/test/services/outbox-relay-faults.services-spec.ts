@@ -18,6 +18,7 @@ import { startElasticMqContainer, type StartedElasticMq } from '../support/elast
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
 import { CHILD_APPLICATION_NAME } from '../support/relay-crash-name';
+import { fundAccount } from '../support/fund';
 
 installSilentRootLogger();
 
@@ -498,14 +499,8 @@ describe('outbox relay under failure (real PostgreSQL + ElasticMQ)', () => {
     try {
       const sender = await seedDepositTarget(db.runner);
       const receiver = await seedDepositTarget(db.runner);
-      const operator = await app.issuer.token('operator', { sub: randomUUID() });
       const customer = await app.issuer.token('customer', { sub: sender.sub });
-      await request(app.url)
-        .post('/v1/operator/deposits')
-        .auth(operator, { type: 'bearer' })
-        .set('Idempotency-Key', randomUUID())
-        .send({ toAccountId: sender.accountId, amount: '5000000' })
-        .expect(201);
+      await fundAccount(app, sender.accountId, '5000000');
       for (let i = 0; i < 24; i++) {
         await request(app.url)
           .post('/v1/transfers')

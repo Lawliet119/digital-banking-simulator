@@ -4,6 +4,7 @@ import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-
 import { startDepositApp, type DepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
 import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
+import { fundAccount } from '../support/fund';
 
 /**
  * Bulkhead (load test 10, fan-in): a row that many transfers wait on must not take the connection
@@ -26,11 +27,7 @@ describe('account bulkhead (TRANSFER_ACCOUNT_CONCURRENCY)', () => {
     const token = await app.issuer.token('customer', { sub: randomUUID() });
     await post('/v1/customers/me', token, sampleSignUp(name), null).expect(200);
     const opened = await post('/v1/accounts', token, { type: 'CHECKING' }, null).expect(201);
-    if (deposit !== '0')
-      await post('/v1/operator/deposits', operator, {
-        toAccountId: opened.body.id,
-        amount: deposit,
-      }).expect(201);
+    if (deposit !== '0') await fundAccount(app, opened.body.id, deposit);
     return { token, accountId: opened.body.id };
   }
   const transfer = (from: Customer, to: Customer, amount: string, key = randomUUID()) =>

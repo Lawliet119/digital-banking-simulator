@@ -40,8 +40,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export class ApprovalRequestDto {
   @ApiProperty({ format: 'uuid', example: '5b1f6c2e-8a3d-4e7f-9c21-0d4b6a8e1f37' })
   id!: string;
-  @ApiProperty({ enum: ['DEPOSIT', 'UNLOCK'], example: 'DEPOSIT' })
-  kind!: ApprovalKind;
+  @ApiProperty({ enum: ['UNLOCK'], example: 'UNLOCK' })
+  kind!: 'UNLOCK';
   @ApiProperty({ enum: ['PENDING', 'APPROVED', 'REJECTED'], example: 'PENDING' })
   status!: ApprovalStatus;
   @ApiProperty({ format: 'uuid', example: '2e859a80-d4d0-471d-8cee-e9d0de9d4bc7' })
@@ -50,7 +50,12 @@ export class ApprovalRequestDto {
   accountNumber!: string | null;
   @ApiProperty({ type: String, nullable: true, example: 'Nguyễn ••• Anh' })
   ownerName!: string | null;
-  @ApiProperty({ type: String, nullable: true, example: '150000000', description: 'DEPOSIT only' })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description: 'Always null for an UNLOCK',
+  })
   amount!: string | null;
   @ApiProperty({
     type: String,
@@ -80,7 +85,7 @@ export class ApprovalRequestDto {
     format: 'uuid',
     nullable: true,
     example: null,
-    description: 'Approved deposit only',
+    description: 'Always null for an UNLOCK',
   })
   transferId!: string | null;
 }
@@ -90,7 +95,7 @@ export class ApprovalListDto {
   items!: ApprovalRequestDto[];
 }
 
-/** 202 answer of a deposit or an unlock that now waits for a second operator. */
+/** 202 answer of an unlock or a risk configuration that now waits for a second operator. */
 export class PendingApprovalDto {
   @ApiProperty({ enum: ['PENDING_APPROVAL'], example: 'PENDING_APPROVAL' })
   status!: 'PENDING_APPROVAL';
@@ -149,7 +154,7 @@ export class ApprovalRequestStore {
   async insert(
     manager: EntityManager,
     request: {
-      kind: ApprovalKind;
+      kind: 'UNLOCK';
       accountId: string;
       amount: string | null;
       reason: string | null;
@@ -297,7 +302,10 @@ export class ApprovalRequestStore {
     return rows[0].decidedAt;
   }
 
-  /** Pending requests first (oldest first), then the latest decided ones; at most `limit`. */
+  /**
+   * Unlock requests for the operator queue: pending first (oldest first), then the latest decided ones;
+   * at most `limit`. DEPOSIT rows from before ADR-25 stay in the table and are not listed.
+   */
   async list(
     manager: EntityManager,
     callerUserId: string,
@@ -315,6 +323,7 @@ export class ApprovalRequestStore {
        FROM approval_requests r
        JOIN accounts a ON a.id = r.account_id
        LEFT JOIN customers c ON c.id = a.customer_id
+       WHERE r.kind = 'UNLOCK'
        ORDER BY (r.status = 'PENDING') DESC,
                 CASE WHEN r.status = 'PENDING' THEN r.created_at END ASC,
                 r.decided_at DESC NULLS LAST, r.id
@@ -323,14 +332,14 @@ export class ApprovalRequestStore {
     );
     return rows.map(row => ({
       id: row.id,
-      kind: row.kind,
+      kind: 'UNLOCK' as const,
       status: row.status,
       accountId: row.accountId,
       accountNumber: row.accountNumber,
       ownerName: maskedOwner(row.ownerName),
       amount: row.amount,
       reason: row.reason,
-      lockReason: row.kind === 'UNLOCK' ? row.lockReason : null,
+      lockReason: row.lockReason,
       mine: row.makerUserId.toLowerCase() === callerUserId.toLowerCase(),
       createdAt: row.createdAt.toISOString(),
       decidedAt: row.decidedAt?.toISOString() ?? null,

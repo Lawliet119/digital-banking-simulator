@@ -9,6 +9,7 @@ import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { postBackdatedTransfer } from '../support/backdated-transfer';
 import { checkLedgerInvariants } from '../support/invariants';
+import { fundAccount } from '../support/fund';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 type Row = Awaited<ReturnType<typeof seedDepositTarget>>;
@@ -20,7 +21,7 @@ type Row = Awaited<ReturnType<typeof seedDepositTarget>>;
  * append-only, so a line can be inserted in the past, never moved there).
  */
 describe('DBS-85 the daily limit resets at 00:00 Vietnam time while the database runs on UTC', () => {
-  let db: TempDatabase, app: App, operator: string;
+  let db: TempDatabase, app: App;
   const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
   const tx = () => app.app.get(TransactionService, { strict: false });
   const accounts = () => app.app.get(AccountsService, { strict: false });
@@ -28,13 +29,7 @@ describe('DBS-85 the daily limit resets at 00:00 Vietnam time while the database
   const clock = () => app.app.get(Clock, { strict: false });
   const at = (iso: string) => new Date(iso);
 
-  const deposit = (to: string, amount: string) =>
-    request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operator, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: to, amount })
-      .expect(201);
+  const deposit = (to: string, amount: string) => fundAccount(app, to, amount);
   async function funded(amount: string): Promise<Row> {
     const row = await seedDepositTarget(db.runner);
     await deposit(row.accountId, amount);
@@ -67,7 +62,6 @@ describe('DBS-85 the daily limit resets at 00:00 Vietnam time while the database
     db = await createTempDatabase();
     await migrate(db.url);
     app = await startDepositApp(db.url);
-    operator = await app.issuer.token('operator', { sub: randomUUID() });
   });
   afterEach(async () => {
     jest.restoreAllMocks();

@@ -40,7 +40,6 @@ Màn hình đăng nhập local chọn vai trò và mã người dùng (`sub`). C
 | Khách hàng     | `/transfers/:id`                    | biên lai: trạng thái, số tiền, hai tài khoản, lý do nếu bị từ chối                                                                                                                                             |
 | Khách hàng     | `/notifications`                    | số tiền, người đối ứng, số dư sau; lọc vào/ra/tài khoản; đánh dấu đã đọc; tổng hôm nay                                                                                                                         |
 | Nhân viên      | `/operator/accounts`                | tìm theo tên, số tài khoản hoặc mã; khóa và mở khóa kèm lý do bắt buộc ở khung bên                                                                                                                             |
-| Nhân viên      | `/operator/deposit`                 | nạp tiền tại quầy, cùng quy tắc `Idempotency-Key` như chuyển tiền                                                                                                                                              |
 | Nhân viên      | `/operator/fraud-flags`             | đếm cờ theo trạng thái review; danh sách có tên hai bên và số tiền; lọc mức, review, ngày, nguồn, khoảng tiền, tài khoản hoặc tên; tự làm mới 10 giây                                                          |
 | Nhân viên      | `/operator/fraud-flags/:transferId` | điểm do server trả, luật trúng (có thể rỗng), khối «Điểm model (thử nghiệm)» khi có kết quả model (ML M5), form review một lần; nút «Khóa tài khoản gửi/nhận» mở hộp khóa với lý do `CONFIRMED_FRAUD` điền sẵn |
 | Nhân viên      | `/operator/graph-alerts`            | cảnh báo mẫu dòng tiền từ lớp đồ thị Neo4j (G4), lọc theo mẫu/trạng thái, ghi kết luận một lần vào bảng chỉ-thêm; khóa cả đường dây, link sang hàng chờ cờ lọc theo mã đồ thị                                  |
@@ -101,7 +100,7 @@ Mỗi test dùng `sub` ngẫu nhiên nên không phụ thuộc dữ liệu cũ. 
 ## Quy tắc
 
 - **Tiền là chuỗi số nguyên đồng**, xử lý bằng `BigInt` (`src/lib/money.ts`). Không đổi sang `number`.
-- **Form chuyển và nạp tiền** giữ một `Idempotency-Key` cho mỗi lần thử (`src/lib/idempotency.ts`): lỗi mạng, timeout, 5xx, 429 gửi lại cùng mã; câu trả lời dứt khoát (2xx, 4xx khác 429) mới đổi mã.
+- **Form chuyển tiền và form start workflow** (nạp tại quầy) giữ một `Idempotency-Key` cho mỗi lần thử (`src/lib/idempotency.ts`): lỗi mạng, timeout, 5xx, 429 gửi lại cùng mã; câu trả lời dứt khoát (2xx, 4xx khác 429) mới đổi mã.
 - **Token** ở bộ nhớ và `sessionStorage`, không bao giờ `localStorage` (ESLint chặn).
 - **Lỗi** đọc theo `errorCode` (`src/api/problem.ts`), không theo `detail`. Mã chưa biết hiện câu chung kèm mã truy vết.
 - **401** đưa về màn hình đăng nhập với "Phiên đã hết hạn hoặc bị thu hồi".

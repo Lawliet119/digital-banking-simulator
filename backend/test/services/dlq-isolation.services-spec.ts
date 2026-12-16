@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import {
   GetQueueAttributesCommand,
@@ -270,7 +269,7 @@ describe('DBS-125 a failing consumer dead-letters alone; broken messages; redriv
       idleInTransactionTimeoutMs: 10000,
     } as never);
     app = await startDepositApp(db.url);
-    fx = riskFixtures(app, await app.issuer.token('operator', { sub: randomUUID() }));
+    fx = riskFixtures(app);
   });
   beforeEach(async () => {
     // Each test stands alone: nothing left on any queue by the one before it.

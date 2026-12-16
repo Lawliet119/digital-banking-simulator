@@ -5,6 +5,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { RateLimitMetrics, RateLimiter } from '@common/rate-limit';
 import { RedisClient, RedisMetrics } from '@libs/redis';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
+import { fundAccount } from '../support/fund';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { startLatencyProxy } from '../support/latency-proxy';
 import { startPostgresContainer, stopPostgresContainer } from '../support/postgres.container';
@@ -26,7 +27,6 @@ interface Clocked {
  */
 describe('DBS-89 rate limit against Valkey and PostgreSQL', () => {
   let valkey: StartedValkey, proxy: Proxy, db: TempDatabase;
-  let operator: string;
   const apps: App[] = [];
   const BASE = Date.UTC(2026, 2, 15, 3, 0, 0); // 15 Mar 2026 03:00:00Z, minute boundary
   let nextMinute = 0;
@@ -57,15 +57,9 @@ describe('DBS-89 rate limit against Valkey and PostgreSQL', () => {
     }
     return app;
   }
-  const deposit = (app: App, to: string, amount: string) =>
-    request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operator, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: to, amount });
   async function funded(app: App, amount = '1000000'): Promise<Row> {
     const row = await seedDepositTarget(db.runner);
-    expect((await deposit(app, row.accountId, amount)).status).toBe(201);
+    await fundAccount(app, row.accountId, amount);
     return row;
   }
   const transfer = async (app: App, from: Row, to: Row, amount = '1000', key = randomUUID()) =>
@@ -108,7 +102,6 @@ describe('DBS-89 rate limit against Valkey and PostgreSQL', () => {
     let app: App;
     beforeAll(async () => {
       app = await start();
-      operator = await app.issuer.token('operator', { sub: randomUUID() });
     });
 
     it('TC-89-05 the 101st request of a minute from one IP is 429 RATE_LIMITED with Retry-After', async () => {
@@ -303,7 +296,6 @@ describe('DBS-89 rate limit against Valkey and PostgreSQL', () => {
     let app: App;
     beforeAll(async () => {
       app = await start();
-      operator = await app.issuer.token('operator', { sub: randomUUID() });
     });
 
     it('TC-89-09 dead Redis: nothing is limited, money still moves, fallback is counted', async () => {

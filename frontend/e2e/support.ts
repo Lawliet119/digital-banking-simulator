@@ -8,8 +8,14 @@ export type Role = 'customer' | 'operator' | 'auditor' | 'admin';
 export const freshSub = (role: Role) => `e2e-${role}-${randomUUID().slice(0, 8)}`;
 
 /** A token from the dev server, the same one the sign-in screen gets. */
-export async function tokenFor(request: APIRequestContext, role: Role, sub: string) {
-  const response = await request.get(`/__dev-auth/token?role=${role}&sub=${sub}`);
+export async function tokenFor(
+  request: APIRequestContext,
+  role: Role,
+  sub: string,
+  kind?: 'maker' | 'checker',
+) {
+  const staff = kind ? `&kind=${kind}` : '';
+  const response = await request.get(`/__dev-auth/token?role=${role}&sub=${sub}${staff}`);
   expect(response.status()).toBe(200);
   return ((await response.json()) as { token: string }).token;
 }
@@ -63,15 +69,20 @@ export async function customerWithAccount(
   return { sub, fullName, accountId: body.id, accountNumber: body.accountNumber };
 }
 
-/** An operator deposit (counter cash-in), as the operator screen will send it. */
-export async function deposit(request: APIRequestContext, accountId: string, amount: string) {
-  const api = asUser(request, await tokenFor(request, 'operator', freshSub('operator')));
+/** A counter cash-in below the approval threshold: a fresh maker starts `counter-deposit` (ADR-25). */
+export async function deposit(
+  request: APIRequestContext,
+  account: Pick<Customer, 'accountNumber'>,
+  amount: string,
+) {
+  const api = asUser(request, await tokenFor(request, 'operator', freshSub('operator'), 'maker'));
   const response = await api.post(
-    '/v1/operator/deposits',
-    { toAccountId: accountId, amount },
+    '/v1/workflows/counter-deposit/start',
+    { input: { accountNumber: account.accountNumber, amount } },
     { 'Idempotency-Key': randomUUID() },
   );
-  expect(response.status()).toBe(201);
+  expect(response.status()).toBe(202);
+  expect(((await response.json()) as { status: string }).status).toBe('COMPLETED');
 }
 
 /** Signs in through the sign-in screen. */

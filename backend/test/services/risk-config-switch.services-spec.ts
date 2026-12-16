@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { createClient } from 'redis';
 import { DataSource } from 'typeorm';
@@ -100,7 +99,7 @@ describe('RSK-06 DoD 4 / BL-239: rule-set switch while Valkey caches the old lat
     db = await createTempDatabase();
     await migrate(db.url);
     app = await startDepositApp(db.url, { fraud: true });
-    fx = riskFixtures(app, await app.issuer.token('operator', { sub: randomUUID() }));
+    fx = riskFixtures(app);
     source = await new DataSource({
       type: 'postgres',
       url: db.url,

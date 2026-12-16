@@ -31,7 +31,7 @@ flowchart LR
     KH -->|1. đăng nhập| COG
     NV -->|1. đăng nhập| COG
     KH -->|2. POST /v1/transfers<br/>JWT + Idempotency-Key| WAF
-    NV -->|2. POST /v1/operator/deposits<br/>JWT + Idempotency-Key| WAF
+    NV -->|2. POST /v1/workflows/counter-deposit/start<br/>JWT + Idempotency-Key| WAF
     WAF --> ALB -->|3| API
     API -->|4. xác minh chữ ký| COG
     API -->|5. rate limit, mốc thu hồi| RD

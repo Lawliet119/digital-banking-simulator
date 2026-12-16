@@ -45,6 +45,8 @@ interface Replay {
   status: string;
   key: string;
   input: Record<string, string>;
+  /** The graph of the version the instance is pinned to: a retry is read with that form. */
+  graph: WorkflowGraph;
 }
 
 const sameInput = (a: Record<string, string>, b: Record<string, string>): boolean => {
@@ -106,7 +108,7 @@ export class WorkflowService {
     idempotencyKey: string,
   ): Promise<Replay | undefined> {
     const rows = await manager.query<Replay[]>(
-      `SELECT i.id, i.status, i.input, d.key
+      `SELECT i.id, i.status, i.input, d.key, v.graph
          FROM workflow_instances i
          JOIN workflow_versions v ON v.id = i.version_id
          JOIN workflow_definitions d ON d.id = v.definition_id
@@ -114,6 +116,37 @@ export class WorkflowService {
       [userId, idempotencyKey],
     );
     return rows[0];
+  }
+
+  /**
+   * The answer to a request whose Idempotency-Key already made an instance. The same key must mean the same
+   * request (BR-07): a retry after a lost answer is the first instance, a corrected form under the old key is
+   * refused. The body is read with the form of the pinned version, so a publish, a deactivation, a changed
+   * limit or a retired approver since the first call does not turn a retry into an error.
+   */
+  private async replayOf(
+    found: Replay,
+    workflowKey: string,
+    rawInput: unknown,
+    starterId: string,
+  ): Promise<StartResultDto> {
+    const fields = fieldsOf(found.graph).map(field => ({
+      ...field,
+      required: false,
+      requiredIf: undefined,
+    }));
+    const checked = await validateStartInput(fields, rawInput, {
+      starterId,
+      limits: this.limitsForForms(),
+      staffLookup: () => Promise.resolve(true),
+    });
+    if (found.key !== workflowKey || !checked.ok || !sameInput(found.input, checked.input)) {
+      throw new UnprocessableEntityException({
+        errorCode: ErrorCode.IDEMPOTENCY_KEY_REUSED,
+        message: 'This Idempotency-Key was used for a different request',
+      });
+    }
+    return { instanceId: found.id, status: found.status };
   }
 
   /** `requiredIf` compares with a limit by name in the graph; the form only knows numbers, so the server resolves it. */
@@ -131,7 +164,38 @@ export class WorkflowService {
     return { depositApprovalThreshold: this.limits.deposit.approvalThreshold.toString() };
   }
 
-  start(
+  async start(
+    user: CurrentUserInfo,
+    workflowKey: string,
+    idempotencyKey: string,
+    rawInput: unknown,
+    correlationId: string,
+  ): Promise<StartResultDto> {
+    try {
+      return await this.startInTransaction(
+        user,
+        workflowKey,
+        idempotencyKey,
+        rawInput,
+        correlationId,
+      );
+    } catch (error) {
+      // BL-132: a start refused by `start_roles` or the staff kind leaves the same evidence as a 403
+      // of RolesGuard. Written after the start's transaction has rolled back, in its own.
+      if (error instanceof ForbiddenException) {
+        await this.audit.recordRoleDenied({
+          userId: user.userId,
+          roles: user.roles,
+          method: 'POST',
+          route: '/v1/workflows/:key/start',
+          correlationId,
+        });
+      }
+      throw error;
+    }
+  }
+
+  private startInTransaction(
     user: CurrentUserInfo,
     workflowKey: string,
     idempotencyKey: string,
@@ -140,6 +204,7 @@ export class WorkflowService {
   ): Promise<StartResultDto> {
     return this.tx.run(async manager => {
       const replay = await this.findByKey(manager, user.userId, idempotencyKey);
+      if (replay) return this.replayOf(replay, workflowKey, rawInput, user.userId);
 
       const found = await manager.query<
         {
@@ -195,19 +260,6 @@ export class WorkflowService {
         });
       }
 
-      // The same key must mean the same request (BR-07): a retry after a lost answer is the first instance,
-      // a corrected form under the old key is refused, never silently answered with the first request.
-      const answer = (found: Replay): StartResultDto => {
-        if (found.key !== workflowKey || !sameInput(found.input, checked.input)) {
-          throw new UnprocessableEntityException({
-            errorCode: ErrorCode.IDEMPOTENCY_KEY_REUSED,
-            message: 'This Idempotency-Key was used for a different request',
-          });
-        }
-        return { instanceId: found.id, status: found.status };
-      };
-      if (replay) return answer(replay);
-
       const inserted = await manager.query<{ id: string }[]>(
         `INSERT INTO workflow_instances (version_id, started_by, status, input, idempotency_key)
          VALUES ($1, $2, 'RUNNING', $3::jsonb, $4)
@@ -218,7 +270,7 @@ export class WorkflowService {
         // A parallel request with the same key committed first.
         const winner = await this.findByKey(manager, user.userId, idempotencyKey);
         if (!winner) throw new Error('Idempotency conflict without a winner');
-        return answer(winner);
+        return this.replayOf(winner, workflowKey, rawInput, user.userId);
       }
       const instanceId = inserted[0].id;
       await this.audit.record(manager, {

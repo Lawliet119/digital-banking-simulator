@@ -4,6 +4,7 @@
 const { randomUUID } = require("node:crypto");
 const { readFileSync, writeFileSync } = require("node:fs");
 const { resolve } = require("node:path");
+const { counterDeposit } = require("./lib/counter-deposit.cjs");
 /** Distinct, adult, digit-free made-up people: the ID number is unique through the serial. */
 function person(index) {
   // Loaded here, not at the top: the pure helpers below stay usable without the ts-node registers.
@@ -91,12 +92,7 @@ async function onboard(baseUrl, operator, party, token, deposit) {
   if (BigInt(checking.balance ?? "0") !== 0n)
     throw new Error("Fan-in account already has money; use a fresh load database (BL-213)");
   if (deposit !== "0") {
-    const top = await call(baseUrl, "/v1/operator/deposits", operator, {
-      method: "POST",
-      body: { toAccountId: checking.id, amount: deposit },
-      key: randomUUID(),
-    });
-    if (top.status !== 201) throw new Error("API deposit failed");
+    await counterDeposit(call, baseUrl, operator, checking, deposit, randomUUID());
   }
   // The fixture keeps the token's own subject: a Cognito sub on AWS, the label with local tokens (run.cjs checks it).
   const sub = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).sub;

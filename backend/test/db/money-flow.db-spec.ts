@@ -4,6 +4,7 @@ import { createClient } from 'redis';
 import { validateEvent } from '@common/events';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { startDepositApp } from '../support/deposit-app';
+import { accountNumberOf, registerMaker, startCounterDeposit } from '../support/counter-deposit';
 import { startValkeyContainer, type StartedValkey } from '../support/valkey.container';
 import { checkLedgerInvariants } from '../support/invariants';
 import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
@@ -81,7 +82,7 @@ describe('DBS-65 full HTTP/JWT money flow on real PostgreSQL and Valkey', () => 
     expect(
       await q(
         `SELECT actor_user_id,actor_role,action,outcome,target_type,target_id,metadata
-      FROM audit_log WHERE correlation_id=$1`,
+      FROM audit_log WHERE correlation_id=$1 AND action <> 'workflow.start'`,
         [res.headers['x-correlation-id']],
       ),
     ).toEqual([
@@ -243,12 +244,20 @@ describe('DBS-65 full HTTP/JWT money flow on real PostgreSQL and Valkey', () => 
     const a = await customer('Nguyễn Minh Anh'),
       b = await customer('Trần Thu Hà');
     const depositKey = randomUUID(),
-      depositBody = { toAccountId: a.accountId, amount };
-    const deposit = await post('/v1/operator/deposits', operator, depositBody, depositKey).expect(
-      201,
-    );
+      depositNumber = await accountNumberOf(q, a.accountId);
+    const deposit = await startCounterDeposit(app!.url, operator, depositNumber, amount, {
+      key: depositKey,
+    }).expect(202);
+    expect(deposit.body).toEqual({ instanceId: expect.any(String), status: 'COMPLETED' });
+    const [posted] = await q('SELECT transfer_id FROM idempotency_keys WHERE idem_key=$1', [
+      `wf:${deposit.body.instanceId}:pay_direct`,
+    ]);
     const [actor] = await q('SELECT id FROM users WHERE cognito_sub=$1', [operatorSub]);
-    await movement(deposit, {
+    const movementOfDeposit = {
+      body: { transferId: posted.transfer_id, status: 'COMPLETED' },
+      headers: deposit.headers,
+    } as unknown as request.Response;
+    await movement(movementOfDeposit, {
       type: 'DEPOSIT',
       from: FUNDING,
       to: a.accountId,
@@ -260,7 +269,7 @@ describe('DBS-65 full HTTP/JWT money flow on real PostgreSQL and Valkey', () => 
       fromUser: null,
       toUser: a.userId,
     });
-    return { a, b, deposit, depositKey, depositBody };
+    return { a, b, deposit, depositKey, depositNumber };
   }
 
   async function flow(amount = '1000000') {
@@ -303,8 +312,15 @@ describe('DBS-65 full HTTP/JWT money flow on real PostgreSQL and Valkey', () => 
     expect(await redis!.ping()).toBe('PONG');
     db = await createTempDatabase();
     await migrate(db.url);
-    app = await startDepositApp(db.url, { rateLimit: { redisUrl: valkey!.url } });
+    // The threshold is out of the way: these flows pay in above 2^53 without a checker.
+    const max = 9223372036854775807n;
+    app = await startDepositApp(db.url, {
+      rateLimit: { redisUrl: valkey!.url },
+      workflow: true,
+      deposit: { perTx: max, approvalThreshold: max },
+    });
     operatorSub = randomUUID();
+    await registerMaker(q, operatorSub);
     operator = await app.issuer.token('operator', { sub: operatorSub });
   });
   afterEach(async () => {
@@ -343,23 +359,21 @@ describe('DBS-65 full HTTP/JWT money flow on real PostgreSQL and Valkey', () => 
   });
 
   it('TC-65-02 replays deposit and transfer without duplicating any money effect', async () => {
-    const { a, b, deposit, depositKey, depositBody, res, key, body } = await flow();
+    const { a, b, deposit, depositKey, depositNumber, res, key, body } = await flow();
     const before = await snapshot();
-    const replayDeposit = await post(
-      '/v1/operator/deposits',
-      operator,
-      depositBody,
-      depositKey,
-    ).expect(201);
+    const replayDeposit = await startCounterDeposit(app!.url, operator, depositNumber, '1000000', {
+      key: depositKey,
+    }).expect(202);
     const replayTransfer = await post('/v1/transfers', a.token, body, key).expect(201);
     expect(replayDeposit.body).toEqual(deposit.body);
     expect(replayTransfer.body).toEqual(res.body);
     expect(replayTransfer.headers['x-correlation-id']).not.toBe(res.headers['x-correlation-id']);
-    for (const [path, actor, original, k] of [
-      ['/v1/operator/deposits', operator, depositBody, depositKey],
-      ['/v1/transfers', a.token, body, key],
-    ] as const) {
-      const conflict = await post(path, actor, { ...original, amount: '1' }, k).expect(422);
+    for (const conflict of [
+      await startCounterDeposit(app!.url, operator, depositNumber, '1', {
+        key: depositKey,
+      }).expect(422),
+      await post('/v1/transfers', a.token, { ...body, amount: '1' }, key).expect(422),
+    ]) {
       expect(conflict.body.errorCode).toBe('IDEMPOTENCY_KEY_REUSED');
     }
     expect(await snapshot()).toEqual(before);
@@ -523,15 +537,14 @@ describe('DBS-65 full HTTP/JWT money flow on real PostgreSQL and Valkey', () => 
     await balances(a, b, ['700000', '300000']);
   });
 
-  it('TC-65-06 refuses wrong roles at real deposit and transfer routes', async () => {
+  it('TC-65-06 refuses wrong roles at real operator and transfer routes', async () => {
     const { a, b } = await flow(),
       auditor = await app!.issuer.token('auditor', { sub: randomUUID() });
     const before = await snapshot();
     for (const token of [a.token, auditor]) {
       problem(
-        await post('/v1/operator/deposits', token, {
-          toAccountId: b.accountId,
-          amount: '100000',
+        await post(`/v1/operator/accounts/${b.accountId}/deferred-credit/enable`, token, {
+          reason: 'Quỹ tự phong',
         }).expect(403),
         403,
         'FORBIDDEN',
@@ -542,7 +555,7 @@ describe('DBS-65 full HTTP/JWT money flow on real PostgreSQL and Valkey', () => 
       403,
       'FORBIDDEN',
     );
-    // BL-132: every refusal also leaves one DENIED row (2 deposits by a customer and an auditor,
+    // BL-132: every refusal also leaves one DENIED row (2 operator writes by a customer and an auditor,
     // 1 transfer by an operator); no transfer, ledger line, key, event or balance changed.
     expect(await snapshot()).toEqual({ ...before, audits: before.audits + 3 });
     await balances(a, b, ['700000', '300000']);

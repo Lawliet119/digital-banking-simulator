@@ -432,28 +432,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/v1/operator/deposits': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Operator: deposit from SYSTEM funding with atomic double entry
-     * @description Idempotent: the same key with the same body returns the first answer without a second deposit; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Above DEPOSIT_LIMIT_PER_TX the deposit is refused (422 DEPOSIT_LIMIT_EXCEEDED, nothing stored but the audit row). Above DEPOSIT_APPROVAL_THRESHOLD it waits for a second operator: 202 PENDING_APPROVAL with approvalId, no money moves until POST /v1/operator/approvals/{id}/approve.
-     *
-     *     Vai trò: operator. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | DEPOSIT_LIMIT_EXCEEDED | IDEMPOTENCY_KEY_REUSED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
-     */
-    post: operations['OperatorDepositsController_deposit_v1'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/v1/operator/approvals': {
     parameters: {
       query?: never;
@@ -487,7 +465,7 @@ export interface paths {
     put?: never;
     /**
      * Operator: approve a request filed by another operator; the action runs now
-     * @description In one transaction with the decision: a DEPOSIT posts (checker as actor, double entry, audit, outbox); an UNLOCK sets the account ACTIVE. The maker may not approve (422 APPROVAL_SELF_DECISION, also refused by the database). A decided request answers 409 APPROVAL_ALREADY_DECIDED.
+     * @description In one transaction with the decision, the UNLOCK sets the account ACTIVE. Only UNLOCK requests are decided here (any other kind is 404); a counter deposit is approved as a workflow task. The maker may not approve (422 APPROVAL_SELF_DECISION, also refused by the database). A decided request answers 409 APPROVAL_ALREADY_DECIDED.
      *
      *     Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 APPROVAL_ALREADY_DECIDED; 422 APPROVAL_SELF_DECISION; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
@@ -1890,30 +1868,6 @@ export interface components {
         [key: string]: unknown;
       };
     };
-    DepositDto: {
-      /**
-       * Format: uuid
-       * @example a03bcc94-55e2-4d1d-8d64-d130dc1b2566
-       */
-      toAccountId: string;
-      /**
-       * @description Positive whole VND, canonical decimal string <=9223372036854775807
-       * @example 1000000
-       */
-      amount: string;
-    };
-    DepositResultDto: {
-      /**
-       * Format: uuid
-       * @example 3c1f3a9e-2d4b-4a57-8e0f-6b7d9c1a2e44
-       */
-      transferId: string;
-      /**
-       * @example COMPLETED
-       * @enum {string}
-       */
-      status: 'COMPLETED';
-    };
     ApprovalRequestDto: {
       /**
        * Format: uuid
@@ -1921,10 +1875,10 @@ export interface components {
        */
       id: string;
       /**
-       * @example DEPOSIT
+       * @example UNLOCK
        * @enum {string}
        */
-      kind: 'DEPOSIT' | 'UNLOCK';
+      kind: 'UNLOCK';
       /**
        * @example PENDING
        * @enum {string}
@@ -1940,8 +1894,8 @@ export interface components {
       /** @example Nguyễn ••• Anh */
       ownerName: string | null;
       /**
-       * @description DEPOSIT only
-       * @example 150000000
+       * @description Always null for an UNLOCK
+       * @example null
        */
       amount: string | null;
       /**
@@ -1971,7 +1925,7 @@ export interface components {
       decidedAt: string | null;
       /**
        * Format: uuid
-       * @description Approved deposit only
+       * @description Always null for an UNLOCK
        * @example null
        */
       transferId: string | null;
@@ -5667,107 +5621,6 @@ export interface operations {
               };
             };
           };
-        };
-      };
-    };
-  };
-  OperatorDepositsController_deposit_v1: {
-    parameters: {
-      query?: never;
-      header: {
-        'Idempotency-Key': string;
-      };
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['DepositDto'];
-      };
-    };
-    responses: {
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['DepositResultDto'];
-        };
-      };
-      /** @description Maker-checker: above DEPOSIT_APPROVAL_THRESHOLD, filed for a second operator */
-      202: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['PendingApprovalDto'];
-        };
-      };
-      /** @description IDEMPOTENCY_KEY_REQUIRED or invalid DTO/key length */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description FORBIDDEN */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description ACCOUNT_NOT_ACTIVE with persisted transferId, DEPOSIT_LIMIT_EXCEEDED, or IDEMPOTENCY_KEY_REUSED */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description Too Many Requests (errorCode RATE_LIMITED) */
-      429: {
-        headers: {
-          /** @description Seconds to wait before retrying */
-          'Retry-After'?: number;
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description Internal server error; entire transaction rolled back */
-      500: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
-        };
-      };
-      /** @description SERVICE_TEMPORARILY_UNAVAILABLE; retry same key after Retry-After */
-      503: {
-        headers: {
-          /** @description Seconds to wait before retrying */
-          'Retry-After'?: number;
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetailsDto'];
         };
       };
     };

@@ -294,7 +294,7 @@ flowchart TB
 | Method | Đường dẫn | Ai gọi | Ghi chú |
 |---|---|---|---|
 | `POST` | `/v1/transfers` | customer | **Bắt buộc** `Idempotency-Key`; chỉ chuyển từ tài khoản của mình |
-| `POST` | `/v1/operator/deposits` | operator | **Bắt buộc** `Idempotency-Key`; nguồn là `funding` |
+| `POST` | `/v1/workflows/counter-deposit/start` | operator (maker) | **Bắt buộc** `Idempotency-Key`; route thuộc module `workflow`, ledger ghi sổ qua `DepositService.postForWorkflow`; nguồn là `funding` |
 | `GET` | `/v1/accounts/{id}/transactions` | customer | Phân trang cursor, lọc thời gian; chỉ tài khoản của mình |
 | `GET` | `/v1/transfers/{id}` | customer | Người gửi xem lệnh ở mọi trạng thái; người nhận chỉ xem lệnh `COMPLETED` (lệnh bị từ chối trả 404 cho người nhận) |
 

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
+import { fundAccount } from '../support/fund';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
 import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
@@ -37,12 +38,7 @@ describe('account number and recipient lookup', () => {
     return row;
   }
   async function transfer(from: Row, to: Row, amount: string) {
-    const deposit = await request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operator, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: from.accountId, amount });
-    expect(deposit.status).toBe(201);
+    await fundAccount(app, from.accountId, amount);
     return request(app.url)
       .post('/v1/transfers')
       .auth(await customerToken(from), { type: 'bearer' })

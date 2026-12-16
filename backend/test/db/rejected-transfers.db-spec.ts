@@ -4,6 +4,7 @@ import { isRejectReason, REJECT_REASONS } from '@common/errors/reject-reason';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
+import { fundAccount } from '../support/fund';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 type Target = Awaited<ReturnType<typeof seedDepositTarget>> & { token: string };
@@ -16,7 +17,7 @@ const FUNDING = '00000000-0000-4000-8000-000000000001';
  * `db.runner`, a connection of its own: what it sees was committed, not merely done by the request.
  */
 describe('DBS-83 refused transfers are stored, committed before the 422, and hide the destination', () => {
-  let db: TempDatabase, app: App, operator: string;
+  let db: TempDatabase, app: App;
   const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
   const balance = async (id: string): Promise<string> =>
     ((await q('SELECT balance::text AS b FROM accounts WHERE id=$1', [id])) as { b: string }[])[0]
@@ -31,13 +32,7 @@ describe('DBS-83 refused transfers are stored, committed before the 422, and hid
           (SELECT count(*) FROM idempotency_keys)::int AS keys`,
       )) as Record<string, number>[]
     )[0];
-  const deposit = (to: string, amount: string) =>
-    request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operator, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: to, amount })
-      .expect(201);
+  const deposit = (to: string, amount: string) => fundAccount(app, to, amount);
   async function account(amount = '0', status: 'ACTIVE' | 'LOCKED' = 'ACTIVE'): Promise<Target> {
     const row = await seedDepositTarget(db.runner, status);
     if (amount !== '0') await deposit(row.accountId, amount);
@@ -66,7 +61,6 @@ describe('DBS-83 refused transfers are stored, committed before the 422, and hid
     db = await createTempDatabase();
     await migrate(db.url);
     app = await startDepositApp(db.url);
-    operator = await app.issuer.token('operator', { sub: randomUUID() });
   });
   afterEach(async () => {
     const result = await checkLedgerInvariants(db.runner);

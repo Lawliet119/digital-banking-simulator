@@ -1,35 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { asUser, customerWithAccount, freshSub, signIn, tokenFor } from './support';
-
-test('maker-checker: a deposit above the threshold waits; the maker cannot approve, another operator can', async ({
-  page,
-  request,
-}) => {
-  const owner = await customerWithAccount(request, 'Trịnh Chờ Duyệt');
-  const maker = asUser(request, await tokenFor(request, 'operator', freshSub('operator')));
-  const filed = await maker.post(
-    '/v1/operator/deposits',
-    { toAccountId: owner.accountId, amount: '150000000' },
-    { 'Idempotency-Key': randomUUID() },
-  );
-  expect(filed.status()).toBe(202);
-  const { approvalId } = (await filed.json()) as { approvalId: string };
-  const self = await maker.post(`/v1/operator/approvals/${approvalId}/approve`, {});
-  expect(self.status()).toBe(422);
-
-  await signIn(page, 'operator', freshSub('operator'));
-  await page.getByRole('link', { name: 'Chờ duyệt' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Chờ duyệt');
-  const row = page.getByTestId('approval-row').filter({ hasText: owner.accountNumber });
-  await expect(row).toContainText('150.000.000');
-  await row.getByRole('button', { name: 'Duyệt' }).click();
-  await expect(row.getByTestId('approval-status')).toHaveText('Đã duyệt');
-
-  const customer = asUser(request, await tokenFor(request, 'customer', owner.sub));
-  const accounts = (await (await customer.get('/v1/accounts')).json()) as { balance: string }[];
-  expect(accounts.map(account => account.balance)).toEqual(['150000000']);
-});
 
 test('maker-checker: unlocking a fraud lock files a request instead of unlocking', async ({
   page,

@@ -208,7 +208,7 @@ describe('AuditService (DBS-56)', () => {
       userId: '11111111-1111-1111-1111-111111111111',
       roles: ['operator', 'auditor'],
       method: 'POST',
-      route: '/v1/operator/deposits',
+      route: '/v1/workflows/:key/start',
       correlationId: '33333333-3333-3333-3333-333333333333',
     } as const;
 
@@ -228,7 +228,7 @@ describe('AuditService (DBS-56)', () => {
         'access.denied',
         'DENIED',
         'route',
-        'POST /v1/operator/deposits',
+        'POST /v1/workflows/:key/start',
         DENIAL.correlationId,
         JSON.stringify({ reason: 'NO_PERMISSION' }),
       ]);

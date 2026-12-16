@@ -51,7 +51,7 @@ test('TC-M10-P4-20 a suspended customer sees the suspension dialog on every cust
   request,
 }) => {
   const owner = await customerWithAccount(request, 'Lục Chỉ Xem');
-  await deposit(request, owner.accountId, '750000');
+  await deposit(request, owner, '750000');
   await lock(request, owner, 'CONFIRMED_FRAUD');
   await signIn(page, 'customer', owner.sub);
   for (const url of [

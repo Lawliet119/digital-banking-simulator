@@ -128,7 +128,7 @@ describe('DBS-135 an auditor traces one transfer end to end by its correlationId
     app = await startDepositApp(db.url, { fraud: true, audit: true });
     operatorToken = await app.issuer.token('operator', { sub: randomUUID() });
     auditorToken = await app.issuer.token('auditor', { sub: randomUUID() });
-    fx = riskFixtures(app, operatorToken);
+    fx = riskFixtures(app);
   });
   afterAll(async () => {
     try {

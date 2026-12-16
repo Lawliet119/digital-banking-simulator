@@ -52,7 +52,9 @@ const transfer = (token, from, to, amount, message) =>
 const made = [];
 for (let wave = 1; wave <= Number(waves); wave += 1) {
   const fresh = await call(A, 'POST', '/v1/accounts', { type: 'CHECKING' });
-  await call(operator, 'POST', '/v1/operator/deposits', { toAccountId: fresh.id, amount: '21000000' }, true);
+  // Counter deposit (ADR-25): the operator of this script must be a registered maker.
+  const paid = await call(operator, 'POST', '/v1/workflows/counter-deposit/start', { input: { accountNumber: fresh.accountNumber, amount: '21000000' } }, true);
+  if (paid.status !== 'COMPLETED') throw new Error(`nạp tiền chưa xong: lượt ${paid.instanceId} đang ${paid.status}`);
   const toB = await firstChecking(B);
   const toC = await firstChecking(C);
   const sent = await transfer(A, fresh.id, toB, '20000000', `Đợt ${wave}: chuyển lớn từ tài khoản mới`);

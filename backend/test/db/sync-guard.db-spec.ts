@@ -7,6 +7,7 @@ import { parsePositiveMoney } from '@common/money';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
+import { fundAccount } from '../support/fund';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 type Row = Awaited<ReturnType<typeof seedDepositTarget>>;
@@ -18,7 +19,7 @@ type Reason = string | null;
  * so that one small number can break several rules at once: per transfer 1000, per day 1500.
  */
 describe('DBS-82 synchronous guard: reasons, order and the lock it depends on', () => {
-  let db: TempDatabase, app: App, operator: string;
+  let db: TempDatabase, app: App;
   const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
   const tx = () => app.app.get(TransactionService, { strict: false });
   const accounts = () => app.app.get(AccountsService, { strict: false });
@@ -26,13 +27,7 @@ describe('DBS-82 synchronous guard: reasons, order and the lock it depends on', 
   const customerToken = (row: Row) => app.issuer.token('customer', { sub: row.sub });
   const defaults = { perTx: 0n, perDay: 0n };
 
-  const deposit = (to: string, amount: string) =>
-    request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operator, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: to, amount })
-      .expect(201);
+  const deposit = (to: string, amount: string) => fundAccount(app, to, amount);
 
   interface Case {
     name: string;
@@ -82,7 +77,6 @@ describe('DBS-82 synchronous guard: reasons, order and the lock it depends on', 
     db = await createTempDatabase();
     await migrate(db.url);
     app = await startDepositApp(db.url);
-    operator = await app.issuer.token('operator', { sub: randomUUID() });
     defaults.perTx = app.limits.transfer.perTx;
     defaults.perDay = app.limits.transfer.perDay;
   });

@@ -1,5 +1,6 @@
 import { runFundSeed, SEED_DONORS } from '../../src/scripts/seed-fund';
 import { startDepositApp } from '../support/deposit-app';
+import { registerMaker } from '../support/counter-deposit';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 
 /**
@@ -15,7 +16,8 @@ describe('seed-fund.ts: the local sample fund (ADR-17)', () => {
   beforeAll(async () => {
     db = await createTempDatabase();
     await migrate(db.url);
-    app = await startDepositApp(db.url);
+    app = await startDepositApp(db.url, { workflow: true });
+    await registerMaker((sql, args) => db.runner.query(sql, args), 'demo-operator');
   }, 120000);
   afterAll(async () => {
     try {

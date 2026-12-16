@@ -293,6 +293,41 @@ describe('Workflow engine', () => {
     expect(approver?.requiredIf?.value).toMatch(/^[0-9]+$/);
   });
 
+  it('TC-WF-123 only a maker creates money through counter-deposit, and every refused start is audited', async () => {
+    const target = await account();
+    const input = { accountNumber: target.number, amount: '1000' };
+    const refused = [
+      { who: await person('admin', null), code: 'WORKFLOW_NOT_STARTABLE' },
+      { who: await person('auditor', null), code: 'FORBIDDEN' },
+      { who: await person('operator', 'checker'), code: 'WORKFLOW_NOT_STARTABLE' },
+      { who: await person('operator', null, false), code: 'STAFF_NOT_REGISTERED' },
+    ];
+    for (const { who, code } of refused) {
+      const res = await start(who, 'counter-deposit', input).expect(403);
+      expect(res.body.errorCode).toBe(code);
+      expect(
+        await q(
+          `SELECT actor_user_id, action, outcome, target_id FROM audit_log
+            WHERE correlation_id = $1`,
+          [res.headers['x-correlation-id']],
+        ),
+      ).toEqual([
+        {
+          actor_user_id: who.id,
+          action: 'access.denied',
+          outcome: 'DENIED',
+          target_id: 'POST /v1/workflows/:key/start',
+        },
+      ]);
+      expect(
+        await q('SELECT count(*)::int AS n FROM workflow_instances WHERE started_by = $1', [
+          who.id,
+        ]),
+      ).toEqual([{ n: 0 }]);
+    }
+    expect(await balance(target.accountId)).toBe('0');
+  });
+
   it('TC-WF-111 an unknown or locked account fails the instance, and HTTP shows it', async () => {
     const maker = await person('operator', 'maker');
     const unknown = await start(maker, 'counter-deposit', {
@@ -463,6 +498,110 @@ describe('Workflow engine', () => {
       { accountNumber: first.number, amount: '5000000' },
       key,
     ).expect(202);
+  });
+
+  it('TC-WF-122 an account locked while the deposit waits: the approval ends FAILED and the refusal is stored', async () => {
+    const maker = await person('operator', 'maker');
+    const checker = await person('operator', 'checker');
+    const target = await account();
+    const started = await start(maker, 'counter-deposit', {
+      accountNumber: target.number,
+      amount: '200000000',
+      approver: checker.id,
+    }).expect(202);
+    expect(started.body.status).toBe('WAITING');
+    await request(app.url)
+      .post(`/v1/operator/accounts/${target.accountId}/lock`)
+      .auth(maker.token, { type: 'bearer' })
+      .send({ reason: 'CUSTOMER_REQUEST' })
+      .expect(200);
+    const [task] = await tasksOf(started.body.instanceId);
+    const done = await decide(checker, task.id, 'approved').expect(200);
+    expect(done.body).toEqual({ instanceStatus: 'FAILED' });
+    expect(await status(started.body.instanceId)).toEqual({
+      status: 'FAILED',
+      errorCode: 'ACCOUNT_NOT_ACTIVE',
+    });
+    expect(await balance(target.accountId)).toBe('0');
+    expect(
+      await q('SELECT status, reject_reason FROM transfers WHERE to_account_id=$1', [
+        target.accountId,
+      ]),
+    ).toEqual([{ status: 'REJECTED', reject_reason: 'ACCOUNT_NOT_ACTIVE' }]);
+  });
+
+  /** A workflow of its own with the counter-deposit graph, so a test can change its versions freely. */
+  const cloneCounterDeposit = async (key: string) => {
+    await q(
+      `INSERT INTO workflow_definitions (key, name, start_roles, start_kind)
+       SELECT $1, name, start_roles, start_kind FROM workflow_definitions WHERE key='counter-deposit'`,
+      [key],
+    );
+    await q(
+      `INSERT INTO workflow_versions (definition_id, version, status, graph, published_at)
+       SELECT (SELECT id FROM workflow_definitions WHERE key=$1), 1, 'published', v.graph, now()
+         FROM workflow_versions v JOIN workflow_definitions d ON d.id = v.definition_id
+        WHERE d.key='counter-deposit' AND v.version=1`,
+      [key],
+    );
+  };
+  const retire = (key: string) =>
+    q(
+      `UPDATE workflow_versions SET status='inactive'
+        WHERE definition_id=(SELECT id FROM workflow_definitions WHERE key=$1) AND status='published'`,
+      [key],
+    );
+
+  it('TC-WF-120 a retry after a new version is published answers with the first instance', async () => {
+    await cloneCounterDeposit('counter-deposit-120');
+    const maker = await person('operator', 'maker');
+    const target = await account();
+    const key = randomUUID();
+    const input = { accountNumber: target.number, amount: '5000000' };
+    const first = await start(maker, 'counter-deposit-120', input, key).expect(202);
+    // Version 2 asks for one more field: the first request's form would not pass it today.
+    await retire('counter-deposit-120');
+    await q(
+      `INSERT INTO workflow_versions (definition_id, version, status, graph, published_at)
+       SELECT definition_id, 2, 'published',
+              jsonb_set(graph, '{nodes,0,config,fields}',
+                (graph #> '{nodes,0,config,fields}')
+                || '[{"key":"slip","label":"Số phiếu","type":"text","required":true}]'::jsonb),
+              now()
+         FROM workflow_versions
+        WHERE definition_id=(SELECT id FROM workflow_definitions WHERE key='counter-deposit-120')
+          AND version=1`,
+    );
+    const again = await start(maker, 'counter-deposit-120', input, key);
+    expect(again.status).toBe(202);
+    expect(again.body).toEqual({ instanceId: first.body.instanceId, status: 'COMPLETED' });
+    expect(await balance(target.accountId)).toBe('5000000');
+    const changed = await start(
+      maker,
+      'counter-deposit-120',
+      { ...input, amount: '6000000' },
+      key,
+    ).expect(422);
+    expect(changed.body.errorCode).toBe('IDEMPOTENCY_KEY_REUSED');
+    expect(await balance(target.accountId)).toBe('5000000');
+  });
+
+  it('TC-WF-121 a retry after the workflow is deactivated answers with the first instance', async () => {
+    await cloneCounterDeposit('counter-deposit-121');
+    const maker = await person('operator', 'maker');
+    const target = await account();
+    const key = randomUUID();
+    const input = { accountNumber: target.number, amount: '5000000' };
+    const first = await start(maker, 'counter-deposit-121', input, key).expect(202);
+    await retire('counter-deposit-121');
+    const again = await start(maker, 'counter-deposit-121', input, key);
+    expect(again.status).toBe(202);
+    expect(again.body).toEqual({ instanceId: first.body.instanceId, status: 'COMPLETED' });
+    expect(await balance(target.accountId)).toBe('5000000');
+    const otherWorkflow = await start(maker, 'counter-deposit', input, key).expect(422);
+    expect(otherWorkflow.body.errorCode).toBe('IDEMPOTENCY_KEY_REUSED');
+    const fresh = await start(maker, 'counter-deposit-121', input).expect(404);
+    expect(fresh.body.errorCode).toBe('WORKFLOW_NOT_FOUND');
   });
 
   it('TC-WF-117 the audit lines carry the workflow key and the decision, never the input', async () => {

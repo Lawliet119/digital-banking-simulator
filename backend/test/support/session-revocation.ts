@@ -8,6 +8,7 @@ import { createClient } from 'redis';
 import { DataSource } from 'typeorm';
 import { RedisClient } from '@libs/redis';
 import { startDepositApp } from './deposit-app';
+import { fundAccount } from './fund';
 import { migrate } from './temp-database';
 import {
   assertDockerAvailable,
@@ -295,15 +296,7 @@ export async function createSessionRevocationFixture() {
           [profile.body.id],
         );
         who = { sub, userId: row.user_id, accountId: account.body.id as string, issuedAt };
-        const deposit = await send(
-          app,
-          operator,
-          'POST',
-          '/v1/operator/deposits',
-          { toAccountId: actor().accountId, amount: '1000000' },
-          randomUUID(),
-        );
-        assert.equal(deposit.status, 201);
+        await fundAccount(app, actor().accountId, '1000000', { operatorSub });
         await invariants();
       },
       async second() {
