@@ -192,3 +192,24 @@ const ISSUE_LABEL: Record<string, string> = {
 export function issueLabel(code: string): string {
   return ISSUE_LABEL[code] ?? code;
 }
+
+/** The place nearest to `at` where a new node covers none of the existing ones. */
+export function freeSpot(g: Graph, at: Point): Point {
+  const stepX = 200;
+  const stepY = 90;
+  const free = (p: Point) =>
+    g.nodes.every(node => {
+      const box = nodeBox(node);
+      return Math.abs(p.x - box.x) >= box.w + 16 || Math.abs(p.y - box.y) >= box.h + 16;
+    });
+  // Rings of cells around `at`; a graph has at most 50 nodes, so a free cell is never far.
+  for (let ring = 0; ; ring += 1) {
+    for (let row = -ring; row <= ring; row += 1) {
+      for (let col = -ring; col <= ring; col += 1) {
+        if (Math.max(Math.abs(row), Math.abs(col)) !== ring) continue;
+        const spot = { x: at.x + col * stepX, y: at.y + row * stepY };
+        if (free(spot)) return spot;
+      }
+    }
+  }
+}

@@ -7,6 +7,7 @@ import {
   edgePath,
   fieldKeyError,
   fitView,
+  freeSpot,
   issueLabel,
   moveNode,
   nodeBox,
@@ -16,6 +17,7 @@ import {
   updateNode,
   zoomAt,
   type Graph,
+  type Point,
   type GraphNode,
   type NodeType,
 } from './workflow-graph';
@@ -244,5 +246,37 @@ describe('issueLabel', () => {
 
   it('shows a code it does not know as it is', () => {
     expect(issueLabel('NEW_RULE')).toBe('NEW_RULE');
+  });
+});
+
+describe('freeSpot', () => {
+  const overlaps = (a: Point, b: Point) => Math.abs(a.x - b.x) < 168 && Math.abs(a.y - b.y) < 60;
+  const at = (nodes: Point[]): Graph => ({
+    nodes: nodes.map((position, i) => ({
+      id: `n${i}`,
+      type: 'end',
+      label: '',
+      position,
+      config: {},
+    })),
+    edges: [],
+  });
+
+  it('keeps the wanted place when nothing is there', () => {
+    expect(freeSpot(at([{ x: 0, y: 0 }]), { x: 400, y: 400 })).toEqual({ x: 400, y: 400 });
+  });
+
+  it('moves off a node that is already there', () => {
+    const spot = freeSpot(at([{ x: 100, y: 100 }]), { x: 120, y: 110 });
+    expect(overlaps(spot, { x: 100, y: 100 })).toBe(false);
+  });
+
+  it('never lands on any of many nodes added at the same place', () => {
+    const placed: Point[] = [];
+    for (let i = 0; i < 49; i += 1) {
+      const spot = freeSpot(at(placed), { x: 300, y: 300 });
+      expect(placed.some(other => overlaps(spot, other))).toBe(false);
+      placed.push(spot);
+    }
   });
 });

@@ -12,6 +12,7 @@ import {
   disconnect,
   fieldKeyError,
   fitView,
+  freeSpot,
   issueLabel,
   removeNode,
   updateNode,
@@ -144,9 +145,7 @@ function Editor({ version, reload }: { version: Version; reload: () => Promise<u
             y: (box.height / 2 - view.ty) / view.scale - 30,
           }
         : { x: 100, y: 100 };
-    // Keep a new node from landing exactly on the one added before it.
-    const shift = (graph.nodes.length % 6) * 24;
-    const next = addNode(graph, type, { x: at.x + shift, y: at.y + shift });
+    const next = addNode(graph, type, freeSpot(graph, at));
     change(next);
     const made = next.nodes.at(-1);
     if (made && next !== graph) setSelection({ kind: 'node', id: made.id });
