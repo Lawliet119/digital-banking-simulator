@@ -465,6 +465,36 @@ describe('Workflow engine', () => {
     ).expect(202);
   });
 
+  it('TC-WF-122 an account locked while the deposit waits: the approval ends FAILED and the refusal is stored', async () => {
+    const maker = await person('operator', 'maker');
+    const checker = await person('operator', 'checker');
+    const target = await account();
+    const started = await start(maker, 'counter-deposit', {
+      accountNumber: target.number,
+      amount: '200000000',
+      approver: checker.id,
+    }).expect(202);
+    expect(started.body.status).toBe('WAITING');
+    await request(app.url)
+      .post(`/v1/operator/accounts/${target.accountId}/lock`)
+      .auth(maker.token, { type: 'bearer' })
+      .send({ reason: 'CUSTOMER_REQUEST' })
+      .expect(200);
+    const [task] = await tasksOf(started.body.instanceId);
+    const done = await decide(checker, task.id, 'approved').expect(200);
+    expect(done.body).toEqual({ instanceStatus: 'FAILED' });
+    expect(await status(started.body.instanceId)).toEqual({
+      status: 'FAILED',
+      errorCode: 'ACCOUNT_NOT_ACTIVE',
+    });
+    expect(await balance(target.accountId)).toBe('0');
+    expect(
+      await q('SELECT status, reject_reason FROM transfers WHERE to_account_id=$1', [
+        target.accountId,
+      ]),
+    ).toEqual([{ status: 'REJECTED', reject_reason: 'ACCOUNT_NOT_ACTIVE' }]);
+  });
+
   /** A workflow of its own with the counter-deposit graph, so a test can change its versions freely. */
   const cloneCounterDeposit = async (key: string) => {
     await q(
