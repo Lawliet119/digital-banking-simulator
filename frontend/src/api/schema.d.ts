@@ -992,6 +992,50 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/workflow-files': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Upload a file to attach to a workflow run
+     * @description PDF, PNG or JPEG, at most 5 MB; the type is read from the bytes. The returned id goes into a `file` field of the start form. A file belongs to its uploader and binds to one run.
+     *
+     *     Vai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 413 WORKFLOW_FILE_TOO_LARGE; 415 WORKFLOW_FILE_TYPE_NOT_ALLOWED; 429 RATE_LIMITED; 503 WORKFLOW_FILE_STORAGE_UNAVAILABLE | SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    post: operations['WorkflowFilesController_upload_v1'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/workflow-files/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Download a file of a workflow run
+     * @description Only the person who started the run and the people it was assigned to; anyone else gets 404. Every download is audited.
+     *
+     *     Vai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['WorkflowFilesController_download_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/admin/workflows': {
     parameters: {
       query?: never;
@@ -2799,6 +2843,7 @@ export interface components {
         | 'select'
         | 'staff'
         | 'id_number'
+        | 'file'
         | 'fraud_flag'
         | 'graph_alert';
       /** @example true */
@@ -2896,10 +2941,16 @@ export interface components {
       /** @example money */
       type: string;
       /**
-       * @description A staff field shows the person’s email, not their id. A citizen id is masked, except to the checker of an open task of the run.
+       * @description A staff field shows the person’s email, not their id. A citizen id is masked, except to the checker of an open task of the run. A file field shows the file’s name.
        * @example 150000000
        */
       value: string;
+      /**
+       * Format: uuid
+       * @description A file field only: the id to download the file with.
+       * @example 5b0d2a9e-3c41-4f6a-9d2b-7e8f1a2b3c4d
+       */
+      fileId?: string;
     };
     StepDto: {
       /** @example big */
@@ -3168,6 +3219,22 @@ export interface components {
        */
       kind: 'maker' | 'checker' | null;
     };
+    WorkflowFileDto: {
+      /**
+       * Format: uuid
+       * @example 5b0d2a9e-3c41-4f6a-9d2b-7e8f1a2b3c4d
+       */
+      id: string;
+      /** @example giay-nop-tien.pdf */
+      name: string;
+      /** @example application/pdf */
+      contentType: string;
+      /**
+       * @description Bytes
+       * @example 48213
+       */
+      size: number;
+    };
     AdminWorkflowDto: {
       /**
        * Format: uuid
@@ -3406,6 +3473,9 @@ export interface components {
         | 'FUND_NOT_AVAILABLE'
         | 'DEPOSIT_LIMIT_EXCEEDED'
         | 'DEPOSIT_APPROVAL_REQUIRED'
+        | 'WORKFLOW_FILE_TOO_LARGE'
+        | 'WORKFLOW_FILE_TYPE_NOT_ALLOWED'
+        | 'WORKFLOW_FILE_STORAGE_UNAVAILABLE'
         | 'APPROVAL_ALREADY_DECIDED'
         | 'APPROVAL_SELF_DECISION'
         | 'WORKFLOW_NOT_FOUND'
@@ -7568,6 +7638,173 @@ export interface operations {
       };
       /** @description FORBIDDEN */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  WorkflowFilesController_upload_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /**
+           * Format: binary
+           * @example (PDF, PNG or JPEG)
+           */
+          file: string;
+        };
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkflowFileDto'];
+        };
+      };
+      /** @description No file in the request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Error (errorCode WORKFLOW_FILE_TOO_LARGE) */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Error (errorCode WORKFLOW_FILE_TYPE_NOT_ALLOWED) */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode WORKFLOW_FILE_STORAGE_UNAVAILABLE / SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  WorkflowFilesController_download_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /** @example (the bytes of the file) */
+          'application/pdf': string;
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description WORKFLOW_NOT_FOUND */
+      404: {
         headers: {
           [name: string]: unknown;
         };

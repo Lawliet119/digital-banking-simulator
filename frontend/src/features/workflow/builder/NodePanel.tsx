@@ -23,6 +23,7 @@ const FIELD_TYPES: [string, string][] = [
   ['account_number', 'Số tài khoản'],
   ['select', 'Danh sách chọn'],
   ['id_number', 'CCCD'],
+  ['file', 'Tệp đính kèm'],
   ['fraud_flag', 'Cờ gian lận'],
   ['graph_alert', 'Cảnh báo rửa tiền'],
   ['staff', 'Nhân viên'],

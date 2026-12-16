@@ -3,6 +3,48 @@ import request from 'supertest';
 
 type Query = (sql: string, args?: unknown[]) => Promise<unknown>;
 
+/** A request that uploads its attachments first; used like the supertest request it wraps. */
+export interface StartRequest extends PromiseLike<request.Response> {
+  expect(status: number): Promise<request.Response>;
+}
+
+async function uploadPdf(url: string, token: string | undefined): Promise<string> {
+  const req = request(url)
+    .post('/v1/workflow-files')
+    .attach('file', Buffer.from('%PDF-1.4\ntest\n%%EOF'), 'chung-tu.pdf');
+  if (token !== undefined) req.set('Authorization', `Bearer ${token}`);
+  const res = await req;
+  // A caller testing a bad token gets its answer from the start itself.
+  return res.status === 201 ? (res.body as { id: string }).id : randomUUID();
+}
+
+/**
+ * Sends a start whose form asks for documents: a fresh PDF is uploaded for each key, unless the input
+ * already names a file for it.
+ */
+export function startWithFiles(
+  url: string,
+  token: string | undefined,
+  keys: string[],
+  send: (files: Record<string, string>) => request.Test,
+): StartRequest {
+  const run = async (): Promise<request.Response> => {
+    const files: Record<string, string> = {};
+    for (const key of keys) files[key] = await uploadPdf(url, token);
+    return send(files);
+  };
+  return {
+    then: (resolved, rejected) => run().then(resolved, rejected),
+    expect: async status => {
+      const res = await run();
+      if (res.status !== status) {
+        throw new Error(`expected ${status}, got ${res.status}: ${res.text}`);
+      }
+      return res;
+    },
+  };
+}
+
 /** What the published `counter-deposit` form asks about the money besides the account and the amount. */
 export const PAYER = {
   payerName: 'Lê Văn Nộp',
@@ -43,12 +85,21 @@ export function startCounterDeposit(
   token: string | undefined,
   accountNumber: string,
   amount: string,
-  options: { key?: string; headers?: Record<string, string> } = {},
-): request.Test {
-  const req = request(url)
-    .post('/v1/workflows/counter-deposit/start')
-    .set('Idempotency-Key', options.key ?? randomUUID());
-  if (token !== undefined) req.set('Authorization', `Bearer ${token}`);
-  if (options.headers) req.set(options.headers);
-  return req.send({ input: { accountNumber, amount, ...PAYER } });
+  options: {
+    key?: string;
+    headers?: Record<string, string>;
+    /** `false` sends the start alone, for a caller that is refused before any form is read. */
+    attach?: boolean;
+  } = {},
+): StartRequest {
+  const key = options.key ?? randomUUID();
+  const documents = options.attach === false ? [] : ['depositSlip', 'fundsDocument'];
+  return startWithFiles(url, token, documents, files => {
+    const req = request(url)
+      .post('/v1/workflows/counter-deposit/start')
+      .set('Idempotency-Key', key);
+    if (token !== undefined) req.set('Authorization', `Bearer ${token}`);
+    if (options.headers) req.set(options.headers);
+    return req.send({ input: { accountNumber, amount, ...PAYER, ...files } });
+  });
 }

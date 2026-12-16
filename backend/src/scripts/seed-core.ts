@@ -299,6 +299,27 @@ function subjectOf(token: string): string {
 /** Who the seed says handed the cash in; the `counter-deposit` form always asks. */
 const SEED_PAYER = { payerName: 'Dữ liệu mẫu', payerIdNumber: '000000000000' };
 
+/** The signed slip the `counter-deposit` form asks for, uploaded as the operator of the seed. */
+async function uploadSeedSlip(baseUrl: string, token: string): Promise<string> {
+  const form = new FormData();
+  form.append(
+    'file',
+    new Blob(['%PDF-1.4\nseed\n%%EOF'], { type: 'application/pdf' }),
+    'giay-nop-tien.pdf',
+  );
+  const url = `${baseUrl}/v1/workflow-files`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  const text = await response.text();
+  if (response.status !== 201) {
+    throw new SeedError(`HTTP ${response.status} from POST ${url}: ${text}`, response.status);
+  }
+  return (JSON.parse(text) as { id: string }).id;
+}
+
 export async function counterDeposit(
   baseUrl: string,
   token: string,
@@ -312,7 +333,14 @@ export async function counterDeposit(
       `${baseUrl}/v1/workflows/counter-deposit/start`,
       'POST',
       token,
-      { input: { accountNumber: account.accountNumber, amount, ...SEED_PAYER } },
+      {
+        input: {
+          accountNumber: account.accountNumber,
+          amount,
+          ...SEED_PAYER,
+          depositSlip: await uploadSeedSlip(baseUrl, token),
+        },
+      },
       idempotencyKey,
     ));
   } catch (error) {

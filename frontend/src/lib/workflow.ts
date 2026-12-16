@@ -42,6 +42,14 @@ export function idNumberError(value: string): string | undefined {
   return digits === '' || /^[0-9]{12}$/.test(digits) ? undefined : 'CCCD gồm 12 chữ số';
 }
 
+export const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+/** What is wrong with a picked file before it is sent; the server checks the bytes again. */
+export function fileError(file: { size: number }): string | undefined {
+  if (file.size === 0) return 'Tệp rỗng';
+  return file.size > MAX_FILE_BYTES ? 'Tệp tối đa 5 MB' : undefined;
+}
+
 /** A value of a run as the run and task screens show it. */
 export function fieldDisplay(field: { type: string; value: string }): string {
   if (field.type === 'money') return formatVnd(field.value);

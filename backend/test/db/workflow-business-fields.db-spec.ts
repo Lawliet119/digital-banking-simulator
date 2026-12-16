@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
+import { startWithFiles } from '../support/counter-deposit';
 
 const THRESHOLD = 100_000_000n;
 const CCCD = '079203004567';
@@ -40,12 +41,19 @@ describe('Business fields of the planted workflows', () => {
     ]);
     return { token, id };
   };
+  const documentsFor = (key: string, input: Input): string[] => {
+    if (key === 'counter-deposit') return ['depositSlip', 'fundsDocument'];
+    if (input.reason === 'police_request') return ['policeFile'];
+    return [];
+  };
   const start = (key: string, input: Input, idem: string = randomUUID(), token = maker.token) =>
-    request(app.url)
-      .post(`/v1/workflows/${key}/start`)
-      .auth(token, { type: 'bearer' })
-      .set('Idempotency-Key', idem)
-      .send({ input });
+    startWithFiles(app.url, token, documentsFor(key, input), files =>
+      request(app.url)
+        .post(`/v1/workflows/${key}/start`)
+        .auth(token, { type: 'bearer' })
+        .set('Idempotency-Key', idem)
+        .send({ input: { ...files, ...input } }),
+    );
   const get = (who: Person, path: string) =>
     request(app.url).get(path).auth(who.token, { type: 'bearer' });
   const account = async () => {

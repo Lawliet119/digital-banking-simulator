@@ -13,6 +13,7 @@ locals {
   api_environment = [
     { name = "NODE_ENV", value = "production" },
     { name = "APP_ROLE", value = "api" },
+    { name = "WORKFLOW_FILES_BUCKET", value = aws_s3_bucket.workflow_files.bucket },
     { name = "TRUST_PROXY_HOPS", value = "1" },
     { name = "PORT", value = "3000" },
     { name = "AWS_REGION", value = var.region },

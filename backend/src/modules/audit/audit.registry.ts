@@ -73,6 +73,7 @@ export const AUDIT_ACTIONS = [
   'staff.create',
   'workflow.start',
   'workflow.task.decide',
+  'workflow.file.download',
   // ADR-25 workflow builder: an admin made a draft, published a version, or retired the published one.
   'workflow.version.create',
   'workflow.version.publish',

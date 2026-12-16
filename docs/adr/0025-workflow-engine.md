@@ -109,6 +109,19 @@ Ba workflow gài sẵn có bản published mới (migration `1795000053000`); l�
 - **CCCD không lưu rõ:** `workflow_instances.input` giữ giá trị đã che (`••••••••4567`), giá trị thật được mã hóa như PII của khách (ADR-23) trong `workflow_instance_secrets` (chỉ thêm, `dbs_readonly` không có quyền). Chỉ checker của task còn mở thấy đủ 12 số; engine, audit và event chỉ thấy bản che.
 - **Màn form và màn duyệt:** `GET /v1/workflow-account-context` trả chủ tài khoản đã che, cờ và cảnh báo cho form. `GET /v1/workflow-tasks/{id}` trả thêm `review` (số dư, 10 bút toán gần nhất, cờ, cảnh báo) chỉ cho người được giao task khi task còn mở.
 
+## Cập nhật 2026-12-17: tệp đính kèm
+
+`counter-deposit` và `fraud-review` có bản published mới (migration `1795000054000`); lượt đang chờ vẫn chạy theo bản cũ.
+
+- **Kiểu field `file`:** giá trị là id của một tệp đã tải lên bằng `POST /v1/workflow-files`. Bắt buộc: giấy nộp tiền có chữ ký (luôn), chứng từ nguồn tiền (khi phải duyệt), đơn tố cáo (lý do khách tố cáo), công văn (lý do công an yêu cầu).
+- **Giới hạn ở server:** PDF, PNG, JPEG, tối đa 5 MB; loại đọc từ byte đầu của tệp, không theo tên hay `Content-Type` client gửi.
+- **Gắn một lần:** start gắn tệp vào lượt chạy trong cùng transaction. Chỉ tệp do chính người start tải lên và chưa gắn vào đâu; hai lượt tranh một tệp thì một lượt bị từ chối, không có tiền di chuyển. Sau khi gắn, trigger chặn sửa và xóa bản ghi.
+- **Idempotency:** so tệp theo sha256, nên client thử lại và tải lại cùng nội dung vẫn nhận lại lượt cũ.
+- **Đọc:** `GET /v1/workflow-files/{id}` chỉ cho người start và người được giao task của lượt, người khác 404. Mỗi lần tải có audit `workflow.file.download`.
+- **Nơi lưu:** `WORKFLOW_FILES_BUCKET` thì S3 (task role chỉ có `PutObject`, `GetObject`); không có thì thư mục local, trừ `staging`/`production` là trả 503 `WORKFLOW_FILE_STORAGE_UNAVAILABLE` vì đĩa container mất theo task.
+- **WAF:** common rule set không soi `POST /v1/workflow-files` (`SizeRestrictions_BODY` chặn body trên 8 KB); rate limit và known-bad-inputs vẫn áp dụng.
+- **Chưa làm:** dọn tệp đã tải lên mà không gắn vào lượt nào, và quét mã độc.
+
 ## Các phương án đã loại
 
 | Phương án | Vì sao loại |

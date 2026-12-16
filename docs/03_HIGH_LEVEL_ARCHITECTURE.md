@@ -548,6 +548,8 @@ sequenceDiagram
 | POST | `/v1/workflow-tasks/{id}/decide` | operator, admin | UC-3 | Duyệt hoặc từ chối task giao cho tôi, quyết một lần: không phải người được giao → 403 `TASK_NOT_ASSIGNEE`; đã quyết → 409 `TASK_ALREADY_DECIDED`. Duyệt thì workflow chạy tiếp trong cùng transaction (nạp tiền thì ghi sổ, người duyệt là `initiated_by`). Audit `workflow.task.decide` |
 | GET | `/v1/workflow-deposit-allowance` | operator, admin | UC-3 | Số tiền còn được nạp hôm nay vào tài khoản `accountNumber` mà chưa cần checker: ngưỡng duyệt trừ tổng nạp tại quầy trong ngày và các lượt nạp đang chờ duyệt (ADR-25) |
 | GET | `/v1/workflow-account-context` | operator, admin | UC-3 | Chủ tài khoản (đã che, ADR-22), cờ gian lận và cảnh báo rửa tiền của tài khoản `accountNumber`, cho form khởi chạy workflow (ADR-25) |
+| POST | `/v1/workflow-files` | operator, admin | UC-3 | Tải lên một tệp (PDF, PNG, JPEG, tối đa 5 MB, loại đọc từ nội dung) để đính vào field `file` khi start workflow; một tệp gắn vào đúng một lượt chạy (ADR-25). Quá cỡ → 413 `WORKFLOW_FILE_TOO_LARGE`; sai loại → 415 `WORKFLOW_FILE_TYPE_NOT_ALLOWED`; chưa cấu hình kho → 503 `WORKFLOW_FILE_STORAGE_UNAVAILABLE` |
+| GET | `/v1/workflow-files/{id}` | operator, admin | UC-3 | Tải tệp của một lượt chạy: chỉ người start và người được giao task của lượt đó, người khác → 404 `WORKFLOW_NOT_FOUND`. Audit `workflow.file.download` |
 | GET | `/v1/workflow-staff` | operator, admin | UC-3 | Operator theo `role=operator` và `kind=maker\|checker` cho ô chọn người duyệt; không gồm chính tôi |
 | GET | `/v1/workflow-staff/me` | operator, admin | UC-3 | Vai trò và loại maker/checker của tôi, để giao diện biết hiện menu nào |
 | GET | `/v1/admin/workflows` | admin | UC-12 | Mọi workflow, kèm số của bản đang publish (ADR-25) |
@@ -586,6 +588,9 @@ sequenceDiagram
 | `FUND_NOT_AVAILABLE` | 422 | Chuyển ra từ tài khoản nhận ủng hộ khi đợt chưa kết thúc | ADR-17 · lưu ở `reject_reason` |
 | `DEPOSIT_LIMIT_EXCEEDED` | 422 | Lệnh nạp tại quầy lớn hơn `DEPOSIT_LIMIT_PER_TX` | Không tạo lệnh; audit `deposit` `DENIED` |
 | `DEPOSIT_APPROVAL_REQUIRED` | 422 | Bước `deposit` chưa có checker duyệt mà tổng nạp tại quầy trong ngày của tài khoản (kể cả lượt đang chờ duyệt) cộng lượt này vượt `DEPOSIT_APPROVAL_THRESHOLD` | Không tạo lệnh; audit `deposit` `DENIED`; mã nằm ở `errorCode` của lượt chạy `FAILED` |
+| `WORKFLOW_FILE_TOO_LARGE` | 413 | Tệp đính kèm workflow lớn hơn 5 MB | ADR-25 |
+| `WORKFLOW_FILE_TYPE_NOT_ALLOWED` | 415 | Tệp đính kèm workflow không phải PDF, PNG hay JPEG (theo nội dung, không theo tên) | ADR-25 |
+| `WORKFLOW_FILE_STORAGE_UNAVAILABLE` | 503 | Môi trường deploy chưa có `WORKFLOW_FILES_BUCKET` nên không nhận và không trả tệp | ADR-25 |
 | `APPROVAL_ALREADY_DECIDED` | 409 | Yêu cầu maker-checker đã được duyệt hoặc từ chối | Quyết một lần |
 | `APPROVAL_SELF_DECISION` | 422 | Người tạo yêu cầu tự duyệt hoặc tự từ chối | Bốn mắt; DB cũng chặn |
 | `WORKFLOW_NOT_FOUND` | 404 | Workflow, lượt chạy hoặc task không có, hoặc không phải của người gọi | ADR-25 |

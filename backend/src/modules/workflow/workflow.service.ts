@@ -25,6 +25,7 @@ import { validateStartInput, type InputIssue } from './graph/input-validator';
 import { AccountContextReader } from './account-context.reader';
 import { DepositAllowance } from './deposit-allowance';
 import { InstanceSecrets, splitSecrets } from './instance-secrets';
+import { WorkflowFiles } from './files/workflow-files.service';
 import { noteIssues } from './actions/transfer-note';
 import { runWithAfterCommit } from './engine/after-commit';
 import { WorkflowEngine } from './engine/workflow-engine';
@@ -97,6 +98,7 @@ export class WorkflowService {
     private readonly allowance: DepositAllowance,
     private readonly secrets: InstanceSecrets,
     private readonly accountContexts: AccountContextReader,
+    private readonly files: WorkflowFiles,
     @Inject(limitsConfig.KEY) private readonly limits: ConfigType<typeof limitsConfig>,
   ) {}
 
@@ -174,7 +176,10 @@ export class WorkflowService {
     if (
       found.key !== workflowKey ||
       !given ||
-      !sameInput(found.input, given.stored) ||
+      !sameInput(
+        await this.files.byContent(manager, starterId, fields, found.input),
+        await this.files.byContent(manager, starterId, fields, given.stored),
+      ) ||
       (Object.keys(given.secrets).length > 0 &&
         !sameInput(await this.secrets.open(manager, found.id), given.secrets))
     ) {
@@ -318,6 +323,7 @@ export class WorkflowService {
           },
           referenceLookup: (kind, value, accountNumber) =>
             this.accountContexts.refersTo(manager, kind, value, accountNumber),
+          fileLookup: fileId => this.files.attachable(manager, fileId, user.userId),
         });
         const issues: InputIssue[] = checked.ok
           ? noteIssues(definition.graph, checked.input)
@@ -345,6 +351,13 @@ export class WorkflowService {
         }
         const instanceId = inserted[0].id;
         await this.secrets.save(manager, instanceId, secrets);
+        await this.files.bind(
+          manager,
+          instanceId,
+          user.userId,
+          fieldsOf(definition.graph),
+          checked.input,
+        );
         await this.audit.record(manager, {
           actor: user.userId,
           role: actorRoleOf(user.roles),
@@ -609,6 +622,17 @@ export class WorkflowService {
     for (const field of fieldsOf(graph)) {
       const raw = input[field.key];
       if (raw === undefined) continue;
+      if (field.type === 'file') {
+        const name = (await this.files.nameOf(manager, raw)) ?? '';
+        out.push({
+          key: field.key,
+          label: field.label,
+          type: field.type,
+          value: name,
+          fileId: raw,
+        });
+        continue;
+      }
       const value =
         field.type === 'staff' ? ((await this.staff.find(manager, raw))?.email ?? raw) : raw;
       out.push({ key: field.key, label: field.label, type: field.type, value });

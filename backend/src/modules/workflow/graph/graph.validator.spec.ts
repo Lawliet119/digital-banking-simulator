@@ -280,7 +280,7 @@ describe('validateGraph', () => {
   // A published graph is run by the engine and read by `GET /startable`: a configuration they cannot
   // read must stop at publish, not answer 500 to whoever starts the workflow.
   it.each<[string, unknown]>([
-    ['a type that does not exist', { key: 'f', label: 'F', type: 'file', required: false }],
+    ['a type that does not exist', { key: 'f', label: 'F', type: 'hologram', required: false }],
     ['no label', { key: 'f', label: '', type: 'text', required: false }],
     ['required is not a boolean', { key: 'f', label: 'F', type: 'text' }],
     ['a select without options', { key: 'f', label: 'F', type: 'select', required: false }],

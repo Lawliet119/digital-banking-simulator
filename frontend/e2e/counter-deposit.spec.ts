@@ -22,6 +22,20 @@ async function openForm(page: Page, accountNumber: string, amount: string) {
   await page.getByLabel('Số tiền (₫)').fill(amount);
   await page.getByLabel('Họ tên người nộp').fill('Đỗ Văn Nộp');
   await page.getByLabel('CCCD người nộp').fill('079203004567');
+  await attach(page, 'Giấy nộp tiền có chữ ký', 'giay-nop-tien.pdf');
+}
+
+/** Picks a small PDF in a file field and waits for its upload to finish. */
+async function attach(page: Page, label: string, name: string) {
+  const uploaded = page.waitForResponse(
+    res => res.url().endsWith('/v1/workflow-files') && res.status() === 201,
+  );
+  await page.getByLabel(label).setInputFiles({
+    name,
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\ne2e\n%%EOF'),
+  });
+  await uploaded;
 }
 
 test('counter deposit: a maker pays in below the threshold through Start Flow', async ({
@@ -49,6 +63,7 @@ test('counter deposit: above the threshold the money waits for the checker, who 
   await signIn(page, 'operator', maker.sub);
   await openForm(page, owner.accountNumber, '150.000.000');
   await page.getByLabel('Nguồn tiền').selectOption({ label: 'Tiền tiết kiệm' });
+  await attach(page, 'Chứng từ nguồn tiền', 'sao-ke.pdf');
   await page.getByLabel('Người duyệt').selectOption({ label: checker.email });
   await page.getByRole('button', { name: 'Bắt đầu' }).click();
   await expect(page).toHaveURL(/\/workflow\/runs\/[0-9a-f-]{36}$/);
@@ -61,6 +76,9 @@ test('counter deposit: above the threshold the money waits for the checker, who 
   await expect(desk.getByText(owner.accountNumber)).toBeVisible();
   await expect(desk.getByText('079203004567')).toBeVisible();
   await expect(desk.getByTestId('review-balance')).toBeVisible();
+  const download = desk.waitForEvent('download');
+  await desk.getByRole('button', { name: 'giay-nop-tien.pdf' }).click();
+  expect((await download).suggestedFilename()).toBe('giay-nop-tien.pdf');
   await desk.getByRole('button', { name: 'Duyệt', exact: true }).click();
   await expect(desk).toHaveURL(/\/workflow\/tasks$/);
   await expect.poll(() => balances(request, owner)).toEqual(['150000000']);

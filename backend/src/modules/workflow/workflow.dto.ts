@@ -118,6 +118,7 @@ export class StartFieldDto {
       'select',
       'staff',
       'id_number',
+      'file',
       'fraud_flag',
       'graph_alert',
     ],
@@ -131,6 +132,7 @@ export class StartFieldDto {
     | 'select'
     | 'staff'
     | 'id_number'
+    | 'file'
     | 'fraud_flag'
     | 'graph_alert';
   @ApiProperty({ example: true }) required!: boolean;
@@ -200,6 +202,13 @@ export class StepDto {
   @ApiProperty({ format: 'date-time', example: '2026-12-15T08:30:00.120Z' }) at!: string;
 }
 
+export class WorkflowFileDto {
+  @ApiProperty({ format: 'uuid', example: '5b0d2a9e-3c41-4f6a-9d2b-7e8f1a2b3c4d' }) id!: string;
+  @ApiProperty({ example: 'giay-nop-tien.pdf' }) name!: string;
+  @ApiProperty({ example: 'application/pdf' }) contentType!: string;
+  @ApiProperty({ example: 48213, description: 'Bytes' }) size!: number;
+}
+
 export class FieldValueDto {
   @ApiProperty({ example: 'amount' }) key!: string;
   @ApiProperty({ example: 'Số tiền (₫)' }) label!: string;
@@ -207,10 +216,16 @@ export class FieldValueDto {
   @ApiProperty({
     description:
       'A staff field shows the person’s email, not their id. A citizen id is masked, except to the ' +
-      'checker of an open task of the run.',
+      'checker of an open task of the run. A file field shows the file’s name.',
     example: '150000000',
   })
   value!: string;
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'A file field only: the id to download the file with.',
+    example: '5b0d2a9e-3c41-4f6a-9d2b-7e8f1a2b3c4d',
+  })
+  fileId?: string;
 }
 
 export class OpenTaskDto {

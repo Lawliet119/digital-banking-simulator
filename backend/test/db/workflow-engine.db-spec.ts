@@ -3,7 +3,7 @@ import request from 'supertest';
 import { putUnderReview } from '../support/account-lock';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
-import { PAYER } from '../support/counter-deposit';
+import { PAYER, startWithFiles } from '../support/counter-deposit';
 import { checkLedgerInvariants } from '../support/invariants';
 
 const FUNDING = '00000000-0000-4000-8000-000000000001';
@@ -63,11 +63,17 @@ describe('Workflow engine', () => {
     return { token, id, email };
   };
   const start = (who: Person, key: string, input: unknown, idem: string = randomUUID()) =>
-    request(app.url)
-      .post(`/v1/workflows/${key}/start`)
-      .auth(who.token, { type: 'bearer' })
-      .set('Idempotency-Key', idem)
-      .send({ input: withDefaults(key, input) });
+    startWithFiles(
+      app.url,
+      who.token,
+      PUBLISHED_DEPOSITS.has(key) ? ['depositSlip', 'fundsDocument'] : [],
+      files =>
+        request(app.url)
+          .post(`/v1/workflows/${key}/start`)
+          .auth(who.token, { type: 'bearer' })
+          .set('Idempotency-Key', idem)
+          .send({ input: { ...files, ...(withDefaults(key, input) as object) } }),
+    );
   const decide = (who: Person, taskId: string, decision: 'approved' | 'rejected', note?: string) =>
     request(app.url)
       .post(`/v1/workflow-tasks/${taskId}/decide`)

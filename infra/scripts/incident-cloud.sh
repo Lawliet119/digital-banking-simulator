@@ -317,7 +317,13 @@ phase_d_traffic() {
   local acc1_number dep
   acc1_number="$(curl -sk -m 10 "$API/v1/accounts/$ACC1" -H "Authorization: Bearer $CUST1_TOKEN" | sed -nE 's/.*"accountNumber":"([0-9]+)".*/\1/p')"
   [ -n "$acc1_number" ] || die "không đọc được số tài khoản của ACC1"
-  dep="$(curl -sk -m 30 -X POST "$API/v1/workflows/counter-deposit/start" -H "Authorization: Bearer $OP_TOKEN" -H "Content-Type: application/json" -H "Idempotency-Key: $(uuid)" --data "{\"input\":{\"accountNumber\":\"$acc1_number\",\"amount\":\"40000000\",\"payerName\":\"Incident drill\",\"payerIdNumber\":\"000000000000\"}}")"
+  local slip_file slip_id
+  slip_file="$(mktemp)"
+  printf '%%PDF-1.4\nincident drill\n%%%%EOF' > "$slip_file"
+  slip_id="$(curl -sk -m 30 -X POST "$API/v1/workflow-files" -H "Authorization: Bearer $OP_TOKEN" -F "file=@$slip_file;filename=giay-nop-tien.pdf;type=application/pdf" | sed -nE 's/.*"id":"([0-9a-f-]+)".*/\1/p')"
+  rm -f "$slip_file"
+  [ -n "$slip_id" ] || die "không tải được giấy nộp tiền lên"
+  dep="$(curl -sk -m 30 -X POST "$API/v1/workflows/counter-deposit/start" -H "Authorization: Bearer $OP_TOKEN" -H "Content-Type: application/json" -H "Idempotency-Key: $(uuid)" --data "{\"input\":{\"accountNumber\":\"$acc1_number\",\"amount\":\"40000000\",\"payerName\":\"Incident drill\",\"payerIdNumber\":\"000000000000\",\"depositSlip\":\"$slip_id\"}}")"
   case "$dep" in
     *'"status":"COMPLETED"'*) say "nạp 40.000.000 cho customer1 khi worker tắt: COMPLETED" ;;
     *) die "nạp 40.000.000 cho customer1 không xong: $dep" ;;

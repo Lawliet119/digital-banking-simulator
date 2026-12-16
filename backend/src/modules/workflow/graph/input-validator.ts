@@ -17,6 +17,8 @@ export interface InputContext {
     value: string,
     accountNumber: string,
   ) => Promise<boolean>;
+  /** Whether the starter may attach this uploaded file; asked for every `file` field. */
+  fileLookup?: (fileId: string) => Promise<boolean>;
   starterId: string;
   limits: { depositApprovalThreshold: string; depositApprovalRemaining?: string };
 }
@@ -40,6 +42,11 @@ async function clean(
 ): Promise<Clean> {
   if (typeof raw !== 'string') return { code: 'INVALID_TYPE' };
   switch (field.type) {
+    case 'file': {
+      const value = raw.trim().toLowerCase();
+      if (ctx.fileLookup && !(await ctx.fileLookup(value))) return { code: 'INVALID_FILE' };
+      return { value };
+    }
     case 'id_number': {
       const digits = raw.replace(/\s+/g, '');
       return ID_NUMBER.test(digits) ? { value: digits } : { code: 'INVALID_ID_NUMBER' };
@@ -129,6 +136,15 @@ export async function validateStartInput(
         ? values[accountKey]
         : '';
     const result = await clean(field, source[field.key], ctx, account);
+    // One upload is one document: the same file cannot stand for two fields.
+    if (
+      'value' in result &&
+      field.type === 'file' &&
+      fields.some(other => other.type === 'file' && values[other.key] === result.value)
+    ) {
+      issues.push({ field: field.key, code: 'INVALID_FILE' });
+      continue;
+    }
     if ('value' in result) values[field.key] = result.value;
     else issues.push({ field: field.key, code: result.code });
   }

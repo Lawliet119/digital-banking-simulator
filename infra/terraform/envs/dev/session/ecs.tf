@@ -17,6 +17,8 @@ locals {
     { name = "PORT", value = "3000" },
     { name = "AWS_REGION", value = var.region },
     { name = "LOG_LEVEL", value = "log" },
+    # ADR-25: nơi giữ tệp đính kèm của workflow (workflow_files.tf); thiếu thì api trả 503 cho upload.
+    { name = "WORKFLOW_FILES_BUCKET", value = aws_s3_bucket.workflow_files.bucket },
     { name = "COGNITO_USER_POOL_ID", value = local.base.cognito_user_pool_id },
     { name = "COGNITO_CLIENT_ID", value = local.base.cognito_client_id },
     { name = "COGNITO_ISSUER", value = local.base.cognito_issuer },

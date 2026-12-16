@@ -67,8 +67,8 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
   };
   let binhNumber: string;
   /** A counter deposit into Bình's account: the money-moving request an operator can send. */
-  const deposit = (token: string | undefined, key: string, amount: string) =>
-    startCounterDeposit(app.url, token, binhNumber, amount, { key });
+  const deposit = (token: string | undefined, key: string, amount: string, attach = true) =>
+    startCounterDeposit(app.url, token, binhNumber, amount, { key, attach });
   /** An operator-only write that needs no staff registration: what the role checks are tried on. */
   const operatorOnly = (accountId: string, query = '') =>
     request(app.url).post(`/v1/operator/accounts/${accountId}/deferred-credit/enable${query}`);
@@ -413,7 +413,7 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
         { sub: binh.sub },
       );
       const before = await snapshot();
-      const res = await deposit(token, randomUUID(), '9000000').expect(403);
+      const res = await deposit(token, randomUUID(), '9000000', false).expect(403);
       expect(res.body.errorCode).toBe(ErrorCode.FORBIDDEN);
       await expectOnlyDenialRows(before, 1);
       // The extra claims do not change the recorded role: it is derived from cognito:groups only.
