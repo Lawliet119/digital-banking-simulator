@@ -945,7 +945,7 @@ export interface paths {
      * Start a workflow
      * @description Idempotent: the same Idempotency-Key returns the instance the first call made. The workflow runs until it ends or waits for a person; a business failure (unknown account, locked account) is a 202 with status FAILED and the instance explains it.
      *
-     *     Vai trò: operator, admin. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 WORKFLOW_NOT_STARTABLE | STAFF_NOT_REGISTERED | FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 422 WORKFLOW_INPUT_INVALID | IDEMPOTENCY_KEY_REUSED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: operator, admin. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 WORKFLOW_NOT_STARTABLE | STAFF_NOT_REGISTERED | FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 422 WORKFLOW_INPUT_INVALID | IDEMPOTENCY_KEY_REUSED | WORKFLOW_REVIEW_UNRESOLVED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['WorkflowController_start_v1'];
     delete?: never;
@@ -1047,7 +1047,7 @@ export interface paths {
      * Approve or reject a task given to me
      * @description A task is decided once. Approving continues the workflow, which can fail afterwards (the answer then says FAILED).
      *
-     *     Vai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 TASK_NOT_ASSIGNEE | FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 409 TASK_ALREADY_DECIDED; 422 WORKFLOW_INPUT_INVALID; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 TASK_NOT_ASSIGNEE | FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 409 TASK_ALREADY_DECIDED; 422 WORKFLOW_INPUT_INVALID | WORKFLOW_REVIEW_UNRESOLVED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['WorkflowController_decide_v1'];
     delete?: never;
@@ -3617,6 +3617,7 @@ export interface components {
         | 'WORKFLOW_VALIDATION_FAILED'
         | 'WORKFLOW_VERSION_LOCKED'
         | 'WORKFLOW_KEY_TAKEN'
+        | 'WORKFLOW_REVIEW_UNRESOLVED'
         | 'TASK_NOT_ASSIGNEE'
         | 'TASK_ALREADY_DECIDED'
         | 'ASSIGNEE_NOT_CHECKER'
@@ -8116,7 +8117,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetailsDto'];
         };
       };
-      /** @description WORKFLOW_INPUT_INVALID (a note is required) */
+      /** @description WORKFLOW_INPUT_INVALID (a note is required) / WORKFLOW_REVIEW_UNRESOLVED */
       422: {
         headers: {
           [name: string]: unknown;

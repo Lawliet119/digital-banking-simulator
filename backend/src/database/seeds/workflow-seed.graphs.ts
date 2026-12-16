@@ -181,3 +181,96 @@ export const COUNTER_DEPOSIT_GRAPH: SeedGraph = {
     edge('pay_direct', 'failure', 'err'),
   ],
 };
+
+const ACCOUNT_PARAMS = { accountNumber: '{{accountNumber}}' };
+
+/** Locking a customer account (ADR-26): planted by its own migration, after the two above. */
+export const FRAUD_REVIEW_GRAPH: SeedGraph = {
+  nodes: [
+    {
+      id: 'start',
+      type: 'start',
+      label: 'Khóa tài khoản',
+      position: { x: 20, y: 200 },
+      config: {
+        fields: [
+          { key: 'accountNumber', label: 'Số tài khoản', type: 'account_number', required: true },
+          {
+            key: 'checker',
+            label: 'Người quyết định',
+            type: 'staff',
+            required: true,
+            staffFilter: { role: 'operator', kind: 'checker' },
+          },
+          { key: 'note', label: 'Ghi chú', type: 'text', required: false },
+        ],
+      },
+    },
+    {
+      id: 'lock',
+      type: 'api',
+      label: 'Khóa xem xét',
+      position: { x: 250, y: 200 },
+      config: { action: 'review_lock', params: ACCOUNT_PARAMS },
+    },
+    {
+      id: 'decide',
+      type: 'human',
+      label: 'Quyết định khóa',
+      position: { x: 480, y: 120 },
+      config: {
+        title: 'Quyết định khóa',
+        assignee: 'checker',
+        requireNote: false,
+        approveLabel: 'Khóa thật',
+        rejectLabel: 'Bỏ khóa',
+      },
+    },
+    {
+      id: 'confirm',
+      type: 'api',
+      label: 'Khóa thật',
+      position: { x: 720, y: 40 },
+      config: { action: 'confirm_lock', params: ACCOUNT_PARAMS },
+    },
+    {
+      id: 'release',
+      type: 'api',
+      label: 'Bỏ khóa',
+      position: { x: 720, y: 240 },
+      config: { action: 'release_lock', params: ACCOUNT_PARAMS },
+    },
+    {
+      id: 'locked',
+      type: 'end',
+      label: 'Đã khóa',
+      position: { x: 960, y: 40 },
+      config: { result: 'completed' },
+    },
+    {
+      id: 'released',
+      type: 'end',
+      label: 'Đã bỏ khóa',
+      position: { x: 960, y: 240 },
+      config: { result: 'rejected' },
+    },
+    {
+      id: 'err',
+      type: 'end',
+      label: 'Lỗi',
+      position: { x: 720, y: 400 },
+      config: { result: 'failed' },
+    },
+  ],
+  edges: [
+    edge('start', 'next', 'lock'),
+    edge('lock', 'success', 'decide'),
+    edge('lock', 'failure', 'err'),
+    edge('decide', 'approved', 'confirm'),
+    edge('decide', 'rejected', 'release'),
+    edge('confirm', 'success', 'locked'),
+    edge('confirm', 'failure', 'err'),
+    edge('release', 'success', 'released'),
+    edge('release', 'failure', 'err'),
+  ],
+};

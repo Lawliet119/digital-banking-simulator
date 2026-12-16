@@ -19,7 +19,7 @@ SELECT EXISTS (
   SELECT 1 FROM accounts a
   JOIN customers c ON c.id = a.customer_id
   WHERE c.user_id = $1::uuid AND a.status = 'LOCKED'
-    AND (a.lock_reason IS NULL OR a.lock_reason IN ('CONFIRMED_FRAUD', 'SUSPICIOUS_ACTIVITY', 'COMPLIANCE_HOLD'))
+    AND (a.lock_reason IS NULL OR a.lock_reason IN ('UNDER_REVIEW', 'CONFIRMED_FRAUD', 'SUSPICIOUS_ACTIVITY', 'COMPLIANCE_HOLD'))
 ) AS suspended`;
 
 /**

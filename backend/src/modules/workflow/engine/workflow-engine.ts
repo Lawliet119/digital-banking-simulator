@@ -1,6 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, UnprocessableEntityException } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import type { EntityManager } from 'typeorm';
+import { AccountReviewLockService } from '@modules/accounts';
 import { limitsConfig } from '@config/limits.config';
 import type { Role } from '@modules/identity';
 import { ErrorCode } from '@common/errors/error-code.enum';
@@ -47,6 +48,7 @@ export class WorkflowEngine {
   constructor(
     private readonly catalog: ActionCatalogService,
     private readonly staff: StaffDirectoryService,
+    private readonly reviewLocks: AccountReviewLockService,
     @Inject(limitsConfig.KEY) private readonly limits: ConfigType<typeof limitsConfig>,
   ) {}
 
@@ -214,6 +216,10 @@ export class WorkflowEngine {
     return null;
   }
 
+  /**
+   * The one way a run ends. A graph is data an admin publishes, so this is checked here and not by shape: a run
+   * that would end while an account is still locked for its review is refused, and its transaction rolls back.
+   */
   private async finish(
     manager: EntityManager,
     instanceId: string,
@@ -221,6 +227,12 @@ export class WorkflowEngine {
     nodeId: string,
     errorCode: string | null,
   ): Promise<void> {
+    if (await this.reviewLocks.holdsReviewLock(manager, instanceId)) {
+      throw new UnprocessableEntityException({
+        errorCode: ErrorCode.WORKFLOW_REVIEW_UNRESOLVED,
+        message: 'The workflow would end while an account is still locked for review',
+      });
+    }
     await manager.query(
       `UPDATE workflow_instances
           SET status = $2, current_node = $3, error_code = $4, finished_at = clock_timestamp()

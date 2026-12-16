@@ -97,6 +97,8 @@ const MESSAGES: Record<string, string> = {
   WORKFLOW_VALIDATION_FAILED: 'Workflow chưa hợp lệ.',
   WORKFLOW_VERSION_LOCKED: 'Phiên bản này đã bị thay đổi ở nơi khác. Hãy tải lại trang.',
   WORKFLOW_KEY_TAKEN: 'Mã workflow này đã tồn tại.',
+  WORKFLOW_REVIEW_UNRESOLVED:
+    'Workflow này kết thúc mà không quyết định khóa của tài khoản, nên chưa có gì thay đổi.',
   TASK_NOT_ASSIGNEE: 'Task này không được giao cho bạn.',
   TASK_ALREADY_DECIDED: 'Task này đã được xử lý.',
   ASSIGNEE_NOT_CHECKER: 'Người được chọn không phải checker.',

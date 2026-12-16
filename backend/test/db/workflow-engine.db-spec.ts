@@ -285,11 +285,14 @@ describe('Workflow engine', () => {
     expect(startable.body).toEqual([]);
     const maker = await person('operator', 'maker');
     const list = await get(maker, '/v1/workflows/startable').expect(200);
-    expect((list.body as { key: string }[]).map(w => w.key)).toEqual(['counter-deposit']);
+    expect((list.body as { key: string }[]).map(w => w.key)).toEqual([
+      'fraud-review',
+      'counter-deposit',
+    ]);
     // The form needs the number, not the placeholder: the server resolves `{{limits.*}}` before it answers.
     const approver = (
       list.body as { fields: { key: string; requiredIf?: { value: string } }[] }[]
-    )[0].fields.find(field => field.key === 'approver');
+    )[1].fields.find(field => field.key === 'approver');
     expect(approver?.requiredIf?.value).toMatch(/^[0-9]+$/);
   });
 

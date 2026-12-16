@@ -7,7 +7,10 @@ import { CreateStaffAction } from './actions/create-staff.action';
 import { ActionCatalogService } from './actions/catalog';
 import { AdminWorkflowController } from './admin/admin-workflow.controller';
 import { AdminWorkflowService } from './admin/admin-workflow.service';
+import { ConfirmLockAction } from './actions/confirm-lock.action';
 import { DepositAction } from './actions/deposit.action';
+import { ReleaseLockAction } from './actions/release-lock.action';
+import { ReviewLockAction } from './actions/review-lock.action';
 import { WorkflowEngine } from './engine/workflow-engine';
 import { StaffDirectoryService } from './staff/staff-directory.service';
 import { WorkflowController } from './workflow.controller';
@@ -20,6 +23,9 @@ import { WorkflowService } from './workflow.service';
     StaffDirectoryService,
     CreateStaffAction,
     DepositAction,
+    ReviewLockAction,
+    ConfirmLockAction,
+    ReleaseLockAction,
     ActionCatalogService,
     WorkflowEngine,
     WorkflowService,

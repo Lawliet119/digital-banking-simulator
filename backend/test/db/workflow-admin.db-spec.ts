@@ -308,8 +308,11 @@ describe('Workflow admin API', () => {
     it('TC-WF-237 the actions a node may call, with the parameters they need', async () => {
       const res = await get('/admin/workflow-actions').expect(200);
       expect(res.body).toEqual([
+        { name: 'confirm_lock', requiredParams: ['accountNumber'] },
         { name: 'create_staff_account', requiredParams: ['email', 'role'] },
         { name: 'deposit', requiredParams: ['accountNumber', 'amount'] },
+        { name: 'release_lock', requiredParams: ['accountNumber'] },
+        { name: 'review_lock', requiredParams: ['accountNumber'] },
       ]);
     });
   });

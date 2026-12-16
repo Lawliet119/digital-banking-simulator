@@ -48,6 +48,8 @@ export enum ErrorCode {
   WORKFLOW_VERSION_LOCKED = 'WORKFLOW_VERSION_LOCKED',
   /** A workflow with this key already exists (HTTP 409). */
   WORKFLOW_KEY_TAKEN = 'WORKFLOW_KEY_TAKEN',
+  /** ADR-26: a run would end while a customer account is still locked for its review. */
+  WORKFLOW_REVIEW_UNRESOLVED = 'WORKFLOW_REVIEW_UNRESOLVED',
   /** The caller is not the person the task was given to (HTTP 403). */
   TASK_NOT_ASSIGNEE = 'TASK_NOT_ASSIGNEE',
   /** The task was already decided (HTTP 409). */
