@@ -10777,7 +10777,7 @@
     },
     "/v1/workflow-deposit-allowance": {
       "get": {
-        "description": "For the start form, to know whether it must ask for an approver. The start itself checks again.\n\nVai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "For the start form, to know whether it must ask for an approver. The start itself checks again.\n\nVai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "WorkflowController_depositAllowance_v1",
         "parameters": [
           {
@@ -10866,7 +10866,7 @@
             }
           },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "FORBIDDEN\n\nThe caller has none of the allowed roles (errorCode FORBIDDEN)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10960,8 +10960,7 @@
           "workflows"
         ],
         "x-roles": [
-          "operator",
-          "admin"
+          "operator"
         ],
         "x-error-codes": {
           "401": [
@@ -10983,7 +10982,7 @@
     },
     "/v1/workflow-account-context": {
       "get": {
-        "description": "For the start form: the name under the number, and the flag or alert a lock is about.\n\nVai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "For the start form: the name under the number, and the flag or alert a lock is about.\n\nVai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "WorkflowController_accountContext_v1",
         "parameters": [
           {
@@ -11072,7 +11071,7 @@
             }
           },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "FORBIDDEN\n\nThe caller has none of the allowed roles (errorCode FORBIDDEN)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11166,8 +11165,7 @@
           "workflows"
         ],
         "x-roles": [
-          "operator",
-          "admin"
+          "operator"
         ],
         "x-error-codes": {
           "401": [

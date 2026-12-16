@@ -213,6 +213,49 @@ describe('Counter deposits against the daily approval threshold', () => {
     expect(await balance(target.accountId)).toBe(M(84));
   });
 
+  it('TC-WF-215 a retry that overlaps its own first request is answered with that run, and posts once', async () => {
+    const target = await account();
+    const key = randomUUID();
+    const send = () =>
+      request(app.url)
+        .post('/v1/workflows/counter-deposit/start')
+        .auth(maker.token, { type: 'bearer' })
+        .set('Idempotency-Key', key)
+        .send({ input: { ...PAYER, accountNumber: target.number, amount: M(60) } })
+        .then(res => res);
+    const other = new DataSource({ type: 'postgres', url: db.url });
+    await other.initialize();
+    const holder = other.createQueryRunner();
+    try {
+      await holder.startTransaction();
+      await holder.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [
+        `deposit-allowance:${target.number}`,
+      ]);
+      // Both requests look up the key, find nothing, and queue on the account.
+      const both = [send(), send()];
+      let queued = 0;
+      for (let i = 0; i < 100 && queued < 2; i++) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+        const rows = (await q(
+          `SELECT count(*)::int AS n FROM pg_locks
+            WHERE locktype = 'advisory' AND NOT granted
+              AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
+        )) as { n: number }[];
+        queued = rows[0].n;
+      }
+      expect(queued).toBe(2);
+      await holder.commitTransaction();
+      const [first, second] = await Promise.all(both);
+      expect([first.status, second.status]).toEqual([202, 202]);
+      expect(second.body.instanceId).toBe(first.body.instanceId);
+      expect(await balance(target.accountId)).toBe(M(60));
+    } finally {
+      if (holder.isTransactionActive) await holder.rollbackTransaction();
+      await holder.release();
+      await other.destroy();
+    }
+  });
+
   it('TC-WF-207 a start waits for a concurrent run on the same account and sees what it left waiting', async () => {
     const target = await account();
     const other = new DataSource({ type: 'postgres', url: db.url });
@@ -365,6 +408,15 @@ describe('Counter deposits against the daily approval threshold', () => {
         .get('/v1/workflow-deposit-allowance?accountNumber=12')
         .auth(maker.token, { type: 'bearer' })
         .expect(400);
+      for (const token of [
+        await app.issuer.token('admin', { sub: randomUUID() }),
+        await app.issuer.token('operator', { sub: randomUUID() }),
+      ]) {
+        await request(app.url)
+          .get('/v1/workflow-deposit-allowance?accountNumber=100000000123')
+          .auth(token, { type: 'bearer' })
+          .expect(403);
+      }
     });
 
     it('TC-WF-213 the startable form marks the approver rule as per account', async () => {
