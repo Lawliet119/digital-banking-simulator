@@ -1,12 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useParams } from 'react-router';
 import { call, type Schemas } from '../../../api/client';
 import { ApiProblem } from '../../../api/problem';
 import { useApi } from '../../../auth/AuthProvider';
 import { ErrorBanner } from '../../../components/ErrorBanner';
-import { Icon } from '../../../components/Icon';
-import { PageHead, Tag } from '../../../components/ui';
+import { Tag } from '../../../components/ui';
 import {
   addNode,
   disconnect,
@@ -14,25 +13,30 @@ import {
   fitView,
   freeSpot,
   issueLabel,
+  layout,
+  record,
+  redo,
   removeNode,
+  startHistory,
+  undo,
   updateNode,
   zoomAt,
   type Graph,
   type NodeType,
+  type Point,
   type View,
 } from '../../../lib/workflow-graph';
-import { GraphCanvas, type Selection } from './GraphCanvas';
-import { NodePanel, startFields } from './NodePanel';
+import { DRAG_TYPE, GraphCanvas, type Selection } from './GraphCanvas';
+import { TYPE_NAME, ToolIcon, TypeIcon } from './icons';
+import { NodePanel, StartEditor, startFields } from './NodePanel';
 import { versionStatus } from './status';
 
 type Version = Schemas['VersionDetailDto'];
 type Issue = { code: string; nodeId?: string };
 
-const PALETTE: [NodeType, string][] = [
-  ['guard', 'Điều kiện'],
-  ['human', 'Duyệt'],
-  ['api', 'Hành động'],
-  ['end', 'Kết thúc'],
+const PALETTE: [string, NodeType[]][] = [
+  ['FLOW', ['start', 'guard', 'end']],
+  ['STEPS', ['human', 'api']],
 ];
 
 function isTyping(target: EventTarget | null): boolean {
@@ -44,7 +48,8 @@ function Editor({ version, reload }: { version: Version; reload: () => Promise<u
   const queries = useQueryClient();
   const id = version.id;
   const editable = version.status === 'draft';
-  const [graph, setGraph] = useState(version.graph as unknown as Graph);
+  const [history, setHistory] = useState(() => startHistory(version.graph as unknown as Graph));
+  const graph = history.present;
   // The graph as the server has it: what is on screen is unsaved while the two differ.
   const [saved, setSaved] = useState(() => JSON.stringify(version.graph));
   // What the server held when we last read or wrote it: a save or a publish over anything else is refused.
@@ -52,6 +57,11 @@ function Editor({ version, reload }: { version: Version; reload: () => Promise<u
   const [selection, setSelection] = useState<Selection>(null);
   const [issues, setIssues] = useState<Issue[] | null>(null);
   const [view, setView] = useState<View | null>(null);
+  const [tab, setTab] = useState<'steps' | 'fields'>('steps');
+  const [search, setSearch] = useState('');
+  // Field cards keep what is being typed; after an undo or a redo they must read the graph again.
+  const [epoch, setEpoch] = useState(0);
+  const stageRef = useRef<HTMLDivElement>(null);
   const dirty = editable && JSON.stringify(graph) !== saved;
 
   const actions = useQuery({
@@ -59,8 +69,8 @@ function Editor({ version, reload }: { version: Version; reload: () => Promise<u
     queryFn: () => call(api.GET('/v1/admin/workflow-actions')),
   });
 
-  const change = useCallback((next: Graph) => {
-    setGraph(next);
+  const change = useCallback((next: Graph, tag?: string) => {
+    setHistory(current => record(current, next, tag));
     // What the last check said is about a graph that no longer exists.
     setIssues(null);
   }, []);
@@ -146,68 +156,118 @@ function Editor({ version, reload }: { version: Version; reload: () => Promise<u
     .map(field => (typeof field.key === 'string' ? field.key : ''));
   const bad = new Set((issues ?? []).flatMap(issue => (issue.nodeId ? [issue.nodeId] : [])));
   const status = versionStatus(version.status);
-  const stage = () => document.querySelector('.wf-svg')?.getBoundingClientRect();
+  const stage = () => stageRef.current?.getBoundingClientRect();
   const zoom = (factor: number) => {
     const box = stage();
     if (box && view) setView(zoomAt(view, { x: box.width / 2, y: box.height / 2 }, factor));
   };
+  const fit = (target: Graph) => {
+    const box = stage();
+    if (box) setView(fitView(target, { w: box.width, h: box.height }));
+  };
 
-  function add(type: NodeType) {
+  function add(type: NodeType, where?: Point) {
     const box = stage();
     const at =
-      box && view
+      where ??
+      (box && view
         ? {
-            x: (box.width / 2 - view.tx) / view.scale - 84,
-            y: (box.height / 2 - view.ty) / view.scale - 30,
+            x: (box.width / 2 - view.tx) / view.scale - 90,
+            y: (box.height / 2 - view.ty) / view.scale - 57,
           }
-        : { x: 100, y: 100 };
+        : { x: 100, y: 100 });
     const next = addNode(graph, type, freeSpot(graph, at));
+    if (next === graph) return;
     change(next);
     const made = next.nodes.at(-1);
-    if (made && next !== graph) setSelection({ kind: 'node', id: made.id });
+    if (made) setSelection({ kind: 'node', id: made.id });
+  }
+
+  function travel(step: typeof undo) {
+    setHistory(current => step(current));
+    setIssues(null);
+    setSelection(null);
+    setEpoch(value => value + 1);
+  }
+
+  function removeSelected() {
+    if (selectedNode) change(removeNode(graph, selectedNode.id));
+    else if (selectedEdge) change(disconnect(graph, selectedEdge.id));
+    setSelection(null);
   }
 
   const busy = run.isPending;
+  const canEdit = editable && !busy;
+  const needle = search.trim().toLowerCase();
+  const sideOpen = issues !== null || selectedNode !== undefined || selectedEdge !== undefined;
   return (
-    <>
-      <PageHead
-        title={
-          <>
-            <Link to={`/workflow/builder/${version.definitionId}/versions`} aria-label="Phiên bản">
-              <Icon name="chevron-left" size={22} />
-            </Link>{' '}
-            {version.workflowName}
-          </>
-        }
-      >
+    <div className="wf-page">
+      <div className="wf-top">
+        <Link className="wf-back" to={`/workflow/builder/${version.definitionId}/versions`}>
+          ← Phiên bản
+        </Link>
+        <h1>{version.workflowName}</h1>
         <Tag tone={status.tone} data-testid="version-status">
           v{version.version} · {status.label}
           {dirty ? ' · chưa lưu' : ''}
         </Tag>
+        <span className="grow" />
         {editable && (
           <>
             <button
               type="button"
-              className="secondary"
+              className="wf-btn"
               disabled={busy || !keysOk}
-              onClick={() => run.mutate('check')}
+              onClick={() => {
+                setTab('steps');
+                run.mutate('check');
+              }}
             >
-              Kiểm tra
+              <ToolIcon name="check" size={17} /> Kiểm tra
             </button>
             <button
               type="button"
-              className="secondary"
+              className="wf-btn"
               disabled={busy || !keysOk || !dirty}
               onClick={() => run.mutate('save')}
             >
-              Lưu nháp
+              <ToolIcon name="save" size={17} /> Lưu nháp
             </button>
-            <button type="button" disabled={busy || !keysOk} onClick={() => run.mutate('publish')}>
-              Publish
+            <button
+              type="button"
+              className="wf-btn primary"
+              disabled={busy || !keysOk}
+              onClick={() => {
+                setTab('steps');
+                run.mutate('publish');
+              }}
+            >
+              <ToolIcon name="publish" size={17} /> Publish
             </button>
           </>
         )}
-      </PageHead>
+      </div>
+      <div className="wf-tabs" role="tablist">
+        {(
+          [
+            ['steps', 'Steps'],
+            ['fields', 'Fields'],
+          ] as const
+        ).map(([name, label]) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            aria-selected={tab === name}
+            className={[tab === name ? 'on' : '', name === 'fields' && !keysOk ? 'bad' : ''].join(
+              ' ',
+            )}
+            onClick={() => setTab(name)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <ErrorBanner error={run.error ?? actions.error} />
       {blocker.state === 'blocked' && (
         <div className="wf-backdrop">
@@ -224,113 +284,252 @@ function Editor({ version, reload }: { version: Version; reload: () => Promise<u
           </div>
         </div>
       )}
-      <div className={editable ? 'wf-builder' : 'wf-builder ro'}>
-        {editable && (
-          <div className="wf-palette">
-            {PALETTE.map(([type, label]) => (
-              <button
-                key={type}
-                type="button"
-                className="secondary"
-                disabled={busy}
-                onClick={() => add(type)}
-              >
-                <Icon name="plus" size={16} /> {label}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="wf-stage">
-          <GraphCanvas
-            graph={graph}
-            editable={editable && !busy}
-            selection={selection}
-            bad={bad}
-            onSelect={setSelection}
-            onChange={change}
-            view={view}
-            onView={setView}
-          />
-          <div className="wf-zoom">
-            <button type="button" className="chip" aria-label="Phóng to" onClick={() => zoom(1.2)}>
-              +
-            </button>
-            <button
-              type="button"
-              className="chip"
-              aria-label="Thu nhỏ"
-              onClick={() => zoom(1 / 1.2)}
-            >
-              −
-            </button>
-            <button
-              type="button"
-              className="chip"
-              onClick={() => {
-                const box = stage();
-                if (box) setView(fitView(graph, { w: box.width, h: box.height }));
-              }}
-            >
-              Vừa khung
-            </button>
-          </div>
-        </div>
-        <aside className="wf-side">
-          {issues !== null &&
-            (issues.length === 0 ? (
-              <Tag tone="ok" data-testid="check-ok">
-                Hợp lệ
-              </Tag>
-            ) : (
-              <ul className="wf-issues" data-testid="issues">
-                {issues.map((issue, index) => {
-                  const node = graph.nodes.find(item => item.id === issue.nodeId);
-                  return (
-                    <li key={`${issue.code}-${issue.nodeId ?? ''}-${index}`}>
-                      <button
-                        type="button"
-                        onClick={() => node && setSelection({ kind: 'node', id: node.id })}
-                      >
-                        {node ? `${node.label}: ` : ''}
-                        {issueLabel(issue.code)}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ))}
-          {selectedNode && (
-            <NodePanel
-              key={selectedNode.id}
-              node={selectedNode}
-              staffKeys={staffKeys}
-              actions={actions.data ?? []}
-              editable={editable && !busy}
-              onChange={patch => change(updateNode(graph, selectedNode.id, patch))}
-              onRemove={() => {
-                change(removeNode(graph, selectedNode.id));
-                setSelection(null);
-              }}
+      {tab === 'fields' ? (
+        <fieldset className="wf-fields" disabled={!canEdit} data-testid="fields">
+          {start && (
+            <StartEditor
+              key={epoch}
+              config={start.config}
+              onChange={config => change(updateNode(graph, start.id, { config }), 'fields')}
             />
           )}
-          {selectedEdge && editable && (
-            <div className="row">
-              <button
-                type="button"
-                className="chip danger"
-                disabled={busy}
-                onClick={() => {
-                  change(disconnect(graph, selectedEdge.id));
-                  setSelection(null);
-                }}
-              >
-                Xóa cạnh
-              </button>
+        </fieldset>
+      ) : (
+        <div className="wf-work">
+          {editable && (
+            <div className="wf-palette">
+              <h2>STEPS</h2>
+              <label className="wf-search">
+                <ToolIcon name="search" size={17} />
+                <input
+                  type="search"
+                  placeholder="Tìm bước…"
+                  aria-label="Tìm bước"
+                  value={search}
+                  onChange={event => setSearch(event.target.value)}
+                />
+              </label>
+              {PALETTE.map(([group, types]) => {
+                const items = types.filter(type => TYPE_NAME[type].toLowerCase().includes(needle));
+                if (items.length === 0) return null;
+                return (
+                  <div key={group} className="wf-group">
+                    <h3>{group}</h3>
+                    {items.map(type => {
+                      const taken = type === 'start' && start !== undefined;
+                      return (
+                        <button
+                          key={type}
+                          type="button"
+                          className={`wf-step wf-${type}`}
+                          disabled={busy || taken}
+                          draggable={!busy && !taken}
+                          onDragStart={event => {
+                            event.dataTransfer.setData(DRAG_TYPE, type);
+                            event.dataTransfer.effectAllowed = 'copy';
+                          }}
+                          onClick={() => add(type)}
+                        >
+                          <span className="tile">
+                            <TypeIcon type={type} size={19} />
+                          </span>
+                          {TYPE_NAME[type]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })}
             </div>
           )}
-        </aside>
-      </div>
-    </>
+          <div className="wf-stage" ref={stageRef}>
+            <GraphCanvas
+              graph={graph}
+              editable={canEdit}
+              selection={selection}
+              bad={bad}
+              onSelect={setSelection}
+              onChange={change}
+              onDropType={add}
+              view={view}
+              onView={setView}
+              showMap={!sideOpen}
+            />
+            <div className="wf-bar">
+              {editable && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Hoàn tác"
+                    title="Hoàn tác"
+                    disabled={busy || history.past.length === 0}
+                    onClick={() => travel(undo)}
+                  >
+                    <ToolIcon name="undo" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Làm lại"
+                    title="Làm lại"
+                    disabled={busy || history.future.length === 0}
+                    onClick={() => travel(redo)}
+                  >
+                    <ToolIcon name="redo" />
+                  </button>
+                  <i />
+                </>
+              )}
+              <button
+                type="button"
+                aria-label="Thu nhỏ"
+                title="Thu nhỏ"
+                onClick={() => zoom(1 / 1.2)}
+              >
+                <ToolIcon name="minus" />
+              </button>
+              <span className="pct">{Math.round((view?.scale ?? 1) * 100)}%</span>
+              <button
+                type="button"
+                aria-label="Phóng to"
+                title="Phóng to"
+                onClick={() => zoom(1.2)}
+              >
+                <ToolIcon name="plus" />
+              </button>
+              <i />
+              <button
+                type="button"
+                aria-label="Vừa khung"
+                title="Vừa khung"
+                onClick={() => fit(graph)}
+              >
+                <ToolIcon name="fit" />
+              </button>
+              {editable && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Tự sắp xếp"
+                    title="Tự sắp xếp"
+                    disabled={busy}
+                    onClick={() => {
+                      const next = layout(graph);
+                      change(next);
+                      fit(next);
+                    }}
+                  >
+                    <ToolIcon name="layout" />
+                  </button>
+                  <i />
+                  <button
+                    type="button"
+                    aria-label="Xóa"
+                    title="Xóa"
+                    disabled={
+                      busy || (!selectedEdge && (!selectedNode || selectedNode.type === 'start'))
+                    }
+                    onClick={removeSelected}
+                  >
+                    <ToolIcon name="trash" />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+          {sideOpen && (
+            <aside className="wf-side">
+              <header>
+                {selectedNode ? (
+                  <>
+                    <span className={`tile wf-${selectedNode.type}`}>
+                      <TypeIcon type={selectedNode.type} size={19} />
+                    </span>
+                    <div>
+                      <small>{TYPE_NAME[selectedNode.type].toUpperCase()}</small>
+                      <b>{selectedNode.label}</b>
+                    </div>
+                  </>
+                ) : (
+                  <div>
+                    <small>{selectedEdge ? 'CẠNH' : 'KIỂM TRA'}</small>
+                    <b>
+                      {selectedEdge
+                        ? `${selectedEdge.from} → ${selectedEdge.to}`
+                        : issues?.length
+                          ? `${issues.length} lỗi`
+                          : 'Không có lỗi'}
+                    </b>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="close"
+                  aria-label="Đóng"
+                  onClick={() => {
+                    setSelection(null);
+                    setIssues(null);
+                  }}
+                >
+                  ×
+                </button>
+              </header>
+              <div className="wf-form">
+                {issues !== null &&
+                  (issues.length === 0 ? (
+                    <div>
+                      <Tag tone="ok" data-testid="check-ok">
+                        Hợp lệ
+                      </Tag>
+                    </div>
+                  ) : (
+                    <ul className="wf-issues" data-testid="issues">
+                      {issues.map((issue, index) => {
+                        const node = graph.nodes.find(item => item.id === issue.nodeId);
+                        return (
+                          <li key={`${issue.code}-${issue.nodeId ?? ''}-${index}`}>
+                            <button
+                              type="button"
+                              onClick={() => node && setSelection({ kind: 'node', id: node.id })}
+                            >
+                              {node ? `${node.label}: ` : ''}
+                              {issueLabel(issue.code)}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ))}
+                {selectedNode && (
+                  <NodePanel
+                    key={`${selectedNode.id}:${epoch}`}
+                    node={selectedNode}
+                    staffKeys={staffKeys}
+                    actions={actions.data ?? []}
+                    editable={canEdit}
+                    onChange={patch =>
+                      change(updateNode(graph, selectedNode.id, patch), `edit:${selectedNode.id}`)
+                    }
+                    onRemove={removeSelected}
+                  />
+                )}
+                {selectedEdge && editable && (
+                  <div>
+                    <button
+                      type="button"
+                      className="wf-danger"
+                      disabled={busy}
+                      onClick={removeSelected}
+                    >
+                      Xóa cạnh
+                    </button>
+                  </div>
+                )}
+              </div>
+            </aside>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -4,8 +4,15 @@ import {
   clampScale,
   connect,
   disconnect,
+  edgeLabelAt,
   edgePath,
   fieldKeyError,
+  layout,
+  minimap,
+  record,
+  redo,
+  startHistory,
+  undo,
   fitView,
   freeSpot,
   issueLabel,
@@ -43,7 +50,7 @@ describe('addNode', () => {
     expect(g.nodes.at(-1)).toEqual({
       id: 'guard_2',
       type: 'guard',
-      label: 'Điều kiện',
+      label: 'Rule',
       position: { x: 10, y: 20 },
       config: { left: '', op: '>', right: '' },
     });
@@ -51,7 +58,7 @@ describe('addNode', () => {
 
   it.each<[NodeType, string, unknown]>([
     ['human', 'Duyệt', { title: 'Duyệt', assignee: '', requireNote: false }],
-    ['api', 'Hành động', { action: '', params: {} }],
+    ['api', 'API', { action: '', params: {} }],
     ['end', 'Kết thúc', { result: 'completed' }],
   ])('starts a %s node as %s', (type, label, config) => {
     expect(addNode(base(), type, { x: 0, y: 0 }).nodes.at(-1)).toMatchObject({ label, config });
@@ -140,23 +147,46 @@ describe('connect', () => {
 describe('geometry', () => {
   const guard = node('g', 'guard', 100, 200);
 
-  it('a node is 168 by 60', () => {
-    expect(nodeBox(guard)).toEqual({ x: 100, y: 200, w: 168, h: 60 });
+  it('a node is as tall as its outcomes need', () => {
+    expect(nodeBox(guard)).toEqual({ x: 100, y: 200, w: 180, h: 114 });
+    expect(nodeBox(node('s', 'start'))).toEqual({ x: 0, y: 0, w: 180, h: 64 });
+    expect(nodeBox(node('e', 'end'))).toEqual({ x: 0, y: 0, w: 180, h: 64 });
   });
 
-  it('puts the ports out on the right edge, in the order of the labels', () => {
-    expect(portOut(guard, 'true')).toEqual({ x: 268, y: 220 });
-    expect(portOut(guard, 'false')).toEqual({ x: 268, y: 240 });
-    expect(portOut(node('s', 'start'), 'next')).toEqual({ x: 168, y: 30 });
+  it('puts one port per outcome row, on the right edge, in the order of the labels', () => {
+    expect(portOut(guard, 'true')).toEqual({ x: 280, y: 275 });
+    expect(portOut(guard, 'false')).toEqual({ x: 280, y: 297 });
+    expect(portOut(node('s', 'start'), 'next')).toEqual({ x: 180, y: 32 });
   });
 
-  it('puts the port in at the middle of the left edge', () => {
-    expect(portIn(guard)).toEqual({ x: 100, y: 230 });
+  it('puts the port in on the left edge, level with the title', () => {
+    expect(portIn(guard)).toEqual({ x: 100, y: 232 });
   });
 
-  it('draws an edge as a bezier leaving and arriving horizontally', () => {
-    expect(edgePath({ x: 0, y: 0 }, { x: 200, y: 100 })).toBe('M 0 0 C 100 0, 100 100, 200 100');
-    expect(edgePath({ x: 0, y: 0 }, { x: 20, y: 0 })).toBe('M 0 0 C 40 0, -20 0, 20 0');
+  it('draws a straight edge between two ports on one line', () => {
+    expect(edgePath({ x: 0, y: 40 }, { x: 200, y: 40 })).toBe('M 0 40 L 200 40');
+  });
+
+  it('draws an edge to another line with two rounded right angles', () => {
+    expect(edgePath({ x: 0, y: 0 }, { x: 200, y: 100 })).toBe(
+      'M 0 0 L 92 0 Q 100 0 100 8 L 100 92 Q 100 100 108 100 L 200 100',
+    );
+    expect(edgePath({ x: 0, y: 100 }, { x: 200, y: 0 })).toBe(
+      'M 0 100 L 92 100 Q 100 100 100 92 L 100 8 Q 100 0 108 0 L 200 0',
+    );
+  });
+
+  it('takes an edge to a node behind it around: out to the right, back, in from the left', () => {
+    expect(edgePath({ x: 400, y: 0 }, { x: 100, y: 200 })).toBe(
+      'M 400 0 L 410 0 Q 418 0 418 8 L 418 92 Q 418 100 410 100 ' +
+        'L 90 100 Q 82 100 82 108 L 82 192 Q 82 200 90 200 L 100 200',
+    );
+  });
+
+  it('puts the name of an edge halfway along it', () => {
+    expect(edgeLabelAt({ x: 0, y: 0 }, { x: 200, y: 100 })).toEqual({ x: 100, y: 50 });
+    expect(edgeLabelAt({ x: 400, y: 0 }, { x: 100, y: 200 })).toEqual({ x: 250, y: 100 });
+    expect(edgeLabelAt({ x: 400, y: 50 }, { x: 100, y: 50 })).toEqual({ x: 250, y: 130 });
   });
 });
 
@@ -288,4 +318,141 @@ describe('fieldKeyError on names of Object.prototype', () => {
       expect(fieldKeyError([key], 0)).toBe('Khóa dành riêng');
     },
   );
+});
+
+describe('history', () => {
+  it('undoes and redoes one change at a time', () => {
+    let h = record(record(startHistory('a'), 'b'), 'c');
+    expect(h.present).toBe('c');
+    h = undo(h);
+    expect(h.present).toBe('b');
+    h = undo(h);
+    expect(h.present).toBe('a');
+    h = redo(h);
+    expect(h.present).toBe('b');
+  });
+
+  it('does nothing at either end', () => {
+    const h = startHistory('a');
+    expect(undo(h)).toBe(h);
+    expect(redo(h)).toBe(h);
+  });
+
+  it('forgets what was undone once something else is done', () => {
+    const h = record(undo(record(startHistory('a'), 'b')), 'x');
+    expect(h.present).toBe('x');
+    expect(redo(h)).toBe(h);
+  });
+
+  it('keeps one step for a run of changes with the same tag: a drag, or typing a name', () => {
+    let h = record(startHistory('a'), 'b1', 'drag:1');
+    h = record(h, 'b2', 'drag:1');
+    h = record(h, 'b3', 'drag:1');
+    expect(undo(h).present).toBe('a');
+    h = record(h, 'c', 'drag:2');
+    expect(undo(h).present).toBe('b3');
+  });
+
+  it('starts a new step after an undo, even with the tag used before it', () => {
+    let h = record(record(startHistory('a'), 'b'), 'c', 'name');
+    h = undo(h);
+    h = record(h, 'd', 'name');
+    expect(undo(h).present).toBe('b');
+  });
+
+  it('remembers at most 100 steps', () => {
+    let h = startHistory(0);
+    for (let i = 1; i <= 150; i += 1) h = record(h, i);
+    expect(h.past).toHaveLength(100);
+  });
+});
+
+describe('layout', () => {
+  const edge = (from: string, label: string, to: string) => ({
+    id: `${from}:${label}`,
+    from,
+    to,
+    label,
+  });
+  const messy: Graph = {
+    nodes: [
+      node('ok', 'end', 5, 5),
+      node('pay', 'api', 5, 5),
+      node('big', 'guard', 5, 5),
+      node('start', 'start', 5, 5),
+      node('ask', 'human', 5, 5),
+    ],
+    edges: [
+      edge('start', 'next', 'big'),
+      edge('big', 'true', 'ask'),
+      edge('big', 'false', 'pay'),
+      edge('ask', 'approved', 'pay'),
+      edge('ask', 'rejected', 'ok'),
+      edge('pay', 'success', 'ok'),
+    ],
+  };
+
+  it('puts every node to the right of everything that leads to it', () => {
+    const g = layout(messy);
+    const x = new Map(g.nodes.map(item => [item.id, item.position.x]));
+    for (const e of g.edges) expect(x.get(e.to) as number).toBeGreaterThan(x.get(e.from) as number);
+  });
+
+  it('leaves no two nodes on top of each other', () => {
+    const g = layout({ nodes: [...messy.nodes, node('lost', 'guard', 5, 5)], edges: messy.edges });
+    const boxes = g.nodes.map(nodeBox);
+    boxes.forEach((a, i) => {
+      for (const b of boxes.slice(i + 1)) {
+        const apart = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+        expect(apart).toBe(true);
+      }
+    });
+  });
+
+  it('changes positions and nothing else, and gives the same answer twice', () => {
+    const g = layout(messy);
+    expect(g.edges).toEqual(messy.edges);
+    expect(g.nodes.map(item => ({ ...item, position: null }))).toEqual(
+      messy.nodes.map(item => ({ ...item, position: null })),
+    );
+    expect(layout(g)).toEqual(g);
+  });
+
+  it('finishes on a draft that loops', () => {
+    const loop: Graph = {
+      nodes: [node('start', 'start'), node('a', 'guard'), node('b', 'guard')],
+      edges: [edge('start', 'next', 'a'), edge('a', 'true', 'b'), edge('b', 'true', 'a')],
+    };
+    expect(layout(loop).nodes).toHaveLength(3);
+  });
+
+  it('leaves an empty graph empty', () => {
+    expect(layout({ nodes: [], edges: [] })).toEqual({ nodes: [], edges: [] });
+  });
+});
+
+describe('minimap', () => {
+  const g: Graph = { nodes: [node('a', 'start'), node('b', 'end', 2000, 900)], edges: [] };
+  const size = { w: 220, h: 140 };
+  const inside = (r: { x: number; y: number; w: number; h: number }) => {
+    expect(r.x).toBeGreaterThanOrEqual(-0.01);
+    expect(r.y).toBeGreaterThanOrEqual(-0.01);
+    expect(r.x + r.w).toBeLessThanOrEqual(size.w + 0.01);
+    expect(r.y + r.h).toBeLessThanOrEqual(size.h + 0.01);
+  };
+
+  it('fits every node and the part of the canvas on screen into its box', () => {
+    const map = minimap(g, { scale: 1, tx: 500, ty: 0 }, { w: 800, h: 600 }, size);
+    expect(map.nodes.map(item => item.id)).toEqual(['a', 'b']);
+    map.nodes.forEach(inside);
+    inside(map.frame);
+  });
+
+  it('draws the screen frame smaller when zoomed in', () => {
+    const far = minimap(g, { scale: 0.5, tx: 0, ty: 0 }, { w: 800, h: 600 }, size);
+    const near = minimap(g, { scale: 1.5, tx: 0, ty: 0 }, { w: 800, h: 600 }, size);
+    expect(near.frame.w / (near.nodes[0]?.w ?? 0)).toBeLessThan(
+      far.frame.w / (far.nodes[0]?.w ?? 0),
+    );
+  });
 });

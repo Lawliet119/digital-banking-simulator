@@ -65,6 +65,7 @@ Admin dựng, kiểm tra, publish và ngừng workflow trên giao diện (`/work
 - **Hành động vẫn là danh sách cố định trong code**, và mỗi hành động khai ai được start workflow chứa nó: `create_staff_account` chỉ `admin`, `deposit` chỉ operator loại maker. Sai thì publish trả `ACTION_NOT_ALLOWED`; thêm tổ hợp mới phải sửa code.
 - **Lưu nháp và publish mang theo `revision`** (md5 của đồ thị đã lưu, tùy chọn trong body): nháp đã bị người khác lưu lại từ lúc mở thì 409 `WORKFLOW_VERSION_LOCKED`. Màn canvas luôn gửi, nên không ghi đè và không publish đồ thị mà admin chưa thấy.
 - **Chỉ publish được thứ các màn hiện có chạy được:** trường người duyệt của node Human phải lọc checker (chỉ checker có My Tasks), khóa trường không trùng tên thuộc tính của `Object.prototype`, và không tạo được workflow `start_kind = checker` (Start Flow chỉ mở cho admin và maker).
+- **Trên màn hình** node `guard` hiện là **Rule** và node `api` hiện là **API**; `type` lưu trong đồ thị giữ nguyên.
 - **Audit:** `workflow.version.create`, `workflow.version.publish`, `workflow.version.deactivate` (kể cả bản cũ bị thay khi publish), target `workflow_version`.
 
 ### Giới hạn đã biết của W2

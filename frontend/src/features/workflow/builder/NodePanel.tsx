@@ -195,7 +195,13 @@ function StartFieldCard({
   );
 }
 
-function StartEditor({ config, onChange }: { config: Config; onChange: (config: Config) => void }) {
+export function StartEditor({
+  config,
+  onChange,
+}: {
+  config: Config;
+  onChange: (config: Config) => void;
+}) {
   const fields = startFields(config);
   const keys = fields.map(field => text(field.key));
   // Cards hold local input state, so removing one must not hand its state to the next.
@@ -248,7 +254,7 @@ function ApiEditor({
   return (
     <>
       <Select
-        label="Hành động"
+        label="Thao tác"
         value={action}
         options={[['', 'Chọn'], ...actions.map((item): [string, string] => [item.name, item.name])]}
         onChange={next => onChange({ ...config, action: next })}
@@ -325,15 +331,12 @@ export function NodePanel({
   return (
     <fieldset disabled={!editable} data-testid="node-panel">
       <Field
-        label="Tên node"
+        label="Tên"
         value={node.label}
         maxLength={80}
         autoComplete="off"
         onChange={event => onChange({ label: event.target.value })}
       />
-      {node.type === 'start' && (
-        <StartEditor config={config} onChange={c => onChange({ config: c })} />
-      )}
       {node.type === 'guard' && (
         <>
           <Field
@@ -403,7 +406,7 @@ export function NodePanel({
       )}
       {editable && node.type !== 'start' && (
         <div className="row">
-          <button type="button" className="chip danger" onClick={onRemove}>
+          <button type="button" className="wf-danger" onClick={onRemove}>
             Xóa node
           </button>
         </div>
