@@ -83,10 +83,6 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
       'TRANSACTION_PIN_NOT_SET',
     ],
   },
-  'POST /v1/operator/deposits': {
-    '400': ['IDEMPOTENCY_KEY_REQUIRED'],
-    '422': ['ACCOUNT_NOT_ACTIVE', 'DEPOSIT_LIMIT_EXCEEDED', 'IDEMPOTENCY_KEY_REUSED'],
-  },
   'POST /v1/operator/approvals/{id}/approve': {
     '409': ['APPROVAL_ALREADY_DECIDED'],
     '422': ['APPROVAL_SELF_DECISION'],
@@ -116,11 +112,7 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
   },
   'POST /v1/operator/fraud-flags/{transferId}/review': { '409': ['FLAG_ALREADY_REVIEWED'] },
 };
-const IDEMPOTENT = [
-  'POST /v1/transfers',
-  'POST /v1/operator/deposits',
-  'POST /v1/workflows/{key}/start',
-];
+const IDEMPOTENT = ['POST /v1/transfers', 'POST /v1/workflows/{key}/start'];
 
 /** First JSON path where two values differ, or undefined when deep-equal. */
 function firstDifference(a: unknown, b: unknown, path = '$'): string | undefined {

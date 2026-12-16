@@ -57,7 +57,7 @@ export class OperatorApprovalsController {
   @ApiOperation({
     summary: 'Operator: approve a request filed by another operator; the action runs now',
     description:
-      'In one transaction with the decision: a DEPOSIT posts (checker as actor, double entry, audit, outbox); an UNLOCK sets the account ACTIVE. The maker may not approve (422 APPROVAL_SELF_DECISION, also refused by the database). A decided request answers 409 APPROVAL_ALREADY_DECIDED.',
+      'In one transaction with the decision, the UNLOCK sets the account ACTIVE. Only UNLOCK requests are decided here (any other kind is 404); a counter deposit is approved as a workflow task. The maker may not approve (422 APPROVAL_SELF_DECISION, also refused by the database). A decided request answers 409 APPROVAL_ALREADY_DECIDED.',
   })
   @ApiParam({ name: 'id', schema: { type: 'string', format: 'uuid' } })
   @ApiOkResponse({ type: ApprovalDecisionDto })

@@ -4,13 +4,12 @@ import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { PageHead, Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
-import { formatVnd } from '../../lib/money';
 import { POLL_INTERVAL_MS } from '../../lib/polling';
 import { LOCK_REASON_LABEL, isLockReason } from './lock-reason';
 
 type Request = Schemas['ApprovalRequestDto'];
 
-const KIND: Record<Request['kind'], string> = { DEPOSIT: 'Nạp tiền', UNLOCK: 'Mở khóa' };
+const KIND: Record<Request['kind'], string> = { UNLOCK: 'Mở khóa' };
 const STATUS: Record<Request['status'], { label: string; tone: 'warn' | 'ok' | 'bad' }> = {
   PENDING: { label: 'Chờ duyệt', tone: 'warn' },
   APPROVED: { label: 'Đã duyệt', tone: 'ok' },
@@ -65,20 +64,14 @@ export function ApprovalsPage() {
                     <div className="muted mono">{item.accountNumber}</div>
                   </td>
                   <td>
-                    {item.kind === 'DEPOSIT' && item.amount ? (
-                      <b>{formatVnd(item.amount)}</b>
-                    ) : (
-                      <>
-                        {item.lockReason && (
-                          <Tag tone="bad">
-                            {isLockReason(item.lockReason)
-                              ? LOCK_REASON_LABEL[item.lockReason]
-                              : item.lockReason}
-                          </Tag>
-                        )}{' '}
-                        {item.reason}
-                      </>
-                    )}
+                    {item.lockReason && (
+                      <Tag tone="bad">
+                        {isLockReason(item.lockReason)
+                          ? LOCK_REASON_LABEL[item.lockReason]
+                          : item.lockReason}
+                      </Tag>
+                    )}{' '}
+                    {item.reason}
                   </td>
                   <td>{formatDateTime(item.createdAt)}</td>
                   <td>

@@ -5339,303 +5339,6 @@
         "description": "\n\nVai trò: công khai."
       }
     },
-    "/v1/operator/deposits": {
-      "post": {
-        "description": "Idempotent: the same key with the same body returns the first answer without a second deposit; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Above DEPOSIT_LIMIT_PER_TX the deposit is refused (422 DEPOSIT_LIMIT_EXCEEDED, nothing stored but the audit row). Above DEPOSIT_APPROVAL_THRESHOLD it waits for a second operator: 202 PENDING_APPROVAL with approvalId, no money moves until POST /v1/operator/approvals/{id}/approve.\n\nVai trò: operator. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 422 ACCOUNT_NOT_ACTIVE | DEPOSIT_LIMIT_EXCEEDED | IDEMPOTENCY_KEY_REUSED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
-        "operationId": "OperatorDepositsController_deposit_v1",
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DepositDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DepositResultDto"
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "Maker-checker: above DEPOSIT_APPROVAL_THRESHOLD, filed for a second operator",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PendingApprovalDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "IDEMPOTENCY_KEY_REQUIRED or invalid DTO/key length",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "IDEMPOTENCY_KEY_REQUIRED": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Bad Request",
-                      "status": 400,
-                      "detail": "The request is invalid",
-                      "errorCode": "IDEMPOTENCY_KEY_REQUIRED",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED / TOKEN_EXPIRED",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "UNAUTHENTICATED": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Unauthorized",
-                      "status": 401,
-                      "detail": "The access token is missing, invalid, expired or revoked",
-                      "errorCode": "UNAUTHENTICATED",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  },
-                  "TOKEN_EXPIRED": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Unauthorized",
-                      "status": 401,
-                      "detail": "The access token is missing, invalid, expired or revoked",
-                      "errorCode": "TOKEN_EXPIRED",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  },
-                  "SESSION_REVOKED": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Unauthorized",
-                      "status": 401,
-                      "detail": "The access token is missing, invalid, expired or revoked",
-                      "errorCode": "SESSION_REVOKED",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "FORBIDDEN": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Forbidden",
-                      "status": 403,
-                      "detail": "The caller's role is not allowed to use this endpoint",
-                      "errorCode": "FORBIDDEN",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "ACCOUNT_NOT_ACTIVE with persisted transferId, DEPOSIT_LIMIT_EXCEEDED, or IDEMPOTENCY_KEY_REUSED",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "ACCOUNT_NOT_ACTIVE": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Unprocessable Entity",
-                      "status": 422,
-                      "detail": "The request was understood but refused",
-                      "errorCode": "ACCOUNT_NOT_ACTIVE",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  },
-                  "DEPOSIT_LIMIT_EXCEEDED": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Unprocessable Entity",
-                      "status": 422,
-                      "detail": "The request was understood but refused",
-                      "errorCode": "DEPOSIT_LIMIT_EXCEEDED",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  },
-                  "IDEMPOTENCY_KEY_REUSED": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Unprocessable Entity",
-                      "status": 422,
-                      "detail": "The request was understood but refused",
-                      "errorCode": "IDEMPOTENCY_KEY_REUSED",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests (errorCode RATE_LIMITED)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "RATE_LIMITED": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Too Many Requests",
-                      "status": 429,
-                      "detail": "Too many requests, retry later",
-                      "errorCode": "RATE_LIMITED",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying",
-                "schema": {
-                  "type": "integer",
-                  "example": 5
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error; entire transaction rolled back",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "default": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Internal Server Error",
-                      "status": 500,
-                      "detail": "Unexpected error",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "SERVICE_TEMPORARILY_UNAVAILABLE; retry same key after Retry-After",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                },
-                "examples": {
-                  "SERVICE_TEMPORARILY_UNAVAILABLE": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Service Unavailable",
-                      "status": 503,
-                      "detail": "Temporarily unavailable, retry with the same Idempotency-Key where one applies",
-                      "errorCode": "SERVICE_TEMPORARILY_UNAVAILABLE",
-                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
-                    }
-                  }
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying",
-                "schema": {
-                  "type": "integer",
-                  "example": 5
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Operator: deposit from SYSTEM funding with atomic double entry",
-        "tags": [
-          "operator deposits"
-        ],
-        "x-error-codes": {
-          "400": [
-            "IDEMPOTENCY_KEY_REQUIRED"
-          ],
-          "401": [
-            "UNAUTHENTICATED",
-            "TOKEN_EXPIRED",
-            "SESSION_REVOKED"
-          ],
-          "403": [
-            "FORBIDDEN"
-          ],
-          "422": [
-            "ACCOUNT_NOT_ACTIVE",
-            "DEPOSIT_LIMIT_EXCEEDED",
-            "IDEMPOTENCY_KEY_REUSED"
-          ],
-          "429": [
-            "RATE_LIMITED"
-          ],
-          "503": [
-            "SERVICE_TEMPORARILY_UNAVAILABLE"
-          ]
-        },
-        "x-roles": [
-          "operator"
-        ]
-      }
-    },
     "/v1/operator/approvals": {
       "get": {
         "description": "At most 50 rows: PENDING first (oldest first), then decided (newest first). `mine` marks the requests the caller filed, which the caller may not decide. Audited (approval.list).\n\nVai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
@@ -5811,7 +5514,7 @@
     },
     "/v1/operator/approvals/{id}/approve": {
       "post": {
-        "description": "In one transaction with the decision: a DEPOSIT posts (checker as actor, double entry, audit, outbox); an UNLOCK sets the account ACTIVE. The maker may not approve (422 APPROVAL_SELF_DECISION, also refused by the database). A decided request answers 409 APPROVAL_ALREADY_DECIDED.\n\nVai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 APPROVAL_ALREADY_DECIDED; 422 APPROVAL_SELF_DECISION; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "In one transaction with the decision, the UNLOCK sets the account ACTIVE. Only UNLOCK requests are decided here (any other kind is 404); a counter deposit is approved as a workflow task. The maker may not approve (422 APPROVAL_SELF_DECISION, also refused by the database). A decided request answers 409 APPROVAL_ALREADY_DECIDED.\n\nVai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 409 APPROVAL_ALREADY_DECIDED; 422 APPROVAL_SELF_DECISION; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "OperatorApprovalsController_approve_v1",
         "parameters": [
           {
@@ -16570,46 +16273,6 @@
           "claims"
         ]
       },
-      "DepositDto": {
-        "type": "object",
-        "properties": {
-          "toAccountId": {
-            "type": "string",
-            "format": "uuid",
-            "example": "a03bcc94-55e2-4d1d-8d64-d130dc1b2566"
-          },
-          "amount": {
-            "type": "string",
-            "example": "1000000",
-            "description": "Positive whole VND, canonical decimal string <=9223372036854775807"
-          }
-        },
-        "required": [
-          "toAccountId",
-          "amount"
-        ]
-      },
-      "DepositResultDto": {
-        "type": "object",
-        "properties": {
-          "transferId": {
-            "type": "string",
-            "format": "uuid",
-            "example": "3c1f3a9e-2d4b-4a57-8e0f-6b7d9c1a2e44"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "COMPLETED"
-            ],
-            "example": "COMPLETED"
-          }
-        },
-        "required": [
-          "transferId",
-          "status"
-        ]
-      },
       "ApprovalRequestDto": {
         "type": "object",
         "properties": {
@@ -16621,10 +16284,9 @@
           "kind": {
             "type": "string",
             "enum": [
-              "DEPOSIT",
               "UNLOCK"
             ],
-            "example": "DEPOSIT"
+            "example": "UNLOCK"
           },
           "status": {
             "type": "string",
@@ -16654,8 +16316,8 @@
           "amount": {
             "type": "string",
             "nullable": true,
-            "example": "150000000",
-            "description": "DEPOSIT only"
+            "example": null,
+            "description": "Always null for an UNLOCK"
           },
           "reason": {
             "type": "string",
@@ -16690,7 +16352,7 @@
             "format": "uuid",
             "nullable": true,
             "example": null,
-            "description": "Approved deposit only"
+            "description": "Always null for an UNLOCK"
           }
         },
         "required": [

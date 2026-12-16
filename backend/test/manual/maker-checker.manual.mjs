@@ -1,6 +1,7 @@
 import { randomUUID, randomInt } from 'node:crypto';
 /**
- * Manual test of ADR-22 (maker-checker, deposit cap, masked names, reveal, risk config approval) against a running backend.
+ * Manual test of ADR-22 (maker-checker, masked names, reveal, risk config approval) against a running backend.
+ * OPA must be a registered maker (`auth:dev-token --role operator --kind maker`) for the counter deposit.
  * Tokens: `npm run --silent auth:dev-token -- --role operator --sub nv-quay-an` (OPA), another operator
  * sub (OPB) and two customer subs (CUS, CUS2), passed as environment variables. Output: docs/features/
  * screenshots/BL-P1-P2/manual-test.txt.
@@ -32,20 +33,13 @@ show('Hùng tra số tài khoản của Mai', await call(CUS2, 'GET', `/accounts
 show('Nhân viên tìm cùng số (tên cũng được che)', await call(OPA, 'GET', `/operator/accounts?q=${mai.accountNumber}`));
 show('Nhân viên bấm "Hiện đầy đủ" (ghi audit pii.reveal)', await call(OPA, 'GET', `/operator/accounts/${mai.id}/owner-name`));
 
-console.log('\n== 2. Trần nạp tiền ==');
-show('NV An nạp 50.000.000 (dưới ngưỡng)', await call(OPA, 'POST', '/operator/deposits', { toAccountId: mai.id, amount: '50000000' }, randomUUID()));
-show('NV An nạp 2.500.000.000 (trên trần 2 tỷ)', await call(OPA, 'POST', '/operator/deposits', { toAccountId: mai.id, amount: '2500000000' }, randomUUID()));
-
-console.log('\n== 3. Maker-checker nạp tiền lớn ==');
+console.log('\n== 2. Nạp tiền tại quầy (workflow counter-deposit, ADR-25) ==');
 const key = randomUUID();
-const filed = await call(OPA, 'POST', '/operator/deposits', { toAccountId: mai.id, amount: '300000000' }, key);
-show('NV An nạp 300.000.000 (trên ngưỡng 100 triệu)', filed);
-show('NV An gửi lại cùng Idempotency-Key', await call(OPA, 'POST', '/operator/deposits', { toAccountId: mai.id, amount: '300000000' }, key));
-show('Số dư Mai lúc này', await call(CUS, 'GET', `/accounts/${mai.id}`));
-show('NV An tự duyệt', await call(OPA, 'POST', `/operator/approvals/${filed.body.approvalId}/approve`));
-show('NV Bình duyệt', await call(OPB, 'POST', `/operator/approvals/${filed.body.approvalId}/approve`));
-show('NV Bình duyệt lần nữa', await call(OPB, 'POST', `/operator/approvals/${filed.body.approvalId}/approve`));
-show('Số dư Mai sau duyệt', await call(CUS, 'GET', `/accounts/${mai.id}`));
+const deposit = { input: { accountNumber: mai.accountNumber, amount: '50000000' } };
+show('NV An nạp 50.000.000 (dưới ngưỡng)', await call(OPA, 'POST', '/workflows/counter-deposit/start', deposit, key));
+show('NV An gửi lại cùng Idempotency-Key', await call(OPA, 'POST', '/workflows/counter-deposit/start', deposit, key));
+show('Số dư Mai', await call(CUS, 'GET', `/accounts/${mai.id}`));
+// Lệnh trên ngưỡng được duyệt bằng task của workflow, không qua hàng chờ /operator/approvals.
 
 console.log('\n== 4. Maker-checker mở khóa vì gian lận ==');
 show('NV An khóa Mai vì CONFIRMED_FRAUD', await call(OPA, 'POST', `/operator/accounts/${mai.id}/lock`, { reason: 'CONFIRMED_FRAUD' }));

@@ -59,6 +59,39 @@ describe('Maker-checker for investigation unlocks', () => {
     }
   });
 
+  it('W3-01 the old deposit route is gone', async () => {
+    const target = await seedDepositTarget(db.runner);
+    const before = await q('SELECT count(*)::int AS n FROM transfers');
+    await request(app.url)
+      .post('/v1/operator/deposits')
+      .auth(maker, { type: 'bearer' })
+      .set('Idempotency-Key', randomUUID())
+      .send({ toAccountId: target.accountId, amount: '1000' })
+      .expect(404);
+    expect(await q('SELECT count(*)::int AS n FROM transfers')).toEqual(before);
+  });
+
+  it('W3-02 a historical DEPOSIT request is neither listed nor decidable', async () => {
+    const target = await seedDepositTarget(db.runner);
+    const [filed] = (await q(
+      `INSERT INTO approval_requests (kind, account_id, amount, maker_user_id)
+       SELECT 'DEPOSIT', $1::uuid, 150000000, id FROM users WHERE id <> $2::uuid LIMIT 1
+       RETURNING id`,
+      [target.accountId, checkerId],
+    )) as { id: string }[];
+    const listed = await request(app.url)
+      .get('/v1/operator/approvals')
+      .auth(checker, { type: 'bearer' })
+      .expect(200);
+    expect((listed.body.items as { id: string }[]).map(item => item.id)).not.toContain(filed.id);
+    for (const verb of ['approve', 'reject'] as const) await decide(filed.id, verb).expect(404);
+    expect(
+      await q('SELECT status, checker_user_id, transfer_id FROM approval_requests WHERE id=$1', [
+        filed.id,
+      ]),
+    ).toEqual([{ status: 'PENDING', checker_user_id: null, transfer_id: null }]);
+  });
+
   it('MC-03 the maker cannot approve or reject their own request; the database refuses it too', async () => {
     const target = await seedDepositTarget(db.runner);
     await lock(target.accountId, 'CONFIRMED_FRAUD');
