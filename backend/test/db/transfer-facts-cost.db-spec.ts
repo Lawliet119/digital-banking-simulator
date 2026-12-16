@@ -365,8 +365,24 @@ describe('TransferFacts cost (real PostgreSQL, DBS-173)', () => {
          FROM unnest($1::uuid[]) AS s(id), generate_series(1, 100) AS g`,
         [senders, hotTarget, iso(OCC)],
       );
-      await q('VACUUM (ANALYZE) transfers');
+      await vacuumToAllVisible();
     });
+
+    /**
+     * The plans below assume a visibility map that covers the whole table. One VACUUM does not
+     * promise that: a snapshot held elsewhere while it runs (an autovacuum ANALYZE of these very
+     * rows) leaves pages unmarked, and the planner then prefers a sequential scan.
+     */
+    const vacuumToAllVisible = async (): Promise<void> => {
+      for (let attempt = 0; attempt < 60; attempt++) {
+        await q('VACUUM (ANALYZE) transfers');
+        const [row] = (await q(
+          `SELECT relallvisible >= relpages AS done FROM pg_class WHERE oid = 'transfers'::regclass`,
+        )) as { done: boolean }[];
+        if (row.done) return;
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+    };
 
     const explain = async (sql: string, params: unknown[]) => {
       const rows = (await q(`EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) ${sql}`, params)) as {
