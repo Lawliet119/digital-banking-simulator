@@ -72,7 +72,12 @@ describe('DBS-72 OpenAPI artifact from the real AppModule', () => {
     const text = await fs.readFile(destination, 'utf8');
     const document = JSON.parse(text);
     expect(document).toEqual(endpoint.body);
-    for (const path of ['/v1/transfers', '/v1/operator/deposits', '/v1/accounts', '/health/live'])
+    for (const path of [
+      '/v1/transfers',
+      '/v1/workflows/{key}/start',
+      '/v1/accounts',
+      '/health/live',
+    ])
       expect(document.paths[path]).toBeDefined();
     expect(document.paths['/v1/transfers'].post['x-roles']).toEqual(['customer']);
     expect(document.paths['/v1/transfers'].post.security).toEqual([{ 'access-token': [] }]);

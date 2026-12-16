@@ -283,7 +283,7 @@ describe('RolesGuard', () => {
   describe('audit DENIED record (TC-51-33, BL-132)', () => {
     it('hands over exactly one denial per 403: user, derived roles, method, route template, correlationId', async () => {
       const request = requestFor(['operator', 'auditor'], { method: 'POST' });
-      (request as Extras).route = { path: '/v1/operator/deposits' };
+      (request as Extras).route = { path: '/v1/workflows/:key/start' };
 
       expectForbidden(await caught(guard.canActivate(contextFor(Sample, 'admin', request))));
 
@@ -292,7 +292,7 @@ describe('RolesGuard', () => {
         userId: USER_ID,
         roles: ['operator', 'auditor'],
         method: 'POST',
-        route: '/v1/operator/deposits',
+        route: '/v1/workflows/:key/start',
         correlationId: CORRELATION_ID,
       } satisfies RoleDenial);
     });

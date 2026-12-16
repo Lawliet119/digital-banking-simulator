@@ -40,7 +40,7 @@ describe('LedgerPostingService.hashRequest (ADR-05: sorted-key canonical body)',
       hash,
     );
     expect(posting.hashRequest('/v1/transfers', { ...base, toAccountId: 'c' })).not.toBe(hash);
-    expect(posting.hashRequest('/v1/operator/deposits', base)).not.toBe(hash);
+    expect(posting.hashRequest('/v1/workflow/deposit', base)).not.toBe(hash);
   });
 
   it('TC-79-11 keeps the hash that bodies written in alphabetical order already had', () => {

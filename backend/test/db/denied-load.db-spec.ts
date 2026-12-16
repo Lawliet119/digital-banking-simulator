@@ -87,7 +87,7 @@ describe('BL-019 recordDenied under repeated 403', () => {
     const auditor = await app.issuer.token('auditor', { sub: randomUUID() });
     // Warm up: the first request creates the users row and the JWKS cache, not part of the load.
     await request(app.url)
-      .post('/v1/operator/deposits')
+      .post(`/v1/operator/accounts/${randomUUID()}/deferred-credit/enable`)
       .auth(auditor, { type: 'bearer' })
       .send({})
       .expect(403);
@@ -116,7 +116,7 @@ describe('BL-019 recordDenied under repeated 403', () => {
         while (next < REQUESTS) {
           next += 1;
           const res = await request(app.url)
-            .post('/v1/operator/deposits')
+            .post(`/v1/operator/accounts/${randomUUID()}/deferred-credit/enable`)
             .auth(auditor, { type: 'bearer' })
             .send({});
           statuses.push(res.status);

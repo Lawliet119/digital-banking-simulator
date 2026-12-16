@@ -13,6 +13,7 @@ import {
   type StartedApp,
 } from '../support/app-container';
 import { seedDepositTarget } from '../support/deposit-app';
+import { accountNumberOf, registerMaker, startCounterDeposit } from '../support/counter-deposit';
 import { SAMPLE_TRANSACTION_PIN } from '../../src/common/id-card/id-card-sample';
 import { createDevTokenIssuer, type DevTokenIssuer } from '../support/dev-tokens';
 import { checkLedgerInvariants } from '../support/invariants';
@@ -136,16 +137,21 @@ describe('BL-381 the api finishes the running transfer before it exits (producti
     return { api, url: await api.url() };
   }
 
-  /** Two customers, the first one funded through the real deposit endpoint. */
+  /** Two customers, the first one funded through the real counter-deposit workflow. */
   async function fundedPair(url: string) {
     const from = await seedDepositTarget(db.runner);
     const to = await seedDepositTarget(db.runner);
-    const operator = await issuer.token('operator', { sub: randomUUID() });
-    const deposit = await send(`${url}/v1/operator/deposits`, {
-      token: operator,
-      body: { toAccountId: from.accountId, amount: '100000' },
-    }).done;
-    expect(deposit.status).toBe(201);
+    const operatorSub = randomUUID();
+    const operator = await issuer.token('operator', { sub: operatorSub });
+    const query = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
+    await registerMaker(query, operatorSub);
+    const deposit = await startCounterDeposit(
+      url,
+      operator,
+      await accountNumberOf(query, from.accountId),
+      '100000',
+    ).expect(202);
+    expect((deposit.body as { status: string }).status).toBe('COMPLETED');
     return { from, to, token: await issuer.token('customer', { sub: from.sub }) };
   }
 

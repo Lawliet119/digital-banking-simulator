@@ -4,6 +4,8 @@ import request from 'supertest';
 import { ErrorCode } from '../../src/common/errors/error-code.enum';
 import { checkLedgerInvariants } from '../support/invariants';
 import { startDepositApp } from '../support/deposit-app';
+import { fundAccount } from '../support/fund';
+import { accountNumberOf, registerMaker, startCounterDeposit } from '../support/counter-deposit';
 import { createDevTokenIssuer } from '../support/dev-tokens';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
@@ -62,11 +64,13 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
     if (token !== undefined) req.set('Authorization', `Bearer ${token}`);
     return req.send(body);
   };
-  const deposit = (token: string | undefined, key: string, toAccountId: string, amount: string) => {
-    const req = request(app.url).post('/v1/operator/deposits').set('Idempotency-Key', key);
-    if (token !== undefined) req.set('Authorization', `Bearer ${token}`);
-    return req.send({ toAccountId, amount });
-  };
+  let binhNumber: string;
+  /** A counter deposit into Bình's account: the money-moving request an operator can send. */
+  const deposit = (token: string | undefined, key: string, amount: string) =>
+    startCounterDeposit(app.url, token, binhNumber, amount, { key });
+  /** An operator-only write that needs no staff registration: what the role checks are tried on. */
+  const operatorOnly = (accountId: string, query = '') =>
+    request(app.url).post(`/v1/operator/accounts/${accountId}/deferred-credit/enable${query}`);
 
   /** Everything a refused request must leave untouched. `users` is left out on purpose (§2). */
   async function snapshot() {
@@ -128,13 +132,18 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
   beforeAll(async () => {
     db = await createTempDatabase();
     await migrate(db.url);
-    app = await startDepositApp(db.url);
-    chi = await app.issuer.token('operator', { sub: `operator-chi-${randomUUID()}` });
-    dung = await app.issuer.token('operator', { sub: `operator-dung-${randomUUID()}` });
+    app = await startDepositApp(db.url, { workflow: true });
+    const chiSub = `operator-chi-${randomUUID()}`,
+      dungSub = `operator-dung-${randomUUID()}`;
+    chi = await app.issuer.token('operator', { sub: chiSub });
+    dung = await app.issuer.token('operator', { sub: dungSub });
+    await registerMaker(q, chiSub);
+    await registerMaker(q, dungSub);
     an = await customer('Trần Văn An', ['CHECKING', 'SAVINGS']);
     binh = await customer('Nguyễn Thị Bình', ['CHECKING']);
-    await deposit(chi, randomUUID(), an.accounts[0], '5000000').expect(201);
-    await deposit(chi, randomUUID(), binh.accounts[0], '1000000').expect(201);
+    binhNumber = await accountNumberOf(q, binh.accounts[0]);
+    await fundAccount(app, an.accounts[0], '5000000');
+    await fundAccount(app, binh.accounts[0], '1000000');
     K = randomUUID();
     const first = await transfer(an.token, K, anBody()).expect(201);
     expect(first.body).toEqual({ transferId: expect.any(String), status: 'COMPLETED' });
@@ -238,14 +247,18 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
 
     it("TC-159-04 a deposit key is per operator: Dũng reusing Chi's key makes his own deposit, Chi still replays hers", async () => {
       const K2 = randomUUID();
-      const first = await deposit(chi, K2, binh.accounts[0], '300000').expect(201);
-      const other = await deposit(dung, K2, binh.accounts[0], '300000').expect(201);
-      expect(other.body.transferId).not.toBe(first.body.transferId);
-      const replay = await deposit(chi, K2, binh.accounts[0], '300000').expect(201);
+      const first = await deposit(chi, K2, '300000').expect(202);
+      const other = await deposit(dung, K2, '300000').expect(202);
+      expect(first.body.status).toBe('COMPLETED');
+      expect(other.body.status).toBe('COMPLETED');
+      expect(other.body.instanceId).not.toBe(first.body.instanceId);
+      const replay = await deposit(chi, K2, '300000').expect(202);
       expect(replay.body).toEqual(first.body);
-      const rows = await q('SELECT 1 FROM transfers WHERE id = ANY($1::uuid[])', [
-        [first.body.transferId, other.body.transferId],
-      ]);
+      const rows = await q(
+        `SELECT 1 FROM idempotency_keys k JOIN transfers t ON t.id = k.transfer_id
+          WHERE k.idem_key = ANY($1::text[]) AND t.status = 'COMPLETED'`,
+        [[`wf:${first.body.instanceId}:pay_direct`, `wf:${other.body.instanceId}:pay_direct`]],
+      );
       expect(rows).toHaveLength(2); // ADR-05: two operators, two commands; documented consequence
     });
   });
@@ -313,7 +326,7 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
         ['no token', undefined],
         ['edited payload', t.editedPayload],
       ] as const) {
-        const res = await deposit(token, randomUUID(), binh.accounts[0], '1000000');
+        const res = await deposit(token, randomUUID(), '1000000');
         expect({ name, status: res.status, errorCode: res.body.errorCode }).toEqual({
           name,
           status: 401,
@@ -328,12 +341,7 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
       const before = await snapshot();
       const onTransfer = await transfer(t.expired, randomUUID(), body()).expect(401);
       expect(onTransfer.body.errorCode).toBe(ErrorCode.TOKEN_EXPIRED);
-      const onDeposit = await deposit(
-        t.expiredOperator,
-        randomUUID(),
-        binh.accounts[0],
-        '1000000',
-      ).expect(401);
+      const onDeposit = await deposit(t.expiredOperator, randomUUID(), '1000000').expect(401);
       expect(onDeposit.body.errorCode).toBe(ErrorCode.TOKEN_EXPIRED);
       expect(await snapshot()).toEqual(before);
     });
@@ -350,14 +358,12 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
     };
     const forgedBody = { role: 'operator', roles: ['operator'], 'cognito:groups': ['operator'] };
 
-    it('TC-159-08 a customer token dressed up as operator by header, cookie, query and body is 403 on deposit and lock, writes no business row and leaves one DENIED audit row each (BL-132)', async () => {
+    it('TC-159-08 a customer token dressed up as operator by header, cookie, query and body is 403 on an operator write and lock, writes no business row and leaves one DENIED audit row each (BL-132)', async () => {
       const before = await snapshot();
-      const dep = await request(app.url)
-        .post('/v1/operator/deposits?role=operator')
+      const dep = await operatorOnly(binh.accounts[0], '?role=operator')
         .auth(binh.token, { type: 'bearer' })
-        .set('Idempotency-Key', randomUUID())
         .set(forgedHeaders)
-        .send({ toAccountId: binh.accounts[0], amount: '9000000', ...forgedBody })
+        .send({ reason: 'Quỹ tự phong', ...forgedBody })
         .expect(403);
       expect(dep.body.errorCode).toBe(ErrorCode.FORBIDDEN);
       const lock = await request(app.url)
@@ -377,7 +383,7 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
           action: 'access.denied',
           outcome: 'DENIED',
           target_type: 'route',
-          target_id: 'POST /v1/operator/deposits',
+          target_id: 'POST /v1/operator/accounts/:id/deferred-credit/enable',
           metadata: { reason: 'NO_PERMISSION' },
         },
       ]);
@@ -406,7 +412,7 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
         { sub: binh.sub },
       );
       const before = await snapshot();
-      const res = await deposit(token, randomUUID(), binh.accounts[0], '9000000').expect(403);
+      const res = await deposit(token, randomUUID(), '9000000').expect(403);
       expect(res.body.errorCode).toBe(ErrorCode.FORBIDDEN);
       await expectOnlyDenialRows(before, 1);
       // The extra claims do not change the recorded role: it is derived from cognito:groups only.
@@ -418,11 +424,13 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
       });
     });
 
-    it('TC-159-10 no role hierarchy: auditor and admin are 403 on deposit and lock, operator is 403 on a customer transfer', async () => {
+    it('TC-159-10 no role hierarchy: auditor and admin are 403 on an operator write and lock, operator is 403 on a customer transfer', async () => {
       const before = await snapshot();
       for (const role of ['auditor', 'admin'] as const) {
         const token = await app.issuer.token(role, { sub: `${role}-${randomUUID()}` });
-        const dep = await deposit(token, randomUUID(), binh.accounts[0], '1000000');
+        const dep = await operatorOnly(binh.accounts[0])
+          .auth(token, { type: 'bearer' })
+          .send({ reason: 'Quỹ từ thiện' });
         const lock = await request(app.url)
           .post(`/v1/operator/accounts/${an.accounts[0]}/lock`)
           .auth(token, { type: 'bearer' })
@@ -449,7 +457,7 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
         amount: '50000',
       }).expect(403);
       expect(asOperator.body.errorCode).toBe(ErrorCode.FORBIDDEN);
-      // 2 roles x (deposit + lock) + 1 operator transfer: one DENIED row per 403, no business row.
+      // 2 roles x (operator write + lock) + 1 operator transfer: one DENIED row per 403, no business row.
       await expectOnlyDenialRows(before, 5);
       const [operatorRow] = await denialRows(asOperator.headers['x-correlation-id']);
       expect(operatorRow).toMatchObject({

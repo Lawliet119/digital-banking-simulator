@@ -12,7 +12,7 @@ const NOW = Date.UTC(2026, 10, 9, 11, 1, 0);
 function spec(over: Partial<EmfSpec> = {}): EmfSpec {
   return {
     timestamp: NOW - 60_000,
-    dimensions: { Route: '/v1/operator/deposits', Method: 'POST' },
+    dimensions: { Route: '/v1/workflows/:key/start', Method: 'POST' },
     dimensionSets: [['Route', 'Method'], ['Method'], []],
     metrics: [
       { name: 'http_requests_total', unit: 'Count', value: 10 },
@@ -36,7 +36,7 @@ describe('buildEmf', () => {
         ],
       },
     ]);
-    expect(doc.Route).toBe('/v1/operator/deposits');
+    expect(doc.Route).toBe('/v1/workflows/:key/start');
     expect(doc.Method).toBe('POST');
     expect(doc.http_requests_total).toBe(10);
     expect(doc.http_5xx_total).toBe(0);

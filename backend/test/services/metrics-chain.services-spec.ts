@@ -10,6 +10,7 @@ import { OutboxRelayService } from '@modules/outbox';
 import { OUTBOX_AGE_METRIC, OutboxAgeGauge } from '@modules/outbox/outbox-age.gauge';
 import { startElasticMqContainer, type StartedElasticMq } from '../support/elasticmq.container';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
+import { accountNumberOf, registerMaker, startCounterDeposit } from '../support/counter-deposit';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { expectLedgerInvariantsAfterEach } from '../support/ledger-invariants';
 
@@ -67,7 +68,7 @@ describe('metrics across API, outbox and relay (real PostgreSQL + ElasticMQ)', (
     );
     new OutboxAgeGauge(tx, metrics).onModuleInit();
     await metrics.start();
-    app = await startDepositApp(db.url, { metrics: metrics.httpMiddleware() });
+    app = await startDepositApp(db.url, { metrics: metrics.httpMiddleware(), workflow: true });
   });
   afterAll(async () => {
     await metrics?.onApplicationShutdown();
@@ -89,18 +90,20 @@ describe('metrics across API, outbox and relay (real PostgreSQL + ElasticMQ)', (
     const operatorToken = await app.issuer.token('operator', { sub: operatorSub });
     const target = await seedDepositTarget(db.runner);
 
-    await request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operatorToken, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: target.accountId, amount: '5000000' })
-      .expect(201);
+    await registerMaker(q, operatorSub);
+    const started = await startCounterDeposit(
+      app.url,
+      operatorToken,
+      await accountNumberOf(q, target.accountId),
+      '5000000',
+    ).expect(202);
+    expect((started.body as { status: string }).status).toBe('COMPLETED');
     // Input row of the thing under test: the event waited 30 s for the relay.
     await q("UPDATE outbox_events SET created_at = created_at - interval '30 seconds'");
 
     await metrics.flush();
     const counters = docs.find(
-      d => d.Route === '/v1/operator/deposits' && names(d).includes('http_requests_total'),
+      d => d.Route === '/v1/workflows/:key/start' && names(d).includes('http_requests_total'),
     );
     expect(counters).toMatchObject({
       Method: 'POST',
@@ -109,7 +112,7 @@ describe('metrics across API, outbox and relay (real PostgreSQL + ElasticMQ)', (
       http_aborted_total: 0,
     });
     const latency = docs.find(
-      d => d.Route === '/v1/operator/deposits' && names(d).includes('http_request_duration_ms'),
+      d => d.Route === '/v1/workflows/:key/start' && names(d).includes('http_request_duration_ms'),
     );
     expect(latency?.http_request_duration_ms as number[]).toHaveLength(1);
     const waiting = gaugeValues().at(-1) as number;

@@ -102,7 +102,11 @@ describe('DBS-158 security boundaries on the real app and PostgreSQL', () => {
         'POST',
         { fromAccountId: target.accountId, toAccountId: other.accountId, amount: '1000' },
       ],
-      ['/v1/operator/deposits', 'POST', { toAccountId: target.accountId, amount: '1000' }],
+      [
+        `/v1/operator/accounts/${target.accountId}/deferred-credit/enable`,
+        'POST',
+        { reason: 'Quỹ từ thiện' },
+      ],
       ['/v1/accounts', 'POST', { type: 'CHECKING' }],
       ['/v1/customers/me', 'POST', sampleSignUp('Trần Văn An')],
       [`/v1/operator/accounts/${target.accountId}/lock`, 'POST', { reason: 'CONFIRMED_FRAUD' }],
@@ -131,7 +135,7 @@ describe('DBS-158 security boundaries on the real app and PostgreSQL', () => {
     expect(rows).toHaveLength(writes.length);
     expect(rows.map(row => row.target_id)).toEqual([
       'POST /v1/transfers',
-      'POST /v1/operator/deposits',
+      'POST /v1/operator/accounts/:id/deferred-credit/enable',
       'POST /v1/accounts',
       'POST /v1/customers/me',
       'POST /v1/operator/accounts/:id/lock',
