@@ -60,6 +60,12 @@ export enum ErrorCode {
   STAFF_NOT_REGISTERED = 'STAFF_NOT_REGISTERED',
   /** The email already has a staff account (instance error code). */
   STAFF_ALREADY_EXISTS = 'STAFF_ALREADY_EXISTS',
+  /** A review lock was asked for an account that is already locked (instance error code, ADR-26). */
+  ACCOUNT_ALREADY_LOCKED = 'ACCOUNT_ALREADY_LOCKED',
+  /** The run no longer holds the review lock it wants to confirm or lift (instance error code, ADR-26). */
+  ACCOUNT_NOT_UNDER_REVIEW = 'ACCOUNT_NOT_UNDER_REVIEW',
+  /** A lock step does not match what the checker decided, or has no decision at all (instance error code, ADR-26). */
+  HUMAN_DECISION_REQUIRED = 'HUMAN_DECISION_REQUIRED',
 
   // ── Idempotency ──
   /** A transfer or deposit was sent without the `Idempotency-Key` header (HTTP 400). */

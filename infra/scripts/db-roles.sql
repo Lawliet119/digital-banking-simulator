@@ -210,6 +210,34 @@ BEGIN
   END IF;
 END $$;
 
+-- ADR-25 (migration 1795000050000): the workflow engine, as dbs_api. The REVOKE ALL above took these away.
+DO $$
+BEGIN
+  IF to_regclass('public.workflow_definitions') IS NOT NULL THEN
+    GRANT SELECT, INSERT ON public.workflow_definitions, public.workflow_versions,
+      public.workflow_instances, public.workflow_tasks, public.workflow_steps,
+      public.staff_directory TO dbs_api;
+    GRANT UPDATE (graph, status, published_at) ON public.workflow_versions TO dbs_api;
+    GRANT UPDATE (status, context, current_node, error_code, finished_at) ON public.workflow_instances TO dbs_api;
+    GRANT UPDATE (status, decision, note, decided_at) ON public.workflow_tasks TO dbs_api;
+    GRANT USAGE ON SEQUENCE public.workflow_steps_id_seq TO dbs_api;
+    -- Not the typed values (input, context) nor the free-text note.
+    GRANT SELECT ON public.workflow_definitions, public.workflow_versions, public.workflow_steps TO dbs_readonly;
+    GRANT SELECT (id, version_id, started_by, status, current_node, idempotency_key, error_code, created_at, finished_at)
+      ON public.workflow_instances TO dbs_readonly;
+    GRANT SELECT (id, instance_id, node_id, assignee_id, status, decision, created_at, decided_at)
+      ON public.workflow_tasks TO dbs_readonly;
+  END IF;
+END $$;
+-- ADR-26 (migration 1795000051000): the run that holds a review lock, written with accounts.status.
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+             AND table_name = 'accounts' AND column_name = 'review_instance_id') THEN
+    GRANT UPDATE (review_instance_id) ON public.accounts TO dbs_api;
+  END IF;
+END $$;
+
 -- RSK-02: gate functions only; no gate-table privileges and no API execution.
 DO $$
 BEGIN

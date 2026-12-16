@@ -12,7 +12,8 @@ export class ReleaseLockAction implements WorkflowAction {
   constructor(private readonly locks: AccountReviewLockService) {}
 
   run(ctx: ActionContext, params: Record<string, string>): Promise<ActionResult> {
-    if (!ctx.deciderId) return Promise.resolve({ ok: false, errorCode: 'HUMAN_DECISION_REQUIRED' });
+    if (!ctx.deciderId || ctx.decision !== 'rejected')
+      return Promise.resolve({ ok: false, errorCode: 'HUMAN_DECISION_REQUIRED' });
     return this.locks.release(ctx.manager, {
       accountNumber: params.accountNumber,
       instanceId: ctx.instanceId,

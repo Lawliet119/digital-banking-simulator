@@ -606,7 +606,8 @@ class Drill {
       if (d.json?.rejectLabel !== "Bỏ khóa" || d.json?.account?.accountNumber !== accountNumber) continue;
       const r = await this.api("POST", `/v1/workflow-tasks/${t.id}/decide`, { token, body: { decision: "rejected" } });
       this.expect(r, 200, what);
-      if (r.json?.status !== "COMPLETED") throw new AssertionFail(`${what}: bỏ khóa không hoàn tất (status ${r.json?.status ?? "không có"})`);
+      // Nhánh "Bỏ khóa" kết thúc ở End `rejected`.
+      if (r.json?.instanceStatus !== "REJECTED") throw new AssertionFail(`${what}: bỏ khóa không hoàn tất (instanceStatus ${r.json?.instanceStatus ?? "không có"})`);
       return r;
     }
     throw new EnvError(`${what}: tài khoản đang LOCKED mà checker không có task xem xét nào đang mở cho nó (khóa thật, hoặc checker khác giữ task): dùng khách khác`);

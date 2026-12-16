@@ -12,6 +12,8 @@ export class ReviewLockAction implements WorkflowAction {
   constructor(private readonly locks: AccountReviewLockService) {}
 
   run(ctx: ActionContext, params: Record<string, string>): Promise<ActionResult> {
+    // A lock taken after the checker decided would be one they never looked at.
+    if (ctx.decision) return Promise.resolve({ ok: false, errorCode: 'HUMAN_DECISION_REQUIRED' });
     return this.locks.review(ctx.manager, {
       accountNumber: params.accountNumber,
       instanceId: ctx.instanceId,

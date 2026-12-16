@@ -36,7 +36,7 @@ Gỡ `POST /v1/operator/accounts/{id}/lock`, `/unlock`, hàng chờ duyệt mở
 Admin publish được đồ thị tùy ý từ Builder, nên đồ thị không phải chỗ giữ luật:
 
 1. Trigger `accounts_lock_transition` trên `accounts` chỉ cho ba chuyển: `ACTIVE → LOCKED/UNDER_REVIEW`, `LOCKED/UNDER_REVIEW → LOCKED/CONFIRMED_FRAUD`, `LOCKED/UNDER_REVIEW → ACTIVE`. Mọi `UPDATE status, lock_reason` khác bị từ chối, kể cả bằng role `dbs_api`.
-2. `confirm_lock` và `release_lock` từ chối khi lượt chạy chưa có quyết định Human, và chỉ chạy trên khóa do chính lượt đó giữ.
+2. `confirm_lock` chỉ chạy sau quyết định `approved`, `release_lock` chỉ chạy sau `rejected`, `review_lock` không chạy khi lượt đã có quyết định, và hai hành động sau chỉ chạy trên khóa do chính lượt đó giữ. Đồ thị nối nhầm hai nút vào một hành động thì không làm được gì.
 3. Một lượt chạy không được kết thúc khi còn giữ khóa xem xét (`422 WORKFLOW_REVIEW_UNRESOLVED`, cả transaction rollback).
 
 ### Engine thêm ba thứ

@@ -146,6 +146,14 @@ describe('workflow builder problems', () => {
     expect(describeProblem(problem(status, { errorCode }))).toBe(sentence);
   });
 
+  it.each([
+    ['ACCOUNT_ALREADY_LOCKED', 'Tài khoản này đang bị khóa.'],
+    ['ACCOUNT_NOT_UNDER_REVIEW', 'Tài khoản này không còn do lượt xem xét này giữ.'],
+    ['HUMAN_DECISION_REQUIRED', 'Bước khóa này không khớp với quyết định của checker.'],
+  ])('a FAILED run with %s has its own sentence', (errorCode, sentence) => {
+    expect(describeProblem(problem(422, { errorCode }))).toBe(sentence);
+  });
+
   it('a body that is too large is said as such', () => {
     expect(describeProblem(problem(413, {}))).toBe('Dữ liệu gửi lên quá lớn.');
   });

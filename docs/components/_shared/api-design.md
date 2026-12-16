@@ -471,7 +471,7 @@ Không có route khóa hay mở khóa trực tiếp.
 | Endpoint | Hành vi Transaction & Bảo mật | Response |
 |---|---|---|
 | `POST /v1/workflows/fraud-review/start` | Operator **maker**, `{ "input": { "accountNumber", "checker", "note"? } }`. Trong một transaction: khoá dòng `accounts`, `ACTIVE → LOCKED` với `lock_reason = 'UNDER_REVIEW'`, `IdentityService.revokeSessions`, `outbox_events (AccountStatusChanged)`, `audit_log (account.lock)` và task cho checker. Sau COMMIT mới SET cache marker; Redis lỗi không rollback. Tài khoản đã `LOCKED` thì lượt chạy `FAILED` và không đụng tài khoản. | `202` `{ "instanceId": "<uuid>", "status": "WAITING" \| "FAILED" }` |
-| `POST /v1/workflow-tasks/:id/decide` | Chỉ checker được chỉ định. `approved` (Khóa thật): `lock_reason = 'CONFIRMED_FRAUD'`, đóng cờ OPEN của tài khoản, vĩnh viễn. `rejected` (Bỏ khóa): về `ACTIVE`, cờ giữ nguyên, `audit_log (account.unlock)`. Cùng transaction với quyết định. | `200` `{ "status": ... }`; `403 TASK_NOT_ASSIGNEE`; `409 TASK_ALREADY_DECIDED` |
+| `POST /v1/workflow-tasks/:id/decide` | Chỉ checker được chỉ định. `approved` (Khóa thật): `lock_reason = 'CONFIRMED_FRAUD'`, đóng cờ OPEN của tài khoản, vĩnh viễn. `rejected` (Bỏ khóa): về `ACTIVE`, cờ giữ nguyên, `audit_log (account.unlock)`. Cùng transaction với quyết định. | `200` `{ "instanceStatus": "COMPLETED" \| "REJECTED" \| ... }`; `403 TASK_NOT_ASSIGNEE`; `409 TASK_ALREADY_DECIDED` |
 
 ### 5.2. Tra cứu & Duyệt Cờ Gian lận (UC-10 — `operator`)
 

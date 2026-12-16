@@ -81,6 +81,7 @@ export class WorkflowEngine {
     let current = instance.currentNode ?? start?.id;
     let approverId: string | null = null;
     let deciderId: string | null = null;
+    let decision: 'approved' | 'rejected' | null = null;
     let lastError: string | null = null;
     const step = async (
       node: GraphNode,
@@ -128,6 +129,7 @@ export class WorkflowEngine {
               starterRoles: ctx.starterRoles,
               approverId,
               deciderId,
+              decision,
               correlationId: ctx.correlationId,
               afterCommit: ctx.afterCommit,
             },
@@ -178,6 +180,7 @@ export class WorkflowEngine {
           // Decided: follow the edge of the decision. The approver pays, so the ledger names them.
           await step(node, task.decision as string);
           deciderId = task.assigneeId;
+          decision = task.decision as 'approved' | 'rejected';
           if (task.decision === 'approved') approverId = task.assigneeId;
           current = follow(node, task.decision as string);
           break;

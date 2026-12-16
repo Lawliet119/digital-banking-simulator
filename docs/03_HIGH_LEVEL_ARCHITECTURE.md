@@ -597,6 +597,9 @@ sequenceDiagram
 | `ASSIGNEE_NOT_CHECKER` | 422 | Người được chọn duyệt không phải operator loại checker (mã của lượt chạy `FAILED`) | ADR-25 |
 | `STAFF_NOT_REGISTERED` | 403 | Operator chưa có dòng trong danh bạ nhân viên nên chưa biết là maker hay checker | ADR-25 |
 | `STAFF_ALREADY_EXISTS` | 409 | Email đã có tài khoản nhân viên (mã của lượt chạy `FAILED`) | ADR-25 |
+| `ACCOUNT_ALREADY_LOCKED` | 422 | Khóa xem xét một tài khoản đã `LOCKED` (mã của lượt chạy `FAILED`) | ADR-26 |
+| `ACCOUNT_NOT_UNDER_REVIEW` | 422 | Khóa thật hoặc bỏ khóa trên khóa xem xét không còn do lượt chạy này giữ (mã của lượt chạy `FAILED`) | ADR-26 |
+| `HUMAN_DECISION_REQUIRED` | 422 | Bước khóa không khớp quyết định của checker: chưa quyết định, `confirm_lock` sau «Bỏ khóa», `release_lock` sau «Khóa thật», hoặc `review_lock` sau khi đã quyết (mã của lượt chạy `FAILED`) | ADR-26 |
 | `IDEMPOTENCY_KEY_REQUIRED` | 400 | Lệnh chuyển/nạp tiền thiếu header `Idempotency-Key` | BR-07 |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | Cùng `Idempotency-Key` nhưng nội dung khác | BR-07 |
 | `ACCOUNT_LIMIT_REACHED` | 409 | Khách đã có tối đa số tài khoản | BR-14 |

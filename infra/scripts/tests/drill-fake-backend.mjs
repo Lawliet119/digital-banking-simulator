@@ -250,7 +250,7 @@ class FakeBackend {
         if (body.decision !== "rejected") return finish(400, { errorCode: "VALIDATION_FAILED" });
         t.open = false;
         a.status = "ACTIVE";
-        return finish(200, { status: "COMPLETED" });
+        return finish(200, { instanceStatus: "REJECTED" });
       }
     }
     if (!groups.includes("customer")) return finish(403, { errorCode: "FORBIDDEN" });

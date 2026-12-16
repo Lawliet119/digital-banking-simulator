@@ -105,6 +105,9 @@ const MESSAGES: Record<string, string> = {
   STAFF_NOT_REGISTERED:
     'Tài khoản của bạn chưa có trong danh bạ nhân viên nên chưa biết là maker hay checker. Hãy liên hệ admin.',
   STAFF_ALREADY_EXISTS: 'Email này đã có tài khoản nhân viên.',
+  ACCOUNT_ALREADY_LOCKED: 'Tài khoản này đang bị khóa.',
+  ACCOUNT_NOT_UNDER_REVIEW: 'Tài khoản này không còn do lượt xem xét này giữ.',
+  HUMAN_DECISION_REQUIRED: 'Bước khóa này không khớp với quyết định của checker.',
   RATE_LIMITED: 'Bạn thao tác quá nhanh. Hãy chờ một lát rồi thử lại.',
   SERVICE_TEMPORARILY_UNAVAILABLE: 'Hệ thống tạm thời bận. Hãy thử lại sau ít giây.',
 };

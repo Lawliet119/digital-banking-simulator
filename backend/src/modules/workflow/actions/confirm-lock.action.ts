@@ -12,7 +12,8 @@ export class ConfirmLockAction implements WorkflowAction {
   constructor(private readonly locks: AccountReviewLockService) {}
 
   run(ctx: ActionContext, params: Record<string, string>): Promise<ActionResult> {
-    if (!ctx.deciderId) return Promise.resolve({ ok: false, errorCode: 'HUMAN_DECISION_REQUIRED' });
+    if (!ctx.deciderId || ctx.decision !== 'approved')
+      return Promise.resolve({ ok: false, errorCode: 'HUMAN_DECISION_REQUIRED' });
     return this.locks.confirm(ctx.manager, {
       accountNumber: params.accountNumber,
       instanceId: ctx.instanceId,

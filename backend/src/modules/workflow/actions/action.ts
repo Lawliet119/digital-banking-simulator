@@ -14,6 +14,8 @@ export interface ActionContext {
   approverId: string | null;
   /** The assignee of the Human step that decided last, whichever way they decided. */
   deciderId: string | null;
+  /** What that person decided. An action that carries out a decision checks it: the graph is not trusted to. */
+  decision: 'approved' | 'rejected' | null;
   correlationId: string;
   /** Registers work that must only happen if this transaction commits. */
   afterCommit: AfterCommit;

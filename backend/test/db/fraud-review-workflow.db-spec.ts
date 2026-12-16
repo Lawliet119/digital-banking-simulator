@@ -143,7 +143,10 @@ describe('fraud-review workflow', () => {
   };
 
   /** A published workflow of its own with the given steps after the Start, as an admin could publish it. */
-  const plant = async (key: string, steps: 'no-human' | 'no-resolution'): Promise<void> => {
+  const plant = async (
+    key: string,
+    steps: 'no-human' | 'no-resolution' | 'both-confirm' | 'both-release' | 'release-relock',
+  ): Promise<void> => {
     const node = (id: string, type: string, config: unknown) => ({
       id,
       type,
@@ -159,6 +162,49 @@ describe('fraud-review workflow', () => {
     });
     const api = (id: string, action: string) =>
       node(id, 'api', { action, params: { accountNumber: '{{accountNumber}}' } });
+    const human = node('decide', 'human', { title: 'x', assignee: 'checker', requireNote: false });
+    // What an admin could publish after the Human step, whatever its two buttons say.
+    const decided = {
+      'no-resolution': {
+        nodes: [],
+        edges: [edge('decide', 'approved', 'ok'), edge('decide', 'rejected', 'ok')],
+      },
+      'both-confirm': {
+        nodes: [api('confirm', 'confirm_lock')],
+        edges: [
+          edge('decide', 'approved', 'confirm'),
+          edge('decide', 'rejected', 'confirm'),
+          edge('confirm', 'success', 'ok'),
+          edge('confirm', 'failure', 'err'),
+        ],
+      },
+      'both-release': {
+        nodes: [api('release', 'release_lock')],
+        edges: [
+          edge('decide', 'approved', 'release'),
+          edge('decide', 'rejected', 'release'),
+          edge('release', 'success', 'ok'),
+          edge('release', 'failure', 'err'),
+        ],
+      },
+      'release-relock': {
+        nodes: [
+          api('release', 'release_lock'),
+          api('relock', 'review_lock'),
+          api('confirm', 'confirm_lock'),
+        ],
+        edges: [
+          edge('decide', 'approved', 'confirm'),
+          edge('decide', 'rejected', 'release'),
+          edge('release', 'success', 'relock'),
+          edge('release', 'failure', 'err'),
+          edge('relock', 'success', 'confirm'),
+          edge('relock', 'failure', 'err'),
+          edge('confirm', 'success', 'ok'),
+          edge('confirm', 'failure', 'err'),
+        ],
+      },
+    };
     const nodes = [
       node('start', 'start', {
         fields: [
@@ -177,7 +223,7 @@ describe('fraud-review workflow', () => {
       node('err', 'end', { result: 'failed' }),
       ...(steps === 'no-human'
         ? [api('release', 'release_lock')]
-        : [node('decide', 'human', { title: 'x', assignee: 'checker', requireNote: false })]),
+        : [human, ...decided[steps].nodes]),
     ];
     const edges = [
       edge('start', 'next', 'lock'),
@@ -188,11 +234,7 @@ describe('fraud-review workflow', () => {
             edge('release', 'success', 'ok'),
             edge('release', 'failure', 'err'),
           ]
-        : [
-            edge('lock', 'success', 'decide'),
-            edge('decide', 'approved', 'ok'),
-            edge('decide', 'rejected', 'ok'),
-          ]),
+        : [edge('lock', 'success', 'decide'), ...decided[steps].edges]),
     ];
     await q(
       `WITH d AS (
@@ -369,6 +411,41 @@ describe('fraud-review workflow', () => {
       { id: task.id, assigneeId: checker.id, status: 'OPEN' },
     ]);
     expect((await rowOf(account.accountId)).lockReason).toBe('UNDER_REVIEW');
+  });
+
+  it.each([
+    ['both-confirm', 'rejected'],
+    ['both-release', 'approved'],
+  ] as const)(
+    'TC-FR-21 a graph that routes both decisions into one action (%s) does nothing on %s',
+    async (steps, decision) => {
+      await plant(`review-${steps}`, steps);
+      const account = await target();
+      const res = await start(maker, account, { key: `review-${steps}` }).expect(202);
+      const [task] = await tasksOf(res.body.instanceId);
+
+      const done = await decide(checker, task.id, decision).expect(422);
+      expect(done.body.errorCode).toBe('WORKFLOW_REVIEW_UNRESOLVED');
+
+      expect(await rowOf(account.accountId)).toEqual({
+        status: 'LOCKED',
+        lockReason: 'UNDER_REVIEW',
+        reviewInstanceId: res.body.instanceId,
+      });
+    },
+  );
+
+  it('TC-FR-22 a graph cannot lock again after the checker lifted the lock, so it cannot confirm either', async () => {
+    await plant('review-release-relock', 'release-relock');
+    const account = await target();
+    const res = await start(maker, account, { key: 'review-release-relock' }).expect(202);
+    const [task] = await tasksOf(res.body.instanceId);
+
+    const done = await decide(checker, task.id, 'rejected').expect(200);
+    expect(done.body.instanceStatus).toBe('FAILED');
+
+    expect(await rowOf(account.accountId)).toMatchObject({ status: 'ACTIVE', lockReason: null });
+    expect(await actorsOf(account.accountId, 'account.lock')).toEqual([maker.id]);
   });
 
   it('TC-FR-16 only the named checker decides, and a maker cannot name themself', async () => {
