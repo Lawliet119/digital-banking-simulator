@@ -366,16 +366,17 @@ Session helper và dev signing tools chỉ có trong checkout dev/test, không �
 
 ### 12. Dữ liệu demo (scripts/seed.ts, DBS-70)
 
-Script seed tạo dữ liệu mẫu phục vụ trình diễn và kiểm thử hoàn toàn qua HTTP REST API (onboarding khách hàng `POST /v1/customers/me`, mở tài khoản `POST /v1/accounts`, operator nạp tiền `POST /v1/operator/deposits`, chuyển tiền mẫu `POST /v1/transfers`). Script tuyệt đối **không** ghi trực tiếp vào cơ sở dữ liệu (`UPDATE balance` hay `INSERT accounts`), đảm bảo tính toàn vẹn của sổ kép và kiểm tra bất biến sổ cái (`npm run check:invariants`) luôn sạch (`PASS`).
+Script seed tạo dữ liệu mẫu phục vụ trình diễn và kiểm thử hoàn toàn qua HTTP REST API (onboarding khách hàng `POST /v1/customers/me`, mở tài khoản `POST /v1/accounts`, nạp tiền bằng workflow `counter-deposit` (`POST /v1/workflows/counter-deposit/start`, ADR-25), chuyển tiền mẫu `POST /v1/transfers`). Script tuyệt đối **không** ghi trực tiếp vào cơ sở dữ liệu (`UPDATE balance` hay `INSERT accounts`), đảm bảo tính toàn vẹn của sổ kép và kiểm tra bất biến sổ cái (`npm run check:invariants`) luôn sạch (`PASS`).
 
 Tính **idempotent**: Khi chạy lại nhiều lần, script tái sử dụng các tài khoản đã tồn tại và replay các lệnh nạp/chuyển tiền bằng các `Idempotency-Key` cố định tất định, không tạo tài khoản trùng và không nhân đôi số dư.
 
 **Quỹ mẫu (ADR-17, chỉ local):** sau phần trên, `npm run seed` ở chế độ `--auth local` tạo thêm khách "Quỹ Từ thiện Mẫu" (`demo-fund-tu-thien`), bật nhận ủng hộ cho tài khoản thanh toán của khách này, và cho 4 người ủng hộ mẫu (`demo-donor-1..4`) mỗi người nạp 3.000.000 đ rồi ủng hộ một lần. Có lời nhắn, và một người ẩn tên. Seed quỹ đọc số dư người ủng hộ để biết bước nào đã chạy, giống seed chính (`src/scripts/seed-fund.ts`). Chế độ `--auth cloud` không tạo quỹ mẫu, vì pool Cognito chỉ giữ các tài khoản demo: trên AWS, nhân viên bật quỹ bằng tay ở màn Tài khoản.
 
 #### Chạy ở local (`AUTH_MODE=local`):
-Trước tiên sinh khóa ký và khởi động ứng dụng (hoặc đã có sẵn `.auth-local/private.pem`):
+Trước tiên sinh khóa ký và khởi động ứng dụng (hoặc đã có sẵn `.auth-local/private.pem`). Chỉ maker mới start được workflow nạp tiền, nên đăng ký `demo-operator` là maker một lần cho mỗi database:
 ```bash
 # Trong thư mục backend/:
+DATABASE_URL=<database của API> npm run --silent auth:dev-token -- --role operator --kind maker --sub demo-operator > /dev/null
 npm run seed
 # Hoặc chỉ định rõ URL và đường dẫn khóa nếu khác mặc định:
 npm run seed -- --url http://127.0.0.1:3000 --key-dir .auth-local
@@ -394,6 +395,8 @@ export DBS_CUSTOMER_2_TOKEN=$(bash ../infra/scripts/demo-token.sh --role custome
 export DBS_CUSTOMER_3_TOKEN=$(bash ../infra/scripts/demo-token.sh --role customer3)
 npm run seed
 ```
+
+Trên cloud, tài khoản operator demo cũng phải có trong `staff_directory` với loại maker: `infra/scripts/seed-staff-directory.sh` in câu lệnh ghi. Thiếu bước này seed dừng ở lệnh nạp đầu tiên với `STAFF_NOT_REGISTERED`, chưa chuyển đồng nào.
 
 **Chạy lại sau khi `idempotency_keys` bị dọn (BL-213).** `Idempotency-Key` cố định chỉ che chạy lại trong thời hạn giữ bản ghi `idempotency_keys` (job dọn xóa sau `IDEMPOTENCY_KEY_RETENTION_DAYS` ngày, mặc định 7, DBS-136). Vì vậy trước mỗi lệnh nạp và mỗi lệnh chuyển, seed đọc số dư hiện tại qua `GET /v1/accounts` và so với dãy số dư mà kế hoạch demo đi qua (ví dụ Thu Hà CHECKING: 0, 10tr, 12tr, 11,5tr):
 

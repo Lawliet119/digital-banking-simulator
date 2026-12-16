@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { DEFAULT_KEY_DIR, mintDevToken } from './dev-auth';
-import { requestJson, SeedError } from './seed-core';
+import { counterDeposit, requestJson, SeedError } from './seed-core';
 import {
   checkingOf,
   formatFundReport,
@@ -68,17 +68,12 @@ async function run(baseUrl: string, mint: Minter): Promise<void> {
   const operator = await mint('operator', 'demo-operator');
   const open = async (p: SeedFundCustomer) => {
     const token = await mint('customer', p.sub);
-    return { token, id: (await checkingOf(baseUrl, token, p)).id };
+    const { id, accountNumber } = await checkingOf(baseUrl, token, p);
+    return { token, id, accountNumber };
   };
   type Party = Awaited<ReturnType<typeof open>>;
   const deposit = (to: Party, amount: string) =>
-    requestJson(
-      `${baseUrl}/v1/operator/deposits`,
-      'POST',
-      operator,
-      { toAccountId: to.id, amount },
-      key(),
-    );
+    counterDeposit(baseUrl, operator, to, amount, key());
   const pay = (from: Party, to: Party, amount: string) =>
     requestJson(
       `${baseUrl}/v1/transfers`,

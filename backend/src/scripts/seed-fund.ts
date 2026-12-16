@@ -3,7 +3,7 @@ import {
   sampleIdCardQr,
   type SampleIdCard,
 } from '../common/id-card/id-card-sample';
-import { OPERATOR_SUB, requestJson, SeedError } from './seed-core';
+import { counterDeposit, OPERATOR_SUB, requestJson, SeedError } from './seed-core';
 
 /**
  * ADR-17 demo: a sample fund under "Quỹ" with a few donations. `npm run seed` adds it on the local
@@ -134,13 +134,7 @@ export async function runFundSeed(options: {
       );
     }
     if (balance === 0n) {
-      await requestJson(
-        `${baseUrl}/v1/operator/deposits`,
-        'POST',
-        operator,
-        { toAccountId: account.id, amount: plan.deposit },
-        plan.depositKey,
-      );
+      await counterDeposit(baseUrl, operator, account, plan.deposit, plan.depositKey);
     }
     if (balance !== after) {
       await requestJson(

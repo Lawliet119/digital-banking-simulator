@@ -1,5 +1,6 @@
 import { OPERATOR_SUB, runSeed, SEED_CUSTOMERS, type SeedTokens } from '../../src/scripts/seed';
 import { startDepositApp } from '../support/deposit-app';
+import { registerMaker, startCounterDeposit } from '../support/counter-deposit';
 import { checkLedgerInvariants } from '../support/invariants';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { SAMPLE_TRANSACTION_PIN, sampleIdCardQr } from '../../src/common/id-card/id-card-sample';
@@ -7,6 +8,7 @@ import { SAMPLE_TRANSACTION_PIN, sampleIdCardQr } from '../../src/common/id-card
 interface AccountRow {
   id: string;
   type: string;
+  accountNumber: string;
 }
 
 const FUNDING_ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
@@ -81,15 +83,23 @@ describe('BL-213 seed.ts re-run after the idempotency_keys rows were cleaned up 
     return { status: res.status, data: await res.json() };
   };
 
-  const checkingIdOf = async (sub: string): Promise<string> => {
+  const checkingOf = async (sub: string): Promise<AccountRow> => {
     const list = await call('GET', '/v1/accounts', tokens.customers[sub]);
-    return (list.data as AccountRow[]).find(a => a.type === 'CHECKING')!.id;
+    return (list.data as AccountRow[]).find(a => a.type === 'CHECKING')!;
+  };
+  const checkingIdOf = async (sub: string): Promise<string> => (await checkingOf(sub)).id;
+  const payIn = async (accountNumber: string, amount: string, key?: string): Promise<void> => {
+    const res = await startCounterDeposit(app.url, tokens.operator, accountNumber, amount, {
+      key,
+    }).expect(202);
+    expect((res.body as { status: string }).status).toBe('COMPLETED');
   };
 
   beforeEach(async () => {
     db = await createTempDatabase();
     await migrate(db.url);
-    app = await startDepositApp(db.url);
+    app = await startDepositApp(db.url, { workflow: true });
+    await registerMaker(query, OPERATOR_SUB);
 
     const operator = await app.issuer.token('operator', { sub: OPERATOR_SUB });
     const customers: Record<string, string> = {};
@@ -119,7 +129,7 @@ describe('BL-213 seed.ts re-run after the idempotency_keys rows were cleaned up 
     expect(await transferCount()).toBe(6);
 
     expect(report.deposits).toHaveLength(4);
-    expect(report.deposits.every(d => d.skipped === true && d.transferId === null)).toBe(true);
+    expect(report.deposits.every(d => d.skipped === true && d.instanceId === null)).toBe(true);
     expect(report.transfers).toHaveLength(2);
     expect(report.transfers.every(t => t.skipped === true && t.transferId === null)).toBe(true);
     const finals = report.customers.flatMap(c => c.accounts.map(a => a.finalBalance));
@@ -144,14 +154,11 @@ describe('BL-213 seed.ts re-run after the idempotency_keys rows were cleaned up 
       for (const acc of plan.accounts) {
         const opened = await call('POST', '/v1/accounts', token, { type: acc.type });
         expect(opened.status).toBe(201);
-        const deposit = await call(
-          'POST',
-          '/v1/operator/deposits',
-          tokens.operator,
-          { toAccountId: (opened.data as AccountRow).id, amount: acc.initialDeposit },
+        await payIn(
+          (opened.data as AccountRow).accountNumber,
+          acc.initialDeposit,
           acc.depositIdempotencyKey,
         );
-        expect(deposit.status).toBe(201);
       }
     }
     const first = await call(
@@ -180,14 +187,7 @@ describe('BL-213 seed.ts re-run after the idempotency_keys rows were cleaned up 
 
   it('TC-70-07 stops with a clear message and moves no money when a balance is outside the plan (BL-213)', async () => {
     await runSeed({ baseUrl: app.url, tokens });
-    const extra = await call(
-      'POST',
-      '/v1/operator/deposits',
-      tokens.operator,
-      { toAccountId: await checkingIdOf('demo-customer-minh-anh'), amount: '1000000' },
-      '70000000-0000-4000-8000-0000000000ff',
-    );
-    expect(extra.status).toBe(201);
+    await payIn((await checkingOf('demo-customer-minh-anh')).accountNumber, '1000000');
     await cleanIdempotencyKeys();
     const before = await planBalances();
     expect(before['demo-customer-minh-anh:CHECKING']).toBe('49000000');
@@ -198,5 +198,34 @@ describe('BL-213 seed.ts re-run after the idempotency_keys rows were cleaned up 
     );
     expect(await planBalances()).toEqual(before);
     expect(await transferCount()).toBe(transfersBefore);
+  });
+
+  it('TC-70-08 stops with the registration command when the operator is not a maker', async () => {
+    const operator = await app.issuer.token('operator', { sub: 'not-a-maker' });
+    await expect(runSeed({ baseUrl: app.url, tokens: { ...tokens, operator } })).rejects.toThrow(
+      /STAFF_NOT_REGISTERED[\s\S]*auth:dev-token -- --role operator --kind maker --sub not-a-maker[\s\S]*seed-staff-directory\.sh/,
+    );
+    expect(await transferCount()).toBe(0);
+  });
+
+  it('TC-70-09 stops when a deposit does not complete, naming the run', async () => {
+    const plan = SEED_CUSTOMERS[0];
+    const token = tokens.customers[plan.sub];
+    await call('POST', '/v1/customers/me', token, {
+      idCardQr: sampleIdCardQr({ ...plan.idCard, fullName: plan.fullName }),
+      phoneNumber: plan.phoneNumber,
+      transactionPin: SAMPLE_TRANSACTION_PIN,
+    });
+    const opened = await call('POST', '/v1/accounts', token, { type: 'CHECKING' });
+    expect(opened.status).toBe(201);
+    // Locked in SQL: the lock endpoint would also revoke the customer's token, which the seed still uses.
+    await query(
+      "UPDATE accounts SET status = 'LOCKED', lock_reason = 'CUSTOMER_REQUEST' WHERE id = $1",
+      [(opened.data as AccountRow).id],
+    );
+    await expect(runSeed({ baseUrl: app.url, tokens })).rejects.toThrow(
+      /counter-deposit run [0-9a-f-]{36} is FAILED/,
+    );
+    expect((await planBalances())['demo-customer-minh-anh:CHECKING']).toBe('0');
   });
 });
