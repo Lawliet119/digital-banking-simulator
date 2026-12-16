@@ -192,10 +192,17 @@ export class WorkflowService {
   }
 
   /** What a maker may still deposit into an account today without naming a checker. */
-  depositAllowance(accountNumber: string): Promise<DepositAllowanceDto> {
-    return this.tx.run(async manager => ({
-      remaining: (await this.allowance.remaining(manager, accountNumber)).toString(),
-    }));
+  /** What an account took in today is its owner's business: only staff of the counter may ask. */
+  depositAllowance(user: CurrentUserInfo, accountNumber: string): Promise<DepositAllowanceDto> {
+    return this.tx.run(async manager => {
+      if (!(await this.staff.find(manager, user.userId))) {
+        throw new ForbiddenException({
+          errorCode: ErrorCode.STAFF_NOT_REGISTERED,
+          message: 'Your account is not in the staff directory',
+        });
+      }
+      return { remaining: (await this.allowance.remaining(manager, accountNumber)).toString() };
+    });
   }
 
   private limitsForForms(): { depositApprovalThreshold: string } {
@@ -303,6 +310,10 @@ export class WorkflowService {
           ? noteIssues(definition.graph, checked.input)
           : checked.issues;
         if (!checked.ok || issues.length > 0) {
+          // A retry can reach this point only after its own first request committed, and be refused
+          // for what that request did (the day's allowance it used). Its answer is that run.
+          const winner = await this.findByKey(manager, user.userId, idempotencyKey);
+          if (winner) return this.replayOf(winner, workflowKey, rawInput, user.userId);
           throw new UnprocessableEntityException({
             errorCode: ErrorCode.WORKFLOW_INPUT_INVALID,
             message: 'The form has errors',

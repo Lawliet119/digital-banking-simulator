@@ -919,7 +919,7 @@ export interface paths {
      * What may still be deposited into an account today without a checker
      * @description For the start form, to know whether it must ask for an approver. The start itself checks again.
      *
-     *     Vai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     get: operations['WorkflowController_depositAllowance_v1'];
     put?: never;
@@ -7263,7 +7263,11 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetailsDto'];
         };
       };
-      /** @description FORBIDDEN */
+      /**
+       * @description FORBIDDEN
+       *
+       *     The caller has none of the allowed roles (errorCode FORBIDDEN)
+       */
       403: {
         headers: {
           [name: string]: unknown;

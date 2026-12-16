@@ -89,7 +89,7 @@ function fieldProblem(field: Record<string, unknown>, keys: Set<unknown>): strin
       return 'has a condition that names no field, operator or value';
     }
     // `GET /startable` resolves this value with nothing but the limits in hand.
-    if (refsIn(rule.value).some(ref => ref !== LIMIT_REF)) {
+    if (refsIn(rule.value).some(ref => ref !== LIMIT_REF && ref !== REMAINING_REF)) {
       return 'has a condition that compares with something the form cannot know';
     }
   }
@@ -310,7 +310,7 @@ export function validateGraph(
     if (/^-?[0-9]+$/.test(operand)) return true;
     const whole = /^\{\{\s*([A-Za-z0-9_.]+)\s*\}\}$/.exec(operand);
     if (!whole) return false;
-    if (whole[1] === LIMIT_REF) return true;
+    if (whole[1] === LIMIT_REF || whole[1] === REMAINING_REF) return true;
     const field = fields.find(item => item.key === whole[1]);
     return field?.type === 'money' && field.required === true;
   };

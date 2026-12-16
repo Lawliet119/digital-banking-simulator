@@ -203,6 +203,7 @@ export class WorkflowController {
   }
 
   @Get('workflow-deposit-allowance')
+  @Roles('operator')
   @ApiOperation({
     summary: 'What may still be deposited into an account today without a checker',
     description:
@@ -212,8 +213,11 @@ export class WorkflowController {
   @ApiBadRequestResponse({ description: 'accountNumber is 12 digits' })
   @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED / TOKEN_EXPIRED' })
   @ApiForbiddenResponse({ description: 'FORBIDDEN' })
-  depositAllowance(@Query() query: DepositAllowanceQueryDto): Promise<DepositAllowanceDto> {
-    return this.workflows.depositAllowance(query.accountNumber);
+  depositAllowance(
+    @CurrentUser() user: CurrentUserInfo,
+    @Query() query: DepositAllowanceQueryDto,
+  ): Promise<DepositAllowanceDto> {
+    return this.workflows.depositAllowance(user, query.accountNumber);
   }
 
   @Get('workflow-staff')
