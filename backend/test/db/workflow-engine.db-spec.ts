@@ -3,12 +3,27 @@ import request from 'supertest';
 import { putUnderReview } from '../support/account-lock';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
+import { PAYER } from '../support/counter-deposit';
 import { checkLedgerInvariants } from '../support/invariants';
 
 const FUNDING = '00000000-0000-4000-8000-000000000001';
 const THRESHOLD = 100_000_000n;
 
 type Kind = 'maker' | 'checker';
+
+const PUBLISHED_DEPOSITS = new Set([
+  'counter-deposit',
+  'counter-deposit-120',
+  'counter-deposit-121',
+]);
+/** What the published forms ask for besides what a case is about. */
+const withDefaults = (key: string, input: unknown): unknown => {
+  const given = input as Record<string, string>;
+  if (PUBLISHED_DEPOSITS.has(key)) return { ...PAYER, ...given };
+  if (key === 'create-staff')
+    return { fullName: 'Nhân viên', employeeCode: given.email, branch: 'Hà Nội', ...given };
+  return given;
+};
 interface Person {
   token: string;
   id: string;
@@ -52,7 +67,7 @@ describe('Workflow engine', () => {
       .post(`/v1/workflows/${key}/start`)
       .auth(who.token, { type: 'bearer' })
       .set('Idempotency-Key', idem)
-      .send({ input });
+      .send({ input: withDefaults(key, input) });
   const decide = (who: Person, taskId: string, decision: 'approved' | 'rejected', note?: string) =>
     request(app.url)
       .post(`/v1/workflow-tasks/${taskId}/decide`)

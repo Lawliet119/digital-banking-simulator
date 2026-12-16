@@ -7,6 +7,56 @@ export class DepositAllowanceQueryDto {
   accountNumber!: string;
 }
 
+export class AccountContextQueryDto extends DepositAllowanceQueryDto {}
+
+export class AccountFraudFlagDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The flagged transfer',
+    example: '7d2f4c6e-1a3b-4c5d-8e9f-0a1b2c3d4e5f',
+  })
+  id!: string;
+  @ApiProperty({ example: 'HIGH' }) riskLevel!: string;
+  @ApiProperty({ example: 'OPEN' }) status!: string;
+  @ApiProperty({ format: 'date-time', example: '2026-12-16T08:30:00.000Z' }) createdAt!: string;
+}
+
+export class AccountGraphAlertDto {
+  @ApiProperty({ example: '42' }) id!: string;
+  @ApiProperty({ example: 'PASS_THROUGH' }) pattern!: string;
+  @ApiProperty({ example: 'OPEN' }) status!: string;
+  @ApiProperty({ format: 'date-time', example: '2026-12-16T08:30:00.000Z' }) detectedAt!: string;
+}
+
+export class AccountContextDto {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Masked, like every staff screen (ADR-22). `null` when no customer has the number.',
+    example: 'Nguyễn ••• Anh',
+  })
+  ownerName!: string | null;
+  @ApiProperty({ type: [AccountFraudFlagDto] }) fraudFlags!: AccountFraudFlagDto[];
+  @ApiProperty({ type: [AccountGraphAlertDto] }) graphAlerts!: AccountGraphAlertDto[];
+}
+
+export class ReviewTransactionDto {
+  @ApiProperty({ example: 'DEPOSIT' }) type!: string;
+  @ApiProperty({ example: 'CREDIT' }) direction!: string;
+  @ApiProperty({ example: '2500000' }) amount!: string;
+  @ApiProperty({ nullable: true, type: String, example: 'Tiền hàng' }) note!: string | null;
+  @ApiProperty({ format: 'date-time', example: '2026-12-16T08:30:00.000Z' }) createdAt!: string;
+}
+
+export class TaskReviewDto {
+  @ApiProperty({ example: '2501000', description: 'Whole VND' }) balance!: string;
+  @ApiProperty({ type: [ReviewTransactionDto], description: 'Newest first, at most 10' })
+  transactions!: ReviewTransactionDto[];
+  @ApiProperty({ type: [AccountFraudFlagDto] }) fraudFlags!: AccountFraudFlagDto[];
+  @ApiProperty({ type: [AccountGraphAlertDto] }) graphAlerts!: AccountGraphAlertDto[];
+}
+
 export class DepositAllowanceDto {
   @ApiProperty({
     description:
@@ -60,10 +110,29 @@ export class StartFieldDto {
   @ApiProperty({ example: 'amount' }) key!: string;
   @ApiProperty({ example: 'Số tiền (₫)' }) label!: string;
   @ApiProperty({
-    enum: ['text', 'email', 'money', 'account_number', 'select', 'staff'],
+    enum: [
+      'text',
+      'email',
+      'money',
+      'account_number',
+      'select',
+      'staff',
+      'id_number',
+      'fraud_flag',
+      'graph_alert',
+    ],
     example: 'money',
   })
-  type!: 'text' | 'email' | 'money' | 'account_number' | 'select' | 'staff';
+  type!:
+    | 'text'
+    | 'email'
+    | 'money'
+    | 'account_number'
+    | 'select'
+    | 'staff'
+    | 'id_number'
+    | 'fraud_flag'
+    | 'graph_alert';
   @ApiProperty({ example: true }) required!: boolean;
   @ApiPropertyOptional({
     type: 'object',
@@ -136,7 +205,9 @@ export class FieldValueDto {
   @ApiProperty({ example: 'Số tiền (₫)' }) label!: string;
   @ApiProperty({ example: 'money' }) type!: string;
   @ApiProperty({
-    description: 'A staff field shows the person’s email, not their id.',
+    description:
+      'A staff field shows the person’s email, not their id. A citizen id is masked, except to the ' +
+      'checker of an open task of the run.',
     example: '150000000',
   })
   value!: string;
@@ -190,6 +261,15 @@ export class TaskDetailDto extends TaskSummaryDto {
   @ApiProperty({ nullable: true, type: String, example: null }) note!: string | null;
   @ApiProperty({ type: [FieldValueDto] }) fields!: FieldValueDto[];
   @ApiProperty({ type: TaskAccountDto, nullable: true }) account!: TaskAccountDto | null;
+  @ApiProperty({ example: false, description: 'A note is required to approve, not to reject.' })
+  requireApproveNote!: boolean;
+  @ApiProperty({
+    type: TaskReviewDto,
+    nullable: true,
+    description:
+      'The account’s money and risk, for the checker of this open task; `null` otherwise.',
+  })
+  review!: TaskReviewDto | null;
 }
 
 export class StaffMemberDto {

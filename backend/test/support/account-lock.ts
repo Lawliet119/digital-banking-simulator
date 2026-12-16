@@ -110,7 +110,7 @@ export function fraudReview(app: () => ReviewApp, query: Query) {
       .auth(maker, { type: 'bearer' })
       .set('Idempotency-Key', randomUUID())
       .set(headers)
-      .send({ input: { accountNumber: row.n, checker: checkerId } });
+      .send({ input: { accountNumber: row.n, checker: checkerId, reason: 'other' } });
   };
   const decide = async (
     accountId: string,
@@ -128,7 +128,7 @@ export function fraudReview(app: () => ReviewApp, query: Query) {
       .post(`/v1/workflow-tasks/${task.id}/decide`)
       .auth(checker, { type: 'bearer' })
       .set(headers)
-      .send({ decision });
+      .send({ decision, note: 'Đã kiểm tra' });
   };
   const expectStatus = (response: request.Response, status: number): request.Response => {
     if (response.status !== status)

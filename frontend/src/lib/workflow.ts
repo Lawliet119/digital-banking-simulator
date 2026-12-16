@@ -1,5 +1,7 @@
 import type { Schemas } from '../api/client';
+import { optionLabel } from '../features/workflow/labels';
 import { cleanAccountNumber } from './account-number';
+import { formatVnd } from './money';
 import type { Tone } from '../components/ui';
 
 type Field = Schemas['StartFieldDto'];
@@ -30,7 +32,31 @@ export function stripMoney(input: string): string {
 
 /** The value of a field as the server compares it: money without separators, the rest as typed. */
 function normalised(field: Field | undefined, value: string): string {
+  if (field?.type === 'id_number') return value.replace(/\s/g, '');
   return field?.type === 'money' ? stripMoney(value) : value.trim();
+}
+
+/** What is wrong with a citizen id as typed so far; nothing while it is empty. */
+export function idNumberError(value: string): string | undefined {
+  const digits = value.replace(/\s/g, '');
+  return digits === '' || /^[0-9]{12}$/.test(digits) ? undefined : 'CCCD gồm 12 chữ số';
+}
+
+/** A value of a run as the run and task screens show it. */
+export function fieldDisplay(field: { type: string; value: string }): string {
+  if (field.type === 'money') return formatVnd(field.value);
+  if (field.type === 'select') return optionLabel(field.value) || '–';
+  return field.value || '–';
+}
+
+/** Whether the step still wants a note before this decision can be sent. */
+export function noteMissing(
+  task: { requireNote: boolean; requireApproveNote: boolean },
+  decision: 'approved' | 'rejected',
+  note: string,
+): boolean {
+  if (note.trim() !== '') return false;
+  return task.requireNote || (decision === 'approved' && task.requireApproveNote);
 }
 
 const DIGITS = /^[0-9]+$/;

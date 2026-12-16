@@ -30,6 +30,8 @@ import type { RequestWithCorrelationId } from '@common/middleware/correlation-id
 import { ApiErrorCodes } from '@common/openapi/api-error-codes.decorator';
 import { ErrorCode } from '@common/errors/error-code.enum';
 import {
+  AccountContextDto,
+  AccountContextQueryDto,
   DecideResultDto,
   DecideTaskDto,
   DepositAllowanceDto,
@@ -218,6 +220,26 @@ export class WorkflowController {
     @Query() query: DepositAllowanceQueryDto,
   ): Promise<DepositAllowanceDto> {
     return this.workflows.depositAllowance(user, query.accountNumber);
+  }
+
+  @Get('workflow-account-context')
+  @Roles('operator')
+  @ApiOperation({
+    summary:
+      'Who holds an account number (masked), with its fraud flags and money-laundering alerts',
+    description:
+      'For the start form: the name under the number, and the flag or alert a lock is about.',
+  })
+  @ApiOkResponse({ type: AccountContextDto })
+  @ApiBadRequestResponse({ description: 'accountNumber is 12 digits' })
+  @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED / TOKEN_EXPIRED' })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN' })
+  accountContext(
+    @CurrentUser() user: CurrentUserInfo,
+    @Query() query: AccountContextQueryDto,
+    @Req() request: RequestWithCorrelationId,
+  ): Promise<AccountContextDto> {
+    return this.workflows.accountContext(user, query.accountNumber, correlationOf(request));
   }
 
   @Get('workflow-staff')

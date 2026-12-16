@@ -11,7 +11,19 @@ export const OUT_LABELS: Record<NodeType, readonly EdgeLabel[]> = {
   end: [],
 };
 
-export type FieldType = 'text' | 'email' | 'money' | 'account_number' | 'select' | 'staff';
+export type FieldType =
+  | 'text'
+  | 'email'
+  | 'money'
+  | 'account_number'
+  | 'select'
+  | 'staff'
+  /** A citizen id: stored sealed, shown masked. */
+  | 'id_number'
+  /** A fraud flag of the account the form names, by transfer id. */
+  | 'fraud_flag'
+  /** A money-laundering alert the account the form names is part of. */
+  | 'graph_alert';
 
 export interface StaffFilter {
   role: 'operator';
@@ -47,6 +59,8 @@ export interface HumanConfig {
   title: string;
   assignee: string;
   requireNote: boolean;
+  /** A note is required to approve but not to reject. `requireNote` asks for one either way. */
+  requireApproveNote?: boolean;
   /** What the two decision buttons say; without them the screen says "Duyệt" and "Từ chối". */
   approveLabel?: string;
   rejectLabel?: string;

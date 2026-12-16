@@ -296,6 +296,9 @@ function subjectOf(token: string): string {
  * workflow as a maker. Demo amounts are below the approval threshold, so the answer must already be
  * COMPLETED; anything else stops the caller.
  */
+/** Who the seed says handed the cash in; the `counter-deposit` form always asks. */
+const SEED_PAYER = { payerName: 'Dữ liệu mẫu', payerIdNumber: '000000000000' };
+
 export async function counterDeposit(
   baseUrl: string,
   token: string,
@@ -309,7 +312,7 @@ export async function counterDeposit(
       `${baseUrl}/v1/workflows/counter-deposit/start`,
       'POST',
       token,
-      { input: { accountNumber: account.accountNumber, amount } },
+      { input: { accountNumber: account.accountNumber, amount, ...SEED_PAYER } },
       idempotencyKey,
     ));
   } catch (error) {

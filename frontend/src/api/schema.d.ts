@@ -930,6 +930,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/workflow-account-context': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Who holds an account number (masked), with its fraud flags and money-laundering alerts
+     * @description For the start form: the name under the number, and the flag or alert a lock is about.
+     *
+     *     Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['WorkflowController_accountContext_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/workflow-staff': {
     parameters: {
       query?: never;
@@ -2769,7 +2791,16 @@ export interface components {
        * @example money
        * @enum {string}
        */
-      type: 'text' | 'email' | 'money' | 'account_number' | 'select' | 'staff';
+      type:
+        | 'text'
+        | 'email'
+        | 'money'
+        | 'account_number'
+        | 'select'
+        | 'staff'
+        | 'id_number'
+        | 'fraud_flag'
+        | 'graph_alert';
       /** @example true */
       required: boolean;
       /**
@@ -2865,7 +2896,7 @@ export interface components {
       /** @example money */
       type: string;
       /**
-       * @description A staff field shows the person’s email, not their id.
+       * @description A staff field shows the person’s email, not their id. A citizen id is masked, except to the checker of an open task of the run.
        * @example 150000000
        */
       value: string;
@@ -2976,6 +3007,62 @@ export interface components {
        */
       ownerName: string | null;
     };
+    ReviewTransactionDto: {
+      /** @example DEPOSIT */
+      type: string;
+      /** @example CREDIT */
+      direction: string;
+      /** @example 2500000 */
+      amount: string;
+      /** @example Tiền hàng */
+      note: string | null;
+      /**
+       * Format: date-time
+       * @example 2026-12-16T08:30:00.000Z
+       */
+      createdAt: string;
+    };
+    AccountFraudFlagDto: {
+      /**
+       * Format: uuid
+       * @description The flagged transfer
+       * @example 7d2f4c6e-1a3b-4c5d-8e9f-0a1b2c3d4e5f
+       */
+      id: string;
+      /** @example HIGH */
+      riskLevel: string;
+      /** @example OPEN */
+      status: string;
+      /**
+       * Format: date-time
+       * @example 2026-12-16T08:30:00.000Z
+       */
+      createdAt: string;
+    };
+    AccountGraphAlertDto: {
+      /** @example 42 */
+      id: string;
+      /** @example PASS_THROUGH */
+      pattern: string;
+      /** @example OPEN */
+      status: string;
+      /**
+       * Format: date-time
+       * @example 2026-12-16T08:30:00.000Z
+       */
+      detectedAt: string;
+    };
+    TaskReviewDto: {
+      /**
+       * @description Whole VND
+       * @example 2501000
+       */
+      balance: string;
+      /** @description Newest first, at most 10 */
+      transactions: components['schemas']['ReviewTransactionDto'][];
+      fraudFlags: components['schemas']['AccountFraudFlagDto'][];
+      graphAlerts: components['schemas']['AccountGraphAlertDto'][];
+    };
     TaskDetailDto: {
       /**
        * Format: uuid
@@ -3023,6 +3110,13 @@ export interface components {
       note: string | null;
       fields: components['schemas']['FieldValueDto'][];
       account: components['schemas']['TaskAccountDto'] | null;
+      /**
+       * @description A note is required to approve, not to reject.
+       * @example false
+       */
+      requireApproveNote: boolean;
+      /** @description The account’s money and risk, for the checker of this open task; `null` otherwise. */
+      review: components['schemas']['TaskReviewDto'] | null;
     };
     DecideTaskDto: {
       /** @enum {string} */
@@ -3043,6 +3137,15 @@ export interface components {
        * @example 16000000
        */
       remaining: string;
+    };
+    AccountContextDto: {
+      /**
+       * @description Masked, like every staff screen (ADR-22). `null` when no customer has the number.
+       * @example Nguyễn ••• Anh
+       */
+      ownerName: string | null;
+      fraudFlags: components['schemas']['AccountFraudFlagDto'][];
+      graphAlerts: components['schemas']['AccountGraphAlertDto'][];
     };
     StaffMemberDto: {
       /**
@@ -7243,6 +7346,80 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['DepositAllowanceDto'];
+        };
+      };
+      /** @description accountNumber is 12 digits */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /**
+       * @description FORBIDDEN
+       *
+       *     The caller has none of the allowed roles (errorCode FORBIDDEN)
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  WorkflowController_accountContext_v1: {
+    parameters: {
+      query: {
+        accountNumber: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AccountContextDto'];
         };
       };
       /** @description accountNumber is 12 digits */

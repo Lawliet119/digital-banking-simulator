@@ -8,6 +8,12 @@ const ROLES = new Set(['operator', 'auditor', 'admin']);
 const KINDS = new Set(['maker', 'checker']);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** An optional parameter as it is stored: `null` when the graph has none or the form left it empty. */
+const text = (value: string | undefined): string | null => {
+  const clean = (value ?? '').normalize('NFC').trim();
+  return clean === '' ? null : clean;
+};
+
 /**
  * `create_staff_account`: makes the account in the identity provider (which mails the temporary password),
  * then the `users` row and the directory row. The audit line has the new user's id and nothing else:
@@ -40,6 +46,11 @@ export class CreateStaffAction implements WorkflowAction {
     if (await this.staff.findByEmail(ctx.manager, email)) {
       return { ok: false, errorCode: 'STAFF_ALREADY_EXISTS' };
     }
+    // Checked before the account is made outside the database; the unique index settles a race.
+    const employeeCode = text(params.employeeCode);
+    if (employeeCode !== null && (await this.staff.hasEmployeeCode(ctx.manager, employeeCode))) {
+      return { ok: false, errorCode: 'STAFF_ALREADY_EXISTS' };
+    }
     let sub: string;
     try {
       sub = (await this.directory.createUser({ email, role: role as 'operator' })).sub;
@@ -64,6 +75,9 @@ export class CreateStaffAction implements WorkflowAction {
         role: role as 'operator' | 'auditor' | 'admin',
         kind: kind as StaffKind | null,
         viaInstance: ctx.instanceId,
+        fullName: text(params.fullName),
+        employeeCode,
+        branch: text(params.branch),
       });
       await this.audit.record(ctx.manager, {
         actor: ctx.starterId,

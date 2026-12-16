@@ -97,6 +97,18 @@ Ngưỡng so theo từng lượt thì chia nhỏ là lách được: ba lượt 
 - **Form và Guard dùng cùng một số:** tham chiếu `{{limits.depositApprovalRemaining}}`. `startable` trả `requiredIf.perAccount = true`, form hỏi `GET /v1/workflow-deposit-allowance` khi đã có số tài khoản. `counter-deposit` có bản published mới (migration `1795000052000`); lượt đang chờ vẫn chạy theo bản cũ.
 - **Ghi chú** của node `deposit` (`params.note`) thành nội dung giao dịch, hiện ở lịch sử của khách. Tối đa 140 ký tự như nội dung chuyển khoản.
 
+## Cập nhật 2026-12-17: field nghiệp vụ và thông tin cho checker
+
+Ba workflow gài sẵn có bản published mới (migration `1795000053000`); lượt đang chờ vẫn chạy theo bản cũ.
+
+- **`counter-deposit`** hỏi họ tên và CCCD người nộp (luôn), và nguồn tiền từ danh sách khi lượt thuộc diện phải duyệt (cùng điều kiện với ô "Người duyệt").
+- **`fraud-review`** bắt buộc chọn lý do. Lý do "cờ gian lận" kèm một cờ và "rửa tiền" kèm một cảnh báo, server kiểm cờ hoặc cảnh báo đó thuộc đúng tài khoản (`INVALID_REFERENCE`); "công an yêu cầu" kèm số công văn. Lý do chỉ nằm trong dữ liệu của lượt chạy, khách không nhận (BR-13).
+- **Ghi chú theo nhánh:** node `human` có thêm `requireApproveNote`. "Khóa thật" phải có ghi chú, "Bỏ khóa" thì không; `requireNote` vẫn là bắt buộc cho cả hai nhánh.
+- **`create-staff`** hỏi họ tên, mã nhân viên, chi nhánh, lưu ở `staff_directory`. Mã nhân viên duy nhất, không phân biệt hoa thường.
+- **Kiểu field mới:** `id_number` (CCCD), `fraud_flag`, `graph_alert`.
+- **CCCD không lưu rõ:** `workflow_instances.input` giữ giá trị đã che (`••••••••4567`), giá trị thật được mã hóa như PII của khách (ADR-23) trong `workflow_instance_secrets` (chỉ thêm, `dbs_readonly` không có quyền). Chỉ checker của task còn mở thấy đủ 12 số; engine, audit và event chỉ thấy bản che.
+- **Màn form và màn duyệt:** `GET /v1/workflow-account-context` trả chủ tài khoản đã che, cờ và cảnh báo cho form. `GET /v1/workflow-tasks/{id}` trả thêm `review` (số dư, 10 bút toán gần nhất, cờ, cảnh báo) chỉ cho người được giao task khi task còn mở.
+
 ## Các phương án đã loại
 
 | Phương án | Vì sao loại |

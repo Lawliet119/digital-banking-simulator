@@ -6,7 +6,14 @@
 async function counterDeposit(call, baseUrl, token, account, amount, key) {
   const res = await call(baseUrl, "/v1/workflows/counter-deposit/start", token, {
     method: "POST",
-    body: { input: { accountNumber: account.accountNumber, amount } },
+    body: {
+      input: {
+        accountNumber: account.accountNumber,
+        amount,
+        payerName: "Load test",
+        payerIdNumber: "000000000000",
+      },
+    },
     key,
   });
   if (res.status !== 202) {

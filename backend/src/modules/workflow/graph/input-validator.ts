@@ -11,6 +11,12 @@ export type InputResult =
 export interface InputContext {
   /** Whether a user is an operator of the filter's kind; asked for every `staff` field. */
   staffLookup: (userId: string, filter: StaffFilter) => Promise<boolean>;
+  /** Whether a fraud flag or an alert belongs to the account; asked for every field of those two types. */
+  referenceLookup?: (
+    kind: 'fraud_flag' | 'graph_alert',
+    value: string,
+    accountNumber: string,
+  ) => Promise<boolean>;
   starterId: string;
   limits: { depositApprovalThreshold: string; depositApprovalRemaining?: string };
 }
@@ -22,11 +28,30 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
+const ID_NUMBER = /^[0-9]{12}$/;
+
 type Clean = { value: string } | { code: string };
 
-async function clean(field: StartField, raw: unknown, ctx: InputContext): Promise<Clean> {
+async function clean(
+  field: StartField,
+  raw: unknown,
+  ctx: InputContext,
+  accountNumber: string,
+): Promise<Clean> {
   if (typeof raw !== 'string') return { code: 'INVALID_TYPE' };
   switch (field.type) {
+    case 'id_number': {
+      const digits = raw.replace(/\s+/g, '');
+      return ID_NUMBER.test(digits) ? { value: digits } : { code: 'INVALID_ID_NUMBER' };
+    }
+    case 'fraud_flag':
+    case 'graph_alert': {
+      const value = raw.trim().toLowerCase();
+      if (ctx.referenceLookup && !(await ctx.referenceLookup(field.type, value, accountNumber))) {
+        return { code: 'INVALID_REFERENCE' };
+      }
+      return { value };
+    }
     case 'text': {
       const text = raw.normalize('NFC').trim();
       if (text.length < 1 || text.length > 200 || CONTROL.test(text))
@@ -92,16 +117,18 @@ export async function validateStartInput(
   }
   const source = raw as Record<string, unknown>;
   const values: Record<string, string> = {};
-  // First pass: the plain fields, so `requiredIf` sees normalised values; `staff` fields wait for the second.
-  for (const field of fields.filter(f => f.type !== 'staff')) {
+  // First pass: the plain fields, so `requiredIf` sees normalised values and a reference can be checked
+  // against the account that was typed; the fields that ask the database wait for the second.
+  const looksUp = (field: StartField) =>
+    ['staff', 'fraud_flag', 'graph_alert'].includes(field.type);
+  const accountKey = fields.find(field => field.type === 'account_number')?.key;
+  for (const field of [...fields.filter(f => !looksUp(f)), ...fields.filter(looksUp)]) {
     if (!Object.prototype.hasOwnProperty.call(source, field.key)) continue;
-    const result = await clean(field, source[field.key], ctx);
-    if ('value' in result) values[field.key] = result.value;
-    else issues.push({ field: field.key, code: result.code });
-  }
-  for (const field of fields.filter(f => f.type === 'staff')) {
-    if (!Object.prototype.hasOwnProperty.call(source, field.key)) continue;
-    const result = await clean(field, source[field.key], ctx);
+    const account =
+      accountKey && Object.prototype.hasOwnProperty.call(values, accountKey)
+        ? values[accountKey]
+        : '';
+    const result = await clean(field, source[field.key], ctx, account);
     if ('value' in result) values[field.key] = result.value;
     else issues.push({ field: field.key, code: result.code });
   }

@@ -3,6 +3,13 @@ import request from 'supertest';
 
 type Query = (sql: string, args?: unknown[]) => Promise<unknown>;
 
+/** What the published `counter-deposit` form asks about the money besides the account and the amount. */
+export const PAYER = {
+  payerName: 'Lê Văn Nộp',
+  payerIdNumber: '079203004567',
+  fundsSource: 'savings',
+};
+
 /** Makes the operator with this `cognito_sub` a maker: the only kind that may start `counter-deposit`. */
 export async function registerMaker(query: Query, sub: string): Promise<{ id: string }> {
   await query('INSERT INTO users (cognito_sub) VALUES ($1) ON CONFLICT (cognito_sub) DO NOTHING', [
@@ -43,5 +50,5 @@ export function startCounterDeposit(
     .set('Idempotency-Key', options.key ?? randomUUID());
   if (token !== undefined) req.set('Authorization', `Bearer ${token}`);
   if (options.headers) req.set(options.headers);
-  return req.send({ input: { accountNumber, amount } });
+  return req.send({ input: { accountNumber, amount, ...PAYER } });
 }

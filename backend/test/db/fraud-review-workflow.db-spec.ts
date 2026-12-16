@@ -59,12 +59,18 @@ describe('fraud-review workflow', () => {
       .post(`/v1/workflows/${key}/start`)
       .auth(who.token, { type: 'bearer' })
       .set('Idempotency-Key', idem)
-      .send({ input: { accountNumber: account.number, checker: checkerId } });
+      .send({
+        input: {
+          accountNumber: account.number,
+          checker: checkerId,
+          ...(key === 'fraud-review' && { reason: 'other' }),
+        },
+      });
   const decide = (who: Person, taskId: string, decision: 'approved' | 'rejected') =>
     request(app.url)
       .post(`/v1/workflow-tasks/${taskId}/decide`)
       .auth(who.token, { type: 'bearer' })
-      .send({ decision });
+      .send({ decision, note: 'Đã kiểm tra' });
   const rowOf = async (accountId: string) =>
     (
       (await q(

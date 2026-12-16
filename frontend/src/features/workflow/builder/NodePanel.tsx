@@ -22,6 +22,9 @@ const FIELD_TYPES: [string, string][] = [
   ['money', 'Số tiền'],
   ['account_number', 'Số tài khoản'],
   ['select', 'Danh sách chọn'],
+  ['id_number', 'CCCD'],
+  ['fraud_flag', 'Cờ gian lận'],
+  ['graph_alert', 'Cảnh báo rửa tiền'],
   ['staff', 'Nhân viên'],
 ];
 
@@ -400,6 +403,11 @@ export function NodePanel({
             label="Bắt buộc ghi chú"
             checked={config.requireNote === true}
             onChange={requireNote => set({ requireNote })}
+          />
+          <Check
+            label="Bắt buộc ghi chú khi duyệt"
+            checked={config.requireApproveNote === true}
+            onChange={on => set({ requireApproveNote: on || undefined })}
           />
         </>
       )}

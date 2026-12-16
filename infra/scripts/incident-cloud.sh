@@ -317,7 +317,7 @@ phase_d_traffic() {
   local acc1_number dep
   acc1_number="$(curl -sk -m 10 "$API/v1/accounts/$ACC1" -H "Authorization: Bearer $CUST1_TOKEN" | sed -nE 's/.*"accountNumber":"([0-9]+)".*/\1/p')"
   [ -n "$acc1_number" ] || die "không đọc được số tài khoản của ACC1"
-  dep="$(curl -sk -m 30 -X POST "$API/v1/workflows/counter-deposit/start" -H "Authorization: Bearer $OP_TOKEN" -H "Content-Type: application/json" -H "Idempotency-Key: $(uuid)" --data "{\"input\":{\"accountNumber\":\"$acc1_number\",\"amount\":\"40000000\"}}")"
+  dep="$(curl -sk -m 30 -X POST "$API/v1/workflows/counter-deposit/start" -H "Authorization: Bearer $OP_TOKEN" -H "Content-Type: application/json" -H "Idempotency-Key: $(uuid)" --data "{\"input\":{\"accountNumber\":\"$acc1_number\",\"amount\":\"40000000\",\"payerName\":\"Incident drill\",\"payerIdNumber\":\"000000000000\"}}")"
   case "$dep" in
     *'"status":"COMPLETED"'*) say "nạp 40.000.000 cho customer1 khi worker tắt: COMPLETED" ;;
     *) die "nạp 40.000.000 cho customer1 không xong: $dep" ;;

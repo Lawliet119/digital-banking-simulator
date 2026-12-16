@@ -9,18 +9,34 @@ import { Field } from '../../components/Field';
 import { Icon } from '../../components/Icon';
 import { PageHead } from '../../components/ui';
 import { accountNumberError, cleanAccountNumber } from '../../lib/account-number';
+import { formatDateTime } from '../../lib/dates';
 import { beginAttempt, settleAttempt } from '../../lib/idempotency';
 import { formatVnd, parseVndInput } from '../../lib/money';
 import {
   buildStartInput,
+  idNumberError,
   missingRequired,
   needsAllowance,
   staffFilterOf,
   visibleFields,
 } from '../../lib/workflow';
-import { optionLabel } from './labels';
+import { optionLabel, patternLabel } from './labels';
 
 type StartField = Schemas['StartFieldDto'];
+type AccountContext = Schemas['AccountContextDto'];
+
+/** The choices of a `fraud_flag` or `graph_alert` field: what the typed account actually has. */
+function referenceOptions(field: StartField, context: AccountContext | undefined) {
+  if (field.type === 'fraud_flag')
+    return (context?.fraudFlags ?? []).map(flag => ({
+      value: flag.id,
+      label: `${flag.riskLevel} · ${formatDateTime(flag.createdAt)} · ${flag.id.slice(0, 8)}`,
+    }));
+  return (context?.graphAlerts ?? []).map(alert => ({
+    value: alert.id,
+    label: `${patternLabel(alert.pattern)} · ${formatDateTime(alert.detectedAt)} · #${alert.id}`,
+  }));
+}
 
 /** A `staff` field: the people the workflow lets me pick (checkers for the approver of a deposit). */
 function StaffSelect({
@@ -99,12 +115,29 @@ export function StartFormPage() {
       ),
   });
   const remaining = allowance.data?.remaining;
+  const context = useQuery({
+    queryKey: ['workflow', 'account-context', typedAccount],
+    enabled: /^[0-9]{12}$/.test(typedAccount) && accountNumberError(typedAccount) === undefined,
+    queryFn: () =>
+      call(
+        api.GET('/v1/workflow-account-context', {
+          params: { query: { accountNumber: typedAccount } },
+        }),
+      ),
+  });
   const shown = visibleFields(fields, values, remaining);
   const missing = missingRequired(fields, values, remaining);
   const attempt = `workflow-start:${key}`;
 
   function set(name: string, value: string) {
-    setValues(current => ({ ...current, [name]: value }));
+    setValues(current => {
+      const next = { ...current, [name]: value };
+      // A flag or an alert belongs to one account: another number empties the choice.
+      if (name === accountKey)
+        for (const field of fields)
+          if (field.type === 'fraud_flag' || field.type === 'graph_alert') delete next[field.key];
+      return next;
+    });
   }
 
   function problemOf(field: StartField): string | undefined {
@@ -112,6 +145,7 @@ export function StartFormPage() {
     if (field.type === 'money' && value && parseVndInput(value) === null)
       return 'Số tiền không hợp lệ';
     if (field.type === 'account_number') return accountNumberError(cleanAccountNumber(value));
+    if (field.type === 'id_number' && idNumberError(value)) return idNumberError(value);
     if (touched && missing.includes(field.key)) return 'Bắt buộc';
     return undefined;
   }
@@ -124,6 +158,7 @@ export function StartFormPage() {
       shown.some(field => {
         const value = values[field.key] ?? '';
         if (field.type === 'money') return value !== '' && parseVndInput(value) === null;
+        if (field.type === 'id_number') return idNumberError(value) !== undefined;
         if (field.type === 'account_number')
           return value !== '' && accountNumberError(cleanAccountNumber(value)) !== undefined;
         return false;
@@ -189,22 +224,30 @@ export function StartFormPage() {
                     onChange={next => set(field.key, next)}
                   />
                 );
-              if (field.type === 'select')
+              if (['select', 'fraud_flag', 'graph_alert'].includes(field.type))
                 return (
                   <div className="field" key={field.key}>
                     <label htmlFor={`f-${field.key}`}>{field.label}</label>
                     <select
                       id={`f-${field.key}`}
                       value={value}
+                      aria-invalid={problemOf(field) ? true : undefined}
                       onChange={event => set(field.key, event.target.value)}
                     >
                       <option value="">Chọn</option>
-                      {(field.options ?? []).map(option => (
-                        <option key={option} value={option}>
-                          {optionLabel(option)}
+                      {(field.type === 'select'
+                        ? (field.options ?? []).map(option => ({
+                            value: option,
+                            label: optionLabel(option),
+                          }))
+                        : referenceOptions(field, context.data)
+                      ).map(option => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
                         </option>
                       ))}
                     </select>
+                    {problemOf(field) && <small className="field-error">{problemOf(field)}</small>}
                   </div>
                 );
               const money = field.type === 'money';
@@ -215,10 +258,24 @@ export function StartFormPage() {
                   label={field.label}
                   value={value}
                   type={field.type === 'email' ? 'email' : 'text'}
-                  inputMode={money || field.type === 'account_number' ? 'numeric' : undefined}
+                  inputMode={
+                    money || ['account_number', 'id_number'].includes(field.type)
+                      ? 'numeric'
+                      : undefined
+                  }
                   autoComplete="off"
-                  className={money || field.type === 'account_number' ? 'mono' : undefined}
-                  hint={parsed ? formatVnd(parsed) : undefined}
+                  className={
+                    money || ['account_number', 'id_number'].includes(field.type)
+                      ? 'mono'
+                      : undefined
+                  }
+                  hint={
+                    parsed
+                      ? formatVnd(parsed)
+                      : field.key === accountKey
+                        ? (context.data?.ownerName ?? undefined)
+                        : undefined
+                  }
                   error={problemOf(field)}
                   onChange={event => set(field.key, event.target.value)}
                 />

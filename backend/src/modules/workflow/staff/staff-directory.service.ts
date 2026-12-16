@@ -10,6 +10,9 @@ export interface StaffRow {
   role: StaffRoleName;
   kind: StaffKind | null;
   viaInstance: string | null;
+  fullName?: string | null;
+  employeeCode?: string | null;
+  branch?: string | null;
 }
 
 /**
@@ -20,10 +23,28 @@ export interface StaffRow {
 export class StaffDirectoryService {
   async insert(manager: EntityManager, row: StaffRow): Promise<void> {
     await manager.query(
-      `INSERT INTO staff_directory (user_id, email, role, kind, created_via_instance)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [row.userId, row.email, row.role, row.kind, row.viaInstance],
+      `INSERT INTO staff_directory
+         (user_id, email, role, kind, created_via_instance, full_name, employee_code, branch)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        row.userId,
+        row.email,
+        row.role,
+        row.kind,
+        row.viaInstance,
+        row.fullName ?? null,
+        row.employeeCode ?? null,
+        row.branch ?? null,
+      ],
     );
+  }
+
+  async hasEmployeeCode(manager: EntityManager, code: string): Promise<boolean> {
+    const rows = await manager.query<unknown[]>(
+      'SELECT 1 FROM staff_directory WHERE lower(employee_code) = lower($1)',
+      [code],
+    );
+    return rows.length > 0;
   }
 
   async find(

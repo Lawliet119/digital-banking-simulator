@@ -70,7 +70,7 @@ describe('Workflow actions', () => {
       (await q(
         `INSERT INTO workflow_instances (version_id, started_by, status, idempotency_key)
          SELECT v.id, $1, 'RUNNING', $2 FROM workflow_versions v
-           JOIN workflow_definitions d ON d.id = v.definition_id WHERE d.key = 'create-staff'
+           JOIN workflow_definitions d ON d.id = v.definition_id WHERE d.key = 'create-staff' AND v.status = 'published'
          RETURNING id`,
         [starterId, randomUUID()],
       )) as { id: string }[]
