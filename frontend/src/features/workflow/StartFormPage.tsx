@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { call, callWithMeta, type Schemas } from '../../api/client';
 import { ApiProblem } from '../../api/problem';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Field } from '../../components/Field';
+import { Icon } from '../../components/Icon';
 import { PageHead } from '../../components/ui';
 import { accountNumberError, cleanAccountNumber } from '../../lib/account-number';
 import { beginAttempt, settleAttempt } from '../../lib/idempotency';
@@ -143,67 +144,79 @@ export function StartFormPage() {
   }
 
   return (
-    <>
-      <PageHead title={workflow?.name ?? 'Start Flow'} />
+    <div className="flow-page">
+      <header className="flow-head">
+        <Link to="/workflow/start" className="flow-back" aria-label="Quay lại">
+          <Icon name="chevron-left" size={22} />
+        </Link>
+        <h1>{workflow?.name ?? 'Start Flow'}</h1>
+        {workflow && <span className="flow-version">v{workflow.version}</span>}
+      </header>
       <ErrorBanner error={startable.error ?? error} />
       {workflow && (
-        <form className="panel col form" onSubmit={event => void submit(event)} noValidate>
-          {shown.map(field => {
-            const value = values[field.key] ?? '';
-            if (field.type === 'staff')
+        <form className="flow-form" onSubmit={event => void submit(event)} noValidate>
+          <div className="panel flow-fields">
+            {shown.map(field => {
+              const value = values[field.key] ?? '';
+              if (field.type === 'staff')
+                return (
+                  <StaffSelect
+                    key={field.key}
+                    field={field}
+                    value={value}
+                    onChange={next => set(field.key, next)}
+                  />
+                );
+              if (field.type === 'select')
+                return (
+                  <div className="field" key={field.key}>
+                    <label htmlFor={`f-${field.key}`}>{field.label}</label>
+                    <select
+                      id={`f-${field.key}`}
+                      value={value}
+                      onChange={event => set(field.key, event.target.value)}
+                    >
+                      <option value="">Chọn</option>
+                      {(field.options ?? []).map(option => (
+                        <option key={option} value={option}>
+                          {optionLabel(option)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              const money = field.type === 'money';
+              const parsed = money ? parseVndInput(value) : null;
               return (
-                <StaffSelect
+                <Field
                   key={field.key}
-                  field={field}
+                  label={field.label}
                   value={value}
-                  onChange={next => set(field.key, next)}
+                  type={field.type === 'email' ? 'email' : 'text'}
+                  inputMode={money || field.type === 'account_number' ? 'numeric' : undefined}
+                  autoComplete="off"
+                  className={money || field.type === 'account_number' ? 'mono' : undefined}
+                  hint={parsed ? formatVnd(parsed) : undefined}
+                  error={problemOf(field)}
+                  onChange={event => set(field.key, event.target.value)}
                 />
               );
-            if (field.type === 'select')
-              return (
-                <div className="field" key={field.key}>
-                  <label htmlFor={`f-${field.key}`}>{field.label}</label>
-                  <select
-                    id={`f-${field.key}`}
-                    value={value}
-                    onChange={event => set(field.key, event.target.value)}
-                  >
-                    <option value="">Chọn</option>
-                    {(field.options ?? []).map(option => (
-                      <option key={option} value={option}>
-                        {optionLabel(option)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              );
-            const money = field.type === 'money';
-            const parsed = money ? parseVndInput(value) : null;
-            return (
-              <Field
-                key={field.key}
-                label={field.label}
-                value={value}
-                type={field.type === 'email' ? 'email' : 'text'}
-                inputMode={money || field.type === 'account_number' ? 'numeric' : undefined}
-                autoComplete="off"
-                className={money || field.type === 'account_number' ? 'mono' : undefined}
-                hint={parsed ? formatVnd(parsed) : undefined}
-                error={problemOf(field)}
-                onChange={event => set(field.key, event.target.value)}
-              />
-            );
-          })}
-          <div className="row">
-            <button type="submit" disabled={sending}>
-              Bắt đầu
-            </button>
-            <button type="button" className="chip" onClick={() => void navigate('/workflow/start')}>
+            })}
+          </div>
+          <div className="flow-actions">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => void navigate('/workflow/start')}
+            >
               Hủy
+            </button>
+            <button type="submit" disabled={sending}>
+              <Icon name="play" size={16} /> Bắt đầu
             </button>
           </div>
         </form>
       )}
-    </>
+    </div>
   );
 }

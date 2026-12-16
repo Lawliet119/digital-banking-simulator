@@ -2129,15 +2129,38 @@ button.nav-group-head:hover:not(:disabled) {
 
 .cards {
   display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
 }
 
 .flow-card {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.75rem;
+  min-height: 10.5rem;
+  padding: 1.5rem;
   color: var(--ink);
+}
+
+.flow-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  font-size: 1.1rem;
+}
+
+.flow-version {
+  flex: none;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .flow-card:hover {
@@ -2194,8 +2217,93 @@ tr.click:hover {
   color: #be123c;
 }
 
-.form {
-  max-width: 34rem;
+.flow-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 64rem;
+  margin-inline: auto;
+}
+
+.flow-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.flow-back {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  color: var(--ink-2);
+}
+
+.flow-back:hover {
+  background: var(--soft);
+}
+
+.flow-form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.flow-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 1.25rem;
+  align-items: start;
+  padding: 2rem;
+}
+
+.flow-fields > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.flow-fields input,
+.flow-fields select {
+  min-height: 3.25rem;
+  font-size: 1rem;
+}
+
+.flow-fields .field label {
+  font-size: 0.875rem;
+}
+
+.flow-actions {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 1rem 0;
+  background: var(--bg, #f7f8fa);
+  border-top: 1px solid #e5e7eb;
+}
+
+.flow-actions button {
+  min-width: 8.5rem;
+  min-height: 3rem;
+}
+
+@media (max-width: 640px) {
+  .flow-fields {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.25rem;
+  }
+
+  .flow-actions button {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 .nav-group-head .grow {

@@ -339,13 +339,13 @@ export function FraudFlagDetailPage() {
             )}
             <section className="panel" data-testid="flag-related-graph-alerts">
               <div className="row between">
-                <h2>Cảnh báo đồ thị liên quan ({data.relatedGraphAlerts.length})</h2>
+                <h2>Cảnh báo rửa tiền liên quan ({data.relatedGraphAlerts.length})</h2>
                 <Link to="/operator/graph-alerts" className="chip">
                   Tất cả đồ thị
                 </Link>
               </div>
               {data.relatedGraphAlerts.length === 0 ? (
-                <p className="muted">Không có cảnh báo đồ thị liên quan.</p>
+                <p className="muted">Không có cảnh báo rửa tiền liên quan.</p>
               ) : (
                 <ul className="items">
                   {data.relatedGraphAlerts.map(alert => (

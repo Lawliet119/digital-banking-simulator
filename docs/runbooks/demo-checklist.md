@@ -26,7 +26,7 @@ desired_count        = 0      # bước 1d đổi thành 1
 worker_desired_count = 0      # bước 1d đổi thành 1
 web_enabled          = true
 waf_enabled          = false  # bắt buộc khi bật web: WAF đếm IP của CloudFront, không phải IP người dùng
-graph_enabled         = true   # service worker-graph (Neo4j cạnh nó): cảnh báo đồ thị và cờ ML sau giao dịch
+graph_enabled         = true   # service worker-graph (Neo4j cạnh nó): cảnh báo rửa tiền và cờ ML sau giao dịch
 graph_delayed_mark_ms = 180000 # chấm ML sau 3 phút thay vì 24 giờ, chỉ để demo
 ```
 
@@ -99,7 +99,7 @@ RDS, Valkey để mặc định (`db.t4g.micro` Single-AZ, không replica): đ�
   rm -f "$TMPDIR/demo-users.json"
   ```
 
-  Kết quả: trang Quỹ có «Quỹ Từ thiện Mẫu»; trang Cảnh báo đồ thị có một vòng xoay tiền và một nhóm gom tiền; khoảng 3,5 phút sau có thêm cờ ML. Không thấy cảnh báo sau 1 phút thì xem log `/dbs/dev/worker` (dòng `Graph copies skipped`, stream `neo4j/`). Sau demo, khi đã xóa khách đăng ký thử (mục 6): `node infra/scripts/loadgen-fanin-users.mjs delete`.
+  Kết quả: trang Quỹ có «Quỹ Từ thiện Mẫu»; trang Cảnh báo rửa tiền có một vòng xoay tiền và một nhóm gom tiền; khoảng 3,5 phút sau có thêm cờ ML. Không thấy cảnh báo sau 1 phút thì xem log `/dbs/dev/worker` (dòng `Graph copies skipped`, stream `neo4j/`). Sau demo, khi đã xóa khách đăng ký thử (mục 6): `node infra/scripts/loadgen-fanin-users.mjs delete`.
 - [ ] Seed chỉ chạy trên DB mới của phiên (BL-213). Đã chạy thử luồng chuyển tiền trên DB này thì seed sẽ dừng và báo số dư lệch kế hoạch: dựng lại phiên, đừng sửa tay.
 
 ## 5. Chạy thử trước khi trình bày (T − 15 phút)

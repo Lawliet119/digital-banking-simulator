@@ -44,8 +44,13 @@ export function StartFlowPage() {
             className="card flow-card"
             data-testid="flow-card"
           >
-            <b>{workflow.name}</b>
-            <span className="muted mono">v{workflow.version}</span>
+            <span className="flow-card-head">
+              <b>{workflow.name}</b>
+              <span className="flow-version">v{workflow.version}</span>
+            </span>
+            <span className="button">
+              <Icon name="play" size={16} /> Bắt đầu
+            </span>
           </Link>
         ))}
       </section>

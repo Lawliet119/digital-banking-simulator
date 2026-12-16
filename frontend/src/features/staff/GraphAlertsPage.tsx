@@ -242,7 +242,7 @@ export function GraphAlertsPage() {
 
   return (
     <>
-      <PageHead title="Cảnh báo đồ thị">
+      <PageHead title="Cảnh báo rửa tiền">
         <Link to="/operator/fraud-flags" className="button secondary">
           Cờ gian lận
         </Link>
