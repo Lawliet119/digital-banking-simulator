@@ -293,6 +293,41 @@ describe('Workflow engine', () => {
     expect(approver?.requiredIf?.value).toMatch(/^[0-9]+$/);
   });
 
+  it('TC-WF-123 only a maker creates money through counter-deposit, and every refused start is audited', async () => {
+    const target = await account();
+    const input = { accountNumber: target.number, amount: '1000' };
+    const refused = [
+      { who: await person('admin', null), code: 'WORKFLOW_NOT_STARTABLE' },
+      { who: await person('auditor', null), code: 'FORBIDDEN' },
+      { who: await person('operator', 'checker'), code: 'WORKFLOW_NOT_STARTABLE' },
+      { who: await person('operator', null, false), code: 'STAFF_NOT_REGISTERED' },
+    ];
+    for (const { who, code } of refused) {
+      const res = await start(who, 'counter-deposit', input).expect(403);
+      expect(res.body.errorCode).toBe(code);
+      expect(
+        await q(
+          `SELECT actor_user_id, action, outcome, target_id FROM audit_log
+            WHERE correlation_id = $1`,
+          [res.headers['x-correlation-id']],
+        ),
+      ).toEqual([
+        {
+          actor_user_id: who.id,
+          action: 'access.denied',
+          outcome: 'DENIED',
+          target_id: 'POST /v1/workflows/:key/start',
+        },
+      ]);
+      expect(
+        await q('SELECT count(*)::int AS n FROM workflow_instances WHERE started_by = $1', [
+          who.id,
+        ]),
+      ).toEqual([{ n: 0 }]);
+    }
+    expect(await balance(target.accountId)).toBe('0');
+  });
+
   it('TC-WF-111 an unknown or locked account fails the instance, and HTTP shows it', async () => {
     const maker = await person('operator', 'maker');
     const unknown = await start(maker, 'counter-deposit', {

@@ -82,6 +82,7 @@ Admin dựng, kiểm tra, publish và ngừng workflow trên giao diện (`/work
 - **Đã gỡ:** `POST /v1/operator/deposits`, trang `/operator/deposit` và nhánh `DEPOSIT` của hàng chờ `/v1/operator/approvals`. `DepositService` chỉ còn `postForWorkflow`. Hàng chờ operator chỉ còn yêu cầu `UNLOCK`; hàng chờ cấu hình rủi ro không đổi.
 - **Dữ liệu cũ giữ nguyên**, không xóa hay sửa dòng nào. Dòng `approval_requests` loại `DEPOSIT` (kể cả đang `PENDING` lúc deploy) không được liệt kê, duyệt hay từ chối (404) và không sinh tiền; khách cần nạp thì maker start một lượt mới. Audit và transfer cũ vẫn đọc được.
 - **Seed, e2e và đo tải nạp qua route start.** Sub operator của chúng phải có trong `staff_directory` với loại maker (local: `auth:dev-token --kind maker`; AWS: `infra/scripts/seed-staff-directory.sh`), và số tiền nạp bằng máy phải không vượt ngưỡng duyệt, nếu không lượt chạy dừng chờ checker.
+- **Start bị từ chối có audit.** 403 `WORKFLOW_NOT_STARTABLE` và `STAFF_NOT_REGISTERED` ném từ service nên không qua `RolesGuard`; service ghi cùng dòng `access.denied` / `DENIED` cho `POST /v1/workflows/:key/start` (BL-132), như route nạp cũ từng có. TC-WF-123.
 - **Rủi ro đã biết:** admin ngừng `counter-deposit` hoặc publish một bản hỏng thì không còn đường nạp tiền nào cho tới khi publish lại một bản chạy được. Rollback code về trước PR này không cần migration.
 
 ## Các phương án đã loại

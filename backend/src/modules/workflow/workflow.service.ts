@@ -164,7 +164,38 @@ export class WorkflowService {
     return { depositApprovalThreshold: this.limits.deposit.approvalThreshold.toString() };
   }
 
-  start(
+  async start(
+    user: CurrentUserInfo,
+    workflowKey: string,
+    idempotencyKey: string,
+    rawInput: unknown,
+    correlationId: string,
+  ): Promise<StartResultDto> {
+    try {
+      return await this.startInTransaction(
+        user,
+        workflowKey,
+        idempotencyKey,
+        rawInput,
+        correlationId,
+      );
+    } catch (error) {
+      // BL-132: a start refused by `start_roles` or the staff kind leaves the same evidence as a 403
+      // of RolesGuard. Written after the start's transaction has rolled back, in its own.
+      if (error instanceof ForbiddenException) {
+        await this.audit.recordRoleDenied({
+          userId: user.userId,
+          roles: user.roles,
+          method: 'POST',
+          route: '/v1/workflows/:key/start',
+          correlationId,
+        });
+      }
+      throw error;
+    }
+  }
+
+  private startInTransaction(
     user: CurrentUserInfo,
     workflowKey: string,
     idempotencyKey: string,

@@ -257,6 +257,7 @@ Khác local ở chỗ lấy token và đăng ký, còn các khối bước 3–9
   ```
 
   (`--cli-input-json file:///dev/stdin` không chạy được: AWS CLI báo `Invalid JSON`. Dùng `--password` và `--auth-parameters` như trên.)
+- Bước 3 (nạp tiền) cần operator demo là maker trong `staff_directory`: chạy `infra/scripts/seed-staff-directory.sh` trước `seed-cloud.sh` (xem [demo-checklist](../runbooks/demo-checklist.md)), nếu không sẽ nhận 403 `STAFF_NOT_REGISTERED`.
 - Bình là `customer3` của seed (đã onboard, đã có một CHECKING); nhân viên và kiểm toán viên lấy bằng `demo-token.sh`:
 
 ```bash
