@@ -313,8 +313,15 @@ phase_worker_off() {
 phase_d_traffic() {
   need API OP_TOKEN CUST1_TOKEN CUST2_TOKEN ACC1 ACC2 ACC3
   local r code c t
-  r="$(api_post "$OP_TOKEN" /v1/operator/deposits "{\"toAccountId\":\"$ACC1\",\"amount\":\"40000000\"}" "$(uuid)")"
-  say "nạp 40.000.000 cho customer1 khi worker tắt: http=${r%%|*}"
+  # Nạp qua workflow counter-deposit (ADR-25): OP_TOKEN phải là maker (seed-staff-directory.sh); 40 triệu dưới ngưỡng duyệt.
+  local acc1_number dep
+  acc1_number="$(curl -sk -m 10 "$API/v1/accounts/$ACC1" -H "Authorization: Bearer $CUST1_TOKEN" | sed -nE 's/.*"accountNumber":"([0-9]+)".*/\1/p')"
+  [ -n "$acc1_number" ] || die "không đọc được số tài khoản của ACC1"
+  dep="$(curl -sk -m 30 -X POST "$API/v1/workflows/counter-deposit/start" -H "Authorization: Bearer $OP_TOKEN" -H "Content-Type: application/json" -H "Idempotency-Key: $(uuid)" --data "{\"input\":{\"accountNumber\":\"$acc1_number\",\"amount\":\"40000000\"}}")"
+  case "$dep" in
+    *'"status":"COMPLETED"'*) say "nạp 40.000.000 cho customer1 khi worker tắt: COMPLETED" ;;
+    *) die "nạp 40.000.000 cho customer1 không xong: $dep" ;;
+  esac
   r="$(api_post "$CUST1_TOKEN" /v1/transfers "$(transfer_body "$ACC1" "$ACC2" 43000000)" "$(uuid)")"
   code="${r%%|*}"; c="$(printf '%s' "$r" | cut -d'|' -f2)"; t="$(printf '%s' "$r" | cut -d'|' -f3)"
   say "lệnh 43.000.000 khi worker tắt: http=$code C=$c T=$t"

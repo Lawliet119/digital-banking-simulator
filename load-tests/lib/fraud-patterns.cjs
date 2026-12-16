@@ -6,6 +6,7 @@
  * Does NOT touch `load-tests/fraud-dataset/`.
  */
 const { randomUUID } = require("node:crypto");
+const { counterDeposit } = require("./counter-deposit.cjs");
 
 const PATTERNS = [
   "VELOCITY_BURST",
@@ -196,14 +197,14 @@ async function executePattern({
     }
     const accountId = opened.json.id;
     // 2. Deposit 13.000.000 VND via operator
-    const dep = await call(baseUrl, "/v1/operator/deposits", fixture.operator, {
-      method: "POST",
-      body: { toAccountId: accountId, amount: "13000000" },
-      key: `${runId}:inj:ato-dep:${instance}:${randomUUID()}`,
-    });
-    if (dep.status !== 201) {
-      throw new Error(`ATO deposit failed (${dep.status})`);
-    }
+    await counterDeposit(
+      call,
+      baseUrl,
+      fixture.operator,
+      opened.json,
+      "13000000",
+      `${runId}:inj:ato-dep:${instance}:${randomUUID()}`,
+    );
     // 3. Immediately drain 12.000.000 VND (92.3 % of balance on brand-new account)
     const t0 = Date.now();
     const res = await call(baseUrl, "/v1/transfers", ato.token, {

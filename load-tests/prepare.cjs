@@ -8,6 +8,8 @@ const {
   OPERATOR_SUB,
 } = require("../backend/src/scripts/seed.ts");
 const { mintDevToken } = require("../backend/src/scripts/dev-auth.ts");
+const { counterDeposit } = require("./lib/counter-deposit.cjs");
+const { call } = require("./prepare-fan-in.cjs");
 
 async function prepare() {
   const { cleanUrl } = await import("./lib/config.js");
@@ -53,20 +55,7 @@ async function prepare() {
     if (current.status !== 200) throw new Error("Cannot read seed account");
     const amount = 50000000n - BigInt((await current.json()).balance);
     if (amount > 0n) {
-      const response = await fetch(`${baseUrl}/v1/operator/deposits`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${tokens.operator}`,
-          "Content-Type": "application/json",
-          "Idempotency-Key": randomUUID(),
-        },
-        body: JSON.stringify({
-          toAccountId: account.id,
-          amount: amount.toString(),
-        }),
-        signal: AbortSignal.timeout(10000),
-      });
-      if (response.status !== 201) throw new Error("API top-up failed");
+      await counterDeposit(call, baseUrl, tokens.operator, account, amount.toString(), randomUUID());
     }
     customers.push({ accountId: account.id, token, sub: payload.sub });
   }

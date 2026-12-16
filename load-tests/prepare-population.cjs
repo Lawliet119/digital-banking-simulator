@@ -6,6 +6,7 @@ const { randomUUID } = require("node:crypto");
 const { readFileSync, writeFileSync, mkdirSync, existsSync } = require("node:fs");
 const { dirname, resolve } = require("node:path");
 const { call, inBatches } = require("./prepare-fan-in.cjs");
+const { counterDeposit } = require("./lib/counter-deposit.cjs");
 
 const CLEAN_DEPOSIT = "50000000";
 const AGENT_DEPOSIT = "20000000";
@@ -56,12 +57,7 @@ async function onboard(baseUrl, operator, party, token) {
   if (BigInt(checking.balance ?? "0") !== 0n) throw new Error("Account already has money; use a fresh load database (BL-213)");
   const deposit = party.role === "clean" ? CLEAN_DEPOSIT : party.role === "agent" ? AGENT_DEPOSIT : "0";
   if (deposit !== "0") {
-    const top = await call(baseUrl, "/v1/operator/deposits", operator, {
-      method: "POST",
-      body: { toAccountId: checking.id, amount: deposit },
-      key: randomUUID(),
-    });
-    if (top.status !== 201) throw new Error("API deposit failed");
+    await counterDeposit(call, baseUrl, operator, checking, deposit, randomUUID());
   }
   const sub = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).sub;
   return { accountId: checking.id, accountNumber: checking.accountNumber, sub, token };
