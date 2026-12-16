@@ -13,6 +13,7 @@ import {
 } from './postgres.container';
 import { migrate } from './temp-database';
 import { startDepositApp } from './deposit-app';
+import { fundAccount } from './fund';
 import { checkLedgerInvariants } from './invariants';
 import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 
@@ -113,6 +114,11 @@ export async function createDedupCleanupFixture() {
     };
     await http('POST', '/v1/customers/me', customerToken, sampleSignUp('Nguyễn Minh Anh'), 200);
     const account = await http('POST', '/v1/accounts', customerToken, { type: 'CHECKING' }, 201);
+    // A second customer pays the first: the money request that carries an Idempotency-Key of its own.
+    const senderToken = await app.issuer.token('customer', { sub: randomUUID() });
+    await http('POST', '/v1/customers/me', senderToken, sampleSignUp('Trần Thu Hà'), 200);
+    const sender = await http('POST', '/v1/accounts', senderToken, { type: 'CHECKING' }, 201);
+    await fundAccount(app, sender.id, '3000000', { operatorSub });
     await http('GET', '/v1/identity/me', operatorToken, undefined, 200);
     const [{ id: actor }] = await owner.query<{ id: string }[]>(
       'SELECT id FROM users WHERE cognito_sub=$1',
@@ -240,12 +246,12 @@ export async function createDedupCleanupFixture() {
         await owner.query('ANALYZE idempotency_keys');
         await owner.query('ANALYZE processed_events');
       },
-      deposit(key: string) {
+      transfer(key: string) {
         return http(
           'POST',
-          '/v1/operator/deposits',
-          operatorToken,
-          { toAccountId: account.id, amount: '1000000' },
+          '/v1/transfers',
+          senderToken,
+          { fromAccountId: sender.id, toAccountId: account.id, amount: '1000000' },
           201,
           key,
         );

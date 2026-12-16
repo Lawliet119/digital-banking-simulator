@@ -14,6 +14,7 @@ import {
   migrateThrough,
   type TempDatabase,
 } from '../support/temp-database';
+import { fundAccount } from '../support/fund';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 
@@ -89,12 +90,7 @@ describe('notification detail and read marks', () => {
   }
 
   async function deposit(accountId: string, amount: string) {
-    await request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operator, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: accountId, amount })
-      .expect(201);
+    await fundAccount(app, accountId, amount);
   }
 
   async function transfer(

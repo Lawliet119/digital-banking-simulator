@@ -4,6 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { register as defaultRegister } from 'prom-client';
 import request from 'supertest';
 import { RedisClient, RedisMetrics } from '@libs/redis';
+import { fundAccount } from '../support/fund';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
 import { startLatencyProxy } from '../support/latency-proxy';
@@ -35,16 +36,8 @@ describe('DBS-100 Review Focus 5: Redis slow or dead during customer transfers',
   let proxy: Proxy;
   let db: TempDatabase;
   let app: App;
-  let operatorToken: string;
   let sourceCustomer: TargetAccount;
   let targetCustomer: TargetAccount;
-
-  const depositToAccount = (toAccountId: string, amount: string) =>
-    request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operatorToken, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId, amount });
 
   const executeTransfer = (
     from: TargetAccount,
@@ -80,8 +73,6 @@ describe('DBS-100 Review Focus 5: Redis slow or dead during customer transfers',
       await wait(10);
     }
 
-    operatorToken = await app.issuer.token('operator', { sub: randomUUID() });
-
     const srcRow = await seedDepositTarget(db.runner);
     const srcToken = await app.issuer.token('customer', { sub: srcRow.sub });
     sourceCustomer = { ...srcRow, token: srcToken };
@@ -91,8 +82,7 @@ describe('DBS-100 Review Focus 5: Redis slow or dead during customer transfers',
     targetCustomer = { ...dstRow, token: dstToken };
 
     // Fund source account with 100,000,000 VND
-    const depositRes = await depositToAccount(sourceCustomer.accountId, '100000000');
-    expect(depositRes.status).toBe(201);
+    await fundAccount(app, sourceCustomer.accountId, '100000000');
   }, 120_000);
 
   afterAll(async () => {

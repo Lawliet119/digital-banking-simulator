@@ -6,6 +6,7 @@ import { startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
 import { toAccountView } from '../../src/modules/accounts/account-view.dto';
 import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
+import { fundAccount } from '../support/fund';
 
 describe('DBS-64 own account reads over real HTTP/JWT/PostgreSQL', () => {
   let db: TempDatabase;
@@ -312,7 +313,6 @@ describe('DBS-64 own account reads over real HTTP/JWT/PostgreSQL', () => {
   it('TC-64-11 committed deposits refresh list/detail, preserving exact balances above2^53', async () => {
     const user = await customer(1),
       account = user.accounts[0];
-    const operator = await app.issuer.token('operator', { sub: randomUUID() });
     expect((await get(user.token).expect(200)).body[0].balance).toBe('0');
     expect((await get(user.token, '/' + account.id).expect(200)).body.balance).toBe('0');
     const transfers: string[] = [];
@@ -320,13 +320,8 @@ describe('DBS-64 own account reads over real HTTP/JWT/PostgreSQL', () => {
       ['1000000', '1000000'],
       ['9007199253740993', '9007199254740993'],
     ]) {
-      const deposit = await request(app.url)
-        .post('/v1/operator/deposits')
-        .auth(operator, { type: 'bearer' })
-        .set('Idempotency-Key', randomUUID())
-        .send({ toAccountId: account.id, amount })
-        .expect(201);
-      transfers.push(deposit.body.transferId);
+      const deposit = await fundAccount(app, account.id, amount);
+      transfers.push(deposit.transferId);
       const list = await get(user.token).expect(200);
       const detail = await get(user.token, '/' + account.id).expect(200);
       expect(list.body).toHaveLength(1);

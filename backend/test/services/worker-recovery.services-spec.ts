@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { GetQueueAttributesCommand, SQSClient } from '@aws-sdk/client-sqs';
 import { DataSource } from 'typeorm';
@@ -174,7 +173,7 @@ describe('DBS-124 worker stop, crash and restart (real PostgreSQL, Valkey, Elast
       idleInTransactionTimeoutMs: 10000,
     } as never);
     app = await startDepositApp(db.url);
-    fx = riskFixtures(app, await app.issuer.token('operator', { sub: randomUUID() }));
+    fx = riskFixtures(app);
   });
   afterEach(async () => {
     for (const worker of [...running]) await stopWorker(worker);

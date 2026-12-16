@@ -24,6 +24,7 @@ import { checkLedgerInvariants } from '../support/invariants';
 import { clearOutbox } from '../support/outbox-fixtures';
 import { TransferFixture } from '../support/transfer-facts-fixture';
 import { insertRuleOnlyDecision } from '../support/risk-decisions';
+import { fundAccount } from '../support/fund';
 
 /**
  * The application never runs as the table owner (database-design §8). Migration step 7
@@ -130,17 +131,11 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
   it('TC-119-02 real API flows run as dbs_api: users row, deposit, transfer, replay, open account, revocation', async () => {
     const a = await seedDepositTarget(db.runner);
     const b = await seedDepositTarget(db.runner);
-    const operator = await app.issuer.token('operator', { sub: randomUUID() });
     const customer = await app.issuer.token('customer', { sub: a.sub });
     // First token of a new subject creates its users row (INSERT on users).
     const fresh = await app.issuer.token('customer', { sub: randomUUID() });
     await request(app.url).get('/v1/identity/me').auth(fresh, { type: 'bearer' }).expect(200);
-    await request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operator, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: a.accountId, amount: '1000000' })
-      .expect(201);
+    await fundAccount(app, a.accountId, '1000000');
     const key = randomUUID();
     const send = () =>
       request(app.url)

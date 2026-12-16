@@ -7,6 +7,7 @@ import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-
 import { startDepositApp, type DepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
 import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
+import { fundAccount } from '../support/fund';
 
 /**
  * ADR-17: deferred credit of a donation account, on real PostgreSQL 17 through the real HTTP API.
@@ -34,11 +35,7 @@ describe('ADR-17 deferred credit (donation account)', () => {
     await post('/v1/customers/me', token, sampleSignUp(name), null).expect(200);
     const [user] = await q<{ id: string }>('SELECT id FROM users WHERE cognito_sub=$1', [sub]);
     const opened = await post('/v1/accounts', token, { type: 'CHECKING' }, null).expect(201);
-    if (deposit !== '0')
-      await post('/v1/operator/deposits', operator, {
-        toAccountId: opened.body.id,
-        amount: deposit,
-      }).expect(201);
+    if (deposit !== '0') await fundAccount(app, opened.body.id, deposit);
     return { token, userId: user.id, accountId: opened.body.id };
   }
 

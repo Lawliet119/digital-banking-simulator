@@ -15,6 +15,7 @@ import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-
 import { startElasticMqContainer, type StartedElasticMq } from '../support/elasticmq.container';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
+import { fundAccount } from '../support/fund';
 
 installSilentRootLogger();
 
@@ -365,14 +366,8 @@ describe('outbox relay and notification consumer (real PostgreSQL + ElasticMQ)',
     try {
       const sender = await seedDepositTarget(db.runner);
       const receiver = await seedDepositTarget(db.runner);
-      const operator = await app.issuer.token('operator', { sub: randomUUID() });
       const customer = await app.issuer.token('customer', { sub: sender.sub });
-      await request(app.url)
-        .post('/v1/operator/deposits')
-        .auth(operator, { type: 'bearer' })
-        .set('Idempotency-Key', randomUUID())
-        .send({ toAccountId: sender.accountId, amount: '1000000' })
-        .expect(201);
+      await fundAccount(app, sender.accountId, '1000000');
       const transfer = await request(app.url)
         .post('/v1/transfers')
         .auth(customer, { type: 'bearer' })

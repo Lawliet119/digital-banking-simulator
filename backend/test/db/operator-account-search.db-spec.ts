@@ -8,6 +8,7 @@ import { EnableUnaccentSearch1795000008000 } from '../../src/database/migrations
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
+import { fundAccount } from '../support/fund';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 interface Item {
@@ -98,12 +99,7 @@ describe('DBS-88 operator account search', () => {
 
   it('TC-88-01 finds one account by its id, with five fields and no balance', async () => {
     const minhAnh = await customer('Trần Hoài Phương');
-    await request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operator, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: minhAnh.accountId, amount: '5000000' })
-      .expect(201);
+    await fundAccount(app, minhAnh.accountId, '5000000');
     for (const term of [
       minhAnh.accountId,
       minhAnh.accountId.toUpperCase(),

@@ -115,7 +115,7 @@ describe('DBS-111 transfer → flag through the real relay and consumer loops', 
       make: (...args) => new FastPollConsumer(...args),
     });
     app = await startDepositApp(db.url, { fraud: true });
-    fx = riskFixtures(app, await app.issuer.token('operator', { sub: randomUUID() }));
+    fx = riskFixtures(app);
     relay.onApplicationBootstrap();
     parts.consumer.onApplicationBootstrap();
   });

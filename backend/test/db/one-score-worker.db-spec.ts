@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -78,7 +77,7 @@ describe('ML M10 one score at t = 0 (worker)', () => {
     db = await createTempDatabase();
     await migrate(db.url);
     app = await startDepositApp(db.url);
-    fx = riskFixtures(app, await app.issuer.token('operator', { sub: randomUUID() }));
+    fx = riskFixtures(app);
     source = await new DataSource({
       type: 'postgres',
       url: db.url,

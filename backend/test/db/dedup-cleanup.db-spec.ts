@@ -107,20 +107,20 @@ describe('DBS-136 dedup retention on real PostgreSQL and actual worker LOGIN', (
     expect(await f.labels()).toEqual({ keys: ['fresh'], marks: ['fresh'] });
   });
 
-  it('TC-136-06 real deposit replays at seven days; after cleanup the same key becomes a new command', async () => {
+  it('TC-136-06 a real transfer replays at seven days; after cleanup the same key becomes a new command', async () => {
     const key = randomUUID();
-    const first = await f.deposit(key);
+    const first = await f.transfer(key);
     const [{ created_at: created }] = await f.owner.query<{ created_at: Date }[]>(
       'SELECT created_at FROM idempotency_keys WHERE idem_key=$1',
       [key],
     );
     f.clock.instant = new Date(created.getTime() + 7 * 86400000);
     expect((await f.job().cleanOnce({ pauseMs: 0 })).idempotency).toBe(0);
-    expect(await f.deposit(key)).toEqual(first);
+    expect(await f.transfer(key)).toEqual(first);
     await f.invariants();
     f.clock.instant = new Date(f.clock.instant.getTime() + 1);
     expect((await f.job().cleanOnce({ pauseMs: 0 })).idempotency).toBe(1);
-    expect((await f.deposit(key)).transferId).not.toBe(first.transferId);
+    expect((await f.transfer(key)).transferId).not.toBe(first.transferId);
     const [{ balance }] = await f.owner.query('SELECT balance FROM accounts WHERE id=$1', [
       f.accountId,
     ]);

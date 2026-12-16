@@ -4,6 +4,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { DataSource } from 'typeorm';
 import { migrate } from './temp-database';
 import { startDepositApp } from './deposit-app';
+import { fundAccount } from './fund';
 import { checkLedgerInvariants } from './invariants';
 import { insertRuleOnlyDecision } from './risk-decisions';
 import {
@@ -276,14 +277,7 @@ export async function createRolePermissionsFixture(
       assert.match(opened.result.id, /^[0-9a-f-]{36}$/);
       accounts.push(opened.result.id);
     }
-    const operator = await app.issuer.token('operator', { sub: randomUUID() });
-    await post(
-      '/v1/operator/deposits',
-      operator,
-      { toAccountId: accounts[0], amount: '1000000' },
-      201,
-      true,
-    );
+    await fundAccount({ app: app.app }, accounts[0], '1000000');
     const transfers: TransferFact[] = [];
     for (const amount of ['1000', '2000', '3000']) {
       const response = await post(

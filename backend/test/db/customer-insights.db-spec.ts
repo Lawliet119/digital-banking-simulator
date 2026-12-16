@@ -3,6 +3,7 @@ import request from 'supertest';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
+import { fundAccount } from '../support/fund';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 
@@ -10,14 +11,12 @@ type App = Awaited<ReturnType<typeof startDepositApp>>;
 describe('customer insights', () => {
   let db: TempDatabase;
   let app: App;
-  let operator: string;
   const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
 
   beforeAll(async () => {
     db = await createTempDatabase();
     await migrate(db.url);
     app = await startDepositApp(db.url);
-    operator = await app.issuer.token('operator', { sub: randomUUID() });
   });
   afterEach(async () => {
     expect((await checkLedgerInvariants(db.runner)).status).toBe('PASS');
@@ -47,12 +46,7 @@ describe('customer insights', () => {
   }
 
   async function deposit(accountId: string, amount: string) {
-    await request(app.url)
-      .post('/v1/operator/deposits')
-      .auth(operator, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ toAccountId: accountId, amount })
-      .expect(201);
+    await fundAccount(app, accountId, amount);
   }
 
   async function transfer(

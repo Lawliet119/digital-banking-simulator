@@ -9,6 +9,7 @@ import { DonationSummaryService, NotificationConsumer } from '@modules/notificat
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
+import { fundAccount } from '../support/fund';
 
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 
@@ -68,11 +69,7 @@ describe('BL-452 donation summary notices', () => {
 
   async function customer(deposit = '0') {
     const row = await seedDepositTarget(db.runner);
-    if (deposit !== '0')
-      await post('/v1/operator/deposits', operator, {
-        toAccountId: row.accountId,
-        amount: deposit,
-      }).expect(201);
+    if (deposit !== '0') await fundAccount(app, row.accountId, deposit);
     return { ...row, token: await app.issuer.token('customer', { sub: row.sub }) };
   }
 
