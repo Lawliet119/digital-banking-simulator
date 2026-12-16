@@ -27,6 +27,9 @@ import { OperatorAccountsPage } from './features/staff/OperatorAccountsPage';
 import { RiskConfigNewPage } from './features/staff/RiskConfigNewPage';
 import { RiskConfigApprovalsPage } from './features/staff/RiskConfigApprovalsPage';
 import { RiskConfigPage } from './features/staff/RiskConfigPage';
+import { BuilderListPage } from './features/workflow/builder/BuilderListPage';
+import { CanvasPage } from './features/workflow/builder/CanvasPage';
+import { VersionsPage } from './features/workflow/builder/VersionsPage';
 import { MyTasksPage } from './features/workflow/MyTasksPage';
 import { RunPage } from './features/workflow/RunPage';
 import { StartFlowPage } from './features/workflow/StartFlowPage';
@@ -76,6 +79,9 @@ export const router = createBrowserRouter([
       { path: 'admin/risk-config/approvals', element: only('admin', <RiskConfigApprovalsPage />) },
       { path: 'admin/risk-config/new', element: only('admin', <RiskConfigNewPage />) },
       { path: 'admin/ml-models', element: only('admin', <MlModelsPage />) },
+      { path: 'workflow/builder', element: only('admin', <BuilderListPage />) },
+      { path: 'workflow/builder/:id/versions', element: only('admin', <VersionsPage />) },
+      { path: 'workflow/builder/versions/:versionId', element: only('admin', <CanvasPage />) },
       { path: 'workflow/start', element: workflow('start', <StartFlowPage />) },
       { path: 'workflow/start/:key', element: workflow('start', <StartFormPage />) },
       { path: 'workflow/runs/:id', element: workflow('any', <RunPage />) },

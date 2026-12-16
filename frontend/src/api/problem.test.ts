@@ -120,3 +120,33 @@ describe('transaction PIN problems (ADR-18)', () => {
     expect(formatWait(0)).toBe('1 giây');
   });
 });
+
+describe('workflow builder problems', () => {
+  const problem = (status: number, body: unknown) =>
+    toProblem(new Response(null, { status }), body);
+
+  it('keeps the issues of a graph that cannot be published, with their node', () => {
+    const raised = problem(422, {
+      errorCode: 'WORKFLOW_VALIDATION_FAILED',
+      issues: [
+        { code: 'MISSING_EDGE', nodeId: 'big', message: 'big needs an edge' },
+        { code: 'NO_START', message: 'needs a Start' },
+        'junk',
+      ],
+    });
+    expect(raised.issues).toEqual([{ code: 'MISSING_EDGE', nodeId: 'big' }, { code: 'NO_START' }]);
+    expect(problem(500, {}).issues).toEqual([]);
+  });
+
+  it.each([
+    [422, 'WORKFLOW_VALIDATION_FAILED', 'Workflow chưa hợp lệ.'],
+    [409, 'WORKFLOW_VERSION_LOCKED', 'Phiên bản này đã đổi trạng thái. Hãy tải lại trang.'],
+    [409, 'WORKFLOW_KEY_TAKEN', 'Mã workflow này đã tồn tại.'],
+  ])('%i %s has its own sentence', (status, errorCode, sentence) => {
+    expect(describeProblem(problem(status, { errorCode }))).toBe(sentence);
+  });
+
+  it('a body that is too large is said as such', () => {
+    expect(describeProblem(problem(413, {}))).toBe('Dữ liệu gửi lên quá lớn.');
+  });
+});

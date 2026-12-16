@@ -21,10 +21,22 @@ export class ApiProblem extends Error {
     readonly attemptsLeft?: number,
     /** Seconds until the PIN lock ends (TRANSACTION_PIN_LOCKED). */
     readonly lockedForSeconds?: number,
+    /** What is wrong with a workflow graph, and at which node (WORKFLOW_VALIDATION_FAILED). */
+    readonly issues: { code: string; nodeId?: string }[] = [],
   ) {
     super(detail ?? errorCode ?? `HTTP ${status}`);
     this.name = 'ApiProblem';
   }
+}
+
+function issuesOf(value: unknown): { code: string; nodeId?: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item: unknown) => {
+    if (item === null || typeof item !== 'object') return [];
+    const { code, nodeId } = item as { code?: unknown; nodeId?: unknown };
+    if (typeof code !== 'string') return [];
+    return [typeof nodeId === 'string' ? { code, nodeId } : { code }];
+  });
 }
 
 /** Builds an `ApiProblem` from a response and its already-parsed body (anything, even nothing). */
@@ -46,6 +58,7 @@ export function toProblem(response: Response, body: unknown): ApiProblem {
     text('field'),
     typeof record.attemptsLeft === 'number' ? record.attemptsLeft : undefined,
     typeof record.retryAfterSeconds === 'number' ? record.retryAfterSeconds : undefined,
+    issuesOf(record.issues),
   );
 }
 
@@ -81,6 +94,9 @@ const MESSAGES: Record<string, string> = {
   WORKFLOW_NOT_FOUND: 'Không tìm thấy workflow, lượt chạy hoặc task này.',
   WORKFLOW_NOT_STARTABLE: 'Tài khoản của bạn không được bắt đầu workflow này.',
   WORKFLOW_INPUT_INVALID: 'Thông tin nhập chưa hợp lệ. Hãy kiểm tra lại các ô trong biểu mẫu.',
+  WORKFLOW_VALIDATION_FAILED: 'Workflow chưa hợp lệ.',
+  WORKFLOW_VERSION_LOCKED: 'Phiên bản này đã đổi trạng thái. Hãy tải lại trang.',
+  WORKFLOW_KEY_TAKEN: 'Mã workflow này đã tồn tại.',
   TASK_NOT_ASSIGNEE: 'Task này không được giao cho bạn.',
   TASK_ALREADY_DECIDED: 'Task này đã được xử lý.',
   ASSIGNEE_NOT_CHECKER: 'Người được chọn không phải checker.',
@@ -134,6 +150,7 @@ export function describeProblem(problem: ApiProblem): string {
   }
   if (problem.status === 404) return 'Không tìm thấy.';
   if (problem.status === 400) return 'Dữ liệu gửi lên không hợp lệ.';
+  if (problem.status === 413) return 'Dữ liệu gửi lên quá lớn.';
   const trace = problem.correlationId ? ` Mã truy vết: ${problem.correlationId}.` : '';
   return `Đã có lỗi xảy ra (HTTP ${problem.status}).${trace}`;
 }
