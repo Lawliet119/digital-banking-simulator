@@ -9,7 +9,7 @@ import {
   tokenFor,
 } from './support';
 
-test('stage F: the operator finds an account by number, locks it with a reason, then unlocks it', async ({
+test('stage F: the operator finds an account by number; only a maker is offered the review lock', async ({
   page,
   request,
 }) => {
@@ -23,18 +23,8 @@ test('stage F: the operator finds an account by number, locks it with a reason, 
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Ngô ••• Khóa');
   await expect(row.getByTestId('account-status')).toHaveText('Hoạt động');
-  await row.getByRole('button', { name: 'Khóa' }).click();
-  const panel = page.getByTestId('lock-panel');
-  await expect(panel.getByRole('button', { name: 'Xác nhận khóa' })).toBeDisabled();
-  await panel.getByLabel('Lý do').selectOption('CUSTOMER_REQUEST');
-  await panel.getByLabel('Ghi chú').fill('Khách báo mất điện thoại');
-  await panel.getByRole('button', { name: 'Xác nhận khóa' }).click();
-  await expect(row.getByTestId('account-status')).toHaveText('Bị khóa');
-
-  await row.getByRole('button', { name: 'Mở khóa' }).click();
-  await panel.getByLabel('Lý do').fill('Khách đã xác minh');
-  await panel.getByRole('button', { name: 'Xác nhận mở khóa' }).click();
-  await expect(row.getByTestId('account-status')).toHaveText('Hoạt động');
+  await expect(row.getByRole('link', { name: 'Khóa xem xét' })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: /Khóa|Mở khóa/ })).toHaveCount(0);
 });
 
 test('stage F: the auditor pastes the correlation id of a transfer and sees its audit rows', async ({

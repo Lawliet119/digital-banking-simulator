@@ -114,7 +114,7 @@ export function TaskPage() {
                     disabled={decide.isPending || needsNote}
                     onClick={() => decide.mutate('approved')}
                   >
-                    Duyệt
+                    {data.approveLabel ?? 'Duyệt'}
                   </button>
                   <button
                     type="button"
@@ -122,7 +122,7 @@ export function TaskPage() {
                     disabled={decide.isPending || needsNote}
                     onClick={() => decide.mutate('rejected')}
                   >
-                    Từ chối
+                    {data.rejectLabel ?? 'Từ chối'}
                   </button>
                 </div>
               </>

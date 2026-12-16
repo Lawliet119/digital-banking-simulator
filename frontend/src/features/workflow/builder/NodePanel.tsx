@@ -382,6 +382,20 @@ export function NodePanel({
             options={[['', 'Chọn'], ...staffKeys.map((key): [string, string] => [key, key])]}
             onChange={assignee => set({ assignee })}
           />
+          <Field
+            label="Nút duyệt"
+            value={text(config.approveLabel)}
+            maxLength={40}
+            autoComplete="off"
+            onChange={event => set({ approveLabel: event.target.value || undefined })}
+          />
+          <Field
+            label="Nút từ chối"
+            value={text(config.rejectLabel)}
+            maxLength={40}
+            autoComplete="off"
+            onChange={event => set({ rejectLabel: event.target.value || undefined })}
+          />
           <Check
             label="Bắt buộc ghi chú"
             checked={config.requireNote === true}

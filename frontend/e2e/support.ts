@@ -99,3 +99,46 @@ export async function signIn(page: Page, role: Role, sub: string) {
   await page.getByRole('button', { name: 'Đăng nhập' }).click();
   await expect(page).not.toHaveURL(/\/login$/);
 }
+
+/** An operator of this kind: the token request registers them in `staff_directory`. */
+export async function staffMember(request: APIRequestContext, kind: 'maker' | 'checker') {
+  const sub = freshSub('operator');
+  const api = asUser(request, await tokenFor(request, 'operator', sub, kind));
+  const me = await api.get('/v1/identity/me');
+  expect(me.status()).toBe(200);
+  const { userId } = (await me.json()) as { userId: string };
+  return { sub, api, userId, email: `${sub}@dbs.local` };
+}
+
+/**
+ * Locks the account for review the way the product does (ADR-26): a fresh maker starts `fraud-review` and
+ * names a fresh checker, who can then make the lock permanent or lift it.
+ */
+export async function reviewLock(
+  request: APIRequestContext,
+  account: Pick<Customer, 'accountNumber'>,
+) {
+  const maker = await staffMember(request, 'maker');
+  const checker = await staffMember(request, 'checker');
+  const started = await maker.api.post(
+    '/v1/workflows/fraud-review/start',
+    { input: { accountNumber: account.accountNumber, checker: checker.userId } },
+    { 'Idempotency-Key': randomUUID() },
+  );
+  expect(started.status()).toBe(202);
+  const { instanceId, status } = (await started.json()) as { instanceId: string; status: string };
+  expect(status).toBe('WAITING');
+  // The lock revoked the sessions issued up to this second: a sign-in in the next second passes.
+  await new Promise(resolve => setTimeout(resolve, 1100));
+  const decide = async (decision: 'approved' | 'rejected') => {
+    const list = await checker.api.get('/v1/workflow-tasks?status=open');
+    expect(list.status()).toBe(200);
+    const task = ((await list.json()) as { id: string; instanceId: string }[]).find(
+      item => item.instanceId === instanceId,
+    );
+    expect(task).toBeDefined();
+    const res = await checker.api.post(`/v1/workflow-tasks/${task?.id}/decide`, { decision });
+    expect(res.status()).toBe(200);
+  };
+  return { maker, checker, confirm: () => decide('approved'), release: () => decide('rejected') };
+}
