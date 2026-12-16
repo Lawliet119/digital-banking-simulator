@@ -1,5 +1,5 @@
 import { COUNTER_DEPOSIT_GRAPH, CREATE_STAFF_GRAPH } from '@database/seeds/workflow-seed.graphs';
-import type { WorkflowGraph } from './graph.types';
+import type { ApiConfig, StartConfig, WorkflowGraph } from './graph.types';
 import { validateGraph, type ActionCatalog } from './graph.validator';
 
 const catalog: ActionCatalog = {
@@ -31,7 +31,13 @@ const valid = (): WorkflowGraph =>
                 required: true,
               },
               { key: 'amount', label: 'Số tiền', type: 'money', required: true },
-              { key: 'who', label: 'Người duyệt', type: 'staff', required: false },
+              {
+                key: 'who',
+                label: 'Người duyệt',
+                type: 'staff',
+                required: false,
+                staffFilter: { role: 'operator', kind: 'checker' },
+              },
               { key: 'note', label: 'Ghi chú', type: 'text', required: false },
             ],
           },
@@ -188,6 +194,191 @@ describe('validateGraph', () => {
     );
     (graph.nodes[graph.nodes.length - 1].config as { assignee: string }).assignee = 'who';
     expect(validateGraph(graph, catalog)).toEqual([]);
+  });
+
+  it('TC-WF-210 refuses a node the Start never leads to, even when that node reaches an End', () => {
+    const graph = valid();
+    graph.nodes.push({
+      id: 'orphan',
+      type: 'guard',
+      label: 'O',
+      position: { x: 0, y: 0 },
+      config: { left: '1', op: '==', right: '1' },
+    });
+    graph.edges.push(
+      edge('orphan', 'true', 'ok') as never,
+      edge('orphan', 'false', 'err') as never,
+    );
+    expect(validateGraph(graph, catalog)).toEqual([
+      expect.objectContaining({ code: 'UNREACHABLE_NODE', nodeId: 'orphan' }),
+    ]);
+  });
+
+  it.each([
+    'actor',
+    'limits',
+    'input',
+    'context',
+    'a.b',
+    'limits.depositApprovalThreshold',
+    '1x',
+    '',
+  ])(
+    'TC-WF-211 refuses the field key %j, which would hide a system reference or cannot be one',
+    key => {
+      const graph = valid();
+      (graph.nodes[0].config as StartConfig).fields.push({
+        key,
+        label: 'X',
+        type: 'text',
+        required: false,
+      });
+      expect(validateGraph(graph, catalog)).toContainEqual(
+        expect.objectContaining({ code: 'BAD_FIELD_KEY', nodeId: 's' }),
+      );
+    },
+  );
+
+  it('TC-WF-212 refuses two fields with one key', () => {
+    const graph = valid();
+    (graph.nodes[0].config as StartConfig).fields.push({
+      key: 'amount',
+      label: 'Lần hai',
+      type: 'text',
+      required: false,
+    });
+    expect(validateGraph(graph, catalog)).toContainEqual(
+      expect.objectContaining({ code: 'BAD_FIELD_KEY', nodeId: 's' }),
+    );
+  });
+
+  // A published graph is run by the engine and read by `GET /startable`: a configuration they cannot
+  // read must stop at publish, not answer 500 to whoever starts the workflow.
+  it.each<[string, unknown]>([
+    ['a type that does not exist', { key: 'f', label: 'F', type: 'file', required: false }],
+    ['no label', { key: 'f', label: '', type: 'text', required: false }],
+    ['required is not a boolean', { key: 'f', label: 'F', type: 'text' }],
+    ['a select without options', { key: 'f', label: 'F', type: 'select', required: false }],
+    ['a staff field without a filter', { key: 'f', label: 'F', type: 'staff', required: false }],
+    [
+      'requiredIf on a field that does not exist',
+      {
+        key: 'f',
+        label: 'F',
+        type: 'text',
+        required: false,
+        requiredIf: { field: 'none', op: '==', value: '1' },
+      },
+    ],
+    [
+      'requiredIf with an unknown operator',
+      {
+        key: 'f',
+        label: 'F',
+        type: 'text',
+        required: false,
+        requiredIf: { field: 'amount', op: '~', value: '1' },
+      },
+    ],
+    [
+      'requiredIf compared with a reference the form cannot resolve',
+      {
+        key: 'f',
+        label: 'F',
+        type: 'text',
+        required: false,
+        requiredIf: { field: 'amount', op: '>', value: '{{note}}' },
+      },
+    ],
+  ])('TC-WF-213 refuses a start field with %s', (_name, field) => {
+    const graph = valid();
+    (graph.nodes[0].config as { fields: unknown[] }).fields.push(field);
+    expect(validateGraph(graph, catalog)).toEqual([
+      expect.objectContaining({ code: 'BAD_CONFIG', nodeId: 's' }),
+    ]);
+  });
+
+  it('TC-WF-214 refuses a start whose fields are not a list', () => {
+    const graph = valid();
+    graph.nodes[0].config = {};
+    (graph.nodes[1].config as ApiConfig).params = { accountNumber: '1', amount: '1' };
+    expect(validateGraph(graph, catalog)).toEqual([
+      expect.objectContaining({ code: 'BAD_CONFIG', nodeId: 's' }),
+    ]);
+  });
+
+  const withGuard = (config: unknown): WorkflowGraph => {
+    const graph = valid();
+    graph.nodes.push({ id: 'g', type: 'guard', label: 'G', position: { x: 0, y: 0 }, config });
+    graph.edges = graph.edges.filter(e => e.from !== 's');
+    graph.edges.push(
+      edge('s', 'next', 'g') as never,
+      edge('g', 'true', 'a') as never,
+      edge('g', 'false', 'err') as never,
+    );
+    return graph;
+  };
+
+  it.each<[string, unknown]>([
+    ['nothing filled in', {}],
+    ['an unknown operator', { left: '1', op: '=', right: '1' }],
+    ['no right side', { left: '{{amount}}', op: '==' }],
+    ['an empty left side', { left: '', op: '==', right: '1' }],
+    ['an ordering on a text field', { left: '{{note}}', op: '>', right: '5' }],
+    ['an ordering with a word', { left: '{{amount}}', op: '>', right: 'nhiều' }],
+    ['an ordering with the actor', { left: '{{actor}}', op: '<', right: '5' }],
+  ])('TC-WF-215 refuses a guard with %s', (_name, config) => {
+    expect(validateGraph(withGuard(config), catalog)).toContainEqual(
+      expect.objectContaining({ code: 'BAD_CONFIG', nodeId: 'g' }),
+    );
+  });
+
+  it('TC-WF-216 accepts an ordering on a required money field, a limit or a whole number, and == on text', () => {
+    for (const config of [
+      { left: '{{amount}}', op: '>', right: '{{limits.depositApprovalThreshold}}' },
+      { left: '{{amount}}', op: '<=', right: '5000000' },
+      { left: '{{note}}', op: '==', right: '' },
+    ]) {
+      expect(validateGraph(withGuard(config), catalog)).toEqual([]);
+    }
+  });
+
+  it('TC-WF-217 refuses an ordering on a money field that may be left empty', () => {
+    const graph = withGuard({ left: '{{amount}}', op: '>', right: '5' });
+    (graph.nodes[0].config as StartConfig).fields[1].required = false;
+    expect(validateGraph(graph, catalog)).toContainEqual(
+      expect.objectContaining({ code: 'BAD_CONFIG', nodeId: 'g' }),
+    );
+  });
+
+  it.each<[string, unknown]>([
+    ['no title', { assignee: 'who', requireNote: false }],
+    ['requireNote is not a boolean', { title: 'Duyệt', assignee: 'who' }],
+  ])('TC-WF-218 refuses a human step with %s', (_name, config) => {
+    const graph = valid();
+    graph.nodes.push({ id: 'h', type: 'human', label: 'H', position: { x: 0, y: 0 }, config });
+    graph.edges = graph.edges.filter(e => e.from !== 's');
+    graph.edges.push(
+      edge('s', 'next', 'h') as never,
+      edge('h', 'approved', 'a') as never,
+      edge('h', 'rejected', 'err') as never,
+    );
+    expect(validateGraph(graph, catalog)).toEqual([
+      expect.objectContaining({ code: 'BAD_CONFIG', nodeId: 'h' }),
+    ]);
+  });
+
+  it('TC-WF-219 refuses an End with an unknown result and an action parameter that is not text', () => {
+    const end = valid();
+    end.nodes[2].config = { result: 'maybe' };
+    expect(validateGraph(end, catalog)).toEqual([
+      expect.objectContaining({ code: 'BAD_CONFIG', nodeId: 'ok' }),
+    ]);
+    const param = valid();
+    (param.nodes[1].config as { params: Record<string, unknown> }).params.note = 7;
+    expect(validateGraph(param, catalog)).toEqual([
+      expect.objectContaining({ code: 'BAD_CONFIG', nodeId: 'a' }),
+    ]);
   });
 
   it('TC-WF-49 does not trust the shape of the JSON it is given', () => {
