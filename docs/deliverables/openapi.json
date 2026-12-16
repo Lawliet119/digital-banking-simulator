@@ -14258,7 +14258,7 @@
         "description": "\n\nVai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE."
       },
       "put": {
-        "description": "The shape and the size are checked, not whether the workflow is finished. A published or retired version never changes.\n\nVai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 409 WORKFLOW_VERSION_LOCKED; 422 WORKFLOW_VALIDATION_FAILED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "The shape and the size are checked, not whether the workflow is finished. A published or retired version never changes. With `revision`, a draft that was saved by someone else since is 409.\n\nVai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 409 WORKFLOW_VERSION_LOCKED; 422 WORKFLOW_VALIDATION_FAILED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "AdminWorkflowController_save_v1",
         "parameters": [
           {
@@ -14286,7 +14286,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VersionRefDto"
+                  "$ref": "#/components/schemas/SavedVersionDto"
                 }
               }
             }
@@ -14774,7 +14774,7 @@
     },
     "/v1/admin/workflow-versions/{id}/publish": {
       "post": {
-        "description": "In one transaction the published version of the workflow (if any) becomes inactive and this one becomes published. Runs already started stay on their version.\n\nVai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 409 WORKFLOW_VERSION_LOCKED; 422 WORKFLOW_VALIDATION_FAILED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "In one transaction the published version of the workflow (if any) becomes inactive and this one becomes published. Runs already started stay on their version. With `revision`, a draft that was saved by someone else since is 409.\n\nVai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 409 WORKFLOW_VERSION_LOCKED; 422 WORKFLOW_VALIDATION_FAILED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "AdminWorkflowController_publish_v1",
         "parameters": [
           {
@@ -14786,6 +14786,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishVersionDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -19721,6 +19731,11 @@
               "nodes": [],
               "edges": []
             }
+          },
+          "revision": {
+            "type": "string",
+            "description": "Changes whenever the graph does. Send it back when saving or publishing.",
+            "example": "9e107d9d372bb6826bd81d3542a419d6"
           }
         },
         "required": [
@@ -19730,7 +19745,8 @@
           "workflowName",
           "version",
           "status",
-          "graph"
+          "graph",
+          "revision"
         ]
       },
       "SaveVersionDto": {
@@ -19757,23 +19773,33 @@
               ],
               "edges": []
             }
+          },
+          "revision": {
+            "type": "string",
+            "description": "The `revision` this edit is based on; another one is 409.",
+            "example": "9e107d9d372bb6826bd81d3542a419d6"
           }
         },
         "required": [
           "graph"
         ]
       },
-      "VersionRefDto": {
+      "SavedVersionDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid",
             "example": "7a0b2f7e-6a43-4a55-9a5e-2f4f1b9d8c21"
+          },
+          "revision": {
+            "type": "string",
+            "example": "9e107d9d372bb6826bd81d3542a419d6"
           }
         },
         "required": [
-          "id"
+          "id",
+          "revision"
         ]
       },
       "GraphIssueDto": {
@@ -19810,6 +19836,29 @@
         },
         "required": [
           "issues"
+        ]
+      },
+      "PublishVersionDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "The `revision` the caller has seen; another one is 409.",
+            "example": "9e107d9d372bb6826bd81d3542a419d6"
+          }
+        }
+      },
+      "VersionRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "7a0b2f7e-6a43-4a55-9a5e-2f4f1b9d8c21"
+          }
+        },
+        "required": [
+          "id"
         ]
       },
       "ActionInfoDto": {

@@ -35,6 +35,8 @@ import {
   CreatedWorkflowDto,
   CreateVersionDto,
   CreateWorkflowDto,
+  PublishVersionDto,
+  SavedVersionDto,
   SaveVersionDto,
   ValidationResultDto,
   VersionDetailDto,
@@ -80,6 +82,9 @@ export class AdminWorkflowController {
   ): Promise<CreatedWorkflowDto> {
     if (body.startKind && !(body.startRoles.length === 1 && body.startRoles[0] === 'operator')) {
       throw new BadRequestException('startKind goes with startRoles ["operator"] only');
+    }
+    if (body.startKind === 'checker') {
+      throw new BadRequestException('Start Flow is open to admins and makers, not to checkers');
     }
     return this.workflows.create(user, body, correlationOf(request));
   }
@@ -138,9 +143,9 @@ export class AdminWorkflowController {
   @ApiOperation({
     summary: 'Replace the graph of a draft',
     description:
-      'The shape and the size are checked, not whether the workflow is finished. A published or retired version never changes.',
+      'The shape and the size are checked, not whether the workflow is finished. A published or retired version never changes. With `revision`, a draft that was saved by someone else since is 409.',
   })
-  @ApiOkResponse({ type: VersionRefDto })
+  @ApiOkResponse({ type: SavedVersionDto })
   @ApiBadRequestResponse({ description: 'Invalid id or body' })
   @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED / TOKEN_EXPIRED' })
   @ApiForbiddenResponse({ description: 'FORBIDDEN' })
@@ -152,8 +157,8 @@ export class AdminWorkflowController {
   save(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: SaveVersionDto,
-  ): Promise<VersionRefDto> {
-    return this.workflows.save(id, body.graph);
+  ): Promise<SavedVersionDto> {
+    return this.workflows.save(id, body.graph, body.revision);
   }
 
   @Post('workflow-versions/:id/validate')
@@ -179,7 +184,7 @@ export class AdminWorkflowController {
   @ApiOperation({
     summary: 'Publish a draft',
     description:
-      'In one transaction the published version of the workflow (if any) becomes inactive and this one becomes published. Runs already started stay on their version.',
+      'In one transaction the published version of the workflow (if any) becomes inactive and this one becomes published. Runs already started stay on their version. With `revision`, a draft that was saved by someone else since is 409.',
   })
   @ApiOkResponse({ type: CreatedVersionDto })
   @ApiBadRequestResponse({ description: 'id is not a UUID' })
@@ -193,9 +198,10 @@ export class AdminWorkflowController {
   publish(
     @CurrentUser() user: CurrentUserInfo,
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: PublishVersionDto,
     @Req() request: RequestWithCorrelationId,
   ): Promise<CreatedVersionDto> {
-    return this.workflows.publish(user, id, correlationOf(request));
+    return this.workflows.publish(user, id, body.revision, correlationOf(request));
   }
 
   @Post('workflow-versions/:id/deactivate')

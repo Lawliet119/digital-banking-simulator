@@ -75,6 +75,29 @@ const valid = (): WorkflowGraph =>
 const codes = (graph: WorkflowGraph) => validateGraph(graph, catalog).map(i => i.code);
 
 describe('validateGraph', () => {
+  it('TC-WF-221 refuses a human step whose person is picked among makers, who cannot open My Tasks', () => {
+    const graph = COUNTER_DEPOSIT_GRAPH as WorkflowGraph;
+    const copy = JSON.parse(JSON.stringify(graph)) as WorkflowGraph;
+    const start = copy.nodes.find(node => node.type === 'start') as { config: StartConfig };
+    for (const field of start.config.fields) {
+      if (field.type === 'staff') field.staffFilter = { role: 'operator', kind: 'maker' };
+    }
+    const human = copy.nodes.find(node => node.type === 'human');
+    expect(validateGraph(copy, catalog)).toEqual([
+      expect.objectContaining({ code: 'ASSIGNEE_NOT_CHECKER_FIELD', nodeId: human?.id }),
+    ]);
+  });
+
+  it.each(['constructor', 'toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf'])(
+    'TC-WF-222 refuses the field key %s, which every object already answers to',
+    key => {
+      const graph = valid();
+      const start = graph.nodes[0] as { config: StartConfig };
+      start.config.fields.push({ key, label: 'X', type: 'text', required: false });
+      expect(codes(graph)).toEqual(['BAD_FIELD_KEY']);
+    },
+  );
+
   it('TC-WF-40 accepts a valid graph and the two planted workflows', () => {
     expect(validateGraph(valid(), catalog)).toEqual([]);
     expect(validateGraph(CREATE_STAFF_GRAPH as WorkflowGraph, catalog)).toEqual([]);

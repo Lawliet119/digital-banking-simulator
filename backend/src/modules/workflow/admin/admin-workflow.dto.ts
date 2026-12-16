@@ -89,6 +89,14 @@ export class SaveVersionDto {
   })
   @IsObject()
   graph!: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    description: 'The `revision` this edit is based on; another one is 409.',
+    example: '9e107d9d372bb6826bd81d3542a419d6',
+  })
+  @IsOptional()
+  @Matches(/^[0-9a-f]{32}$/)
+  revision?: string;
 }
 
 export class AdminWorkflowDto {
@@ -144,6 +152,28 @@ export class VersionDetailDto {
     example: { nodes: [], edges: [] },
   })
   graph!: Record<string, unknown>;
+  @ApiProperty({
+    description: 'Changes whenever the graph does. Send it back when saving or publishing.',
+    example: '9e107d9d372bb6826bd81d3542a419d6',
+  })
+  revision!: string;
+}
+
+export class SavedVersionDto {
+  @ApiProperty({ format: 'uuid', example: '7a0b2f7e-6a43-4a55-9a5e-2f4f1b9d8c21' }) id!: string;
+  @ApiProperty({ example: '9e107d9d372bb6826bd81d3542a419d6' }) revision!: string;
+}
+
+const REVISION = /^[0-9a-f]{32}$/;
+
+export class PublishVersionDto {
+  @ApiPropertyOptional({
+    description: 'The `revision` the caller has seen; another one is 409.',
+    example: '9e107d9d372bb6826bd81d3542a419d6',
+  })
+  @IsOptional()
+  @Matches(REVISION)
+  revision?: string;
 }
 
 export class VersionRefDto {

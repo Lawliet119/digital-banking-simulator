@@ -18,6 +18,7 @@ import type {
   CreatedVersionDto,
   CreatedWorkflowDto,
   CreateWorkflowDto,
+  SavedVersionDto,
   ValidationResultDto,
   VersionDetailDto,
   VersionRefDto,
@@ -72,9 +73,12 @@ interface VersionRow {
   graph: WorkflowGraph;
   startRoles: string[];
   startKind: 'maker' | 'checker' | null;
+  /** md5 of the stored graph: what a save or a publish can be conditioned on. */
+  revision: string;
 }
 
 const VERSION_SELECT = `SELECT v.id, v.definition_id AS "definitionId", d.key, d.name, v.version, v.status, v.graph,
+       md5(v.graph::text) AS revision,
        d.start_roles AS "startRoles", d.start_kind AS "startKind"
   FROM workflow_versions v JOIN workflow_definitions d ON d.id = v.definition_id
  WHERE v.id = $1`;
@@ -217,24 +221,32 @@ export class AdminWorkflowService {
         version: row.version,
         status: row.status,
         graph: row.graph as unknown as Record<string, unknown>,
+        revision: row.revision,
       };
     });
   }
 
-  save(id: string, raw: unknown): Promise<VersionRefDto> {
+  async save(id: string, raw: unknown, revision?: string): Promise<SavedVersionDto> {
+    const shape = parseGraphShape(raw);
+    if (!shape.ok) throw invalid([{ code: shape.code, message: shape.detail }]);
     return this.tx.run(async manager => {
-      await this.find(manager, id);
-      const shape = parseGraphShape(raw);
-      if (!shape.ok) throw invalid([{ code: shape.code, message: shape.detail }]);
       // The status is in the WHERE: the trigger would let the same graph through on a published version.
-      const saved = await manager.query<{ id: string }[]>(
+      // So is the revision: a save that waited behind another one is checked against what that one left.
+      const rows = await manager.query<SavedVersionDto[]>(
         `WITH saved AS (
-           UPDATE workflow_versions SET graph = $2::jsonb WHERE id = $1 AND status = 'draft' RETURNING id
-         ) SELECT id FROM saved`,
-        [id, JSON.stringify(shape.graph)],
+           UPDATE workflow_versions SET graph = $2::jsonb
+            WHERE id = $1 AND status = 'draft' AND ($3::text IS NULL OR md5(graph::text) = $3)
+           RETURNING id, md5(graph::text) AS revision
+         ) SELECT id, revision FROM saved`,
+        [id, JSON.stringify(shape.graph), revision ?? null],
       );
-      if (saved.length === 0) throw locked('Only a draft can be edited');
-      return { id };
+      if (rows[0]) return rows[0];
+      const row = await this.find(manager, id);
+      throw locked(
+        row.status === 'draft'
+          ? 'This draft was changed by someone else'
+          : 'Only a draft can be changed',
+      );
     });
   }
 
@@ -245,6 +257,7 @@ export class AdminWorkflowService {
   async publish(
     user: CurrentUserInfo,
     id: string,
+    revision: string | undefined,
     correlationId: string,
   ): Promise<CreatedVersionDto> {
     try {
@@ -253,6 +266,9 @@ export class AdminWorkflowService {
         const row = rows[0];
         if (!row) throw gone('Workflow version not found');
         if (row.status !== 'draft') throw locked('Only a draft can be published');
+        if (revision !== undefined && revision !== row.revision) {
+          throw locked('This draft was changed by someone else');
+        }
         const issues = this.check(row);
         if (issues.length > 0) throw invalid(issues);
         // Retire first: the index of "one published version per workflow" is not deferrable.

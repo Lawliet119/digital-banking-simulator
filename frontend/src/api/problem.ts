@@ -95,7 +95,7 @@ const MESSAGES: Record<string, string> = {
   WORKFLOW_NOT_STARTABLE: 'Tài khoản của bạn không được bắt đầu workflow này.',
   WORKFLOW_INPUT_INVALID: 'Thông tin nhập chưa hợp lệ. Hãy kiểm tra lại các ô trong biểu mẫu.',
   WORKFLOW_VALIDATION_FAILED: 'Workflow chưa hợp lệ.',
-  WORKFLOW_VERSION_LOCKED: 'Phiên bản này đã đổi trạng thái. Hãy tải lại trang.',
+  WORKFLOW_VERSION_LOCKED: 'Phiên bản này đã bị thay đổi ở nơi khác. Hãy tải lại trang.',
   WORKFLOW_KEY_TAKEN: 'Mã workflow này đã tồn tại.',
   TASK_NOT_ASSIGNEE: 'Task này không được giao cho bạn.',
   TASK_ALREADY_DECIDED: 'Task này đã được xử lý.',

@@ -38,7 +38,14 @@ const SYSTEM_REFS = new Set(['actor', LIMIT_REF]);
 
 const FIELD_KEY = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
 /** Names the engine's scope uses: a field called one of them would hide, or be hidden by, a system value. */
-const RESERVED_KEYS = new Set(['actor', 'limits', 'input', 'context']);
+const RESERVED_KEYS = new Set([
+  'actor',
+  'limits',
+  'input',
+  'context',
+  // The forms and the engine read values with `values[key]`: on a plain object these already have one.
+  ...Object.getOwnPropertyNames(Object.prototype),
+]);
 const FIELD_TYPES = new Set(['text', 'email', 'money', 'account_number', 'select', 'staff']);
 const REQUIRED_IF_OPS = new Set(['==', '!=', '>']);
 const GUARD_OPS = new Set(['>', '>=', '<', '<=', '==', '!=']);
@@ -378,6 +385,12 @@ export function validateGraph(
           code: 'ASSIGNEE_NOT_STAFF_FIELD',
           nodeId: node.id,
           message: `${node.id} must take its person from a staff field of the Start`,
+        });
+      } else if (field.staffFilter?.kind === 'maker') {
+        issues.push({
+          code: 'ASSIGNEE_NOT_CHECKER_FIELD',
+          nodeId: node.id,
+          message: `${node.id} takes its person from "${field.key}", which offers makers; only a checker has My Tasks`,
         });
       }
     }

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useBlocker, useParams } from 'react-router';
 import { call, type Schemas } from '../../../api/client';
 import { ApiProblem } from '../../../api/problem';
 import { useApi } from '../../../auth/AuthProvider';
@@ -47,6 +47,8 @@ function Editor({ version, reload }: { version: Version; reload: () => Promise<u
   const [graph, setGraph] = useState(version.graph as unknown as Graph);
   // The graph as the server has it: what is on screen is unsaved while the two differ.
   const [saved, setSaved] = useState(() => JSON.stringify(version.graph));
+  // What the server held when we last read or wrote it: a save or a publish over anything else is refused.
+  const [revision, setRevision] = useState(version.revision);
   const [selection, setSelection] = useState<Selection>(null);
   const [issues, setIssues] = useState<Issue[] | null>(null);
   const [view, setView] = useState<View | null>(null);
@@ -65,14 +67,16 @@ function Editor({ version, reload }: { version: Version; reload: () => Promise<u
 
   async function save() {
     const body = JSON.stringify(graph);
-    if (body === saved) return;
-    await call(
+    if (body === saved) return revision;
+    const stored = await call(
       api.PUT('/v1/admin/workflow-versions/{id}', {
         params: { path: { id } },
-        body: { graph: graph as unknown as Record<string, never> },
+        body: { graph: graph as unknown as Record<string, never>, revision },
       }),
     );
     setSaved(body);
+    setRevision(stored.revision);
+    return stored.revision;
   }
   const showIssues = (error: unknown) => {
     if (error instanceof ApiProblem && error.issues.length > 0) setIssues(error.issues);
@@ -80,7 +84,7 @@ function Editor({ version, reload }: { version: Version; reload: () => Promise<u
 
   const run = useMutation({
     mutationFn: async (step: 'save' | 'check' | 'publish') => {
-      if (editable) await save();
+      const seen = editable ? await save() : revision;
       if (step === 'check') {
         const result = await call(
           api.POST('/v1/admin/workflow-versions/{id}/validate', { params: { path: { id } } }),
@@ -89,7 +93,10 @@ function Editor({ version, reload }: { version: Version; reload: () => Promise<u
       }
       if (step === 'publish') {
         await call(
-          api.POST('/v1/admin/workflow-versions/{id}/publish', { params: { path: { id } } }),
+          api.POST('/v1/admin/workflow-versions/{id}/publish', {
+            params: { path: { id } },
+            body: { revision: seen },
+          }),
         );
         await reload();
         void queries.invalidateQueries({ queryKey: ['workflow'] });
@@ -114,6 +121,11 @@ function Editor({ version, reload }: { version: Version; reload: () => Promise<u
     return () => window.removeEventListener('keydown', onKey);
   }, [editable, selectedEdge, graph, change]);
 
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty && currentLocation.pathname !== nextLocation.pathname,
+  );
+
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -126,7 +138,11 @@ function Editor({ version, reload }: { version: Version; reload: () => Promise<u
   const keys = fields.map(field => (typeof field.key === 'string' ? field.key : ''));
   const keysOk = keys.every((_, index) => fieldKeyError(keys, index) === undefined);
   const staffKeys = fields
-    .filter(field => field.type === 'staff')
+    .filter(
+      field =>
+        field.type === 'staff' &&
+        (field.staffFilter as { kind?: unknown } | undefined)?.kind === 'checker',
+    )
     .map(field => (typeof field.key === 'string' ? field.key : ''));
   const bad = new Set((issues ?? []).flatMap(issue => (issue.nodeId ? [issue.nodeId] : [])));
   const status = versionStatus(version.status);
@@ -193,6 +209,21 @@ function Editor({ version, reload }: { version: Version; reload: () => Promise<u
         )}
       </PageHead>
       <ErrorBanner error={run.error ?? actions.error} />
+      {blocker.state === 'blocked' && (
+        <div className="wf-backdrop">
+          <div className="panel wf-dialog" role="alertdialog" aria-label="Thay đổi chưa lưu">
+            <h2>Thay đổi chưa lưu</h2>
+            <div className="row">
+              <button type="button" onClick={() => blocker.reset()}>
+                Ở lại
+              </button>
+              <button type="button" className="chip danger" onClick={() => blocker.proceed()}>
+                Rời trang
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className={editable ? 'wf-builder' : 'wf-builder ro'}>
         {editable && (
           <div className="wf-palette">

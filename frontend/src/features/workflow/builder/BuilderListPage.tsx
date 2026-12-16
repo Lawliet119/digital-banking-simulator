@@ -21,7 +21,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [roles, setRoles] = useState<Role[]>([]);
-  const [kind, setKind] = useState<'' | 'maker' | 'checker'>('');
+  const [kind, setKind] = useState<'' | 'maker'>('');
   const [touched, setTouched] = useState(false);
   const operatorOnly = roles.length === 1 && roles[0] === 'operator';
 
@@ -126,7 +126,6 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
             >
               <option value="">Mọi loại</option>
               <option value="maker">Maker</option>
-              <option value="checker">Checker</option>
             </select>
           </div>
         )}

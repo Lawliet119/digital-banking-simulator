@@ -140,7 +140,7 @@ describe('workflow builder problems', () => {
 
   it.each([
     [422, 'WORKFLOW_VALIDATION_FAILED', 'Workflow chưa hợp lệ.'],
-    [409, 'WORKFLOW_VERSION_LOCKED', 'Phiên bản này đã đổi trạng thái. Hãy tải lại trang.'],
+    [409, 'WORKFLOW_VERSION_LOCKED', 'Phiên bản này đã bị thay đổi ở nơi khác. Hãy tải lại trang.'],
     [409, 'WORKFLOW_KEY_TAKEN', 'Mã workflow này đã tồn tại.'],
   ])('%i %s has its own sentence', (status, errorCode, sentence) => {
     expect(describeProblem(problem(status, { errorCode }))).toBe(sentence);

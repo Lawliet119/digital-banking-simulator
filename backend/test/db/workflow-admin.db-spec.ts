@@ -112,6 +112,66 @@ describe('Workflow admin API', () => {
     }
   });
 
+  describe('what the review of the branch found', () => {
+    const graphOf = async (versionId: string) =>
+      (await get(`/admin/workflow-versions/${versionId}`).expect(200)).body as {
+        revision: string;
+        status: string;
+        graph: { nodes: { label: string }[] };
+      };
+    const relabelled = (label: string) => {
+      const copy = JSON.parse(JSON.stringify(COUNTER_DEPOSIT_GRAPH)) as {
+        nodes: { label: string }[];
+      };
+      copy.nodes[0].label = label;
+      return copy;
+    };
+
+    it('TC-WF-272 a workflow only checkers could start is refused: Start Flow is not open to them', async () => {
+      await post('/admin/workflows', {
+        key: `wf-${randomUUID().slice(0, 13)}`,
+        name: 'Chỉ checker',
+        startRoles: ['operator'],
+        startKind: 'checker',
+      }).expect(400);
+    });
+
+    it('TC-WF-273 a save based on a draft someone else has changed since is 409 and changes nothing', async () => {
+      const made = await create();
+      const opened = await graphOf(made.versionId);
+      const theirs = await put(`/admin/workflow-versions/${made.versionId}`, {
+        graph: relabelled('Của B'),
+        revision: opened.revision,
+      }).expect(200);
+      const mine = await put(`/admin/workflow-versions/${made.versionId}`, {
+        graph: relabelled('Của A'),
+        revision: opened.revision,
+      }).expect(409);
+      expect((mine.body as { errorCode: string }).errorCode).toBe('WORKFLOW_VERSION_LOCKED');
+      const now = await graphOf(made.versionId);
+      expect(now.graph.nodes[0].label).toBe('Của B');
+      expect((theirs.body as { revision: string }).revision).toBe(now.revision);
+    });
+
+    it('TC-WF-274 a publish of a draft someone else has changed since is 409 and publishes nothing', async () => {
+      const made = await create();
+      const first = await put(`/admin/workflow-versions/${made.versionId}`, {
+        graph: relabelled('A đã xem'),
+      }).expect(200);
+      const seen = (first.body as { revision: string }).revision;
+      await save(made.versionId, relabelled('B sửa sau')).expect(200);
+      const refused = await post(`/admin/workflow-versions/${made.versionId}/publish`, {
+        revision: seen,
+      }).expect(409);
+      expect((refused.body as { errorCode: string }).errorCode).toBe('WORKFLOW_VERSION_LOCKED');
+      const now = await graphOf(made.versionId);
+      expect(now.status).toBe('draft');
+      await post(`/admin/workflow-versions/${made.versionId}/publish`, {
+        revision: now.revision,
+      }).expect(200);
+    });
+  });
+
   describe('workflows and versions', () => {
     it('TC-WF-230 a new workflow has a draft version 1 with a Start and an End, and is listed', async () => {
       const made = await create(['operator'], 'maker');
@@ -123,6 +183,7 @@ describe('Workflow admin API', () => {
         workflowName: `Luồng ${made.key}`,
         version: 1,
         status: 'draft',
+        revision: expect.stringMatching(/^[0-9a-f]{32}$/),
         graph: {
           nodes: [
             expect.objectContaining({ type: 'start', config: { fields: [] } }),
@@ -363,13 +424,6 @@ describe('Workflow admin API', () => {
         'a deposit started by any operator',
         ['operator'],
         null,
-        COUNTER_DEPOSIT_GRAPH,
-        'pay_direct',
-      ],
-      [
-        'a deposit started by a checker',
-        ['operator'],
-        'checker',
         COUNTER_DEPOSIT_GRAPH,
         'pay_direct',
       ],

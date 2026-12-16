@@ -156,7 +156,14 @@ export function zoomAt(view: View, at: Point, factor: number): View {
 }
 
 const FIELD_KEY = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
-const RESERVED_KEYS = new Set(['actor', 'limits', 'input', 'context']);
+const RESERVED_KEYS = new Set([
+  'actor',
+  'limits',
+  'input',
+  'context',
+  // The forms read values with `values[key]`: on a plain object these already have one.
+  ...Object.getOwnPropertyNames(Object.prototype),
+]);
 
 /** What is wrong with the key at `index`, in words for the input under it; the rules of the server. */
 export function fieldKeyError(keys: string[], index: number): string | undefined {
@@ -177,6 +184,7 @@ const ISSUE_LABEL: Record<string, string> = {
   MANY_START: 'Nhiều hơn một node Bắt đầu',
   BAD_CONFIG: 'Cấu hình chưa đủ hoặc sai',
   BAD_FIELD_KEY: 'Khóa trường không hợp lệ',
+  ASSIGNEE_NOT_CHECKER_FIELD: 'Người duyệt phải chọn từ trường checker',
   UNKNOWN_REF: 'Tham chiếu tới trường không có',
   UNKNOWN_ACTION: 'Chưa chọn hành động hợp lệ',
   MISSING_PARAM: 'Thiếu tham số bắt buộc',

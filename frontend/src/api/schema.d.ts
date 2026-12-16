@@ -1182,7 +1182,7 @@ export interface paths {
     get: operations['AdminWorkflowController_version_v1'];
     /**
      * Replace the graph of a draft
-     * @description The shape and the size are checked, not whether the workflow is finished. A published or retired version never changes.
+     * @description The shape and the size are checked, not whether the workflow is finished. A published or retired version never changes. With `revision`, a draft that was saved by someone else since is 409.
      *
      *     Vai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 409 WORKFLOW_VERSION_LOCKED; 422 WORKFLOW_VALIDATION_FAILED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
@@ -1225,7 +1225,7 @@ export interface paths {
     put?: never;
     /**
      * Publish a draft
-     * @description In one transaction the published version of the workflow (if any) becomes inactive and this one becomes published. Runs already started stay on their version.
+     * @description In one transaction the published version of the workflow (if any) becomes inactive and this one becomes published. Runs already started stay on their version. With `revision`, a draft that was saved by someone else since is 409.
      *
      *     Vai trò: admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 409 WORKFLOW_VERSION_LOCKED; 422 WORKFLOW_VALIDATION_FAILED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
@@ -3555,6 +3555,11 @@ export interface components {
       graph: {
         [key: string]: unknown;
       };
+      /**
+       * @description Changes whenever the graph does. Send it back when saving or publishing.
+       * @example 9e107d9d372bb6826bd81d3542a419d6
+       */
+      revision: string;
     };
     SaveVersionDto: {
       /**
@@ -3580,13 +3585,20 @@ export interface components {
       graph: {
         [key: string]: unknown;
       };
+      /**
+       * @description The `revision` this edit is based on; another one is 409.
+       * @example 9e107d9d372bb6826bd81d3542a419d6
+       */
+      revision?: string;
     };
-    VersionRefDto: {
+    SavedVersionDto: {
       /**
        * Format: uuid
        * @example 7a0b2f7e-6a43-4a55-9a5e-2f4f1b9d8c21
        */
       id: string;
+      /** @example 9e107d9d372bb6826bd81d3542a419d6 */
+      revision: string;
     };
     GraphIssueDto: {
       /** @example MISSING_EDGE */
@@ -3599,6 +3611,20 @@ export interface components {
     ValidationResultDto: {
       /** @description Empty when the graph can be published. */
       issues: components['schemas']['GraphIssueDto'][];
+    };
+    PublishVersionDto: {
+      /**
+       * @description The `revision` the caller has seen; another one is 409.
+       * @example 9e107d9d372bb6826bd81d3542a419d6
+       */
+      revision?: string;
+    };
+    VersionRefDto: {
+      /**
+       * Format: uuid
+       * @example 7a0b2f7e-6a43-4a55-9a5e-2f4f1b9d8c21
+       */
+      id: string;
     };
     ActionInfoDto: {
       /** @example deposit */
@@ -8797,7 +8823,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['VersionRefDto'];
+          'application/json': components['schemas']['SavedVersionDto'];
         };
       };
       /** @description Invalid id or body */
@@ -8966,7 +8992,11 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PublishVersionDto'];
+      };
+    };
     responses: {
       200: {
         headers: {

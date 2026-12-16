@@ -280,3 +280,12 @@ describe('freeSpot', () => {
     }
   });
 });
+
+describe('fieldKeyError on names of Object.prototype', () => {
+  it.each(['constructor', 'toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf'])(
+    'refuses %s',
+    key => {
+      expect(fieldKeyError([key], 0)).toBe('Khóa dành riêng');
+    },
+  );
+});
