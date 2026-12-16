@@ -32,6 +32,8 @@ import { ErrorCode } from '@common/errors/error-code.enum';
 import {
   DecideResultDto,
   DecideTaskDto,
+  DepositAllowanceDto,
+  DepositAllowanceQueryDto,
   InstanceDetailDto,
   InstanceSummaryDto,
   StaffMeDto,
@@ -198,6 +200,24 @@ export class WorkflowController {
     @Req() request: RequestWithCorrelationId,
   ): Promise<DecideResultDto> {
     return this.workflows.decide(user, id, body, correlationOf(request));
+  }
+
+  @Get('workflow-deposit-allowance')
+  @Roles('operator')
+  @ApiOperation({
+    summary: 'What may still be deposited into an account today without a checker',
+    description:
+      'For the start form, to know whether it must ask for an approver. The start itself checks again.',
+  })
+  @ApiOkResponse({ type: DepositAllowanceDto })
+  @ApiBadRequestResponse({ description: 'accountNumber is 12 digits' })
+  @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED / TOKEN_EXPIRED' })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN' })
+  depositAllowance(
+    @CurrentUser() user: CurrentUserInfo,
+    @Query() query: DepositAllowanceQueryDto,
+  ): Promise<DepositAllowanceDto> {
+    return this.workflows.depositAllowance(user, query.accountNumber);
   }
 
   @Get('workflow-staff')

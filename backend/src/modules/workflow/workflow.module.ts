@@ -11,6 +11,7 @@ import { ConfirmLockAction } from './actions/confirm-lock.action';
 import { DepositAction } from './actions/deposit.action';
 import { ReleaseLockAction } from './actions/release-lock.action';
 import { ReviewLockAction } from './actions/review-lock.action';
+import { DepositAllowance } from './deposit-allowance';
 import { WorkflowEngine } from './engine/workflow-engine';
 import { StaffDirectoryService } from './staff/staff-directory.service';
 import { WorkflowController } from './workflow.controller';
@@ -21,6 +22,7 @@ import { WorkflowService } from './workflow.service';
   controllers: [WorkflowController, AdminWorkflowController],
   providers: [
     StaffDirectoryService,
+    DepositAllowance,
     CreateStaffAction,
     DepositAction,
     ReviewLockAction,

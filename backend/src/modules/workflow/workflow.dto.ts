@@ -1,5 +1,21 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsObject, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+
+export class DepositAllowanceQueryDto {
+  @ApiProperty({ pattern: '^[0-9]{12}$', example: '100000000123' })
+  @Matches(/^[0-9]{12}$/)
+  accountNumber!: string;
+}
+
+export class DepositAllowanceDto {
+  @ApiProperty({
+    description:
+      'Whole VND that may still be deposited into the account today without a checker: the approval ' +
+      'threshold less today’s counter deposits and the deposits waiting for approval. Never negative.',
+    example: '16000000',
+  })
+  remaining!: string;
+}
 
 export class StartWorkflowDto {
   @ApiProperty({
@@ -52,10 +68,12 @@ export class StartFieldDto {
   @ApiPropertyOptional({
     type: 'object',
     additionalProperties: true,
-    description: '`{ field, op, value }`: required when the other field matches.',
+    description:
+      '`{ field, op, value }`: required when the other field matches. `perAccount: true` means `value` is ' +
+      'the whole approval threshold and the real bound is `GET /v1/workflow-deposit-allowance`.',
     example: { field: 'amount', op: '>', value: '{{limits.depositApprovalThreshold}}' },
   })
-  requiredIf?: { field: string; op: string; value: string };
+  requiredIf?: { field: string; op: string; value: string; perAccount?: boolean };
   @ApiPropertyOptional({ type: [String], example: ['maker', 'checker'] }) options?: string[];
   @ApiPropertyOptional({
     type: 'object',

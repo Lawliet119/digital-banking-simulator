@@ -178,9 +178,9 @@ test('ML M10: admin views the bundled models and the one in use (read-only), ope
 
   await page.getByRole('button', { name: 'Đăng xuất' }).click();
   await signIn(page, 'operator', freshSub('operator'));
-  await page.getByRole('link', { name: 'Cảnh báo đồ thị' }).click();
+  await page.getByRole('link', { name: 'Cảnh báo rửa tiền' }).click();
   await expect(page).toHaveURL(/\/operator\/graph-alerts$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cảnh báo đồ thị');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cảnh báo rửa tiền');
   await expect(
     page.getByText('Không có cảnh báo').or(page.getByTestId('graph-alert-row').first()),
   ).toBeVisible();

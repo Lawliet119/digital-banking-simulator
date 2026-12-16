@@ -154,7 +154,7 @@ export function FraudFlagsPage() {
             <Icon name="network" />
           </span>
           <div>
-            <div className="eyebrow">Cảnh báo đồ thị đang mở</div>
+            <div className="eyebrow">Cảnh báo rửa tiền đang mở</div>
             <div className="big" data-testid="count-graph-open">
               {graphSummary.data?.counts.open ?? '—'}
             </div>

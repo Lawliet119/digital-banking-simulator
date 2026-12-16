@@ -12,7 +12,7 @@ export interface InputContext {
   /** Whether a user is an operator of the filter's kind; asked for every `staff` field. */
   staffLookup: (userId: string, filter: StaffFilter) => Promise<boolean>;
   starterId: string;
-  limits: { depositApprovalThreshold: string };
+  limits: { depositApprovalThreshold: string; depositApprovalRemaining?: string };
 }
 
 const MONEY = /^[1-9][0-9]{0,17}$/;

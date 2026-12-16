@@ -1,16 +1,23 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { call, callWithMeta, type Schemas } from '../../api/client';
 import { ApiProblem } from '../../api/problem';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Field } from '../../components/Field';
+import { Icon } from '../../components/Icon';
 import { PageHead } from '../../components/ui';
 import { accountNumberError, cleanAccountNumber } from '../../lib/account-number';
 import { beginAttempt, settleAttempt } from '../../lib/idempotency';
 import { formatVnd, parseVndInput } from '../../lib/money';
-import { buildStartInput, missingRequired, staffFilterOf, visibleFields } from '../../lib/workflow';
+import {
+  buildStartInput,
+  missingRequired,
+  needsAllowance,
+  staffFilterOf,
+  visibleFields,
+} from '../../lib/workflow';
 import { optionLabel } from './labels';
 
 type StartField = Schemas['StartFieldDto'];
@@ -59,6 +66,7 @@ export function StartFormPage() {
   const { key = '' } = useParams();
   const api = useApi();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const startable = useQuery({
     queryKey: ['workflow', 'startable'],
     queryFn: () => call(api.GET('/v1/workflows/startable')),
@@ -78,8 +86,21 @@ export function StartFormPage() {
     if (field.type === 'account_number' && given && !(field.key in edited))
       values[field.key] = given;
   }
-  const shown = visibleFields(fields, values);
-  const missing = missingRequired(fields, values);
+  const accountKey = fields.find(field => field.type === 'account_number')?.key;
+  const typedAccount = accountKey ? cleanAccountNumber(values[accountKey] ?? '') : '';
+  const allowance = useQuery({
+    queryKey: ['workflow', 'deposit-allowance', typedAccount],
+    enabled: needsAllowance(fields) && /^[0-9]{12}$/.test(typedAccount),
+    queryFn: () =>
+      call(
+        api.GET('/v1/workflow-deposit-allowance', {
+          params: { query: { accountNumber: typedAccount } },
+        }),
+      ),
+  });
+  const remaining = allowance.data?.remaining;
+  const shown = visibleFields(fields, values, remaining);
+  const missing = missingRequired(fields, values, remaining);
   const attempt = `workflow-start:${key}`;
 
   function set(name: string, value: string) {
@@ -116,7 +137,7 @@ export function StartFormPage() {
       const { data } = await callWithMeta(
         api.POST('/v1/workflows/{key}/start', {
           params: { path: { key }, header: { 'Idempotency-Key': idempotencyKey } },
-          body: { input: buildStartInput(fields, values) },
+          body: { input: buildStartInput(fields, values, remaining) },
         }),
       );
       status = 202;
@@ -126,6 +147,8 @@ export function StartFormPage() {
       status = caught instanceof ApiProblem ? caught.status : undefined;
       settleAttempt(attempt, status);
       setError(caught);
+      // Someone else may have deposited into the account since the form asked.
+      void queryClient.invalidateQueries({ queryKey: ['workflow', 'deposit-allowance'] });
     } finally {
       setSending(false);
     }
@@ -143,67 +166,79 @@ export function StartFormPage() {
   }
 
   return (
-    <>
-      <PageHead title={workflow?.name ?? 'Start Flow'} />
+    <div className="flow-page">
+      <header className="flow-head">
+        <Link to="/workflow/start" className="flow-back" aria-label="Quay lại">
+          <Icon name="chevron-left" size={22} />
+        </Link>
+        <h1>{workflow?.name ?? 'Start Flow'}</h1>
+        {workflow && <span className="flow-version">v{workflow.version}</span>}
+      </header>
       <ErrorBanner error={startable.error ?? error} />
       {workflow && (
-        <form className="panel col form" onSubmit={event => void submit(event)} noValidate>
-          {shown.map(field => {
-            const value = values[field.key] ?? '';
-            if (field.type === 'staff')
+        <form className="flow-form" onSubmit={event => void submit(event)} noValidate>
+          <div className="panel flow-fields">
+            {shown.map(field => {
+              const value = values[field.key] ?? '';
+              if (field.type === 'staff')
+                return (
+                  <StaffSelect
+                    key={field.key}
+                    field={field}
+                    value={value}
+                    onChange={next => set(field.key, next)}
+                  />
+                );
+              if (field.type === 'select')
+                return (
+                  <div className="field" key={field.key}>
+                    <label htmlFor={`f-${field.key}`}>{field.label}</label>
+                    <select
+                      id={`f-${field.key}`}
+                      value={value}
+                      onChange={event => set(field.key, event.target.value)}
+                    >
+                      <option value="">Chọn</option>
+                      {(field.options ?? []).map(option => (
+                        <option key={option} value={option}>
+                          {optionLabel(option)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              const money = field.type === 'money';
+              const parsed = money ? parseVndInput(value) : null;
               return (
-                <StaffSelect
+                <Field
                   key={field.key}
-                  field={field}
+                  label={field.label}
                   value={value}
-                  onChange={next => set(field.key, next)}
+                  type={field.type === 'email' ? 'email' : 'text'}
+                  inputMode={money || field.type === 'account_number' ? 'numeric' : undefined}
+                  autoComplete="off"
+                  className={money || field.type === 'account_number' ? 'mono' : undefined}
+                  hint={parsed ? formatVnd(parsed) : undefined}
+                  error={problemOf(field)}
+                  onChange={event => set(field.key, event.target.value)}
                 />
               );
-            if (field.type === 'select')
-              return (
-                <div className="field" key={field.key}>
-                  <label htmlFor={`f-${field.key}`}>{field.label}</label>
-                  <select
-                    id={`f-${field.key}`}
-                    value={value}
-                    onChange={event => set(field.key, event.target.value)}
-                  >
-                    <option value="">Chọn</option>
-                    {(field.options ?? []).map(option => (
-                      <option key={option} value={option}>
-                        {optionLabel(option)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              );
-            const money = field.type === 'money';
-            const parsed = money ? parseVndInput(value) : null;
-            return (
-              <Field
-                key={field.key}
-                label={field.label}
-                value={value}
-                type={field.type === 'email' ? 'email' : 'text'}
-                inputMode={money || field.type === 'account_number' ? 'numeric' : undefined}
-                autoComplete="off"
-                className={money || field.type === 'account_number' ? 'mono' : undefined}
-                hint={parsed ? formatVnd(parsed) : undefined}
-                error={problemOf(field)}
-                onChange={event => set(field.key, event.target.value)}
-              />
-            );
-          })}
-          <div className="row">
-            <button type="submit" disabled={sending}>
-              Bắt đầu
-            </button>
-            <button type="button" className="chip" onClick={() => void navigate('/workflow/start')}>
+            })}
+          </div>
+          <div className="flow-actions">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => void navigate('/workflow/start')}
+            >
               Hủy
+            </button>
+            <button type="submit" disabled={sending}>
+              <Icon name="play" size={16} /> Bắt đầu
             </button>
           </div>
         </form>
       )}
-    </>
+    </div>
   );
 }

@@ -30,6 +30,8 @@ export enum ErrorCode {
   // ── Counter deposits and maker-checker (four eyes) ──
   /** A counter deposit above `DEPOSIT_LIMIT_PER_TX` (HTTP 422). Nothing is written but the audit row. */
   DEPOSIT_LIMIT_EXCEEDED = 'DEPOSIT_LIMIT_EXCEEDED',
+  /** ADR-25: the account's counter deposits today, with this one, are over the approval threshold and no checker approved. */
+  DEPOSIT_APPROVAL_REQUIRED = 'DEPOSIT_APPROVAL_REQUIRED',
   /** The approval request was already approved or rejected (HTTP 409). */
   APPROVAL_ALREADY_DECIDED = 'APPROVAL_ALREADY_DECIDED',
   /** The operator who filed a request tried to approve or reject it (HTTP 422): four eyes. */

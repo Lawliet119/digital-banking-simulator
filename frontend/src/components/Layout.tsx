@@ -29,7 +29,7 @@ const LINKS: Record<Role, Link[]> = {
   operator: [
     { to: '/operator/accounts', label: 'Tìm tài khoản', icon: 'search' },
     { to: '/operator/fraud-flags', label: 'Cờ gian lận', icon: 'flag' },
-    { to: '/operator/graph-alerts', label: 'Cảnh báo đồ thị', icon: 'network' },
+    { to: '/operator/graph-alerts', label: 'Cảnh báo rửa tiền', icon: 'network' },
   ],
   auditor: [{ to: '/audit', label: 'Nhật ký kiểm toán', icon: 'list' }],
   admin: [
@@ -82,10 +82,15 @@ function WorkflowGroup({ roles }: { roles: Role[] }) {
   const kind = staff.data?.kind;
   const children: Link[] = [];
   if (admin || kind === 'maker')
-    children.push({ to: '/workflow/start', label: 'Start Flow', icon: 'send' });
+    children.push({ to: '/workflow/start', label: 'Start Flow', icon: 'rocket' });
   if (admin) children.push({ to: '/workflow/builder', label: 'Workflow Builder', icon: 'sliders' });
   if (operator && kind === 'checker')
-    children.push({ to: '/workflow/tasks', label: 'My Tasks', icon: 'check', badge: 'tasks' });
+    children.push({
+      to: '/workflow/tasks',
+      label: 'My Tasks',
+      icon: 'check-square',
+      badge: 'tasks',
+    });
   if (children.length === 0) return null;
   return (
     <div className="nav-group">
@@ -95,7 +100,7 @@ function WorkflowGroup({ roles }: { roles: Role[] }) {
         aria-expanded={open}
         onClick={() => setOpen(value => !value)}
       >
-        <Icon name="network" size={19} />
+        <Icon name="workflow" size={19} />
         <span className="grow">Workflow</span>
         <span className={open ? 'caret open' : 'caret'}>
           <Icon name="chevron-right" size={16} />

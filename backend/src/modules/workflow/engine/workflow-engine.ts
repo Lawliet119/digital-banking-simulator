@@ -6,7 +6,8 @@ import { limitsConfig } from '@config/limits.config';
 import type { Role } from '@modules/identity';
 import { ErrorCode } from '@common/errors/error-code.enum';
 import { ActionCatalogService } from '../actions/catalog';
-import { evaluateGuard, type Scope } from '../graph/expression';
+import { evaluateGuard, refsIn, REMAINING_REF, type Scope } from '../graph/expression';
+import { DepositAllowance } from '../deposit-allowance';
 import type {
   ApiConfig,
   EndConfig,
@@ -49,6 +50,7 @@ export class WorkflowEngine {
     private readonly catalog: ActionCatalogService,
     private readonly staff: StaffDirectoryService,
     private readonly reviewLocks: AccountReviewLockService,
+    private readonly allowance: DepositAllowance,
     @Inject(limitsConfig.KEY) private readonly limits: ConfigType<typeof limitsConfig>,
   ) {}
 
@@ -110,7 +112,17 @@ export class WorkflowEngine {
           break;
         }
         case 'guard': {
-          const result = evaluateGuard(node.config as GuardConfig, scope);
+          const guard = node.config as GuardConfig;
+          if ([...refsIn(guard.left), ...refsIn(guard.right)].includes(REMAINING_REF)) {
+            const left = await this.allowance.remainingFor(
+              manager,
+              instance.graph,
+              scope.input,
+              instanceId,
+            );
+            scope.limits.depositApprovalRemaining = left.toString();
+          }
+          const result = evaluateGuard(guard, scope);
           await step(node, String(result));
           current = follow(node, String(result));
           break;

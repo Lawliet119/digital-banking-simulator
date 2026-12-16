@@ -73,6 +73,36 @@ describe('visibleFields', () => {
   });
 });
 
+describe('a rule per account', () => {
+  const DAILY: Field[] = DEPOSIT.map(field =>
+    field.key === 'approver'
+      ? { ...field, requiredIf: { field: 'amount', op: '>', value: '100000000', perAccount: true } }
+      : field,
+  );
+  const values = { accountNumber: '100000000044', amount: '84000000' };
+
+  it('TC-WF-U20 compares with what the account has left today', () => {
+    expect(keys(visibleFields(DAILY, values, '16000000'))).toContain('approver');
+    expect(missingRequired(DAILY, values, '16000000')).toEqual(['approver']);
+    expect(keys(visibleFields(DAILY, values, '84000000'))).not.toContain('approver');
+  });
+
+  it('TC-WF-U21 compares with the whole threshold until the account is known', () => {
+    expect(keys(visibleFields(DAILY, values))).not.toContain('approver');
+    expect(keys(visibleFields(DAILY, { amount: '100000001' }))).toContain('approver');
+  });
+
+  it('TC-WF-U22 leaves a rule that is not per account alone', () => {
+    expect(keys(visibleFields(DEPOSIT, values, '0'))).not.toContain('approver');
+  });
+
+  it('TC-WF-U23 sends the approver the rule asked for', () => {
+    const filled = { ...values, approver: 'c1' };
+    expect(buildStartInput(DAILY, filled, '16000000').approver).toBe('c1');
+    expect(buildStartInput(DAILY, filled, '90000000').approver).toBeUndefined();
+  });
+});
+
 describe('buildStartInput', () => {
   it('TC-WF-U04 sends only visible, non-empty fields with money and account number cleaned', () => {
     const input = buildStartInput(DEPOSIT, {

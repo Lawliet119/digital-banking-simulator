@@ -313,7 +313,7 @@ phase_worker_off() {
 phase_d_traffic() {
   need API OP_TOKEN CUST1_TOKEN CUST2_TOKEN ACC1 ACC2 ACC3
   local r code c t
-  # Nạp qua workflow counter-deposit (ADR-25): OP_TOKEN phải là maker (seed-staff-directory.sh); 40 triệu dưới ngưỡng duyệt.
+  # Nạp qua workflow counter-deposit (ADR-25): OP_TOKEN phải là maker (seed-staff-directory.sh); 40 triệu dưới ngưỡng duyệt, tính theo tổng nạp trong ngày: lần chạy thứ ba trong ngày trên cùng ACC1 sẽ bị chặn.
   local acc1_number dep
   acc1_number="$(curl -sk -m 10 "$API/v1/accounts/$ACC1" -H "Authorization: Bearer $CUST1_TOKEN" | sed -nE 's/.*"accountNumber":"([0-9]+)".*/\1/p')"
   [ -n "$acc1_number" ] || die "không đọc được số tài khoản của ACC1"

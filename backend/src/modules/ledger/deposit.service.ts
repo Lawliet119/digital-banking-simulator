@@ -32,11 +32,27 @@ export class DepositService {
     return (amount as bigint) > (this.limits.deposit.perTx as bigint);
   }
 
-  private auditCounterLimit(
+  /** Counter deposits credited to this account since 00:00 in Vietnam, in dong. */
+  async postedToday(manager: EntityManager, accountNumber: string): Promise<bigint> {
+    const [{ total }] = await manager.query<{ total: string }[]>(
+      `SELECT coalesce(sum(e.amount), 0)::text AS total
+         FROM ledger_entries e JOIN transfers t ON t.id = e.transfer_id
+        WHERE e.account_id = (SELECT id FROM accounts WHERE account_number = $1)
+          AND e.direction = 'CREDIT' AND t.type = 'DEPOSIT'
+          AND e.created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Ho_Chi_Minh')
+                              AT TIME ZONE 'Asia/Ho_Chi_Minh'`,
+      [accountNumber],
+    );
+    return BigInt(total);
+  }
+
+  /** A counter deposit that was not posted, with the rule that stopped it. */
+  auditDenied(
     manager: EntityManager,
     actor: string,
     toId: string,
     correlationId: string,
+    reason: ErrorCode,
   ): Promise<void> {
     return this.audit.record(manager, {
       actor,
@@ -45,7 +61,7 @@ export class DepositService {
       outcome: 'DENIED',
       target: { type: 'account', id: toId },
       correlationId,
-      metadata: { id: toId, reason: ErrorCode.DEPOSIT_LIMIT_EXCEEDED },
+      metadata: { id: toId, reason },
     });
   }
 
@@ -63,11 +79,13 @@ export class DepositService {
       toId: string;
       amount: Money;
       correlationId: string;
+      /** The description of the transfer, as the customer will read it; `null` for none. */
+      note?: string | null;
     },
   ): Promise<{ transferId: string | null; errorCode: string | null }> {
-    const { actor, instanceId, nodeId, toId, amount, correlationId } = input;
+    const { actor, instanceId, nodeId, toId, amount, correlationId, note = null } = input;
     if (this.exceedsCounterLimit(amount)) {
-      await this.auditCounterLimit(manager, actor, toId, correlationId);
+      await this.auditDenied(manager, actor, toId, correlationId, ErrorCode.DEPOSIT_LIMIT_EXCEEDED);
       return { transferId: null, errorCode: ErrorCode.DEPOSIT_LIMIT_EXCEEDED };
     }
     const key = `wf:${instanceId}:${nodeId}`;
@@ -77,7 +95,7 @@ export class DepositService {
     });
     const stored = await this.posting.claimKey(manager, actor, key, hash);
     if (stored) throw new Error('Workflow step was already posted');
-    const done = await this.post(manager, { actor, key, toId, amount, correlationId });
+    const done = await this.post(manager, { actor, key, toId, amount, correlationId, note });
     return {
       transferId: String(done.result.transferId),
       errorCode: done.rejected ? ErrorCode.ACCOUNT_NOT_ACTIVE : null,
@@ -86,9 +104,16 @@ export class DepositService {
 
   private async post(
     manager: EntityManager,
-    input: { actor: string; key: string; toId: string; amount: Money; correlationId: string },
+    input: {
+      actor: string;
+      key: string;
+      toId: string;
+      amount: Money;
+      correlationId: string;
+      note?: string | null;
+    },
   ): Promise<{ kind: 'done'; rejected: boolean; result: Record<string, unknown> }> {
-    const { actor, key, toId, amount, correlationId } = input;
+    const { actor, key, toId, amount, correlationId, note = null } = input;
     {
       const locked = await this.accounts.lockForUpdate([FUNDING_ACCOUNT_ID, toId], manager);
       const funding = locked.find(a => a.id === FUNDING_ACCOUNT_ID),
@@ -128,6 +153,7 @@ export class DepositService {
           amount,
           debitBalanceAfter: fromAfter,
           creditBalanceAfter: toAfter,
+          ...(note !== null && { note: { message: note } }),
         });
       }
       await this.audit.record(manager, {

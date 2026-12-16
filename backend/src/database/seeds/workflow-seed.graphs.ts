@@ -274,3 +274,23 @@ export const FRAUD_REVIEW_GRAPH: SeedGraph = {
     edge('release', 'failure', 'err'),
   ],
 };
+
+const clone = (graph: SeedGraph): SeedGraph => JSON.parse(JSON.stringify(graph)) as SeedGraph;
+const nodeOf = (graph: SeedGraph, id: string): SeedNode => {
+  const node = graph.nodes.find(item => item.id === id);
+  if (!node) throw new Error(`Seed graph has no node ${id}`);
+  return node;
+};
+const fieldsIn = (graph: SeedGraph): Json[] => nodeOf(graph, 'start').config.fields as Json[];
+
+/**
+ * `counter-deposit` with the threshold held against the account's day: the Guard and the rule of the
+ * approver field compare with what is left today, not with the whole threshold.
+ */
+export const COUNTER_DEPOSIT_DAILY_GRAPH: SeedGraph = (() => {
+  const graph = clone(COUNTER_DEPOSIT_GRAPH);
+  const approver = fieldsIn(graph).find(field => field.key === 'approver') as Json;
+  approver.requiredIf = { field: 'amount', op: '>', value: '{{limits.depositApprovalRemaining}}' };
+  nodeOf(graph, 'big').config.right = '{{limits.depositApprovalRemaining}}';
+  return graph;
+})();

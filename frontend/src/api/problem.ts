@@ -79,6 +79,7 @@ const MESSAGES: Record<string, string> = {
   FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
   FLAG_ALREADY_REVIEWED: 'Cờ này đã được review.',
   DEPOSIT_LIMIT_EXCEEDED: 'Số tiền vượt trần một lệnh nạp tại quầy.',
+  DEPOSIT_APPROVAL_REQUIRED: 'Tổng nạp trong ngày vượt ngưỡng, cần người duyệt.',
   APPROVAL_ALREADY_DECIDED: 'Yêu cầu này đã được xử lý.',
   APPROVAL_SELF_DECISION: 'Bạn không thể tự duyệt yêu cầu do mình gửi.',
   ID_CARD_UNREADABLE: 'Mã QR này không phải mã trên CCCD gắn chip.',
