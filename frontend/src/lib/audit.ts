@@ -53,6 +53,9 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   'transfer.read': 'Xem giao dịch',
   'workflow.start': 'Bắt đầu workflow',
   'workflow.task.decide': 'Quyết định task',
+  'workflow.version.create': 'Tạo phiên bản workflow',
+  'workflow.version.publish': 'Publish phiên bản workflow',
+  'workflow.version.deactivate': 'Ngừng phiên bản workflow',
   'staff.create': 'Tạo tài khoản nhân viên',
 };
 

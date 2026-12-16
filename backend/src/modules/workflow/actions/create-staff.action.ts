@@ -17,6 +17,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export class CreateStaffAction implements WorkflowAction {
   readonly name = 'create_staff_account';
   readonly requiredParams = ['email', 'role'];
+  readonly allowedStart = { roles: ['admin'], kind: null } as const;
 
   constructor(
     private readonly directory: UserDirectory,

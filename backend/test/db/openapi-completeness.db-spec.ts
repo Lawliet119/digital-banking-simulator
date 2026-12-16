@@ -46,6 +46,25 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
     '409': ['TASK_ALREADY_DECIDED'],
     '422': ['WORKFLOW_INPUT_INVALID'],
   },
+  'POST /v1/admin/workflows': { '409': ['WORKFLOW_KEY_TAKEN'] },
+  'GET /v1/admin/workflows/{id}/versions': { '404': ['WORKFLOW_NOT_FOUND'] },
+  'POST /v1/admin/workflows/{id}/versions': { '404': ['WORKFLOW_NOT_FOUND'] },
+  'GET /v1/admin/workflow-versions/{id}': { '404': ['WORKFLOW_NOT_FOUND'] },
+  'PUT /v1/admin/workflow-versions/{id}': {
+    '404': ['WORKFLOW_NOT_FOUND'],
+    '409': ['WORKFLOW_VERSION_LOCKED'],
+    '422': ['WORKFLOW_VALIDATION_FAILED'],
+  },
+  'POST /v1/admin/workflow-versions/{id}/validate': { '404': ['WORKFLOW_NOT_FOUND'] },
+  'POST /v1/admin/workflow-versions/{id}/publish': {
+    '404': ['WORKFLOW_NOT_FOUND'],
+    '409': ['WORKFLOW_VERSION_LOCKED'],
+    '422': ['WORKFLOW_VALIDATION_FAILED'],
+  },
+  'POST /v1/admin/workflow-versions/{id}/deactivate': {
+    '404': ['WORKFLOW_NOT_FOUND'],
+    '409': ['WORKFLOW_VERSION_LOCKED'],
+  },
   'GET /v1/accounts/lookup': {
     '404': ['ACCOUNT_NOT_FOUND'],
   },

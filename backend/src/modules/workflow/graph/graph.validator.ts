@@ -2,20 +2,28 @@ import { refsIn } from './expression';
 import {
   OUT_LABELS,
   type ApiConfig,
+  type EndConfig,
   type GraphEdge,
   type GraphNode,
   type GuardConfig,
   type HumanConfig,
   type NodeType,
-  type StartConfig,
   type StartField,
   type WorkflowGraph,
 } from './graph.types';
 
-/** The actions a workflow may call (Task 5 implements it), as far as the graph needs to know them. */
+/** Who starts a workflow: the roles and the operator kind of its definition. */
+export interface Starters {
+  roles: readonly string[];
+  kind: 'maker' | 'checker' | null;
+}
+
+/** The actions a workflow may call, as far as the graph needs to know them. */
 export interface ActionCatalog {
   has(name: string): boolean;
   requiredParams(name: string): string[];
+  /** The roles that may be behind a run that calls this action, and the operator kind it asks for. */
+  allowedStart(name: string): Starters;
 }
 
 export interface GraphIssue {
@@ -25,10 +33,68 @@ export interface GraphIssue {
 }
 
 const NODE_TYPES = new Set<string>(Object.keys(OUT_LABELS));
-const SYSTEM_REFS = new Set(['actor', 'limits.depositApprovalThreshold']);
+const LIMIT_REF = 'limits.depositApprovalThreshold';
+const SYSTEM_REFS = new Set(['actor', LIMIT_REF]);
+
+const FIELD_KEY = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
+/** Names the engine's scope uses: a field called one of them would hide, or be hidden by, a system value. */
+const RESERVED_KEYS = new Set([
+  'actor',
+  'limits',
+  'input',
+  'context',
+  // The forms and the engine read values with `values[key]`: on a plain object these already have one.
+  ...Object.getOwnPropertyNames(Object.prototype),
+]);
+const FIELD_TYPES = new Set(['text', 'email', 'money', 'account_number', 'select', 'staff']);
+const REQUIRED_IF_OPS = new Set(['==', '!=', '>']);
+const GUARD_OPS = new Set(['>', '>=', '<', '<=', '==', '!=']);
+const END_RESULTS = new Set(['completed', 'rejected', 'failed']);
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+/** What is wrong with one field of a start form, or `null`. The key has its own check. */
+function fieldProblem(field: Record<string, unknown>, keys: Set<unknown>): string | null {
+  if (!isText(field.label)) return 'needs a label';
+  if (typeof field.type !== 'string' || !FIELD_TYPES.has(field.type)) return 'has an unknown type';
+  if (typeof field.required !== 'boolean') return 'must say whether it is required';
+  if (
+    field.type === 'select' &&
+    !(Array.isArray(field.options) && field.options.length > 0 && field.options.every(isText))
+  ) {
+    return 'needs options';
+  }
+  if (field.type === 'staff') {
+    const filter = field.staffFilter;
+    if (
+      !isObject(filter) ||
+      filter.role !== 'operator' ||
+      (filter.kind !== 'maker' && filter.kind !== 'checker')
+    ) {
+      return 'needs a staff filter';
+    }
+  }
+  const rule = field.requiredIf;
+  if (rule !== undefined) {
+    if (
+      !isObject(rule) ||
+      !keys.has(rule.field) ||
+      typeof rule.op !== 'string' ||
+      !REQUIRED_IF_OPS.has(rule.op) ||
+      typeof rule.value !== 'string'
+    ) {
+      return 'has a condition that names no field, operator or value';
+    }
+    // `GET /startable` resolves this value with nothing but the limits in hand.
+    if (refsIn(rule.value).some(ref => ref !== LIMIT_REF)) {
+      return 'has a condition that compares with something the form cannot know';
+    }
+  }
+  return null;
+}
 
 /**
  * The checks run before a version is published (and by the builder's "Kiểm tra" button): one start, no
@@ -36,7 +102,11 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
  * the start form (or a system value), the person of a Human step is a staff field, every action exists and
  * has its parameters. The graph comes from JSON a person edited, so nothing in it is trusted.
  */
-export function validateGraph(graph: WorkflowGraph, catalog: ActionCatalog): GraphIssue[] {
+export function validateGraph(
+  graph: WorkflowGraph,
+  catalog: ActionCatalog,
+  starters?: Starters,
+): GraphIssue[] {
   if (!isObject(graph) || !Array.isArray(graph.nodes) || !Array.isArray(graph.edges)) {
     return [{ code: 'MALFORMED', message: 'A graph has nodes and edges' }];
   }
@@ -165,11 +235,61 @@ export function validateGraph(graph: WorkflowGraph, catalog: ActionCatalog): Gra
     }
   }
 
+  // Every node must be on some path from the Start, or it is work that never runs.
+  if (starts.length === 1) {
+    const reached = new Set<string>([starts[0].id]);
+    const frontier = [starts[0].id];
+    while (frontier.length > 0) {
+      for (const edge of outgoing.get(frontier.pop() as string) ?? []) {
+        if (!reached.has(edge.to)) {
+          reached.add(edge.to);
+          frontier.push(edge.to);
+        }
+      }
+    }
+    for (const node of nodes) {
+      if (!reached.has(node.id)) {
+        issues.push({
+          code: 'UNREACHABLE_NODE',
+          nodeId: node.id,
+          message: `The Start never leads to ${node.id}`,
+        });
+      }
+    }
+  }
+
   // Fields of the start form: what a reference may name, and which of them are staff.
-  const fields: StartField[] = starts.flatMap(node => {
-    const config = node.config as Partial<StartConfig> | undefined;
-    return Array.isArray(config?.fields) ? config.fields : [];
-  });
+  const fields: StartField[] = [];
+  for (const node of starts) {
+    const config = node.config;
+    if (!isObject(config) || !Array.isArray(config.fields)) {
+      issues.push({ code: 'BAD_CONFIG', nodeId: node.id, message: `${node.id} needs its fields` });
+      continue;
+    }
+    const raws: unknown[] = config.fields;
+    const keys = new Set<unknown>(raws.map(raw => (isObject(raw) ? raw.key : undefined)));
+    const seen = new Set<string>();
+    for (const raw of raws) {
+      if (!isObject(raw)) {
+        issues.push({ code: 'BAD_CONFIG', nodeId: node.id, message: 'A field is an object' });
+        continue;
+      }
+      const key = typeof raw.key === 'string' ? raw.key : '';
+      if (!FIELD_KEY.test(key) || RESERVED_KEYS.has(key) || seen.has(key)) {
+        issues.push({
+          code: 'BAD_FIELD_KEY',
+          nodeId: node.id,
+          message: `"${key}" cannot be the key of a field`,
+        });
+      }
+      seen.add(key);
+      const problem = fieldProblem(raw, keys);
+      if (problem) {
+        issues.push({ code: 'BAD_CONFIG', nodeId: node.id, message: `Field "${key}" ${problem}` });
+      }
+      fields.push(raw as unknown as StartField);
+    }
+  }
   const fieldKeys = new Set(fields.map(field => field.key));
   const knownRef = (ref: string): boolean => SYSTEM_REFS.has(ref) || fieldKeys.has(ref);
   const checkRefs = (node: GraphNode, value: unknown): void => {
@@ -185,12 +305,38 @@ export function validateGraph(graph: WorkflowGraph, catalog: ActionCatalog): Gra
     }
   };
 
+  /** An ordering compares whole numbers: a number, the limit, or a money field that is always filled in. */
+  const orderable = (operand: string): boolean => {
+    if (/^-?[0-9]+$/.test(operand)) return true;
+    const whole = /^\{\{\s*([A-Za-z0-9_.]+)\s*\}\}$/.exec(operand);
+    if (!whole) return false;
+    if (whole[1] === LIMIT_REF) return true;
+    const field = fields.find(item => item.key === whole[1]);
+    return field?.type === 'money' && field.required === true;
+  };
+  const badConfig = (node: GraphNode, message: string): void => {
+    issues.push({ code: 'BAD_CONFIG', nodeId: node.id, message: `${node.id} ${message}` });
+  };
+
   for (const node of nodes) {
     const type: NodeType = node.type;
+    if (!isObject(node.config)) {
+      if (type !== 'start') badConfig(node, 'has no configuration');
+      continue;
+    }
     if (type === 'guard') {
       const config = node.config as Partial<GuardConfig>;
       checkRefs(node, config.left);
       checkRefs(node, config.right);
+      const { left, op, right } = config;
+      if (!isText(left) || typeof right !== 'string' || !op || !GUARD_OPS.has(op)) {
+        badConfig(node, 'needs a left side, an operator and a right side');
+      } else if (op !== '==' && op !== '!=' && !(orderable(left) && orderable(right))) {
+        badConfig(node, 'orders values that are not always whole numbers');
+      }
+    } else if (type === 'end') {
+      const config = node.config as Partial<EndConfig>;
+      if (!config.result || !END_RESULTS.has(config.result)) badConfig(node, 'needs a result');
     } else if (type === 'api') {
       const config = node.config as Partial<ApiConfig>;
       if (typeof config.action !== 'string' || !catalog.has(config.action)) {
@@ -200,6 +346,19 @@ export function validateGraph(graph: WorkflowGraph, catalog: ActionCatalog): Gra
           message: `${node.id} calls an action that does not exist`,
         });
         continue;
+      }
+      if (starters) {
+        const allowed = catalog.allowedStart(config.action);
+        if (
+          !starters.roles.every(role => allowed.roles.includes(role)) ||
+          (allowed.kind !== null && starters.kind !== allowed.kind)
+        ) {
+          issues.push({
+            code: 'ACTION_NOT_ALLOWED',
+            nodeId: node.id,
+            message: `${node.id} calls ${config.action}, which the people who start this workflow may not`,
+          });
+        }
       }
       const params = isObject(config.params) ? config.params : {};
       for (const required of catalog.requiredParams(config.action)) {
@@ -211,15 +370,27 @@ export function validateGraph(graph: WorkflowGraph, catalog: ActionCatalog): Gra
           });
         }
       }
+      if (Object.values(params).some(value => typeof value !== 'string')) {
+        badConfig(node, 'has a parameter that is not text');
+      }
       for (const value of Object.values(params)) checkRefs(node, value);
     } else if (type === 'human') {
       const config = node.config as Partial<HumanConfig>;
+      if (!isText(config.title) || typeof config.requireNote !== 'boolean') {
+        badConfig(node, 'needs a title, and whether a note is required');
+      }
       const field = fields.find(item => item.key === config.assignee);
       if (!field || field.type !== 'staff') {
         issues.push({
           code: 'ASSIGNEE_NOT_STAFF_FIELD',
           nodeId: node.id,
           message: `${node.id} must take its person from a staff field of the Start`,
+        });
+      } else if (field.staffFilter?.kind === 'maker') {
+        issues.push({
+          code: 'ASSIGNEE_NOT_CHECKER_FIELD',
+          nodeId: node.id,
+          message: `${node.id} takes its person from "${field.key}", which offers makers; only a checker has My Tasks`,
         });
       }
     }

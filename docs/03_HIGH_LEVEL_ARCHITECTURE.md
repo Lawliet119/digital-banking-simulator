@@ -554,6 +554,16 @@ sequenceDiagram
 | POST | `/v1/workflow-tasks/{id}/decide` | operator, admin | UC-3 | Duyệt hoặc từ chối task giao cho tôi, quyết một lần: không phải người được giao → 403 `TASK_NOT_ASSIGNEE`; đã quyết → 409 `TASK_ALREADY_DECIDED`. Duyệt thì workflow chạy tiếp trong cùng transaction (nạp tiền thì ghi sổ, người duyệt là `initiated_by`). Audit `workflow.task.decide` |
 | GET | `/v1/workflow-staff` | operator, admin | UC-3 | Operator theo `role=operator` và `kind=maker\|checker` cho ô chọn người duyệt; không gồm chính tôi |
 | GET | `/v1/workflow-staff/me` | operator, admin | UC-3 | Vai trò và loại maker/checker của tôi, để giao diện biết hiện menu nào |
+| GET | `/v1/admin/workflows` | admin | UC-12 | Mọi workflow, kèm số của bản đang publish (ADR-25) |
+| POST | `/v1/admin/workflows` | admin | UC-12 | Tạo workflow (`key`, `name`, `startRoles`, `startKind`) cùng bản nháp v1. `startKind` chỉ đi với `startRoles = [operator]`; hai trường này không sửa được sau khi tạo. Trùng key → 409 `WORKFLOW_KEY_TAKEN`. Audit `workflow.version.create` |
+| GET | `/v1/admin/workflows/{id}/versions` | admin | UC-12 | Các phiên bản, mới trước, kèm trạng thái và email người tạo |
+| POST | `/v1/admin/workflows/{id}/versions` | admin | UC-12 | Bản nháp mới, số kế tiếp: sao chép `fromVersionId`, nếu không có thì bản đang publish, nếu không có nữa thì đồ thị chỉ có Start và End. Audit `workflow.version.create` |
+| GET | `/v1/admin/workflow-versions/{id}` | admin | UC-12 | Một phiên bản kèm đồ thị |
+| PUT | `/v1/admin/workflow-versions/{id}` | admin | UC-12 | Lưu đồ thị của bản nháp (được phép dở dang): tối đa 50 node, 200 cạnh; sai hình dạng → 422 `WORKFLOW_VALIDATION_FAILED` (`issues` mã `MALFORMED` hoặc `TOO_LARGE`; thân quá giới hạn chung của API là 413). Bản đã publish hoặc đã ngừng → 409 `WORKFLOW_VERSION_LOCKED`. Không ghi audit |
+| POST | `/v1/admin/workflow-versions/{id}/validate` | admin | UC-12 | `{ issues }`: những gì chặn publish, kèm `nodeId`; rỗng là publish được. Không ghi gì |
+| POST | `/v1/admin/workflow-versions/{id}/publish` | admin | UC-12 | Trong một transaction: bản đang publish thành `inactive`, bản nháp này thành `published`. Đồ thị chưa hợp lệ (kể cả hành động không cho người start của workflow gọi) → 422 `WORKFLOW_VALIDATION_FAILED` kèm `issues`; không phải nháp, hoặc bản khác vừa publish trước → 409 `WORKFLOW_VERSION_LOCKED`. Audit `workflow.version.publish` (và `workflow.version.deactivate` cho bản cũ) |
+| POST | `/v1/admin/workflow-versions/{id}/deactivate` | admin | UC-12 | Ngừng bản đang publish: workflow không start được nữa, lượt đang chờ vẫn chạy xong. Không phải bản published → 409 `WORKFLOW_VERSION_LOCKED`. Audit `workflow.version.deactivate` |
+| GET | `/v1/admin/workflow-actions` | admin | UC-12 | Danh sách hành động cố định cho node API, kèm tham số bắt buộc |
 | GET | `/health/live`, `/health/ready` | — | — | Cho load balancer |
 
 **Quy ước chung:**
@@ -584,6 +594,9 @@ sequenceDiagram
 | `WORKFLOW_NOT_FOUND` | 404 | Workflow, lượt chạy hoặc task không có, hoặc không phải của người gọi | ADR-25 |
 | `WORKFLOW_NOT_STARTABLE` | 403 | Vai trò hoặc loại maker/checker của người gọi không được start workflow này | ADR-25 |
 | `WORKFLOW_INPUT_INVALID` | 422 | Form start (hoặc ghi chú bắt buộc khi duyệt) không hợp lệ; kèm `issues` | ADR-25 |
+| `WORKFLOW_VALIDATION_FAILED` | 422 | Đồ thị không lưu được (sai hình dạng) hoặc không publish được; kèm `issues` với `code` và `nodeId` | ADR-25 |
+| `WORKFLOW_VERSION_LOCKED` | 409 | Phiên bản không ở trạng thái cần thiết: sửa và publish cần bản nháp, ngừng cần bản đang publish; hoặc bản khác vừa được publish trước | ADR-25 |
+| `WORKFLOW_KEY_TAKEN` | 409 | Đã có workflow với key này | ADR-25 |
 | `TASK_NOT_ASSIGNEE` | 403 | Người gọi không phải người được giao task | ADR-25 |
 | `TASK_ALREADY_DECIDED` | 409 | Task đã được duyệt hoặc từ chối | Quyết một lần; DB cũng chặn |
 | `ASSIGNEE_NOT_CHECKER` | 422 | Người được chọn duyệt không phải operator loại checker (mã của lượt chạy `FAILED`) | ADR-25 |
@@ -623,7 +636,7 @@ Bốn mã đầu cũng là tập `RejectReason`: chuỗi lưu trong database và
 | `create-staff` | admin | `start (email, role, kind) → api create_staff_account → end`; lỗi → `end(failed)` |
 | `counter-deposit` | operator loại maker | `start → guard (số tiền > ngưỡng)`: không vượt → `api deposit`; vượt → `human` (checker được chỉ định) → duyệt: `api deposit`, từ chối: `end(rejected)` |
 
-Task chỉ giao đích danh, người duyệt phải là operator loại checker và khác người start (CHECK ở DB). Sáu bảng mới là bằng chứng chỉ thêm (trigger chặn `DELETE`, `TRUNCATE`; `graph` của bản đã publish bất biến). Ngoài phạm vi bản này: màn Workflow Builder (PR W2) và gỡ đường nạp tiền cũ (PR W3).
+Task chỉ giao đích danh, người duyệt phải là operator loại checker và khác người start (CHECK ở DB). Sáu bảng mới là bằng chứng chỉ thêm (trigger chặn `DELETE`, `TRUNCATE`; `graph` của bản đã publish bất biến). Admin dựng và publish workflow ở màn **Workflow Builder** qua `/v1/admin/workflow*`: lưu nháp chỉ kiểm tra hình dạng, publish kiểm tra cả đồ thị và hành động được phép, mỗi workflow có tối đa một bản published. Danh sách hành động cố định trong code; `start_roles`/`start_kind` không sửa được sau khi tạo (giới hạn ở ADR-25). Ngoài phạm vi: gỡ đường nạp tiền cũ (PR W3).
 
 ---
 

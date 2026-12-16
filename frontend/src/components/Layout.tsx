@@ -85,6 +85,7 @@ function WorkflowGroup({ roles }: { roles: Role[] }) {
   const children: Link[] = [];
   if (admin || kind === 'maker')
     children.push({ to: '/workflow/start', label: 'Start Flow', icon: 'send' });
+  if (admin) children.push({ to: '/workflow/builder', label: 'Workflow Builder', icon: 'sliders' });
   if (operator && kind === 'checker')
     children.push({ to: '/workflow/tasks', label: 'My Tasks', icon: 'check', badge: 'tasks' });
   if (children.length === 0) return null;
