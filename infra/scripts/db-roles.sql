@@ -236,6 +236,14 @@ BEGIN
     GRANT SELECT, INSERT ON public.workflow_instance_secrets TO dbs_api;
   END IF;
 END $$;
+-- ADR-25 (migration 1795000054000): attachments of runs. The only update is binding a file to its run.
+DO $$
+BEGIN
+  IF to_regclass('public.workflow_files') IS NOT NULL THEN
+    GRANT SELECT, INSERT ON public.workflow_files TO dbs_api;
+    GRANT UPDATE (instance_id, field_key) ON public.workflow_files TO dbs_api;
+  END IF;
+END $$;
 -- ADR-26 (migration 1795000051000): the run that holds a review lock, written with accounts.status.
 DO $$
 BEGIN

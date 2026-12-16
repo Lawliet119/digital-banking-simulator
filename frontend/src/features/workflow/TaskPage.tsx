@@ -6,7 +6,8 @@ import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { PageHead, Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
-import { fieldDisplay, noteMissing, taskStatus } from '../../lib/workflow';
+import { noteMissing, taskStatus } from '../../lib/workflow';
+import { FieldValue } from './FieldValue';
 import { TaskReview } from './TaskReview';
 
 /** `/workflow/tasks/:id`: what I am asked to approve, who it is for (name masked), and the decision. */
@@ -77,7 +78,9 @@ export function TaskPage() {
                 .map(field => (
                   <Fragment key={field.key}>
                     <dt>{field.label}</dt>
-                    <dd>{fieldDisplay(field)}</dd>
+                    <dd>
+                      <FieldValue field={field} />
+                    </dd>
                   </Fragment>
                 ))}
               <Fragment>

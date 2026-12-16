@@ -49,7 +49,12 @@ function senderDeposit(transfers, senders, amount) {
   return (share * 2n > 5000000n ? share * 2n : 5000000n).toString();
 }
 
-async function call(baseUrl, path, token, { method = "GET", body, key } = {}) {
+async function call(baseUrl, path, token, { method = "GET", body, key, file } = {}) {
+  let form;
+  if (file) {
+    form = new FormData();
+    form.append("file", new Blob([file.content], { type: file.type }), file.name);
+  }
   const response = await fetch(`${baseUrl}${path}`, {
     method,
     headers: {
@@ -57,7 +62,7 @@ async function call(baseUrl, path, token, { method = "GET", body, key } = {}) {
       ...(body ? { "Content-Type": "application/json" } : {}),
       ...(key ? { "Idempotency-Key": key } : {}),
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: form ?? (body ? JSON.stringify(body) : undefined),
     signal: AbortSignal.timeout(15000),
   });
   const text = await response.text();

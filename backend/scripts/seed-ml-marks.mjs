@@ -29,6 +29,19 @@ if (!operator || !Array.isArray(customers) || customers.length < 3) {
 const PIN = process.env.SEED_TRANSACTION_PIN ?? '482915';
 const base = api.replace(/\/+$/, '');
 
+/** The signed slip the `counter-deposit` form asks for. */
+async function uploadSlip(token) {
+  const form = new FormData();
+  form.append('file', new Blob(['%PDF-1.4\nseed\n%%EOF'], { type: 'application/pdf' }), 'giay-nop-tien.pdf');
+  const res = await fetch(`${base}/v1/workflow-files`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  if (res.status !== 201) throw new Error(`POST /v1/workflow-files -> ${res.status}`);
+  return (await res.json()).id;
+}
+
 async function call(token, method, path, body, idempotent = false) {
   const res = await fetch(base + path, {
     method,
@@ -53,7 +66,8 @@ const made = [];
 for (let wave = 1; wave <= Number(waves); wave += 1) {
   const fresh = await call(A, 'POST', '/v1/accounts', { type: 'CHECKING' });
   // Counter deposit (ADR-25): the operator of this script must be a registered maker.
-  const paid = await call(operator, 'POST', '/v1/workflows/counter-deposit/start', { input: { accountNumber: fresh.accountNumber, amount: '21000000', payerName: 'Seed', payerIdNumber: '000000000000' } }, true);
+  const depositSlip = await uploadSlip(operator);
+  const paid = await call(operator, 'POST', '/v1/workflows/counter-deposit/start', { input: { accountNumber: fresh.accountNumber, amount: '21000000', payerName: 'Seed', payerIdNumber: '000000000000', depositSlip } }, true);
   if (paid.status !== 'COMPLETED') throw new Error(`nạp tiền chưa xong: lượt ${paid.instanceId} đang ${paid.status}`);
   const toB = await firstChecking(B);
   const toC = await firstChecking(C);

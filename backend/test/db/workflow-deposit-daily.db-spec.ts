@@ -4,7 +4,7 @@ import request from 'supertest';
 import { COUNTER_DEPOSIT_GRAPH } from '../../src/database/seeds/workflow-seed.graphs';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
-import { PAYER } from '../support/counter-deposit';
+import { PAYER, startWithFiles, uploadPdf } from '../support/counter-deposit';
 import { checkLedgerInvariants } from '../support/invariants';
 
 const THRESHOLD = 100_000_000n;
@@ -44,11 +44,17 @@ describe('Counter deposits against the daily approval threshold', () => {
     return { token, id };
   };
   const start = (input: Record<string, string>, key = 'counter-deposit') =>
-    request(app.url)
-      .post(`/v1/workflows/${key}/start`)
-      .auth(maker.token, { type: 'bearer' })
-      .set('Idempotency-Key', randomUUID())
-      .send({ input: key === 'counter-deposit' ? { ...PAYER, ...input } : input });
+    startWithFiles(
+      app.url,
+      maker.token,
+      key === 'counter-deposit' ? ['depositSlip', 'fundsDocument'] : [],
+      files =>
+        request(app.url)
+          .post(`/v1/workflows/${key}/start`)
+          .auth(maker.token, { type: 'bearer' })
+          .set('Idempotency-Key', randomUUID())
+          .send({ input: key === 'counter-deposit' ? { ...PAYER, ...files, ...input } : input }),
+    );
   const approve = async (instanceId: string) => {
     const [{ id }] = (await q('SELECT id FROM workflow_tasks WHERE instance_id=$1', [
       instanceId,
@@ -216,12 +222,13 @@ describe('Counter deposits against the daily approval threshold', () => {
   it('TC-WF-215 a retry that overlaps its own first request is answered with that run, and posts once', async () => {
     const target = await account();
     const key = randomUUID();
+    const depositSlip = await uploadPdf(app.url, maker.token);
     const send = () =>
       request(app.url)
         .post('/v1/workflows/counter-deposit/start')
         .auth(maker.token, { type: 'bearer' })
         .set('Idempotency-Key', key)
-        .send({ input: { ...PAYER, accountNumber: target.number, amount: M(60) } })
+        .send({ input: { ...PAYER, depositSlip, accountNumber: target.number, amount: M(60) } })
         .then(res => res);
     const other = new DataSource({ type: 'postgres', url: db.url });
     await other.initialize();

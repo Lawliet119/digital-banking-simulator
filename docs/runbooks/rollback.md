@@ -141,3 +141,7 @@ Các bước 1–3 từng được tự động hóa trong Phase A và D của [
 
 - Chi tiết, cách đo và bằng chứng: [DBS-156](../features/DBS-156-rollback-drill.md) §8 và [`timings.md`](../deliverables/P3-rollback-drill/timings.md).
 - Chưa làm: rollback qua workflow `Deploy` thật qua OIDC ([BL-104](../BACKLOG.md)), video màn hình thật ([BL-393](../BACKLOG.md)), đường «đăng ký lại revision `INACTIVE`» ([BL-394](../BACKLOG.md)).
+
+## Mốc không rollback image qua được
+
+- **Migration `1795000052000` đến `1795000054000` (workflow nạp tiền và khóa tài khoản):** chúng publish graph mà image cũ không đọc được, nên image trước `1795000052000` trả 500 ở Start Flow. Sửa tiến thay vì rollback. Chi tiết và điều kiện kho tệp: [ADR-25](../adr/0025-workflow-engine.md), mục "Deploy và rollback".

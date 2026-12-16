@@ -54,6 +54,7 @@ const FIELD_TYPES = new Set([
   'select',
   'staff',
   'id_number',
+  'file',
   'fraud_flag',
   'graph_alert',
 ]);

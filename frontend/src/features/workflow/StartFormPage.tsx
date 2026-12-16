@@ -20,6 +20,7 @@ import {
   staffFilterOf,
   visibleFields,
 } from '../../lib/workflow';
+import { FileInput } from './FileInput';
 import { optionLabel, patternLabel } from './labels';
 
 type StartField = Schemas['StartFieldDto'];
@@ -91,6 +92,7 @@ export function StartFormPage() {
   const [edited, setValues] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState(false);
   const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<unknown>();
 
   const workflow = startable.data?.find(item => item.key === key);
@@ -224,6 +226,16 @@ export function StartFormPage() {
                     onChange={next => set(field.key, next)}
                   />
                 );
+              if (field.type === 'file')
+                return (
+                  <FileInput
+                    key={field.key}
+                    label={field.label}
+                    error={problemOf(field)}
+                    onChange={next => set(field.key, next)}
+                    onBusy={busy => setUploading(count => count + (busy ? 1 : -1))}
+                  />
+                );
               if (['select', 'fraud_flag', 'graph_alert'].includes(field.type))
                 return (
                   <div className="field" key={field.key}>
@@ -290,7 +302,7 @@ export function StartFormPage() {
             >
               Hủy
             </button>
-            <button type="submit" disabled={sending}>
+            <button type="submit" disabled={sending || uploading > 0}>
               <Icon name="play" size={16} /> Bắt đầu
             </button>
           </div>

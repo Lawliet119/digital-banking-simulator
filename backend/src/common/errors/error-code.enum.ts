@@ -32,6 +32,12 @@ export enum ErrorCode {
   DEPOSIT_LIMIT_EXCEEDED = 'DEPOSIT_LIMIT_EXCEEDED',
   /** ADR-25: the account's counter deposits today, with this one, are over the approval threshold and no checker approved. */
   DEPOSIT_APPROVAL_REQUIRED = 'DEPOSIT_APPROVAL_REQUIRED',
+  /** A workflow attachment is larger than the limit. */
+  WORKFLOW_FILE_TOO_LARGE = 'WORKFLOW_FILE_TOO_LARGE',
+  /** A workflow attachment is not a PDF, PNG or JPEG. */
+  WORKFLOW_FILE_TYPE_NOT_ALLOWED = 'WORKFLOW_FILE_TYPE_NOT_ALLOWED',
+  /** This environment has nowhere to keep workflow attachments. */
+  WORKFLOW_FILE_STORAGE_UNAVAILABLE = 'WORKFLOW_FILE_STORAGE_UNAVAILABLE',
   /** The approval request was already approved or rejected (HTTP 409). */
   APPROVAL_ALREADY_DECIDED = 'APPROVAL_ALREADY_DECIDED',
   /** The operator who filed a request tried to approve or reject it (HTTP 422): four eyes. */

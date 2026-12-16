@@ -14,6 +14,9 @@ import { ReviewLockAction } from './actions/review-lock.action';
 import { AccountContextReader } from './account-context.reader';
 import { DepositAllowance } from './deposit-allowance';
 import { InstanceSecrets } from './instance-secrets';
+import { FILE_STORAGE, fileStorageFrom } from './files/file-storage';
+import { WorkflowFiles } from './files/workflow-files.service';
+import { WorkflowFilesController } from './files/workflow-files.controller';
 import { WorkflowEngine } from './engine/workflow-engine';
 import { StaffDirectoryService } from './staff/staff-directory.service';
 import { WorkflowController } from './workflow.controller';
@@ -21,8 +24,10 @@ import { WorkflowService } from './workflow.service';
 
 @Module({
   imports: [AccountsModule, AuditModule, IdentityModule, LedgerModule],
-  controllers: [WorkflowController, AdminWorkflowController],
+  controllers: [WorkflowController, WorkflowFilesController, AdminWorkflowController],
   providers: [
+    { provide: FILE_STORAGE, useFactory: () => fileStorageFrom(process.env) },
+    WorkflowFiles,
     StaffDirectoryService,
     DepositAllowance,
     AccountContextReader,

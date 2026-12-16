@@ -75,6 +75,7 @@ test("P0-C runInjection executes all 6 patterns including mid-run ATO_DRAIN and 
       calls.push({ path, body: opts?.body });
       if (path === "/v1/customers/me") return { status: 201, json: { id: "cust-1" } };
       if (path === "/v1/accounts") return { status: 201, json: { id: uuid(9000 + txSeq++), accountNumber: "100000000006" } };
+      if (path === "/v1/workflow-files") return { status: 201, json: { id: "slip-1" } };
       if (path === "/v1/workflows/counter-deposit/start") return { status: 202, json: { instanceId: uuid(8000 + txSeq++), status: "COMPLETED" } };
       if (path === "/v1/transfers") return { status: 201, json: { status: "COMPLETED", transferId: uuid(txSeq++) } };
       throw new Error(`Unexpected path ${path}`);
@@ -101,7 +102,7 @@ test("P0-C runInjection executes all 6 patterns including mid-run ATO_DRAIN and 
     assert(entries.every((e) => e.label === "FRAUD"));
     // Verify ATO_DRAIN opened a fresh account and deposited 13M then drained 12M
     const atoDeposit = calls.find((c) => c.path === "/v1/workflows/counter-deposit/start");
-    assert.deepEqual(atoDeposit.body.input, { accountNumber: "100000000006", amount: "13000000", payerName: "Load test", payerIdNumber: "000000000000" });
+    assert.deepEqual(atoDeposit.body.input, { accountNumber: "100000000006", amount: "13000000", payerName: "Load test", payerIdNumber: "000000000000", depositSlip: "slip-1" });
     const atoEntry = entries.find((e) => e.pattern === "ATO_DRAIN");
     assert.equal(atoEntry.steps[0].amount, "12000000");
   } finally {
@@ -112,9 +113,11 @@ test("P0-C runInjection executes all 6 patterns including mid-run ATO_DRAIN and 
 test("counterDeposit stops on a run that did not complete, and on a refused request", async () => {
   const { counterDeposit } = createRequire(import.meta.url)("../lib/counter-deposit.cjs");
   const account = { accountNumber: "100000000006" };
-  const waiting = async () => ({ status: 202, json: { instanceId: "run-1", status: "WAITING" } });
+  const slipThen = (answer) => async (_base, path) =>
+    path === "/v1/workflow-files" ? { status: 201, json: { id: "slip-1" } } : answer;
+  const waiting = slipThen({ status: 202, json: { instanceId: "run-1", status: "WAITING" } });
   await assert.rejects(counterDeposit(waiting, "http://api", "t", account, "150000000", "k"), /run-1 is WAITING/);
-  const refused = async () => ({ status: 403, json: { errorCode: "STAFF_NOT_REGISTERED" } });
+  const refused = slipThen({ status: 403, json: { errorCode: "STAFF_NOT_REGISTERED" } });
   await assert.rejects(counterDeposit(refused, "http://api", "t", account, "1000", "k"), /403 STAFF_NOT_REGISTERED/);
 });
 

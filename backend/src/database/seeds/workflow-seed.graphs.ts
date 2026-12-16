@@ -362,6 +362,36 @@ export const FRAUD_REVIEW_REASON_GRAPH: SeedGraph = (() => {
   return graph;
 })();
 
+const file = (key: string, label: string, requiredIf?: Json): Json =>
+  requiredIf
+    ? { key, label, type: 'file', required: false, requiredIf }
+    : { key, label, type: 'file', required: true };
+
+/** `counter-deposit` with the signed slip and, when a checker must approve, the source-of-funds document. */
+export const COUNTER_DEPOSIT_FILES_GRAPH: SeedGraph = (() => {
+  const graph = clone(COUNTER_DEPOSIT_PAYER_GRAPH);
+  addFields(graph, 'approver', [
+    file('depositSlip', 'Giấy nộp tiền có chữ ký'),
+    file('fundsDocument', 'Chứng từ nguồn tiền', {
+      field: 'amount',
+      op: '>',
+      value: '{{limits.depositApprovalRemaining}}',
+    }),
+  ]);
+  return graph;
+})();
+
+/** `fraud-review` with the document a reason rests on: the customer's report or the police letter. */
+export const FRAUD_REVIEW_FILES_GRAPH: SeedGraph = (() => {
+  const graph = clone(FRAUD_REVIEW_REASON_GRAPH);
+  const when = (value: string) => ({ field: 'reason', op: '==', value });
+  addFields(graph, 'checker', [
+    file('complaintFile', 'Đơn tố cáo', when('customer_report')),
+    file('policeFile', 'Công văn', when('police_request')),
+  ]);
+  return graph;
+})();
+
 /** `create-staff` with who the employee is: name, employee code and branch. */
 export const CREATE_STAFF_PROFILE_GRAPH: SeedGraph = (() => {
   const graph = clone(CREATE_STAFF_GRAPH);

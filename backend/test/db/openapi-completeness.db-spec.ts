@@ -39,6 +39,12 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
     '422': ['WORKFLOW_INPUT_INVALID', 'IDEMPOTENCY_KEY_REUSED', 'WORKFLOW_REVIEW_UNRESOLVED'],
   },
   'GET /v1/workflow-instances/{id}': { '404': ['WORKFLOW_NOT_FOUND'] },
+  'POST /v1/workflow-files': {
+    '413': ['WORKFLOW_FILE_TOO_LARGE'],
+    '415': ['WORKFLOW_FILE_TYPE_NOT_ALLOWED'],
+    '503': ['WORKFLOW_FILE_STORAGE_UNAVAILABLE'],
+  },
+  'GET /v1/workflow-files/{id}': { '404': ['WORKFLOW_NOT_FOUND'] },
   'GET /v1/workflow-tasks/{id}': { '404': ['WORKFLOW_NOT_FOUND'] },
   'POST /v1/workflow-tasks/{id}/decide': {
     '403': ['TASK_NOT_ASSIGNEE'],

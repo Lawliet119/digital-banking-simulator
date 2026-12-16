@@ -20,6 +20,8 @@ export type FieldType =
   | 'staff'
   /** A citizen id: stored sealed, shown masked. */
   | 'id_number'
+  /** An attachment: the id of a file the starter uploaded. */
+  | 'file'
   /** A fraud flag of the account the form names, by transfer id. */
   | 'fraud_flag'
   /** A money-laundering alert the account the form names is part of. */

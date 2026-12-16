@@ -76,7 +76,7 @@ describe('Workflow engine schema', () => {
         key: 'counter-deposit',
         startRoles: ['operator'],
         startKind: 'maker',
-        version: 3,
+        version: 4,
         status: 'published',
       },
       {
@@ -90,7 +90,7 @@ describe('Workflow engine schema', () => {
         key: 'fraud-review',
         startRoles: ['operator'],
         startKind: 'maker',
-        version: 2,
+        version: 3,
         status: 'published',
       },
     ]);

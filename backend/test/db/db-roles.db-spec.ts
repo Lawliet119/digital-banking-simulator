@@ -492,7 +492,10 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
                 has_column_privilege('dbs_api', 'public.staff_directory', 'employee_code', 'SELECT, INSERT') AS "employeeCode",
                 has_table_privilege('dbs_api', 'public.graph_alerts', 'SELECT') AS alerts,
                 has_table_privilege('dbs_api', 'public.graph_alert_reviews', 'SELECT') AS "alertReviews",
-                has_table_privilege('dbs_api', 'public.donation_notes', 'SELECT') AS notes`,
+                has_table_privilege('dbs_api', 'public.donation_notes', 'SELECT') AS notes,
+                has_table_privilege('dbs_api', 'public.workflow_files', 'SELECT, INSERT') AS files,
+                has_column_privilege('dbs_api', 'public.workflow_files', 'instance_id', 'UPDATE') AS "fileBind",
+                has_column_privilege('dbs_api', 'public.workflow_files', 'storage_key', 'UPDATE') AS "fileRewrite"`,
       )) as Record<string, boolean>[];
       expect(row).toEqual({
         reviewLock: true,
@@ -515,6 +518,9 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
         alerts: true,
         alertReviews: true,
         notes: true,
+        files: true,
+        fileBind: true,
+        fileRewrite: false,
       });
     } finally {
       await own.drop();

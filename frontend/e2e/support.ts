@@ -75,7 +75,20 @@ export async function deposit(
   account: Pick<Customer, 'accountNumber'>,
   amount: string,
 ) {
-  const api = asUser(request, await tokenFor(request, 'operator', freshSub('operator'), 'maker'));
+  const token = await tokenFor(request, 'operator', freshSub('operator'), 'maker');
+  const api = asUser(request, token);
+  const slip = await request.post('/v1/workflow-files', {
+    headers: { Authorization: `Bearer ${token}` },
+    multipart: {
+      file: {
+        name: 'giay-nop-tien.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.4\ne2e\n%%EOF'),
+      },
+    },
+  });
+  expect(slip.status()).toBe(201);
+  const { id: depositSlip } = (await slip.json()) as { id: string };
   const response = await api.post(
     '/v1/workflows/counter-deposit/start',
     {
@@ -84,6 +97,7 @@ export async function deposit(
         amount,
         payerName: 'Người nộp e2e',
         payerIdNumber: '000000000000',
+        depositSlip,
       },
     },
     { 'Idempotency-Key': randomUUID() },

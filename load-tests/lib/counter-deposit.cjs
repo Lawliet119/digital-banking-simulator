@@ -4,6 +4,12 @@
  * threshold, otherwise the run waits for a checker and the fixture would have no money in it.
  */
 async function counterDeposit(call, baseUrl, token, account, amount, key) {
+  // The form asks for the signed slip: one small object is stored per deposit.
+  const slip = await call(baseUrl, "/v1/workflow-files", token, {
+    method: "POST",
+    file: { name: "giay-nop-tien.pdf", type: "application/pdf", content: "%PDF-1.4\nload-test\n%%EOF" },
+  });
+  if (slip.status !== 201) throw new Error(`Deposit slip refused: ${slip.status} ${slip.json?.errorCode ?? ""}`);
   const res = await call(baseUrl, "/v1/workflows/counter-deposit/start", token, {
     method: "POST",
     body: {
@@ -12,6 +18,7 @@ async function counterDeposit(call, baseUrl, token, account, amount, key) {
         amount,
         payerName: "Load test",
         payerIdNumber: "000000000000",
+        depositSlip: slip.json.id,
       },
     },
     key,

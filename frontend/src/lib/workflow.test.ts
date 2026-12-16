@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Schemas } from '../api/client';
 import {
   fieldDisplay,
+  fileError,
   idNumberError,
   noteMissing,
   buildStartInput,
@@ -210,5 +211,13 @@ describe('business fields', () => {
     expect(fieldDisplay({ type: 'select', value: 'savings' })).toBe('Tiền tiết kiệm');
     expect(fieldDisplay({ type: 'text', value: 'other' })).toBe('other');
     expect(fieldDisplay({ type: 'text', value: '' })).toBe('–');
+  });
+});
+
+describe('file fields', () => {
+  it('TC-WF-U34 a picked file is refused before upload when it is empty or over 5 MB', () => {
+    expect(fileError({ size: 0 })).toBe('Tệp rỗng');
+    expect(fileError({ size: 5 * 1024 * 1024 + 1 })).toBe('Tệp tối đa 5 MB');
+    expect(fileError({ size: 5 * 1024 * 1024 })).toBeUndefined();
   });
 });

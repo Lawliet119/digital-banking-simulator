@@ -95,6 +95,29 @@ resource "aws_wafv2_web_acl" "main" {
         managed_rule_group_statement {
           name        = rule.value.group_name
           vendor_name = "AWS"
+
+          dynamic "scope_down_statement" {
+            for_each = rule.key == "common" && var.common_rules_exempt_path != "" ? [1] : []
+            content {
+              not_statement {
+                statement {
+                  byte_match_statement {
+                    search_string         = var.common_rules_exempt_path
+                    positional_constraint = "EXACTLY"
+
+                    field_to_match {
+                      uri_path {}
+                    }
+
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
 
