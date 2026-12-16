@@ -56,6 +56,22 @@ Role API trên AWS có thêm đúng một policy `manage-staff-users` (ba hành 
 - `staff_directory.role` có thể lệch nếu ai đó đổi nhóm trực tiếp trên Cognito. Quyền thật theo token nên không có lỗ hổng, chỉ lệch ô chọn người duyệt.
 - Tài khoản nhân viên tạo ngoài workflow (tài khoản demo) phải được script `infra/scripts/seed-staff-directory.sh` ghi vào `staff_directory`, nếu không sẽ bị `STAFF_NOT_REGISTERED`.
 
+## Cập nhật 2026-12-16: Workflow Builder (PR W2)
+
+Admin dựng, kiểm tra, publish và ngừng workflow trên giao diện (`/workflow/builder`), qua API `/v1/admin/workflow*` chỉ cho `admin`.
+
+- **Lưu nháp chỉ kiểm tra hình dạng** (tối đa 50 node, 200 cạnh, khóa và kiểu dữ liệu hợp lệ, thuộc tính lạ bị bỏ); **kiểm tra và publish mới chạy `validateGraph`**. Bản nháp dở dang lưu được, bản publish luôn chạy được.
+- **Mỗi workflow có tối đa một bản published.** Publish bản mới chuyển bản cũ sang `inactive` trong cùng transaction; index `workflow_versions_one_published` chặn hai lần publish đồng thời. Lượt đang chờ vẫn chạy theo bản đã ghim.
+- **Hành động vẫn là danh sách cố định trong code**, và mỗi hành động khai ai được start workflow chứa nó: `create_staff_account` chỉ `admin`, `deposit` chỉ operator loại maker. Sai thì publish trả `ACTION_NOT_ALLOWED`; thêm tổ hợp mới phải sửa code.
+- **Audit:** `workflow.version.create`, `workflow.version.publish`, `workflow.version.deactivate` (kể cả bản cũ bị thay khi publish), target `workflow_version`.
+
+### Giới hạn đã biết của W2
+
+- **`start_roles` và `start_kind` không sửa được sau khi tạo workflow**: role API không có `UPDATE` trên `workflow_definitions`. Màn "Cài đặt" của mockup không làm; chọn sai thì tạo workflow khác.
+- **Một admin publish được bản `counter-deposit` không có Guard hoặc không có bước Human**, tức là bỏ bốn mắt cho tiền nạp tại quầy (trần mỗi lệnh nạp vẫn áp dụng). Chưa có duyệt hai người cho việc publish; dấu vết là audit `workflow.version.publish`.
+- **Body lưu nháp chịu giới hạn JSON chung của ứng dụng (100 KB)**: lớn hơn thì 413, trước khi tới giới hạn 256 KiB của đồ thị.
+- **Workflow chỉ cho `auditor` start thì chưa ai start được**: API start của nhân viên chỉ nhận operator và admin.
+
 ## Các phương án đã loại
 
 | Phương án | Vì sao loại |

@@ -636,7 +636,7 @@ Bốn mã đầu cũng là tập `RejectReason`: chuỗi lưu trong database và
 | `create-staff` | admin | `start (email, role, kind) → api create_staff_account → end`; lỗi → `end(failed)` |
 | `counter-deposit` | operator loại maker | `start → guard (số tiền > ngưỡng)`: không vượt → `api deposit`; vượt → `human` (checker được chỉ định) → duyệt: `api deposit`, từ chối: `end(rejected)` |
 
-Task chỉ giao đích danh, người duyệt phải là operator loại checker và khác người start (CHECK ở DB). Sáu bảng mới là bằng chứng chỉ thêm (trigger chặn `DELETE`, `TRUNCATE`; `graph` của bản đã publish bất biến). Ngoài phạm vi bản này: màn Workflow Builder (PR W2) và gỡ đường nạp tiền cũ (PR W3).
+Task chỉ giao đích danh, người duyệt phải là operator loại checker và khác người start (CHECK ở DB). Sáu bảng mới là bằng chứng chỉ thêm (trigger chặn `DELETE`, `TRUNCATE`; `graph` của bản đã publish bất biến). Admin dựng và publish workflow ở màn **Workflow Builder** qua `/v1/admin/workflow*`: lưu nháp chỉ kiểm tra hình dạng, publish kiểm tra cả đồ thị và hành động được phép, mỗi workflow có tối đa một bản published. Danh sách hành động cố định trong code; `start_roles`/`start_kind` không sửa được sau khi tạo (giới hạn ở ADR-25). Ngoài phạm vi: gỡ đường nạp tiền cũ (PR W3).
 
 ---
 
