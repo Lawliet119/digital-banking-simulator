@@ -467,6 +467,46 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
     await denied(workerSource.query('DELETE FROM risk_decisions'));
   });
 
+  it('TC-FR-50 db-roles.sql keeps what the workflow engine and the review lock need (it revokes everything first)', async () => {
+    const own = await createTempDatabase();
+    try {
+      await migrate(own.url);
+      await own.runner.query(sql);
+      const [row] = (await own.runner.query(
+        `SELECT has_column_privilege('dbs_api', 'public.accounts', 'review_instance_id', 'UPDATE') AS "reviewLock",
+                has_table_privilege('dbs_api', 'public.workflow_definitions', 'SELECT, INSERT') AS definitions,
+                has_column_privilege('dbs_api', 'public.workflow_versions', 'status', 'UPDATE') AS versions,
+                has_column_privilege('dbs_api', 'public.workflow_instances', 'context', 'UPDATE') AS instances,
+                has_column_privilege('dbs_api', 'public.workflow_tasks', 'decision', 'UPDATE') AS tasks,
+                has_table_privilege('dbs_api', 'public.workflow_steps', 'INSERT') AS steps,
+                has_sequence_privilege('dbs_api', 'public.workflow_steps_id_seq', 'USAGE') AS "stepIds",
+                has_table_privilege('dbs_api', 'public.staff_directory', 'INSERT') AS directory,
+                has_table_privilege('dbs_api', 'public.workflow_tasks', 'DELETE') AS "canDelete",
+                has_table_privilege('dbs_readonly', 'public.workflow_steps', 'SELECT') AS "readonlySteps",
+                has_column_privilege('dbs_readonly', 'public.workflow_instances', 'status', 'SELECT') AS "readonlyStatus",
+                has_column_privilege('dbs_readonly', 'public.workflow_instances', 'context', 'SELECT') AS "readonlyContext",
+                has_column_privilege('dbs_readonly', 'public.workflow_tasks', 'note', 'SELECT') AS "readonlyNote"`,
+      )) as Record<string, boolean>[];
+      expect(row).toEqual({
+        reviewLock: true,
+        definitions: true,
+        versions: true,
+        instances: true,
+        tasks: true,
+        steps: true,
+        stepIds: true,
+        directory: true,
+        canDelete: false,
+        readonlySteps: true,
+        readonlyStatus: true,
+        readonlyContext: false,
+        readonlyNote: false,
+      });
+    } finally {
+      await own.drop();
+    }
+  });
+
   it('TC-G0-50 graph layer: the worker reads the graph view and writes features and alerts but never touches transfers; the api only reads alerts', async () => {
     // A private database: TransferFixture inserts a COMPLETED transfer without ledger entries,
     // which must not reach the reconciliation check of TC-117-10 on this file's shared database.
@@ -596,7 +636,6 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
         perTx: parsePositiveMoney('2000000000'),
         approvalThreshold: parsePositiveMoney('100000000'),
       },
-      fourEyesUnlock: true,
       fourEyesRiskConfig: true,
     });
 

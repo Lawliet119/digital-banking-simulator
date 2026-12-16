@@ -3,6 +3,7 @@
 - Trạng thái: Accepted
 - Ngày: 2026-12-15
 - Người quyết định: techlead
+- Bổ sung: workflow gieo sẵn thứ ba `fraud-review`, hành động khóa, `deciderId`, việc-sau-commit và nhãn nút quyết định ở [ADR-26](0026-fraud-review-lock.md)
 
 ## Bối cảnh
 

@@ -7,24 +7,21 @@ import { Icon } from '../../components/Icon';
 import { PageHead, Tag } from '../../components/ui';
 import { formatDateTime, fromVietnamInput, vietnamInputValue } from '../../lib/dates';
 import { ACCOUNT_STATUS, ACCOUNT_TYPE } from '../customer/labels';
-import { AccountStatusPanel } from './AccountStatusPanel';
 import { RevealName } from './RevealName';
+import { ReviewLockButton } from './ReviewLockButton';
 
 type Account = Schemas['OperatorAccountDto'];
 
 /**
  * `/operator/accounts`: find a customer's account by name, by 12-digit number (exact) or by
- * UUID; lock or unlock it with a mandatory reason. The reason goes to the audit log only; the
- * customer is never told it (BR-13).
+ * UUID. A maker starts the review lock of an ACTIVE account from here (ADR-26); nothing on this page
+ * unlocks an account.
  */
 export function OperatorAccountsPage() {
   const api = useApi();
-  const queryClient = useQueryClient();
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
-  const [chosen, setChosen] = useState<
-    { id: string; action: 'status' | 'donation' | 'window' } | undefined
-  >();
+  const [chosen, setChosen] = useState<{ id: string; action: 'donation' | 'window' } | undefined>();
   const results = useQuery({
     queryKey: ['operator', 'accounts', q],
     enabled: q.length > 0,
@@ -110,14 +107,10 @@ export function OperatorAccountsPage() {
                         )}
                       </td>
                       <td className="num">
-                        <button
-                          type="button"
-                          className="chip"
-                          aria-pressed={chosen?.id === account.id && chosen.action === 'status'}
-                          onClick={() => setChosen({ id: account.id, action: 'status' })}
-                        >
-                          {account.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
-                        </button>{' '}
+                        <ReviewLockButton
+                          accountNumber={account.accountNumber}
+                          status={account.status}
+                        />{' '}
                         {account.type === 'CHECKING' && (
                           <button
                             type="button"
@@ -147,16 +140,6 @@ export function OperatorAccountsPage() {
               </table>
             )}
           </section>
-          {chosenAccount && chosen?.action === 'status' && (
-            <AccountStatusPanel
-              key={`${chosenAccount.id}-${chosenAccount.status}`}
-              account={chosenAccount}
-              onChanged={() =>
-                queryClient.invalidateQueries({ queryKey: ['operator', 'accounts', q] })
-              }
-              onClose={() => setChosen(undefined)}
-            />
-          )}
           {chosenAccount && chosen?.action === 'donation' && (
             <DonationPanel
               key={`${chosenAccount.id}-${String(chosenAccount.donationAccount)}`}

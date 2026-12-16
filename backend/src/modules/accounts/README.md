@@ -6,7 +6,7 @@ Hồ sơ khách hàng, tài khoản, trạng thái khóa.
 
 |             |                                                                                |
 | ----------- | ------------------------------------------------------------------------------ |
-| Use case    | UC-1 onboarding · UC-2 mở tài khoản · UC-4 xem số dư · UC-11 khóa / mở khóa    |
+| Use case    | UC-1 onboarding · UC-2 mở tài khoản · UC-4 xem số dư · UC-11 khóa tài khoản    |
 | Chạy ở      | `api` và phần API của `both`; chưa nạp trong `worker`                          |
 | Sở hữu bảng | `customers`, `accounts` (gồm tài khoản SYSTEM `funding`)                       |
 | Thiết kế    | `docs/03` §6.2 (khóa và thu hồi phiên), §8 · `docs/BRD.md` Phần 2 §3 (AC-11.x) |
@@ -19,7 +19,7 @@ Hồ sơ khách hàng, tài khoản, trạng thái khóa.
 - `CHECK (type = 'SYSTEM' OR balance >= 0)` ở mức database.
 - Khóa tài khoản = đổi trạng thái **và** thu hồi phiên của chủ tài khoản trong cùng lệnh (gọi `identity`), không chờ sự kiện.
 - Việc module khác làm khi khóa chạy qua `AccountLockHooks` (export), trong transaction của lệnh khóa, kể cả khi tài khoản đã khóa sẵn: `risk` đăng ký đóng cờ đang mở thành `CONFIRMED_FRAUD` khi lý do là `CONFIRMED_FRAUD` (ML M10). `accounts` không import `risk` (tránh vòng phụ thuộc).
-- Khách có ít nhất một tài khoản `LOCKED` vì lý do điều tra (BL-472) bị chặn ở mọi route `@Roles('customer')` trừ bốn route đọc của `SUSPENDED_READ_ROUTES` (BL-473, danh sách cho phép theo method và mẫu route: danh sách tài khoản, chi tiết, lịch sử giao dịch, thông báo): `SuspendedCustomerGuard` (guard toàn cục, sau `RolesGuard`) trả `403 ACCOUNT_SUSPENDED`, không nêu tài khoản hay lý do; lệnh ghi bị chặn ghi `customer.suspended_attempt` (BL-468). Mỗi request của khách tốn một câu `EXISTS`, không cache, nên mở khóa có hiệu lực ngay. `GET /v1/identity/me` và route nhân viên không bị chặn (ML M10). Hệ quả: lệnh chuyển từ tài khoản bị khóa không còn tạo dòng `REJECTED ACCOUNT_NOT_ACTIVE`; nhánh đó chỉ còn cho đích bị khóa và nạp tiền.
+- Khách có ít nhất một tài khoản `LOCKED` vì lý do điều tra (BL-472) bị chặn ở mọi route `@Roles('customer')` trừ bốn route đọc của `SUSPENDED_READ_ROUTES` (BL-473, danh sách cho phép theo method và mẫu route: danh sách tài khoản, chi tiết, lịch sử giao dịch, thông báo): `SuspendedCustomerGuard` (guard toàn cục, sau `RolesGuard`) trả `403 ACCOUNT_SUSPENDED`, không nêu tài khoản hay lý do; lệnh ghi bị chặn ghi `customer.suspended_attempt` (BL-468). Body 403 có `suspension: UNDER_REVIEW | LOCKED`, không có lý do khóa. Mỗi request của khách tốn một câu truy vấn, không cache, nên bỏ khóa có hiệu lực ngay. `GET /v1/identity/me` và route nhân viên không bị chặn (ML M10). Hệ quả: lệnh chuyển từ tài khoản bị khóa không còn tạo dòng `REJECTED ACCOUNT_NOT_ACTIVE`; nhánh đó chỉ còn cho đích bị khóa và nạp tiền.
 - Truy cập tài khoản không thuộc mình trả **404**, không phải 403.
 - Số tài khoản (`accounts.account_number`, 12 chữ số, migration `1795000013000`) có mặt trên `AccountViewDto`, `OpenedAccountDto`, `OperatorAccountDto`; `POST /v1/transfers` vẫn nhận UUID. Module `ledger` đọc số của đối tác qua `AccountNumberReader` (export của module này), không JOIN `accounts` trực tiếp.
 - `GET /v1/operator/accounts` (FR-ACC-04): nhân viên tìm tài khoản theo `accountId`, số tài khoản (đúng 12 chữ số, khớp chính xác) hoặc tên khách, tối đa 20 kết quả, **không trả số dư**, mỗi lần tra cứu ghi nhật ký.
@@ -49,7 +49,7 @@ await accounts.getOwnedAccount(accountId, {
 });
 ```
 
-`userId` là internal `users.id`; `correlationId` do middleware server sinh. Action do endpoint chọn trong `account.read`, `account.transactions`, `ledger.transfer`. Với token nhiều nhóm, caller chọn literal customer theo policy endpoint. Không bind context từ body/query/header hoặc lấy `roles[0]`. Helper này phục vụ tài nguyên của khách; operator search/deposit/lock dùng policy operator riêng.
+`userId` là internal `users.id`; `correlationId` do middleware server sinh. Action do endpoint chọn trong `account.read`, `account.transactions`, `ledger.transfer`. Với token nhiều nhóm, caller chọn literal customer theo policy endpoint. Không bind context từ body/query/header hoặc lấy `roles[0]`. Helper này phục vụ tài nguyên của khách; operator search/deposit dùng policy operator riêng.
 
 Service snapshot mỗi scalar đúng một lần trước await, chuẩn hóa UUID thành chữ thường và không serialize context. Context thiếu, chữ ký userId string cũ, actor/correlation sai UUID hoặc role/action ngoài allowlist gây TypeError cố định trước SQL. Actor UUID đúng dạng nhưng không tồn tại trong `users` làm audit FK từ chối (`23503`); lỗi lan ra thay vì trả 404 sạch.
 
@@ -95,13 +95,11 @@ Primitive cho ledger được chứng minh trong [DBS-55](../../../../docs/featu
 
 - Mỗi lần tra cứu hợp lệ ghi audit `operator.account.search` trong cùng transaction với việc đọc (audit lỗi thì không trả dữ liệu). Audit không lưu tên khách vì bộ khóa metadata là danh sách đóng: `target` là `accountId` (tìm theo id) hoặc `account_search` + 32 ký tự đầu SHA-256 của từ khóa (tìm theo tên), `metadata.count` là số kết quả. Muốn tra ngược, băm từ khóa đã biết và tìm `target_id`.
 
-## Operator khóa và mở khóa tài khoản của khách (DBS-113)
+## Khóa tài khoản của khách (ADR-26)
 
-Sau khi transaction khóa COMMIT, `OperatorAccountStatusService` publish marker đã commit qua IdentityService sang Redis (epoch giây, TTLaccess token). Không Redis trong callback retry: chỉ outcome của attempt cuối được publish. Cache SET lỗi không đổi kết quả COMMIT; guard đọcSQL khi cache không đủ bằng chứng để từ chối, kể cả stale marker ở APIinstance khác. Unlock không xóa mốc/cache để phục hồi token cũ. Chi tiết và proof trong [DBS-114](../../../../docs/features/DBS-114-session-revocation.md).
+Module này không có route khóa hay mở khóa. `AccountReviewLockService` là phần ghi của ba hành động mà workflow `fraud-review` gọi, trong transaction của engine: `reviewLock` (`ACTIVE → LOCKED/UNDER_REVIEW`, thu hồi phiên chủ tài khoản, giữ `review_instance_id`), `confirmLock` (khóa thật, `CONFIRMED_FRAUD`, chạy `AccountLockHooks` để đóng cờ) và `releaseLock` (về `ACTIVE`). Hai hành động sau chỉ chạy trên khóa do chính lượt đó giữ; trả `ACCOUNT_NOT_UNDER_REVIEW` nếu không.
 
-`POST /v1/operator/accounts/{id}/lock` và `POST /v1/operator/accounts/{id}/unlock` (`@Roles('operator')`, chỉ operator): nhận `:id` UUID tài khoản khách hàng (sai UUID → 400; không tồn tại hoặc là tài khoản `SYSTEM` `funding` → 404) và body `{ reason }` (NFC + trim, 1–200 ký tự, không có ký tự điều khiển hay surrogate lẻ; sai/thiếu → 400). Trả 200 `{id,type,status,updatedAt}` (`Cache-Control: no-store`), không trả `balance`.
-
-`OperatorAccountStatusService` thực hiện toàn bộ trong một `TransactionService.run` (`READ COMMITTED`): khóa dòng bằng `SELECT … FROM accounts a JOIN customers c ON c.id = a.customer_id WHERE a.id = $1::uuid FOR NO KEY UPDATE OF a`; khi chuyển trạng thái thì cập nhật `accounts.status` và `updated_at = clock_timestamp()`, gọi `IdentityService.revokeSessions(manager, ownerUserId)` khi khóa (`users.sessions_revoked_at = clock_timestamp()`), ghi `audit_log` (`account.lock` / `account.unlock`, `outcome = 'SUCCESS'`, `metadata.reason` thuộc `AuditReason`, `metadata.id` là 32 ký tự hex đầu của SHA-256 chuỗi lý do) và phát sự kiện `AccountStatusChanged` qua `OutboxWriter.add` (không có trường `reason`, giữ BR-13). Nếu tài khoản đã ở sẵn trạng thái đích thì không cập nhật lại `accounts`/`users` và không phát sự kiện trùng, nhưng vẫn ghi dòng `audit_log`. Chi tiết và bằng chứng tại [DBS-113](../../../../docs/features/DBS-113-lock-unlock-account.md).
+Mốc thu hồi phiên được publish sang Redis bằng việc-sau-commit của engine: transaction rollback thì không có gì được publish, Redis lỗi không đổi kết quả COMMIT và guard vẫn đọc SQL ([DBS-114](../../../../docs/features/DBS-114-session-revocation.md)). Bỏ khóa không xóa mốc. Trigger `accounts_lock_transition` từ chối mọi chuyển `status`/`lock_reason` khác ba chuyển trên.
 
 ## Operator bật/tắt tài khoản nhận ủng hộ (ADR-17)
 

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import request from 'supertest';
+import { fraudReview, putUnderReview, releaseForTest } from '../support/account-lock';
 import { maskName } from '@common/pii';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { startDepositApp, type DepositApp } from '../support/deposit-app';
@@ -121,7 +122,7 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
     await migrate(db.url);
     // A missing real risk_decisions migration must fail, never create a test substitute.
     await q('SELECT transfer_id FROM risk_decisions LIMIT 0');
-    app = await startDepositApp(db.url, { fraud: true });
+    app = await startDepositApp(db.url, { fraud: true, workflow: true });
     operator = await app.issuer.token('operator', { sub: randomUUID() });
     fixture = new TransferFixture(db.runner);
     [from, to] = await fixture.accounts(2);
@@ -374,12 +375,12 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
       toAccountStatus: 'ACTIVE',
       sameOwner: false,
     });
-    await q(`UPDATE accounts SET status='LOCKED' WHERE id=$1`, [to]);
+    await putUnderReview(db.runner, to);
     try {
       const locked = (await get(`/${id}`).expect(200)).body as Record<string, unknown>;
       expect(locked).toMatchObject({ fromAccountStatus: 'ACTIVE', toAccountStatus: 'LOCKED' });
     } finally {
-      await q(`UPDATE accounts SET status='ACTIVE' WHERE id=$1`, [to]);
+      await releaseForTest(db.runner, to);
     }
   });
   it('TC-FLAG-LOCK-02: sameOwner is by customer, not by name; the SYSTEM account has no status', async () => {
@@ -418,26 +419,19 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
     const byId = new Map(rows.map(row => [row.id, row.c]));
     return ids.map(id => (byId.has(id) ? byId.get(id)! : '?'));
   };
-  const lock = (accountId: string, reason: string) =>
-    request(app.url)
-      .post(`/v1/operator/accounts/${accountId}/lock`)
-      .auth(operator, { type: 'bearer' })
-      .send({ reason });
-
-  it('TC-M10-LOCK-01: a lock for CONFIRMED_FRAUD closes the open flags of the account as fraud, other reasons do not', async () => {
+  it('TC-M10-LOCK-01: a review lock leaves the flags open; only the permanent lock closes the flags of the account as fraud', async () => {
     const [a, b, c] = await fixture.accounts(3);
     const ab = await flagBetween(a, b, '2026-10-24T00:00:00.000001Z');
     const bc = await flagBetween(b, c, '2026-10-24T00:00:00.000002Z');
     const ca = await flagBetween(c, a, '2026-10-24T00:00:00.000003Z');
     const reviewedBefore = await flagBetween(a, b, '2026-10-24T00:00:00.000004Z');
     await review(reviewedBefore, 'FALSE_POSITIVE').expect(200);
+    const locking = fraudReview(() => app, q);
 
-    // Locked for another reason: the flags wait for a conclusion.
-    await lock(b, 'OPERATOR_LOCK').expect(200);
+    await locking.lock(b);
     expect(await states(ab, bc, ca)).toEqual(['OPEN', 'OPEN', 'OPEN']);
 
-    // Locked again for fraud (the account is already locked): the flags it sent or received close.
-    const res = await lock(b, 'CONFIRMED_FRAUD').expect(200);
+    const res = await locking.confirm(b);
     expect(await states(ab, bc, ca, reviewedBefore)).toEqual([
       'CONFIRMED_FRAUD',
       'CONFIRMED_FRAUD',
@@ -475,10 +469,6 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
     ]);
     const detail = await get(`/${ab}`).expect(200);
     expect(detail.body.closedByAction).toBe('ACCOUNT_LOCK');
-
-    // A first lock for fraud closes too.
-    await lock(c, 'CONFIRMED_FRAUD').expect(200);
-    expect(await states(ca)).toEqual(['CONFIRMED_FRAUD']);
   });
 
   it('TC-M10-LOCK-02: dismissing a graph alert closes its open flags as false positives, a concluded one stays', async () => {
@@ -511,213 +501,6 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
       reason: 'FRAUD_FALSE_POSITIVE',
       closedBy: 'RING_DISMISS',
     });
-  });
-
-  it('TC-M10-P2-01 (BL-469): the lock preview lists each customer account with its fund flag and the open flags a lock closes, and a lock closes exactly those', async () => {
-    const [d, e, f, g] = await fixture.accounts(4);
-    const de = await flagBetween(d, e, '2026-10-26T00:00:00.000001Z');
-    const ef = await flagBetween(e, f, '2026-10-26T00:00:00.000002Z');
-    const fd = await flagBetween(f, d, '2026-10-26T00:00:00.000003Z');
-    // Outside the ring, months earlier: a lock of d still closes it (receiver side, any time).
-    const gd = await flagBetween(g, d, '2026-07-01T00:00:00.000001Z');
-    await review(fd, 'FALSE_POSITIVE').expect(200);
-    await q('UPDATE accounts SET deferred_credit = true WHERE id = $1', [e]);
-    const [alert] = (await q(
-      `INSERT INTO graph_alerts(pattern, accounts, transfer_ids, score)
-       VALUES('LAYERING_CYCLE', $1::uuid[], $2::uuid[], 80) RETURNING id::text AS id`,
-      [
-        [d, e, f, '00000000-0000-4000-8000-000000000001'],
-        [de, ef, fd],
-      ],
-    )) as { id: string }[];
-    const preview = await request(app.url)
-      .get(`/v1/operator/graph-alerts/${alert.id}/lock-preview`)
-      .auth(operator, { type: 'bearer' })
-      .expect(200);
-    expect(preview.body.alertId).toBe(alert.id);
-    const byId = new Map(
-      (preview.body.accounts as { accountId: string }[]).map(a => [a.accountId, a]),
-    );
-    // The SYSTEM account has no owner and cannot be locked: it is not listed.
-    expect([...byId.keys()].sort()).toEqual([d, e, f].sort());
-    expect(byId.get(d)).toMatchObject({
-      status: 'ACTIVE',
-      fund: false,
-      sentOpenFlags: 1,
-      receivedOpenFlags: 1,
-      openFlagTransferIds: [de, gd].sort(),
-    });
-    expect(byId.get(e)).toMatchObject({
-      fund: true,
-      sentOpenFlags: 1,
-      receivedOpenFlags: 1,
-      openFlagTransferIds: [de, ef].sort(),
-    });
-    expect(byId.get(f)).toMatchObject({
-      sentOpenFlags: 0,
-      receivedOpenFlags: 1,
-      openFlagTransferIds: [ef],
-    });
-    expect(byId.get(d)).toHaveProperty('ownerName');
-    expect(byId.get(d)).toHaveProperty('accountNumber');
-
-    // The preview and the lock share one predicate: locking d closes exactly the flags listed for d.
-    await lock(d, 'CONFIRMED_FRAUD').expect(200);
-    const closed = (await q(
-      `SELECT transfer_id::text AS id FROM fraud_flags
-        WHERE closed_by_action = 'ACCOUNT_LOCK' AND transfer_id = ANY($1::uuid[]) ORDER BY 1`,
-      [[de, ef, fd, gd]],
-    )) as { id: string }[];
-    expect(closed.map(r => r.id)).toEqual([de, gd].sort());
-
-    // Operators only; an unknown alert is 404; each preview is audited as a view of the alert.
-    const customer = await app.issuer.token('customer', { sub: randomUUID() });
-    await request(app.url)
-      .get(`/v1/operator/graph-alerts/${alert.id}/lock-preview`)
-      .auth(customer, { type: 'bearer' })
-      .expect(403);
-    await request(app.url)
-      .get('/v1/operator/graph-alerts/999999999/lock-preview')
-      .auth(operator, { type: 'bearer' })
-      .expect(404);
-    const views = (await q(
-      `SELECT count(*)::int AS n FROM audit_log WHERE action = 'graph_alert.view' AND target_id = $1`,
-      [alert.id],
-    )) as { n: number }[];
-    expect(views[0].n).toBe(1);
-  });
-
-  it('TC-M10-P3-01 (BL-474): reopening a REVIEWED ring reopens the flags its fraud locks closed, never a reviewed or dismissed one nor one still behind a fraud lock, and the alert can be concluded again', async () => {
-    const [d, e, f, h, x] = await fixture.accounts(5);
-    const de = await flagBetween(d, e, '2026-10-27T00:00:00.000001Z');
-    const ef = await flagBetween(e, f, '2026-10-27T00:00:00.000002Z');
-    const fd = await flagBetween(f, d, '2026-10-27T00:00:00.000003Z');
-    // h, outside the ring, stays locked for fraud: the flag h -> d stays closed.
-    const hd = await flagBetween(h, d, '2026-10-27T00:00:00.000004Z');
-    // x -> e is closed by dismissing another ring: RING_DISMISS, never reopened here.
-    const xe = await flagBetween(x, e, '2026-10-27T00:00:00.000005Z');
-    await review(fd, 'CONFIRMED_FRAUD').expect(200);
-    const alertOf = async (accounts: string[], transfers: string[]) =>
-      (
-        (await q(
-          `INSERT INTO graph_alerts(pattern, accounts, transfer_ids, score)
-           VALUES('LAYERING_CYCLE', $1::uuid[], $2::uuid[], 80) RETURNING id::text AS id`,
-          [accounts, transfers],
-        )) as { id: string }[]
-      )[0].id;
-    const conclude = (id: string, status: string) =>
-      request(app.url)
-        .post(`/v1/operator/graph-alerts/${id}/review`)
-        .auth(operator, { type: 'bearer' })
-        .send({ status });
-    const reopen = (id: string, token = operator) =>
-      request(app.url)
-        .post(`/v1/operator/graph-alerts/${id}/reopen`)
-        .auth(token, { type: 'bearer' });
-    const unlock = (accountId: string) =>
-      request(app.url)
-        .post(`/v1/operator/accounts/${accountId}/unlock`)
-        .auth(operator, { type: 'bearer' })
-        .send({ reason: 'OPERATOR_UNLOCK' })
-        .expect(200);
-    const other = await alertOf([x, e], [xe]);
-    await conclude(other, 'DISMISSED').expect(200);
-    const ring = await alertOf([d, e, f], [de, ef, fd]);
-    await lock(h, 'CONFIRMED_FRAUD').expect(200);
-    for (const id of [d, e, f]) await lock(id, 'CONFIRMED_FRAUD').expect(200);
-    await conclude(ring, 'REVIEWED').expect(200);
-    const flags = async () =>
-      (await q(
-        `SELECT transfer_id::text AS id, review_status, closed_by_action, reviewed_by IS NULL AS no_reviewer,
-                reviewed_at IS NULL AS no_time, review_note IS NULL AS no_note
-           FROM fraud_flags WHERE transfer_id = ANY($1::uuid[])`,
-        [[de, ef, fd, hd, xe]],
-      )) as { id: string; review_status: string; closed_by_action: string | null }[];
-    const byId = async () => new Map((await flags()).map(row => [row.id, row]));
-    const before = await byId();
-    expect([de, ef, fd, hd, xe].map(id => before.get(id)?.closed_by_action)).toEqual([
-      'ACCOUNT_LOCK',
-      'ACCOUNT_LOCK',
-      'REVIEW',
-      'ACCOUNT_LOCK',
-      'RING_DISMISS',
-    ]);
-
-    for (const id of [d, e, f]) await unlock(id);
-    const res = await reopen(ring).expect(200);
-    expect(res.body).toMatchObject({ alertId: ring, status: 'OPEN' });
-    expect(res.body.reopenedFlagTransferIds).toEqual([de, ef].sort());
-    const after = await byId();
-    for (const id of [de, ef]) {
-      expect(after.get(id)).toEqual({
-        id,
-        review_status: 'OPEN',
-        closed_by_action: null,
-        no_reviewer: true,
-        no_time: true,
-        no_note: true,
-      });
-    }
-    expect(after.get(fd)).toMatchObject({
-      review_status: 'CONFIRMED_FRAUD',
-      closed_by_action: 'REVIEW',
-    });
-    expect(after.get(hd)).toMatchObject({
-      review_status: 'CONFIRMED_FRAUD',
-      closed_by_action: 'ACCOUNT_LOCK',
-    });
-    expect(after.get(xe)).toMatchObject({
-      review_status: 'FALSE_POSITIVE',
-      closed_by_action: 'RING_DISMISS',
-    });
-    expect(
-      await q(
-        `SELECT action, target_id, metadata FROM audit_log
-          WHERE action IN ('fraud_flag.reopen', 'graph_alert.reopen') ORDER BY action, target_id`,
-      ),
-    ).toEqual([
-      ...[de, ef].sort().map(id => ({
-        action: 'fraud_flag.reopen',
-        target_id: id,
-        metadata: { closedBy: 'ACCOUNT_LOCK' },
-      })),
-      { action: 'graph_alert.reopen', target_id: ring, metadata: { count: 2 } },
-    ]);
-
-    // The alert reads OPEN with no reviewer, in the detail and in the list.
-    const detail = await request(app.url)
-      .get(`/v1/operator/graph-alerts/${ring}`)
-      .auth(operator, { type: 'bearer' })
-      .expect(200);
-    expect(detail.body.alert).toMatchObject({ status: 'OPEN', reviewedBy: null, reviewedAt: null });
-    const open = await request(app.url)
-      .get('/v1/operator/graph-alerts?status=OPEN&limit=100')
-      .auth(operator, { type: 'bearer' })
-      .expect(200);
-    expect((open.body.items as { id: string }[]).filter(item => item.id === ring)).toHaveLength(1);
-
-    // Only a REVIEWED alert reopens: twice is 409, a dismissed one is 409, an unknown one 404, staff only.
-    await reopen(ring).expect(409);
-    await reopen(other).expect(409);
-    await reopen('999999999').expect(404);
-    await reopen(ring, await app.issuer.token('customer', { sub: randomUUID() })).expect(403);
-
-    // It can be concluded again (next generation), once; two concurrent reopens give one 200 and one 409.
-    await conclude(ring, 'REVIEWED').expect(200);
-    await conclude(ring, 'DISMISSED').expect(409);
-    const both = await Promise.all([reopen(ring), reopen(ring)]);
-    expect(both.map(r => r.status).sort()).toEqual([200, 409]);
-    expect(
-      await q(
-        'SELECT generation, status FROM graph_alert_reviews WHERE alert_id = $1::bigint ORDER BY generation',
-        [ring],
-      ),
-    ).toEqual([
-      { generation: 0, status: 'REVIEWED' },
-      { generation: 1, status: 'REOPENED' },
-      { generation: 2, status: 'REVIEWED' },
-      { generation: 3, status: 'REOPENED' },
-    ]);
   });
 
   it('UI v2: summary counts flags per review state, audits, and is for the operator only', async () => {
@@ -969,7 +752,7 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
 
 describe('DBS-129/130 restricted dbs_api HTTP', () => {
   it('reads and reviews through actual runtime grants without expanding write privileges', async () => {
-    const fixture = await createRolePermissionsFixture({ fraud: true });
+    const fixture = await createRolePermissionsFixture({ fraud: true, workflow: true });
     try {
       const id = fixture.transfers[0].id;
       // One statement: the flag and its hit (BL-223 checks both together at commit).
@@ -1029,11 +812,12 @@ describe('DBS-129/130 restricted dbs_api HTTP', () => {
       const flag2 = flagInsert(locked.id);
       const hit2 = hitInsert(locked.id);
       await fixture.owner.query(`WITH f AS (${flag2.sql} RETURNING 1) ${hit2.sql}`, flag2.args);
-      await http()
-        .post(`/v1/operator/accounts/${locked.fromAccountId}/lock`)
-        .auth(token, { type: 'bearer' })
-        .send({ reason: 'CONFIRMED_FRAUD' })
-        .expect(200);
+      const locking = fraudReview(
+        () => fixture.app,
+        (sql, args) => fixture.owner.query(sql, args),
+      );
+      await locking.lock(locked.fromAccountId);
+      await locking.confirm(locked.fromAccountId);
       const [byLock] = await fixture.owner.query(
         'SELECT review_status, closed_by_action FROM fraud_flags WHERE transfer_id=$1',
         [locked.id],
@@ -1042,42 +826,6 @@ describe('DBS-129/130 restricted dbs_api HTTP', () => {
         review_status: 'CONFIRMED_FRAUD',
         closed_by_action: 'ACCOUNT_LOCK',
       });
-      // BL-469: the lock preview reads with dbs_api's own grants (accounts, transfers, fraud_flags).
-      const [ring] = await fixture.owner.query(
-        `INSERT INTO graph_alerts(pattern, accounts, transfer_ids, score)
-         VALUES('PASS_THROUGH', $1::uuid[], $2::uuid[], 80) RETURNING id::text AS id`,
-        [[locked.fromAccountId, locked.toAccountId], [locked.id]],
-      );
-      const preview = await http()
-        .get(`/v1/operator/graph-alerts/${ring.id}/lock-preview`)
-        .auth(token, { type: 'bearer' })
-        .expect(200);
-      expect(preview.body.accounts.length).toBeGreaterThan(0);
-      // BL-474: conclude, unlock, reopen, conclude again, all with dbs_api's own grants (INSERT on the
-      // review trail, UPDATE of the review columns of fraud_flags).
-      const conclude = () =>
-        http()
-          .post(`/v1/operator/graph-alerts/${ring.id}/review`)
-          .auth(token, { type: 'bearer' })
-          .send({ status: 'REVIEWED' })
-          .expect(200);
-      await conclude();
-      await http()
-        .post(`/v1/operator/accounts/${locked.fromAccountId}/unlock`)
-        .auth(token, { type: 'bearer' })
-        .send({ reason: 'OPERATOR_UNLOCK' })
-        .expect(200);
-      const reopened = await http()
-        .post(`/v1/operator/graph-alerts/${ring.id}/reopen`)
-        .auth(token, { type: 'bearer' })
-        .expect(200);
-      expect(reopened.body.reopenedFlagTransferIds).toEqual([locked.id]);
-      const [back] = await fixture.owner.query(
-        'SELECT review_status, closed_by_action FROM fraud_flags WHERE transfer_id=$1',
-        [locked.id],
-      );
-      expect(back).toEqual({ review_status: 'OPEN', closed_by_action: null });
-      await conclude();
     } finally {
       await fixture.close();
     }

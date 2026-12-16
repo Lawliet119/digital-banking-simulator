@@ -1,6 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, UnprocessableEntityException } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import type { EntityManager } from 'typeorm';
+import { AccountReviewLockService } from '@modules/accounts';
 import { limitsConfig } from '@config/limits.config';
 import type { Role } from '@modules/identity';
 import { ErrorCode } from '@common/errors/error-code.enum';
@@ -17,6 +18,7 @@ import type {
 } from '../graph/graph.types';
 import { resolveRef } from '../graph/expression';
 import { StaffDirectoryService } from '../staff/staff-directory.service';
+import type { AfterCommit } from './after-commit';
 
 /** A graph is acyclic when published, so this only stops a corrupted one. */
 const MAX_STEPS = 100;
@@ -33,6 +35,7 @@ interface InstanceRow {
 export interface RunContext {
   correlationId: string;
   starterRoles: Role[];
+  afterCommit: AfterCommit;
 }
 
 /**
@@ -45,6 +48,7 @@ export class WorkflowEngine {
   constructor(
     private readonly catalog: ActionCatalogService,
     private readonly staff: StaffDirectoryService,
+    private readonly reviewLocks: AccountReviewLockService,
     @Inject(limitsConfig.KEY) private readonly limits: ConfigType<typeof limitsConfig>,
   ) {}
 
@@ -76,6 +80,8 @@ export class WorkflowEngine {
     const start = nodes.find(node => node.type === 'start');
     let current = instance.currentNode ?? start?.id;
     let approverId: string | null = null;
+    let deciderId: string | null = null;
+    let decision: 'approved' | 'rejected' | null = null;
     let lastError: string | null = null;
     const step = async (
       node: GraphNode,
@@ -122,7 +128,10 @@ export class WorkflowEngine {
               starterId: instance.startedBy,
               starterRoles: ctx.starterRoles,
               approverId,
+              deciderId,
+              decision,
               correlationId: ctx.correlationId,
+              afterCommit: ctx.afterCommit,
             },
             params,
           );
@@ -170,6 +179,8 @@ export class WorkflowEngine {
           if (task.status === 'OPEN') return 'WAITING';
           // Decided: follow the edge of the decision. The approver pays, so the ledger names them.
           await step(node, task.decision as string);
+          deciderId = task.assigneeId;
+          decision = task.decision as 'approved' | 'rejected';
           if (task.decision === 'approved') approverId = task.assigneeId;
           current = follow(node, task.decision as string);
           break;
@@ -208,6 +219,10 @@ export class WorkflowEngine {
     return null;
   }
 
+  /**
+   * The one way a run ends. A graph is data an admin publishes, so this is checked here and not by shape: a run
+   * that would end while an account is still locked for its review is refused, and its transaction rolls back.
+   */
   private async finish(
     manager: EntityManager,
     instanceId: string,
@@ -215,6 +230,12 @@ export class WorkflowEngine {
     nodeId: string,
     errorCode: string | null,
   ): Promise<void> {
+    if (await this.reviewLocks.holdsReviewLock(manager, instanceId)) {
+      throw new UnprocessableEntityException({
+        errorCode: ErrorCode.WORKFLOW_REVIEW_UNRESOLVED,
+        message: 'The workflow would end while an account is still locked for review',
+      });
+    }
     await manager.query(
       `UPDATE workflow_instances
           SET status = $2, current_node = $3, error_code = $4, finished_at = clock_timestamp()

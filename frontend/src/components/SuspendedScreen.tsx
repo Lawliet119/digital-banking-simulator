@@ -14,7 +14,8 @@ import { Money, Tag } from './ui';
  * server keeps `GET /v1/accounts` open to a suspended customer. If that read fails the list is left out.
  */
 export function SuspendedScreen() {
-  const { signOut } = useAuth();
+  const { signOut, suspended } = useAuth();
+  const underReview = suspended === 'UNDER_REVIEW';
   const navigate = useNavigate();
   const onBack = () => void signOut().then(() => navigate('/login'));
   const accounts = useAccounts();
@@ -31,10 +32,12 @@ export function SuspendedScreen() {
           <span className="tile out">
             <Icon name="lock" />
           </span>
-          <h2 id="suspended-title">Tài khoản đang bị tạm khóa</h2>
+          <h2 id="suspended-title">
+            {underReview ? 'Tài khoản đang được xem xét' : 'Tài khoản đã bị khóa'}
+          </h2>
           <p>
-            Tài khoản của bạn đang bị tạm khóa để phục vụ điều tra. Vui lòng liên hệ tổng đài{' '}
-            <b>1900 0000</b> hoặc quầy giao dịch gần nhất.
+            {underReview && 'Tài khoản của bạn đang bị tạm khóa để phục vụ điều tra. '}
+            Vui lòng liên hệ tổng đài <b>1900 0000</b> hoặc quầy giao dịch gần nhất.
           </p>
         </div>
         {accounts.data && accounts.data.length > 0 && (

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { call, callWithMeta, type Schemas } from '../../api/client';
 import { ApiProblem } from '../../api/problem';
 import { useApi } from '../../auth/AuthProvider';
@@ -63,13 +63,21 @@ export function StartFormPage() {
     queryKey: ['workflow', 'startable'],
     queryFn: () => call(api.GET('/v1/workflows/startable')),
   });
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [query] = useSearchParams();
+  const [edited, setValues] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<unknown>();
 
   const workflow = startable.data?.find(item => item.key === key);
   const fields = workflow?.fields ?? [];
+  // A link from another staff screen may name the account; what is typed afterwards wins.
+  const values: Record<string, string> = { ...edited };
+  for (const field of fields) {
+    const given = query.get(field.key);
+    if (field.type === 'account_number' && given && !(field.key in edited))
+      values[field.key] = given;
+  }
   const shown = visibleFields(fields, values);
   const missing = missingRequired(fields, values);
   const attempt = `workflow-start:${key}`;

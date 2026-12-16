@@ -230,7 +230,10 @@ describe('DBS-63 real HTTP account opening and parent-row serialization', () => 
     }
     expect((await pending).status).toBe(201);
     // Fixture status input only; no balance/ledger seed, future lock API is not stubbed.
-    await q("UPDATE accounts SET status='LOCKED' WHERE customer_id=$1", [a.id]);
+    await q(
+      "UPDATE accounts SET status='LOCKED', lock_reason='UNDER_REVIEW' WHERE customer_id=$1",
+      [a.id],
+    );
     await open(a.token).expect(201);
     await open(a.token).expect(201);
     expect((await open(a.token).expect(409)).body.errorCode).toBe('ACCOUNT_LIMIT_REACHED');

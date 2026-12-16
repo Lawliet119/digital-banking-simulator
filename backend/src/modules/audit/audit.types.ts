@@ -22,6 +22,8 @@ export enum AuditReason {
   CONFIRMED_FRAUD = 'CONFIRMED_FRAUD',
   CUSTOMER_REQUEST = 'CUSTOMER_REQUEST',
   COMPLIANCE_HOLD = 'COMPLIANCE_HOLD',
+  /** ADR-26: a lock until the checker of a `fraud-review` run has decided. */
+  UNDER_REVIEW = 'UNDER_REVIEW',
   FRAUD_FALSE_POSITIVE = 'FRAUD_FALSE_POSITIVE',
   /** ADR-17: deferred credit switched on or off; the operator's note is only fingerprinted. */
   OPERATOR_DEFERRED_CREDIT = 'OPERATOR_DEFERRED_CREDIT',

@@ -31,6 +31,7 @@ Mỗi quyết định kiến trúc quan trọng được ghi thành một ADR th
 | [ADR-23](0023-pii-column-encryption.md) | Ngày sinh, địa chỉ, số điện thoại mã hóa AES-256-GCM ở ứng dụng, khóa dữ liệu riêng từng khách; KMS tùy chọn | `pgcrypto` trong DB · Bắt buộc KMS · Một khóa chung | Dev | Accepted |
 | [ADR-24](0024-region-ap-southeast-2.md) | Chuyển vùng AWS sang `ap-southeast-2` vì SCP của account mới chặn `ap-southeast-1` | Chờ nới SCP · Rời Organization | Dev |
 | [ADR-25](0025-workflow-engine.md) | Engine workflow low-code trong ứng dụng (đồ thị `jsonb`, ghim phiên bản, task giao đích danh); operator có loại maker/checker ở `staff_directory`; tạo nhân viên qua Cognito `AdminCreateUser` | Engine ngoài · Luồng viết cứng · Nhóm Cognito mới cho checker | Dev | Accepted |
+| [ADR-26](0026-fraud-review-lock.md) | Khóa tài khoản khách chỉ qua workflow `fraud-review`: maker khóa xem xét, checker chọn Khóa thật (vĩnh viễn) hoặc Bỏ khóa; bỏ luồng mở khóa, trigger DB giữ ba chuyển trạng thái | Vá riêng đường khóa lại · Thêm `status` mới · Chặn chỉ ở service | Dev | Accepted |
 
 ADR-14 thay thế riêng phần học tham số `v2` và ONNX `v3` của ADR-08; phần 6 luật `R1–R6` của ADR-08 giữ nguyên làm mặc định (`rule_only`).
 

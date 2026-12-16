@@ -8,6 +8,7 @@ import { createClient } from 'redis';
 import { DataSource } from 'typeorm';
 import { RedisClient } from '@libs/redis';
 import { startDepositApp } from './deposit-app';
+import { fraudReview } from './account-lock';
 import { fundAccount } from './fund';
 import { migrate } from './temp-database';
 import {
@@ -58,6 +59,16 @@ export async function createSessionRevocationFixture() {
     return admin;
   };
   const key = () => `revoked_at:${actor().userId}`;
+  const review = fraudReview(current, (sql, args) => database().query(sql, args));
+  const asResult = (response: {
+    status: number;
+    body: unknown;
+    headers: Record<string, string>;
+  }): RevocationHttpResult => ({
+    status: response.status,
+    body: response.body as Record<string, unknown>,
+    correlationId: response.headers['x-correlation-id'] ?? null,
+  });
   const until = async (
     check: () => boolean | Promise<boolean>,
     message: string,
@@ -182,7 +193,10 @@ export async function createSessionRevocationFixture() {
   };
   const startApp = async () => {
     assert.ok(proxy);
-    const app = await startDepositApp(apiUrl, { revocation: { redisUrl: proxy.url } });
+    const app = await startDepositApp(apiUrl, {
+      revocation: { redisUrl: proxy.url },
+      workflow: true,
+    });
     apps.push(app);
     await until(() => app.app.get(RedisClient).isReady, 'Fixture API Redis client not ready');
     return app;
@@ -335,25 +349,13 @@ export async function createSessionRevocationFixture() {
       me(app = current(), token?: string) {
         return send(app, token ?? tokens.get(app)!.customer, 'GET', '/v1/accounts');
       },
-      lock() {
-        const app = current();
-        return send(
-          app,
-          tokens.get(app)!.operator,
-          'POST',
-          `/v1/operator/accounts/${actor().accountId}/lock`,
-          { reason: 'CONFIRMED_FRAUD' },
-        );
+      /** A maker starts `fraud-review` on the actor's account: 202 when the review lock is taken. */
+      async lock() {
+        return asResult(await review.start(actor().accountId));
       },
-      unlock() {
-        const app = current();
-        return send(
-          app,
-          tokens.get(app)!.operator,
-          'POST',
-          `/v1/operator/accounts/${actor().accountId}/unlock`,
-          { reason: 'CUSTOMER_REQUEST' },
-        );
+      /** The named checker answers "Bỏ khóa". */
+      async unlock() {
+        return asResult(await review.reject(actor().accountId));
       },
       async accountStatus() {
         const [row] = await database().query('SELECT status FROM accounts WHERE id=$1', [

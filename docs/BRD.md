@@ -308,7 +308,7 @@ flowchart LR
 | Xem số dư, lịch sử, trạng thái giao dịch | Sao kê PDF, báo cáo tài chính |
 | Nhật ký kiểm toán và tra cứu | Báo cáo theo chuẩn cơ quan quản lý |
 | Phát hiện giao dịch đáng ngờ bằng một điểm model (ADR-21), nhân viên xử lý cảnh báo | Chặn giao dịch theo thời gian thực; gọi dịch vụ AI bên ngoài |
-| Khóa / mở khóa tài khoản | Đảo giao dịch, hoàn tiền (để mở rộng) |
+| Khóa tài khoản (xem xét, khóa thật) | Đảo giao dịch, hoàn tiền (để mở rộng) |
 | Thông báo giả lập | Gửi SMS / email thật |
 | Một loại tiền (VND) | Đa tiền tệ, tỉ giá |
 | Giao tiếp qua API và giao diện web cho bốn vai trò (`frontend/`, [ADR-15](adr/0015-web-frontend.md); đợt này chạy local) | Ứng dụng di động |
@@ -399,7 +399,7 @@ flowchart LR
         UC7([UC-7 Xem trạng thái giao dịch])
         UC3([UC-3 Nạp tiền tại quầy])
         UC10([UC-10 Review cờ gian lận])
-        UC11([UC-11 Khóa / mở khóa tài khoản])
+        UC11([UC-11 Khóa tài khoản])
         UC8([UC-8 Tra cứu nhật ký kiểm toán])
         UC9([UC-9 Phát hiện giao dịch đáng ngờ])
         UC12([UC-12 Cấu hình chấm điểm và hạn mức])
@@ -429,7 +429,7 @@ flowchart LR
 | UC-8 | Tra cứu nhật ký kiểm toán | Kiểm toán viên | Must | BR-09, 10 | 6. Audit trail |
 | UC-9 | Phát hiện giao dịch đáng ngờ | Bộ chấm điểm (tự động) | Must | BR-11, 13 | 7. Suspicious-transaction detection |
 | UC-10 | Review cờ gian lận | Nhân viên vận hành | Must | BR-11 | 7 |
-| UC-11 | Khóa / mở khóa tài khoản | Nhân viên vận hành | Must | BR-12 | 1, 7 |
+| UC-11 | Khóa tài khoản | Nhân viên vận hành | Must | BR-12 | 1, 7 |
 | UC-12 | Cấu hình chấm điểm và hạn mức | Admin | Could | BR-06 | — (hỗ trợ UC-9) |
 
 Ngoài phạm vi v1 (**Won't**): đảo giao dịch, rút tiền, chuyển liên ngân hàng, đóng tài khoản, sao kê.
@@ -500,14 +500,15 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 | Luồng chính | Xem danh sách cờ (lọc theo mức rủi ro, thời gian) → mở một cờ, thấy giao dịch, điểm, ba lý do chính và điểm từng mốc → kết luận **Gian lận thật** hoặc **Báo nhầm**, kèm ghi chú → hệ thống lưu kết luận, người review, thời điểm và ghi nhật ký |
 | Ngoại lệ | Cờ đã được review → không cho review lại (HTTP 409, `FLAG_ALREADY_REVIEWED`); người gọi không phải nhân viên → từ chối |
 
-#### UC-11 — Khóa / mở khóa tài khoản
+#### UC-11 — Khóa tài khoản
 
 | Mục | Nội dung |
 |---|---|
-| Actor | Nhân viên vận hành |
-| Luồng chính | Chọn tài khoản → nhập lý do → khóa → hệ thống đổi trạng thái sang `LOCKED`, **thu hồi ngay phiên đăng nhập của chủ tài khoản**, ghi nhật ký, thông báo khách (không nêu lý do gian lận — BR-13) |
-| Mở khóa | Tương tự, đổi về `ACTIVE`; chủ tài khoản đăng nhập lại được |
-| Ngoại lệ | Tài khoản đã ở trạng thái đích → không làm gì, trả trạng thái hiện tại |
+| Actor | Hai nhân viên vận hành: **maker** (khóa xem xét) và **checker** được chỉ định đích danh (quyết định) |
+| Luồng chính | Maker chọn tài khoản, chọn checker → hệ thống khóa xem xét (`LOCKED`), **thu hồi ngay phiên đăng nhập của chủ tài khoản**, ghi nhật ký, thông báo khách (không nêu lý do gian lận — BR-13) → checker chọn **Khóa thật** |
+| Khóa thật | Vĩnh viễn; các cờ gian lận mở của tài khoản đóng thành Gian lận thật. Không có luồng mở khóa |
+| Bỏ khóa | Checker không xác nhận gian lận: tài khoản về `ACTIVE`, cờ giữ nguyên; chủ tài khoản đăng nhập lại được |
+| Ngoại lệ | Tài khoản đã `LOCKED` → lượt khóa mới không chạy, tài khoản giữ nguyên; người start không tự quyết định được |
 
 #### Các use case còn lại (dạng rút gọn)
 
@@ -538,7 +539,7 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 | **Tài khoản** |||||
 | FR-ACC-01 | Mở tài khoản với số dư 0, tối đa 3 tài khoản/khách | UC-2 | BR-14 | Must |
 | FR-ACC-02 | Trả số dư mới nhất của tài khoản | UC-4 | BR-10 | Must |
-| FR-ACC-03 | Khóa và mở khóa tài khoản kèm lý do | UC-11 | BR-12 | Must |
+| FR-ACC-03 | Khóa tài khoản theo hai bước: maker khóa xem xét, checker chọn khóa thật (vĩnh viễn) hoặc bỏ khóa (ADR-26) | UC-11 | BR-12 | Must |
 | FR-ACC-04 | Cho nhân viên tra cứu tài khoản của khách theo mã tài khoản hoặc tên; mỗi lần tra cứu được ghi nhật ký | UC-3, UC-11 | BR-10 | Must |
 | **Sổ cái và giao dịch** |||||
 | FR-LED-01 | Nạp tiền bằng bút toán kép từ tài khoản nội bộ | UC-3 | BR-02, 04 | Must |
@@ -561,7 +562,7 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 | FR-RSK-05 | Cho nhân viên xem, lọc và kết luận cờ (Gian lận thật / Báo nhầm) | UC-10 | BR-11 | Must |
 | FR-RSK-06 | Không để khách hàng thấy cờ của mình | — | BR-13 | Must |
 | FR-RSK-07 | Quản lý cấu hình chấm điểm (model, ngưỡng, mốc) và hạn mức theo phiên bản | UC-12 | — | Could |
-| FR-RSK-08 | Cho nhân viên kết luận cả đường dây ở màn đồ thị: khóa các tài khoản của đường dây và đóng các cờ liên quan, hoặc bỏ qua đường dây (ADR-21) | UC-10, UC-11 | BR-11 | Should |
+| FR-RSK-08 | Cho nhân viên kết luận cả đường dây ở màn đồ thị: đánh dấu đã xem xét, hoặc bỏ qua đường dây và đóng các cờ mở thành báo nhầm; khóa từng tài khoản đi qua UC-11 (ADR-21, ADR-26) | UC-10, UC-11 | BR-11 | Should |
 | **Kiểm toán** |||||
 | FR-AUD-01 | Ghi nhật ký cho mọi thao tác nghiệp vụ thay đổi dữ liệu (onboarding khách `POST /v1/customers/me`, mở/khóa tài khoản, nạp/chuyển tiền, kết luận cờ); không ghi được thì hủy thao tác. Ngoại lệ kỹ thuật duy nhất (chốt ở G2 của [DBS-52](features/DBS-52-users-upsert-first-token.md), [`database-design.md` §4.1](components/_shared/database-design.md#41-users-customers)): việc ánh xạ idempotent `cognito_sub -> users.id` ở lần xác thực token hợp lệ đầu tiên chỉ tạo khóa nội bộ kỹ thuật nên được miễn ghi `audit_log` | Tất cả | BR-09 | Must |
 | FR-AUD-02 | Ghi nhật ký cho việc xem dữ liệu nhạy cảm và các lần bị từ chối quyền | UC-8, 10 | BR-10 | Must |
@@ -612,7 +613,8 @@ Viết theo dạng **Given – When – Then** để chuyển thẳng thành tes
 |---|---|---|---|
 | AC-11.1 | Khách A đang đăng nhập, tài khoản `ACTIVE` | Nhân viên khóa tài khoản A | Yêu cầu kế tiếp của A bị từ chối (không chờ phiên hết hạn) |
 | AC-11.2 | Tài khoản A `LOCKED` | Khách B chuyển tiền cho A | `REJECTED` |
-| AC-11.3 | Bất kỳ | Nhân viên khóa hoặc mở khóa | Có nhật ký ghi người thực hiện, lý do, thời điểm |
+| AC-11.3 | Bất kỳ | Maker khóa xem xét, checker khóa thật hoặc bỏ khóa | Có nhật ký ghi người thực hiện từng bước, lý do, thời điểm |
+| AC-11.4 | Tài khoản A bị khóa thật | Bất kỳ nhân viên nào tìm cách mở | Không mở được; DB từ chối chuyển về `ACTIVE` |
 
 ### UC-8, UC-9, UC-10
 
@@ -890,8 +892,9 @@ Tài khoản `funding` âm đúng bằng tổng tiền đã đưa vào hệ th�
 ```mermaid
 stateDiagram-v2
     [*] --> ACTIVE : Khách mở tài khoản
-    ACTIVE --> LOCKED : Nhân viên khóa (kèm lý do)
-    LOCKED --> ACTIVE : Nhân viên mở khóa (kèm lý do)
+    ACTIVE --> LOCKED : Maker khóa xem xét
+    LOCKED --> ACTIVE : Checker bỏ khóa (chỉ từ khóa xem xét)
+    LOCKED --> LOCKED : Checker khóa thật (vĩnh viễn)
     note right of LOCKED
         Không gửi, không nhận tiền
         Chủ tài khoản mất quyền truy cập ngay

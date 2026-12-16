@@ -47,6 +47,9 @@ export interface HumanConfig {
   title: string;
   assignee: string;
   requireNote: boolean;
+  /** What the two decision buttons say; without them the screen says "Duyệt" and "Từ chối". */
+  approveLabel?: string;
+  rejectLabel?: string;
 }
 export interface ApiConfig {
   action: string;

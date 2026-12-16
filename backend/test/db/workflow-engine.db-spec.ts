@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { putUnderReview } from '../support/account-lock';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
@@ -285,11 +286,14 @@ describe('Workflow engine', () => {
     expect(startable.body).toEqual([]);
     const maker = await person('operator', 'maker');
     const list = await get(maker, '/v1/workflows/startable').expect(200);
-    expect((list.body as { key: string }[]).map(w => w.key)).toEqual(['counter-deposit']);
+    expect((list.body as { key: string }[]).map(w => w.key)).toEqual([
+      'fraud-review',
+      'counter-deposit',
+    ]);
     // The form needs the number, not the placeholder: the server resolves `{{limits.*}}` before it answers.
     const approver = (
       list.body as { fields: { key: string; requiredIf?: { value: string } }[] }[]
-    )[0].fields.find(field => field.key === 'approver');
+    )[1].fields.find(field => field.key === 'approver');
     expect(approver?.requiredIf?.value).toMatch(/^[0-9]+$/);
   });
 
@@ -510,11 +514,7 @@ describe('Workflow engine', () => {
       approver: checker.id,
     }).expect(202);
     expect(started.body.status).toBe('WAITING');
-    await request(app.url)
-      .post(`/v1/operator/accounts/${target.accountId}/lock`)
-      .auth(maker.token, { type: 'bearer' })
-      .send({ reason: 'CUSTOMER_REQUEST' })
-      .expect(200);
+    await putUnderReview(db.runner, target.accountId);
     const [task] = await tasksOf(started.body.instanceId);
     const done = await decide(checker, task.id, 'approved').expect(200);
     expect(done.body).toEqual({ instanceStatus: 'FAILED' });
@@ -602,6 +602,42 @@ describe('Workflow engine', () => {
     expect(otherWorkflow.body.errorCode).toBe('IDEMPOTENCY_KEY_REUSED');
     const fresh = await start(maker, 'counter-deposit-121', input).expect(404);
     expect(fresh.body.errorCode).toBe('WORKFLOW_NOT_FOUND');
+  });
+
+  it('TC-WF-130 a task carries the button labels of its Human node, and null when the node names none', async () => {
+    // A published graph never changes, so the labelled one is inserted as it is.
+    const [seed] = (await q(
+      `SELECT v.graph FROM workflow_versions v JOIN workflow_definitions d ON d.id = v.definition_id
+        WHERE d.key = 'counter-deposit' AND v.version = 1`,
+    )) as { graph: { nodes: { type: string; config: Record<string, unknown> }[] } }[];
+    for (const node of seed.graph.nodes) {
+      if (node.type === 'human') {
+        Object.assign(node.config, { approveLabel: 'Khóa thật', rejectLabel: 'Bỏ khóa' });
+      }
+    }
+    await q(
+      `WITH d AS (
+         INSERT INTO workflow_definitions (key, name, start_roles, start_kind)
+         SELECT 'counter-deposit-130', name, start_roles, start_kind
+           FROM workflow_definitions WHERE key = 'counter-deposit' RETURNING id)
+       INSERT INTO workflow_versions (definition_id, version, status, graph, published_at)
+       SELECT d.id, 1, 'published', $1::jsonb, now() FROM d`,
+      [JSON.stringify(seed.graph)],
+    );
+    const maker = await person('operator', 'maker');
+    const checker = await person('operator', 'checker');
+    const target = await account();
+    const input = { accountNumber: target.number, amount: '200000000', approver: checker.id };
+
+    const labelled = await start(maker, 'counter-deposit-130', input).expect(202);
+    const [first] = await tasksOf(labelled.body.instanceId);
+    const withLabels = await get(checker, `/v1/workflow-tasks/${first.id}`).expect(200);
+    expect(withLabels.body).toMatchObject({ approveLabel: 'Khóa thật', rejectLabel: 'Bỏ khóa' });
+
+    const plain = await start(maker, 'counter-deposit', input).expect(202);
+    const [second] = await tasksOf(plain.body.instanceId);
+    const without = await get(checker, `/v1/workflow-tasks/${second.id}`).expect(200);
+    expect(without.body).toMatchObject({ approveLabel: null, rejectLabel: null });
   });
 
   it('TC-WF-117 the audit lines carry the workflow key and the decision, never the input', async () => {

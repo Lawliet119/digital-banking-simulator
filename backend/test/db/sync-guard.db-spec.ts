@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { putUnderReview } from '../support/account-lock';
 import { TransactionService } from '@database/transaction.service';
 import { AccountNotLockedError, AccountsService } from '@modules/accounts';
 import { SyncGuardService } from '@modules/ledger';
@@ -20,7 +21,6 @@ type Reason = string | null;
  */
 describe('DBS-82 synchronous guard: reasons, order and the lock it depends on', () => {
   let db: TempDatabase, app: App;
-  const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
   const tx = () => app.app.get(TransactionService, { strict: false });
   const accounts = () => app.app.get(AccountsService, { strict: false });
   const guard = () => app.app.get(SyncGuardService, { strict: false });
@@ -58,8 +58,7 @@ describe('DBS-82 synchronous guard: reasons, order and the lock it depends on', 
         .expect(201);
     }
     // SQL INPUT: the status of the source (money could not be deposited into a LOCKED account).
-    if (c.source === 'LOCKED')
-      await q("UPDATE accounts SET status='LOCKED' WHERE id=$1", [source.accountId]);
+    if (c.source === 'LOCKED') await putUnderReview(db.runner, source.accountId);
     return tx().run(async manager => {
       const ids = [source.accountId, ...(c.target === 'NONE' ? [] : [target.accountId])];
       const locked = await accounts().lockForUpdate(ids, manager);

@@ -7,6 +7,7 @@ import {
   freshSub,
   signIn,
   tokenFor,
+  reviewLock,
 } from './support';
 
 /**
@@ -173,24 +174,13 @@ test('G5: no customer screen says anything about fraud, flags, scores or AI', as
 
 test("G10: the operator locks the customer's account; the customer's next action returns to sign in", async ({
   page,
-  browser,
   request,
 }) => {
   const owner = await customerWithAccount(request, 'Đinh Bị Thu Hồi');
   await signIn(page, 'customer', owner.sub);
   await expect(page.getByTestId('account-row')).toHaveCount(1);
 
-  const operator = await newPage(browser);
-  await signIn(operator, 'operator', freshSub('operator'));
-  await operator.getByLabel('Tên khách, số tài khoản hoặc mã tài khoản').fill(owner.accountNumber);
-  await operator.getByRole('button', { name: 'Tìm' }).click();
-  const row = operator.getByTestId('operator-account-row');
-  await row.getByRole('button', { name: 'Khóa' }).click();
-  const panel = operator.getByTestId('lock-panel');
-  await panel.getByLabel('Lý do').selectOption('SUSPICIOUS_ACTIVITY');
-  await panel.getByLabel('Ghi chú').fill('Nghi ngờ bị chiếm tài khoản');
-  await panel.getByRole('button', { name: 'Xác nhận khóa' }).click();
-  await expect(row.getByTestId('account-status')).toHaveText('Bị khóa');
+  await reviewLock(request, owner);
 
   await page.getByRole('link', { name: 'Chuyển tiền' }).click();
   await expect(page).toHaveURL(/\/login$/);

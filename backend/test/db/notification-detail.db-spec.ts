@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { fraudReview } from '../support/account-lock';
 import { DataSource } from 'typeorm';
 import type { DomainEvent } from '@common/events';
 import { TransactionService } from '@database/transaction.service';
@@ -36,14 +37,12 @@ describe('notification detail and read marks', () => {
   let source: DataSource;
   let app: App;
   let consumer: NotificationConsumer;
-  let operator: string;
   const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
 
   beforeAll(async () => {
     db = await createTempDatabase();
     await migrate(db.url);
-    app = await startDepositApp(db.url, { notifications: true });
-    operator = await app.issuer.token('operator', { sub: randomUUID() });
+    app = await startDepositApp(db.url, { notifications: true, workflow: true });
     source = await new DataSource({ type: 'postgres', url: db.url }).initialize();
     const tx = new TransactionService(source, {
       lockTimeoutMs: 2000,
@@ -171,12 +170,8 @@ describe('notification detail and read marks', () => {
 
   it('TC-N-03 a status change carries the account and no transfer; a suspended owner still reads the list but cannot mark it read (BL-473)', async () => {
     const owner = await customer('Bị Khóa');
-    await request(app.url)
-      .post(`/v1/operator/accounts/${owner.accountId}/lock`)
-      .auth(operator, { type: 'bearer' })
-      // BL-472: an investigation code suspends the owner; the free note never reaches the customer.
-      .send({ reason: 'SUSPICIOUS_ACTIVITY', note: 'Khách yêu cầu' })
-      .expect(200);
+    const review = fraudReview(() => app, q);
+    await review.lock(owner.accountId);
     await deliver();
     // Locking cut the sessions: sign in again with a token issued afterwards.
     await new Promise(resolve => setTimeout(resolve, 1100));
@@ -184,21 +179,17 @@ describe('notification detail and read marks', () => {
     // BL-473: the list is one of the reads a suspended customer keeps; marking read is a write, still 403.
     const whileLocked = await list(token, '?filter=account');
     expect(whileLocked.items).toHaveLength(1);
-    expect(JSON.stringify(whileLocked)).not.toMatch(/Khách yêu cầu|SUSPICIOUS/);
+    expect(JSON.stringify(whileLocked)).not.toMatch(/UNDER_REVIEW|fraud/i);
     const mark = await markRead(token, { upToId: whileLocked.items[0]?.id }).expect(403);
     expect(mark.body.errorCode).toBe('ACCOUNT_SUSPENDED');
-    await request(app.url)
-      .post(`/v1/operator/accounts/${owner.accountId}/unlock`)
-      .auth(operator, { type: 'bearer' })
-      .send({ reason: 'Khách yêu cầu' })
-      .expect(200);
+    await review.release(owner.accountId);
     await deliver();
     const body = await list(token, '?filter=account');
     expect(body.items).toHaveLength(2);
     for (const item of body.items) {
       expect(item).toMatchObject({ accountNumber: owner.number, transfer: null });
     }
-    expect(JSON.stringify(body)).not.toContain('Khách yêu cầu');
+    expect(JSON.stringify(body)).not.toContain('UNDER_REVIEW');
   });
 
   it('TC-N-04 filter in, out and account; a cursor belongs to its filter', async () => {

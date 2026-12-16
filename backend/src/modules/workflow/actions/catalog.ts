@@ -2,15 +2,25 @@ import { Injectable } from '@nestjs/common';
 import type { ActionCatalog, Starters } from '../graph/graph.validator';
 import type { WorkflowAction } from './action';
 import { CreateStaffAction } from './create-staff.action';
+import { ConfirmLockAction } from './confirm-lock.action';
 import { DepositAction } from './deposit.action';
+import { ReleaseLockAction } from './release-lock.action';
+import { ReviewLockAction } from './review-lock.action';
 
-/** The only two things a workflow can do. A graph names one by `name`; there is no way to add one from the builder. */
+/** The only things a workflow can do. A graph names one by `name`; there is no way to add one from the builder. */
 @Injectable()
 export class ActionCatalogService implements ActionCatalog {
   private readonly byName: Map<string, WorkflowAction>;
 
-  constructor(createStaff: CreateStaffAction, deposit: DepositAction) {
-    this.byName = new Map([createStaff, deposit].map(action => [action.name, action]));
+  constructor(
+    createStaff: CreateStaffAction,
+    deposit: DepositAction,
+    reviewLock: ReviewLockAction,
+    confirmLock: ConfirmLockAction,
+    releaseLock: ReleaseLockAction,
+  ) {
+    const actions: WorkflowAction[] = [createStaff, deposit, reviewLock, confirmLock, releaseLock];
+    this.byName = new Map(actions.map(action => [action.name, action]));
   }
 
   has(name: string): boolean {

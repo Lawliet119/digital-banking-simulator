@@ -20,7 +20,7 @@ import {
 import { formatVnd } from '../../lib/money';
 import { POLL_INTERVAL_MS } from '../../lib/polling';
 import { FlowGraphCanvas } from './FlowGraphCanvas';
-import { RingLockPanel } from './RingLockPanel';
+import { RingActions } from './RingActions';
 import {
   DELAYED_OUTCOME,
   DELAYED_OUTCOME_TONE,
@@ -596,10 +596,9 @@ export function GraphAlertsPage() {
                 </div>
               )}
               {detail.data && (
-                <RingLockPanel
+                <RingActions
                   key={selectedAlert.id}
                   alert={selectedAlert}
-                  nodes={detail.data.nodes}
                   onChanged={() => queryClient.invalidateQueries({ queryKey: ['operator'] })}
                 />
               )}

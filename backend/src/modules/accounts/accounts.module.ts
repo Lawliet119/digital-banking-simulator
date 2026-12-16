@@ -11,10 +11,10 @@ import { AccountsController } from './accounts.controller';
 import { AccountHolderReader } from './account-holder.reader';
 import { ApprovalRequestStore } from './approval-requests';
 import { AccountLockHooks } from './account-lock-hooks';
+import { AccountReviewLockService } from './account-review-lock.service';
 import { AccountNumberReader } from './account-number.reader';
 import { AccountQueryService } from './account-query.service';
 import { OperatorAccountSearchService } from './operator-account-search.service';
-import { OperatorAccountStatusService } from './operator-account-status.service';
 import { OperatorDeferredCreditService } from './operator-deferred-credit.service';
 import { OperatorAccountsController } from './operator-accounts.controller';
 
@@ -30,8 +30,8 @@ import { OperatorAccountsController } from './operator-accounts.controller';
     AccountNumberReader,
     AccountHolderReader,
     AccountLockHooks,
+    AccountReviewLockService,
     OperatorAccountSearchService,
-    OperatorAccountStatusService,
     OperatorDeferredCreditService,
     ApprovalRequestStore,
   ],
@@ -40,8 +40,8 @@ import { OperatorAccountsController } from './operator-accounts.controller';
     AccountNumberReader,
     AccountHolderReader,
     AccountLockHooks,
+    AccountReviewLockService,
     TransactionPinService,
-    OperatorAccountStatusService,
     ApprovalRequestStore,
   ],
 })

@@ -97,12 +97,17 @@ const MESSAGES: Record<string, string> = {
   WORKFLOW_VALIDATION_FAILED: 'Workflow chưa hợp lệ.',
   WORKFLOW_VERSION_LOCKED: 'Phiên bản này đã bị thay đổi ở nơi khác. Hãy tải lại trang.',
   WORKFLOW_KEY_TAKEN: 'Mã workflow này đã tồn tại.',
+  WORKFLOW_REVIEW_UNRESOLVED:
+    'Workflow này kết thúc mà không quyết định khóa của tài khoản, nên chưa có gì thay đổi.',
   TASK_NOT_ASSIGNEE: 'Task này không được giao cho bạn.',
   TASK_ALREADY_DECIDED: 'Task này đã được xử lý.',
   ASSIGNEE_NOT_CHECKER: 'Người được chọn không phải checker.',
   STAFF_NOT_REGISTERED:
     'Tài khoản của bạn chưa có trong danh bạ nhân viên nên chưa biết là maker hay checker. Hãy liên hệ admin.',
   STAFF_ALREADY_EXISTS: 'Email này đã có tài khoản nhân viên.',
+  ACCOUNT_ALREADY_LOCKED: 'Tài khoản này đang bị khóa.',
+  ACCOUNT_NOT_UNDER_REVIEW: 'Tài khoản này không còn do lượt xem xét này giữ.',
+  HUMAN_DECISION_REQUIRED: 'Bước khóa này không khớp với quyết định của checker.',
   RATE_LIMITED: 'Bạn thao tác quá nhanh. Hãy chờ một lát rồi thử lại.',
   SERVICE_TEMPORARILY_UNAVAILABLE: 'Hệ thống tạm thời bận. Hãy thử lại sau ít giây.',
 };

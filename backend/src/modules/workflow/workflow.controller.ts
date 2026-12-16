@@ -74,7 +74,11 @@ export class WorkflowController {
     400: [ErrorCode.IDEMPOTENCY_KEY_REQUIRED],
     403: [ErrorCode.WORKFLOW_NOT_STARTABLE, ErrorCode.STAFF_NOT_REGISTERED],
     404: [ErrorCode.WORKFLOW_NOT_FOUND],
-    422: [ErrorCode.WORKFLOW_INPUT_INVALID, ErrorCode.IDEMPOTENCY_KEY_REUSED],
+    422: [
+      ErrorCode.WORKFLOW_INPUT_INVALID,
+      ErrorCode.IDEMPOTENCY_KEY_REUSED,
+      ErrorCode.WORKFLOW_REVIEW_UNRESOLVED,
+    ],
   })
   @ApiOperation({
     summary: 'Start a workflow',
@@ -172,7 +176,7 @@ export class WorkflowController {
     403: [ErrorCode.TASK_NOT_ASSIGNEE],
     404: [ErrorCode.WORKFLOW_NOT_FOUND],
     409: [ErrorCode.TASK_ALREADY_DECIDED],
-    422: [ErrorCode.WORKFLOW_INPUT_INVALID],
+    422: [ErrorCode.WORKFLOW_INPUT_INVALID, ErrorCode.WORKFLOW_REVIEW_UNRESOLVED],
   })
   @ApiOperation({
     summary: 'Approve or reject a task given to me',
@@ -184,7 +188,9 @@ export class WorkflowController {
   @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED / TOKEN_EXPIRED' })
   @ApiForbiddenResponse({ description: 'TASK_NOT_ASSIGNEE' })
   @ApiNotFoundResponse({ description: 'WORKFLOW_NOT_FOUND' })
-  @ApiUnprocessableEntityResponse({ description: 'WORKFLOW_INPUT_INVALID (a note is required)' })
+  @ApiUnprocessableEntityResponse({
+    description: 'WORKFLOW_INPUT_INVALID (a note is required) / WORKFLOW_REVIEW_UNRESOLVED',
+  })
   decide(
     @CurrentUser() user: CurrentUserInfo,
     @Param('id', ParseUUIDPipe) id: string,

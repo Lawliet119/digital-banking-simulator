@@ -6,12 +6,8 @@ import type { TransactionService } from '@database/transaction.service';
 import {
   MAX_REASON_LENGTH,
   fingerprintReason,
-  lockReasonText,
-  parseLockBody,
   parseAccountUuid,
   parseStatusReason,
-  resolveLockReason,
-  resolveUnlockReason,
 } from './operator-account-status.dto';
 
 describe('operator-account-status.dto (TC-113-12)', () => {
@@ -73,28 +69,7 @@ describe('operator-account-status.dto (TC-113-12)', () => {
     });
   });
 
-  describe('resolveLockReason & resolveUnlockReason & fingerprintReason', () => {
-    it('maps known lock reason codes and falls back to OPERATOR_LOCK for free text', () => {
-      expect(resolveLockReason('CONFIRMED_FRAUD')).toBe(AuditReason.CONFIRMED_FRAUD);
-      expect(resolveLockReason('SUSPICIOUS_ACTIVITY')).toBe(AuditReason.SUSPICIOUS_ACTIVITY);
-      expect(resolveLockReason('CUSTOMER_REQUEST')).toBe(AuditReason.CUSTOMER_REQUEST);
-      expect(resolveLockReason('COMPLIANCE_HOLD')).toBe(AuditReason.COMPLIANCE_HOLD);
-      expect(resolveLockReason('OPERATOR_LOCK')).toBe(AuditReason.OPERATOR_LOCK);
-      expect(resolveLockReason('Nghi ngờ giao dịch bất thường tại quầy')).toBe(
-        AuditReason.OPERATOR_LOCK,
-      );
-    });
-
-    it('maps known unlock reason codes and falls back to OPERATOR_UNLOCK for free text', () => {
-      expect(resolveUnlockReason('CUSTOMER_REQUEST')).toBe(AuditReason.CUSTOMER_REQUEST);
-      expect(resolveUnlockReason('COMPLIANCE_HOLD')).toBe(AuditReason.COMPLIANCE_HOLD);
-      expect(resolveUnlockReason('OPERATOR_UNLOCK')).toBe(AuditReason.OPERATOR_UNLOCK);
-      expect(resolveUnlockReason('CONFIRMED_FRAUD')).toBe(AuditReason.OPERATOR_UNLOCK);
-      expect(resolveUnlockReason('Đã xác minh chính chủ tại quầy')).toBe(
-        AuditReason.OPERATOR_UNLOCK,
-      );
-    });
-
+  describe('fingerprintReason', () => {
     it('computes 32-hex SHA-256 over the exact NFC+trimmed reason and passes AuditService.record metadata guard', async () => {
       const reason = 'Đã xác minh chính chủ tại quầy';
       const fp = fingerprintReason(reason);
@@ -114,7 +89,7 @@ describe('operator-account-status.dto (TC-113-12)', () => {
           outcome: 'SUCCESS',
           target: { type: 'account', id: '2e859a80-d4d0-471d-8cee-e9d0de9d4bc7' },
           correlationId: '2e859a80-d4d0-471d-8cee-e9d0de9d4bc7',
-          metadata: { id: fp, reason: resolveLockReason(reason) },
+          metadata: { id: fp, reason: AuditReason.OPERATOR_DEFERRED_CREDIT },
         }),
       ).resolves.toBeUndefined();
 
@@ -126,43 +101,10 @@ describe('operator-account-status.dto (TC-113-12)', () => {
           outcome: 'SUCCESS',
           target: { type: 'account', id: '2e859a80-d4d0-471d-8cee-e9d0de9d4bc7' },
           correlationId: '2e859a80-d4d0-471d-8cee-e9d0de9d4bc7',
-          metadata: { id: fp, reason: resolveUnlockReason(reason) },
+          metadata: { id: fp, reason: AuditReason.OPERATOR_DEFERRED_CREDIT },
         }),
       ).resolves.toBeUndefined();
       expect(query).toHaveBeenCalledTimes(2);
     });
-  });
-});
-
-describe('parseLockBody (BL-472)', () => {
-  it('takes a reason and an optional note, both normalized like a reason', () => {
-    expect(parseLockBody({ reason: ' CONFIRMED_FRAUD ' })).toEqual({
-      reason: 'CONFIRMED_FRAUD',
-      note: null,
-    });
-    expect(parseLockBody({ reason: 'COMPLIANCE_HOLD', note: ' Hồ sơ 12 ' })).toEqual({
-      reason: 'COMPLIANCE_HOLD',
-      note: 'Hồ sơ 12',
-    });
-  });
-
-  it.each([
-    [{ reason: 'CONFIRMED_FRAUD', note: '' }, 'note must contain 1 to 200 characters'],
-    [{ reason: 'CONFIRMED_FRAUD', note: null }, 'note is required and must be a string'],
-    [{ reason: 'CONFIRMED_FRAUD', note: 'a\u0007b' }, 'note must not contain control characters'],
-    [{ reason: 'CONFIRMED_FRAUD', extra: 1 }, 'unknown property in request body'],
-    [{ note: 'x' }, 'reason is required and must be a string'],
-  ])('rejects %j', (body, message) => {
-    expect(() => parseLockBody(body)).toThrow(
-      expect.objectContaining({ response: { errors: [message] } }),
-    );
-  });
-
-  it('fingerprints the reason alone, or the reason and the note on two lines', () => {
-    expect(lockReasonText({ reason: 'OPERATOR_LOCK', note: null })).toBe('OPERATOR_LOCK');
-    expect(lockReasonText({ reason: 'OPERATOR_LOCK', note: 'x' })).toBe('OPERATOR_LOCK\nx');
-    expect(fingerprintReason(lockReasonText({ reason: 'A', note: 'b' }))).toBe(
-      fingerprintReason('A\nb'),
-    );
   });
 });

@@ -11,21 +11,26 @@ export interface ClientHooks {
   /** Any 401: the token is missing, expired or revoked. Signing in again is the only way on. */
   onUnauthorized(): void;
   /** A 403 `ACCOUNT_SUSPENDED`: the customer has a locked account and may use nothing (ML M10). */
-  onSuspended(): void;
+  onSuspended(suspension: Suspension): void;
 }
 
-/** True when a 403 says the customer is suspended; the body is read from a copy, never consumed. */
-export async function isSuspension(response: Response): Promise<boolean> {
-  if (response.status !== 403) return false;
+/** A lock a checker has yet to decide, or one that stands (ADR-26). */
+export type Suspension = 'UNDER_REVIEW' | 'LOCKED';
+
+/**
+ * How a 403 says the customer is suspended, or null when it is not that. An answer that does not say
+ * which is `LOCKED`. The body is read from a copy, never consumed.
+ */
+export async function suspensionOf(response: Response): Promise<Suspension | null> {
+  if (response.status !== 403) return null;
   try {
     const body: unknown = await response.clone().json();
-    return (
-      typeof body === 'object' &&
-      body !== null &&
-      (body as { errorCode?: unknown }).errorCode === 'ACCOUNT_SUSPENDED'
-    );
+    if (typeof body !== 'object' || body === null) return null;
+    const { errorCode, suspension } = body as { errorCode?: unknown; suspension?: unknown };
+    if (errorCode !== 'ACCOUNT_SUSPENDED') return null;
+    return suspension === 'UNDER_REVIEW' ? 'UNDER_REVIEW' : 'LOCKED';
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -43,7 +48,8 @@ export function createApiClient(hooks: ClientHooks): ApiClient {
     },
     async onResponse({ response }) {
       if (response.status === 401) hooks.onUnauthorized();
-      if (await isSuspension(response)) hooks.onSuspended();
+      const suspension = await suspensionOf(response);
+      if (suspension) hooks.onSuspended(suspension);
       return response;
     },
   });

@@ -14,13 +14,19 @@ import { TransactionService } from '@database/transaction.service';
 import { actorRoleOf, AuditService } from '@modules/audit';
 import { ROLES_KEY, rolesFromGroups, type RequestWithUser } from '@modules/identity';
 
-const HAS_LOCKED_ACCOUNT_SQL = `
-SELECT EXISTS (
-  SELECT 1 FROM accounts a
+/**
+ * NULL when nothing suspends the customer. `UNDER_REVIEW` only while every blocking lock is a review a
+ * checker has yet to decide (ADR-26); any other blocking lock makes it `LOCKED`.
+ */
+const SUSPENSION_SQL = `
+SELECT CASE
+         WHEN bool_or(a.lock_reason IS DISTINCT FROM 'UNDER_REVIEW') THEN 'LOCKED'
+         WHEN count(*) > 0 THEN 'UNDER_REVIEW'
+       END AS suspension
+  FROM accounts a
   JOIN customers c ON c.id = a.customer_id
-  WHERE c.user_id = $1::uuid AND a.status = 'LOCKED'
-    AND (a.lock_reason IS NULL OR a.lock_reason IN ('CONFIRMED_FRAUD', 'SUSPICIOUS_ACTIVITY', 'COMPLIANCE_HOLD'))
-) AS suspended`;
+ WHERE c.user_id = $1::uuid AND a.status = 'LOCKED'
+   AND (a.lock_reason IS NULL OR a.lock_reason IN ('UNDER_REVIEW', 'CONFIRMED_FRAUD', 'SUSPICIOUS_ACTIVITY', 'COMPLIANCE_HOLD'))`;
 
 /**
  * BL-473: what a suspended customer may still read, as `<METHOD> <route template>`: their accounts and
@@ -57,9 +63,10 @@ SELECT EXISTS (
  * and the app shows the suspension screen. Staff routes, public routes and `GET /v1/identity/me` are not
  * customer routes, so they are untouched. Global guard, after `RolesGuard` (it reads `request.user`).
  * BL-473: the reads in `SUSPENDED_READ_ROUTES` pass without the query (a suspended customer still sees
- * their money). One indexed `EXISTS` per other customer request; the lock is never cached, so an unlock takes effect at once.
+ * their money). One indexed lookup per other customer request; the lock is never cached, so an unlock takes effect at once.
  * A lock for `CUSTOMER_REQUEST` or `OPERATOR_LOCK` freezes that account only (the account checks of each
- * route), the rest of the app stays usable. The 403 never says which reason (BR-13).
+ * route), the rest of the app stays usable. The 403 says only whether the lock is under review or
+ * decided (`suspension`), never which reason (BR-13).
  *
  * BL-468: a blocked write (POST, PUT, PATCH, DELETE) also writes an audit line `customer.suspended_attempt`
  * (DENIED, target `<METHOD> <route template>`, reason `ACCOUNT_SUSPENDED`; never the body), at most one per
@@ -93,13 +100,19 @@ export class SuspendedCustomerGuard implements CanActivate {
     const user = request.user;
     if (!user || !rolesFromGroups(user.groups).includes('customer')) return true;
     if (SUSPENDED_READ_ROUTES.has(`${request.method} ${routeTemplateOf(request)}`)) return true;
-    const rows = await this.source.query<{ suspended: boolean }[]>(HAS_LOCKED_ACCOUNT_SQL, [
-      user.userId,
-    ]);
-    if (rows[0]?.suspended) {
+    const rows = await this.source.query<{ suspension: 'UNDER_REVIEW' | 'LOCKED' | null }[]>(
+      SUSPENSION_SQL,
+      [user.userId],
+    );
+    const suspension = rows[0]?.suspension;
+    if (suspension) {
       if (WRITE_METHODS.has(request.method)) await this.recordAttempt(request, user);
       throw new HttpException(
-        { errorCode: ErrorCode.ACCOUNT_SUSPENDED, message: 'Customer account is suspended' },
+        {
+          errorCode: ErrorCode.ACCOUNT_SUSPENDED,
+          suspension,
+          message: 'Customer account is suspended',
+        },
         HttpStatus.FORBIDDEN,
       );
     }

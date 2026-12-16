@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { putUnderReview, releaseForTest } from '../support/account-lock';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { startDepositApp } from '../support/deposit-app';
@@ -126,7 +127,7 @@ describe('DBS-64 own account reads over real HTTP/JWT/PostgreSQL', () => {
     // Status-only input fixture; no balance or ledger seed and no future lock API stub.
     // ML M10 suspends the holder of a LOCKED account, but the account reads stay open to them (BL-473):
     // they see the committed status; the next read after an unlock sees it again.
-    await q("UPDATE accounts SET status='LOCKED' WHERE id=$1", [account.id]);
+    await putUnderReview(db.runner, account.id);
     expect((await get(user.token, '/' + account.id).expect(200)).body).toEqual({
       ...account,
       status: 'LOCKED',
@@ -134,7 +135,7 @@ describe('DBS-64 own account reads over real HTTP/JWT/PostgreSQL', () => {
     expect((await get(user.token, '').expect(200)).body).toEqual([
       { ...account, status: 'LOCKED' },
     ]);
-    await q("UPDATE accounts SET status='ACTIVE' WHERE id=$1", [account.id]);
+    await releaseForTest(db.runner, account.id);
     expect((await get(user.token, '/' + account.id).expect(200)).body).toEqual(account);
   });
 

@@ -7,7 +7,6 @@ import {
 import { ApiProperty } from '@nestjs/swagger';
 import type { EntityManager } from 'typeorm';
 import { ErrorCode } from '@common/errors/error-code.enum';
-import { maskedOwner } from '@common/pii';
 
 export type ApprovalKind = 'DEPOSIT' | 'UNLOCK' | 'RISK_CONFIG';
 export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -36,66 +35,7 @@ const COLUMNS = `id, kind, COALESCE(account_id::text, '') AS "accountId", amount
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** What the staff see of a request: who filed it, for which account and owner, and what is asked. */
-export class ApprovalRequestDto {
-  @ApiProperty({ format: 'uuid', example: '5b1f6c2e-8a3d-4e7f-9c21-0d4b6a8e1f37' })
-  id!: string;
-  @ApiProperty({ enum: ['UNLOCK'], example: 'UNLOCK' })
-  kind!: 'UNLOCK';
-  @ApiProperty({ enum: ['PENDING', 'APPROVED', 'REJECTED'], example: 'PENDING' })
-  status!: ApprovalStatus;
-  @ApiProperty({ format: 'uuid', example: '2e859a80-d4d0-471d-8cee-e9d0de9d4bc7' })
-  accountId!: string;
-  @ApiProperty({ type: String, nullable: true, pattern: '^[0-9]{12}$', example: '100000000001' })
-  accountNumber!: string | null;
-  @ApiProperty({ type: String, nullable: true, example: 'Nguyễn ••• Anh' })
-  ownerName!: string | null;
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    example: null,
-    description: 'Always null for an UNLOCK',
-  })
-  amount!: string | null;
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    example: null,
-    description: 'UNLOCK only: the reason the maker typed',
-  })
-  reason!: string | null;
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    example: null,
-    description: 'UNLOCK only: the code of the current lock',
-  })
-  lockReason!: string | null;
-  @ApiProperty({
-    example: false,
-    description: 'The caller filed this request, so the caller may not decide it',
-  })
-  mine!: boolean;
-  @ApiProperty({ type: String, format: 'date-time', example: '2026-12-14T02:30:00.000Z' })
-  createdAt!: string;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true, example: null })
-  decidedAt!: string | null;
-  @ApiProperty({
-    type: String,
-    format: 'uuid',
-    nullable: true,
-    example: null,
-    description: 'Always null for an UNLOCK',
-  })
-  transferId!: string | null;
-}
-
-export class ApprovalListDto {
-  @ApiProperty({ type: [ApprovalRequestDto] })
-  items!: ApprovalRequestDto[];
-}
-
-/** 202 answer of an unlock or a risk configuration that now waits for a second operator. */
+/** 202 answer of a risk configuration that now waits for a second admin. */
 export class PendingApprovalDto {
   @ApiProperty({ enum: ['PENDING_APPROVAL'], example: 'PENDING_APPROVAL' })
   status!: 'PENDING_APPROVAL';
@@ -146,29 +86,12 @@ export function parseApprovalId(raw: string): string {
 }
 
 /**
- * The table of maker-checker requests. Every write goes through here so the four-eyes rule reads
- * the same in the service and in the database (`approval_requests_four_eyes`).
+ * The table of maker-checker requests, today those of a risk configuration (DEPOSIT and UNLOCK rows from
+ * before ADR-25 and ADR-26 stay as history). Every write goes through here so the four-eyes rule reads the
+ * same in the service and in the database (`approval_requests_four_eyes`).
  */
 @Injectable()
 export class ApprovalRequestStore {
-  async insert(
-    manager: EntityManager,
-    request: {
-      kind: 'UNLOCK';
-      accountId: string;
-      amount: string | null;
-      reason: string | null;
-      makerUserId: string;
-    },
-  ): Promise<ApprovalRow> {
-    const [row]: ApprovalRow[] = await manager.query(
-      `INSERT INTO approval_requests (kind, account_id, amount, reason, maker_user_id)
-       VALUES ($1, $2::uuid, $3::bigint, $4, $5::uuid) RETURNING ${COLUMNS}`,
-      [request.kind, request.accountId, request.amount, request.reason, request.makerUserId],
-    );
-    return row;
-  }
-
   /**
    * A risk configuration waiting for a second admin. The same admin sending the same configuration again
    * (a retry, a double click) gets the request already filed, not a second one.
@@ -228,25 +151,6 @@ export class ApprovalRequestStore {
     }));
   }
 
-  /** The kind of a request, read without a lock (the decision locks it again). */
-  async kindOf(manager: EntityManager, id: string): Promise<ApprovalKind | undefined> {
-    const [row]: { kind: ApprovalKind }[] = await manager.query(
-      'SELECT kind FROM approval_requests WHERE id = $1::uuid',
-      [id],
-    );
-    return row?.kind;
-  }
-
-  /** The pending unlock of an account, if any (at most one: `approval_requests_one_pending_unlock`). */
-  async pendingUnlock(manager: EntityManager, accountId: string): Promise<ApprovalRow | undefined> {
-    const [row]: ApprovalRow[] = await manager.query(
-      `SELECT ${COLUMNS} FROM approval_requests
-       WHERE kind = 'UNLOCK' AND account_id = $1::uuid AND status = 'PENDING'`,
-      [accountId],
-    );
-    return row;
-  }
-
   /**
    * Locks one request for a decision, and refuses what may not be decided: unknown (404),
    * already decided (409 APPROVAL_ALREADY_DECIDED), filed by the caller (422 APPROVAL_SELF_DECISION).
@@ -300,50 +204,5 @@ export class ApprovalRequestStore {
       ],
     );
     return rows[0].decidedAt;
-  }
-
-  /**
-   * Unlock requests for the operator queue: pending first (oldest first), then the latest decided ones;
-   * at most `limit`. DEPOSIT rows from before ADR-25 stay in the table and are not listed.
-   */
-  async list(
-    manager: EntityManager,
-    callerUserId: string,
-    limit = 50,
-  ): Promise<ApprovalRequestDto[]> {
-    const rows: (ApprovalRow & {
-      accountNumber: string | null;
-      ownerName: string | null;
-      lockReason: string | null;
-    })[] = await manager.query(
-      `SELECT r.id, r.kind, r.account_id AS "accountId", r.amount::text AS amount, r.reason, r.status,
-              r.maker_user_id AS "makerUserId", r.decided_at AS "decidedAt", r.transfer_id AS "transferId",
-              r.created_at AS "createdAt", a.account_number AS "accountNumber", c.full_name AS "ownerName",
-              a.lock_reason AS "lockReason"
-       FROM approval_requests r
-       JOIN accounts a ON a.id = r.account_id
-       LEFT JOIN customers c ON c.id = a.customer_id
-       WHERE r.kind = 'UNLOCK'
-       ORDER BY (r.status = 'PENDING') DESC,
-                CASE WHEN r.status = 'PENDING' THEN r.created_at END ASC,
-                r.decided_at DESC NULLS LAST, r.id
-       LIMIT $1`,
-      [limit],
-    );
-    return rows.map(row => ({
-      id: row.id,
-      kind: 'UNLOCK' as const,
-      status: row.status,
-      accountId: row.accountId,
-      accountNumber: row.accountNumber,
-      ownerName: maskedOwner(row.ownerName),
-      amount: row.amount,
-      reason: row.reason,
-      lockReason: row.lockReason,
-      mine: row.makerUserId.toLowerCase() === callerUserId.toLowerCase(),
-      createdAt: row.createdAt.toISOString(),
-      decidedAt: row.decidedAt?.toISOString() ?? null,
-      transferId: row.transferId,
-    }));
   }
 }

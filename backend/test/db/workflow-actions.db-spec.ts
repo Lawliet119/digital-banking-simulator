@@ -14,6 +14,10 @@ import { LocalUserDirectory } from '../../src/modules/identity/user-directory';
 import { StaffDirectoryService } from '../../src/modules/workflow/staff/staff-directory.service';
 import { CreateStaffAction } from '../../src/modules/workflow/actions/create-staff.action';
 import { DepositAction } from '../../src/modules/workflow/actions/deposit.action';
+import type { AccountReviewLockService } from '@modules/accounts';
+import { ConfirmLockAction } from '@modules/workflow/actions/confirm-lock.action';
+import { ReleaseLockAction } from '@modules/workflow/actions/release-lock.action';
+import { ReviewLockAction } from '@modules/workflow/actions/review-lock.action';
 import { ActionCatalogService } from '../../src/modules/workflow/actions/catalog';
 import type { ActionContext } from '../../src/modules/workflow/actions/action';
 
@@ -77,6 +81,9 @@ describe('Workflow actions', () => {
     starterId: randomUUID(),
     starterRoles: ['operator'],
     approverId: null,
+    deciderId: null,
+    decision: null,
+    afterCommit: () => undefined,
     correlationId: randomUUID(),
     ...over,
   });
@@ -123,8 +130,22 @@ describe('Workflow actions', () => {
     expect((await checkLedgerInvariants(db.runner)).status).toBe('PASS');
   });
 
-  it('TC-WF-80 registers exactly the two actions with their required parameters', () => {
-    const catalog = new ActionCatalogService(createStaff, deposit);
+  it('TC-WF-80 registers exactly the five actions with their required parameters', () => {
+    const locks = {} as AccountReviewLockService;
+    const catalog = new ActionCatalogService(
+      createStaff,
+      deposit,
+      new ReviewLockAction(locks),
+      new ConfirmLockAction(locks),
+      new ReleaseLockAction(locks),
+    );
+    expect(catalog.list().map(action => action.name)).toEqual([
+      'confirm_lock',
+      'create_staff_account',
+      'deposit',
+      'release_lock',
+      'review_lock',
+    ]);
     expect(catalog.has('deposit')).toBe(true);
     expect(catalog.has('create_staff_account')).toBe(true);
     expect(catalog.has('drop_database')).toBe(false);

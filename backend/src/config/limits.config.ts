@@ -20,8 +20,6 @@ export const limitsConfig = registerAs('limits', () => {
       /** Maker-checker: a deposit strictly above this waits for a second operator. */
       approvalThreshold: parsePositiveMoney(env.DEPOSIT_APPROVAL_THRESHOLD),
     },
-    /** Maker-checker: unlocking an account locked for an investigation code needs a second operator. */
-    fourEyesUnlock: env.FOUR_EYES_UNLOCK,
     fourEyesRiskConfig: env.FOUR_EYES_RISK_CONFIG,
     idempotencyKeyRetentionDays: env.IDEMPOTENCY_KEY_RETENTION_DAYS,
     outbox: {

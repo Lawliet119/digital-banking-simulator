@@ -68,7 +68,7 @@ Do `@common/events` kiểm (`validateEvent`), cả hai sự kiện:
 |---|---|---|
 | `TransferCompleted` | Nạp tiền hoặc chuyển tiền hoàn tất | `risk-events`, `notification-events` |
 | `TransferRejected` | Lệnh bị từ chối | **Không phát ở v1** |
-| `AccountStatusChanged` | Khóa / mở khóa tài khoản | `notification-events` |
+| `AccountStatusChanged` | Khóa xem xét, bỏ khóa tài khoản (khóa thật không đổi `status`) | `notification-events` |
 
 ## Quy tắc
 

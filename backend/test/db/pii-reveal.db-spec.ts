@@ -18,10 +18,7 @@ describe('Operator PII reveal', () => {
     const sub = randomUUID();
     operator = await app.issuer.token('operator', { sub });
     customer = await app.issuer.token('customer', { sub: randomUUID() });
-    await request(app.url)
-      .get('/v1/operator/approvals')
-      .auth(operator, { type: 'bearer' })
-      .expect(200);
+    await request(app.url).get('/v1/identity/me').auth(operator, { type: 'bearer' }).expect(200);
     operatorId = (
       (await q('SELECT id FROM users WHERE cognito_sub=$1', [sub])) as { id: string }[]
     )[0].id;

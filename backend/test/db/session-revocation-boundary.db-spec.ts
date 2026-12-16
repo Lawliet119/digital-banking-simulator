@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { fraudReview } from '../support/account-lock';
 import { checkLedgerInvariants } from '../support/invariants';
 import { startDepositApp } from '../support/deposit-app';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
@@ -8,7 +9,6 @@ import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
 describe('DBS-115 same-second revocation through real JWT, HTTP and PostgreSQL', () => {
   let db: TempDatabase;
   let app: Awaited<ReturnType<typeof startDepositApp>>;
-  let operator: string;
   const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
   const get = (id: string, token: string) =>
     request(app.url).get(`/v1/accounts/${id}`).auth(token, { type: 'bearer' });
@@ -53,8 +53,7 @@ describe('DBS-115 same-second revocation through real JWT, HTTP and PostgreSQL',
   beforeAll(async () => {
     db = await createTempDatabase();
     await migrate(db.url);
-    app = await startDepositApp(db.url);
-    operator = await app.issuer.token('operator', { sub: randomUUID() });
+    app = await startDepositApp(db.url, { workflow: true });
   });
   afterEach(async () => {
     expect((await checkLedgerInvariants(db.runner)).status).toBe('PASS');
@@ -70,17 +69,14 @@ describe('DBS-115 same-second revocation through real JWT, HTTP and PostgreSQL',
   it('TC-115-01 rejects iat equal to the committed lock second and accepts the next second on another account of the same owner (after the unlock: a LOCKED account suspends its owner, ML M10)', async () => {
     const user = await customer();
     await get(user.b, user.token).expect(200);
-    const locked = await request(app.url)
-      .post(`/v1/operator/accounts/${user.a}/lock`)
-      .auth(operator, { type: 'bearer' })
-      .send({ reason: 'CONFIRMED_FRAUD' })
-      .expect(200);
+    const review = fraudReview(() => app, q);
+    const locked = await review.lock(user.a);
     const [{ seconds, mark }] = await q(
       'SELECT floor(extract(epoch FROM sessions_revoked_at))::bigint::text AS seconds, sessions_revoked_at::text AS mark FROM users WHERE id=$1',
       [user.userId],
     );
     expect(
-      await q('SELECT outcome FROM audit_log WHERE correlation_id=$1', [
+      await q("SELECT outcome FROM audit_log WHERE correlation_id=$1 AND action='account.lock'", [
         locked.headers['x-correlation-id'],
       ]),
     ).toEqual([{ outcome: 'SUCCESS' }]);
@@ -95,11 +91,7 @@ describe('DBS-115 same-second revocation through real JWT, HTTP and PostgreSQL',
     const fresh = await app.issuer.token('customer', { sub: user.sub, iat: Number(seconds) + 1 });
     await get(user.b, fresh).expect(200);
     // The unlock keeps sessions_revoked_at (asserted below), so the same-second rule is still what is tested.
-    await request(app.url)
-      .post(`/v1/operator/accounts/${user.a}/unlock`)
-      .auth(operator, { type: 'bearer' })
-      .send({ reason: 'CUSTOMER_REQUEST' })
-      .expect(200);
+    await review.release(user.a);
     await boundary(user.sub, user.b, Number(seconds));
     expect(
       await q('SELECT id,status FROM accounts WHERE id IN ($1,$2) ORDER BY id', [user.a, user.b]),

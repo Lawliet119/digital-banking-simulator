@@ -48,6 +48,8 @@ export enum ErrorCode {
   WORKFLOW_VERSION_LOCKED = 'WORKFLOW_VERSION_LOCKED',
   /** A workflow with this key already exists (HTTP 409). */
   WORKFLOW_KEY_TAKEN = 'WORKFLOW_KEY_TAKEN',
+  /** ADR-26: a run would end while a customer account is still locked for its review. */
+  WORKFLOW_REVIEW_UNRESOLVED = 'WORKFLOW_REVIEW_UNRESOLVED',
   /** The caller is not the person the task was given to (HTTP 403). */
   TASK_NOT_ASSIGNEE = 'TASK_NOT_ASSIGNEE',
   /** The task was already decided (HTTP 409). */
@@ -58,6 +60,12 @@ export enum ErrorCode {
   STAFF_NOT_REGISTERED = 'STAFF_NOT_REGISTERED',
   /** The email already has a staff account (instance error code). */
   STAFF_ALREADY_EXISTS = 'STAFF_ALREADY_EXISTS',
+  /** A review lock was asked for an account that is already locked (instance error code, ADR-26). */
+  ACCOUNT_ALREADY_LOCKED = 'ACCOUNT_ALREADY_LOCKED',
+  /** The run no longer holds the review lock it wants to confirm or lift (instance error code, ADR-26). */
+  ACCOUNT_NOT_UNDER_REVIEW = 'ACCOUNT_NOT_UNDER_REVIEW',
+  /** A lock step does not match what the checker decided, or has no decision at all (instance error code, ADR-26). */
+  HUMAN_DECISION_REQUIRED = 'HUMAN_DECISION_REQUIRED',
 
   // ── Idempotency ──
   /** A transfer or deposit was sent without the `Idempotency-Key` header (HTTP 400). */

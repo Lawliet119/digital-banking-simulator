@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { putUnderReview, releaseForTest } from '../support/account-lock';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
@@ -23,8 +24,7 @@ describe('DBS-87 transfer status (UC-7)', () => {
   const funded = async (amount: string, status: 'ACTIVE' | 'LOCKED' = 'ACTIVE'): Promise<Row> => {
     const row = await seedDepositTarget(db.runner);
     await fundAccount(app, row.accountId, amount);
-    if (status === 'LOCKED')
-      await q("UPDATE accounts SET status='LOCKED' WHERE id=$1", [row.accountId]);
+    if (status === 'LOCKED') await putUnderReview(db.runner, row.accountId);
     return row;
   };
   const send = async (from: Row, toAccountId: string, amount: string) =>
@@ -147,7 +147,7 @@ describe('DBS-87 transfer status (UC-7)', () => {
     expect(readShort.body).toMatchObject({ status: 'REJECTED' });
     expect(readShort.body.toAccountId).toBeUndefined();
     // Status-only fixture, as in TC-64-02.
-    await db.runner.query("UPDATE accounts SET status='ACTIVE' WHERE id=$1", [locked.accountId]);
+    await releaseForTest(db.runner, locked.accountId);
     const afterUnlock = await get(locked, ids.locked);
     expect(afterUnlock.status).toBe(404);
     expect(JSON.stringify(afterUnlock.body)).not.toContain(giang.accountId);
@@ -173,7 +173,7 @@ describe('DBS-87 transfer status (UC-7)', () => {
     const refused = await deposit(locked.accountId, '100');
     expect(refused.errorCode).toBe('ACCOUNT_NOT_ACTIVE');
     expect((await get(locked, refused.transferId)).status).toBe(403);
-    await db.runner.query("UPDATE accounts SET status='ACTIVE' WHERE id=$1", [locked.accountId]);
+    await releaseForTest(db.runner, locked.accountId);
     expect((await get(locked, refused.transferId)).status).toBe(404);
   });
 

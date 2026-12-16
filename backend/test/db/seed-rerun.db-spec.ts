@@ -1,3 +1,4 @@
+import { lockLegacy } from '../support/account-lock';
 import { OPERATOR_SUB, runSeed, SEED_CUSTOMERS, type SeedTokens } from '../../src/scripts/seed';
 import { startDepositApp } from '../support/deposit-app';
 import { registerMaker, startCounterDeposit } from '../support/counter-deposit';
@@ -219,10 +220,8 @@ describe('BL-213 seed.ts re-run after the idempotency_keys rows were cleaned up 
     const opened = await call('POST', '/v1/accounts', token, { type: 'CHECKING' });
     expect(opened.status).toBe(201);
     // Locked in SQL: the lock endpoint would also revoke the customer's token, which the seed still uses.
-    await query(
-      "UPDATE accounts SET status = 'LOCKED', lock_reason = 'CUSTOMER_REQUEST' WHERE id = $1",
-      [(opened.data as AccountRow).id],
-    );
+    // A lock that does not suspend the owner: the seed still signs in as them.
+    await lockLegacy(db.runner, (opened.data as AccountRow).id, 'CUSTOMER_REQUEST');
     await expect(runSeed({ baseUrl: app.url, tokens })).rejects.toThrow(
       /counter-deposit run [0-9a-f-]{36} is FAILED/,
     );

@@ -16,8 +16,8 @@ import {
 } from '../../lib/ml-models';
 import { formatVnd } from '../../lib/money';
 import { ACCOUNT_STATUS, TRANSFER_TYPE } from '../customer/labels';
-import { AccountStatusPanel } from './AccountStatusPanel';
-import { FLAG_LOCK_REASON, lockableSides, type FlagSide } from './flag-lock';
+import { lockableSides, type FlagSide } from './flag-lock';
+import { ReviewLockButton } from './ReviewLockButton';
 import {
   CASE_STATE,
   CLOSED_BY,
@@ -188,27 +188,11 @@ function AssessmentsPanel({ data }: { data: Detail }) {
   );
 }
 
-const LOCK_LABEL: Record<FlagSide, string> = {
-  from: 'Khóa tài khoản gửi',
-  to: 'Khóa tài khoản nhận',
-};
-
 /**
- * The lock button of one side of a flag, or its state when the account is already locked. It only opens
- * the lock box (reason `CONFIRMED_FRAUD` filled in): the staff still confirm there. Reviewing a flag never
- * locks anything, because the receiver may be a victim who was used.
+ * One side of a flag: its state when the account is locked, else the way to lock it for review. Reviewing
+ * a flag never locks anything, because the receiver may be a victim who was used.
  */
-function LockControl({
-  data,
-  side,
-  locking,
-  onOpen,
-}: {
-  data: Detail;
-  side: FlagSide;
-  locking: FlagSide | undefined;
-  onOpen: (side: FlagSide) => void;
-}) {
+function LockControl({ data, side }: { data: Detail; side: FlagSide }) {
   const status = side === 'from' ? data.fromAccountStatus : data.toAccountStatus;
   if (status === 'LOCKED') {
     return (
@@ -222,18 +206,13 @@ function LockControl({
   }
   if (!lockableSides(data).includes(side)) return null;
   return (
-    <>
+    <span data-testid={`flag-lock-${side}`}>
       {' '}
-      <button
-        type="button"
-        className="chip"
-        data-testid={`flag-lock-${side}`}
-        aria-pressed={locking === side}
-        onClick={() => onOpen(side)}
-      >
-        {LOCK_LABEL[side]}
-      </button>
-    </>
+      <ReviewLockButton
+        accountNumber={side === 'from' ? data.fromAccountNumber : data.toAccountNumber}
+        status={status}
+      />
+    </span>
   );
 }
 
@@ -253,7 +232,6 @@ export function FraudFlagDetailPage() {
   });
   const [decision, setDecision] = useState<Decision | ''>('');
   const [note, setNote] = useState('');
-  const [locking, setLocking] = useState<FlagSide | undefined>();
   const review = useMutation({
     mutationFn: (chosen: Decision) =>
       call(
@@ -312,7 +290,7 @@ export function FraudFlagDetailPage() {
                     <RevealName accountId={data.fromAccountId} masked={data.fromOwnerName} />
                   )}{' '}
                   <span className="mono">{data.fromAccountNumber ?? data.fromAccountId}</span>
-                  <LockControl data={data} side="from" locking={locking} onOpen={setLocking} />
+                  <LockControl data={data} side="from" />
                 </dd>
                 <dt>Người nhận</dt>
                 <dd>
@@ -320,7 +298,7 @@ export function FraudFlagDetailPage() {
                     <RevealName accountId={data.toAccountId} masked={data.toOwnerName} />
                   )}{' '}
                   <span className="mono">{data.toAccountNumber ?? data.toAccountId}</span>
-                  <LockControl data={data} side="to" locking={locking} onOpen={setLocking} />
+                  <LockControl data={data} side="to" />
                 </dd>
                 <dt>Thời điểm</dt>
                 <dd>{formatDateTime(data.createdAt)}</dd>
@@ -421,20 +399,6 @@ export function FraudFlagDetailPage() {
             </section>
           </div>
           <div className="col">
-            {locking && (
-              <AccountStatusPanel
-                key={locking}
-                account={{
-                  id: locking === 'from' ? data.fromAccountId : data.toAccountId,
-                  status: 'ACTIVE',
-                  ownerName: locking === 'from' ? data.fromOwnerName : data.toOwnerName,
-                  accountNumber: locking === 'from' ? data.fromAccountNumber : data.toAccountNumber,
-                }}
-                initialReason={FLAG_LOCK_REASON}
-                onChanged={() => queryClient.invalidateQueries({ queryKey: ['operator'] })}
-                onClose={() => setLocking(undefined)}
-              />
-            )}
             <section className="panel">
               <h2>Kết luận</h2>
               {data.reviewStatus !== 'OPEN' || review.isSuccess || alreadyReviewed ? (
