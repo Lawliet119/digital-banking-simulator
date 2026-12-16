@@ -18,7 +18,7 @@ test('ADR-17: the operator makes a donation account; customers see it under Qu�
   const fundName = `Quỹ Thử ${randomUUID().slice(0, 4).replace(/[0-9]/g, 'A')}`;
   const fund = await customerWithAccount(request, fundName);
   const donor = await customerWithAccount(request, 'Nguyễn Văn Ủng Hộ');
-  await deposit(request, donor.accountId, '1000000');
+  await deposit(request, donor, '1000000');
 
   // The operator turns it on, with a reason.
   await signIn(page, 'operator', freshSub('operator'));

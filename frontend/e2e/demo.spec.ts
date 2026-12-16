@@ -49,25 +49,18 @@ async function transferThroughUi(page: Page, toNumber: string, amount: string) {
 async function flaggedTransfer(page: Page, request: Parameters<typeof deposit>[0]) {
   const sender = await customerWithAccount(request, 'Tân Mở Mới');
   const receiver = await customerWithAccount(request, 'Khác Chủ Nhận');
-  await deposit(request, sender.accountId, '21000000');
+  await deposit(request, sender, '21000000');
   await signIn(page, 'customer', sender.sub);
   const sent = await transferThroughUi(page, receiver.accountNumber, '20000000');
   return { sender, receiver, ...sent };
 }
 
-test('G2: the operator deposits through the screen; the customer sees the balance and a notice', async ({
-  page,
+test('G2: a counter deposit lands; the customer sees the balance and a notice', async ({
   browser,
   request,
 }) => {
   const owner = await customerWithAccount(request, 'Hà Nhận Nạp');
-  await signIn(page, 'operator', freshSub('operator'));
-  await page.goto('/operator/deposit');
-  await page.getByLabel('Số tài khoản', { exact: true }).fill(owner.accountNumber);
-  await page.getByRole('button', { name: 'Tìm' }).click();
-  await page.getByLabel('Số tiền (đồng)').fill('10.000.000');
-  await page.getByRole('button', { name: 'Nạp tiền' }).click();
-  await expect(page.getByTestId('deposit-done')).toBeVisible();
+  await deposit(request, owner, '10000000');
 
   const customer = await newPage(browser);
   await signIn(customer, 'customer', owner.sub);

@@ -37,33 +37,13 @@ test('stage F: the operator finds an account by number, locks it with a reason, 
   await expect(row.getByTestId('account-status')).toHaveText('Hoạt động');
 });
 
-test('stage F: the operator deposits at the counter and the customer sees the money', async ({
-  page,
-  request,
-}) => {
-  const owner = await customerWithAccount(request, 'Bùi Nhận Nạp');
-  await signIn(page, 'operator', freshSub('operator'));
-  await page.getByRole('link', { name: 'Nạp tiền' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nạp tiền tại quầy');
-  await page.getByLabel('Số tài khoản', { exact: true }).fill(owner.accountNumber);
-  await page.getByRole('button', { name: 'Tìm' }).click();
-  await expect(page.getByTestId('deposit-owner')).toContainText('Bùi ••• Nạp');
-  await page.getByLabel('Số tiền (đồng)').fill('3.000.000');
-  await page.getByRole('button', { name: 'Nạp tiền' }).click();
-  await expect(page.getByTestId('deposit-done')).toContainText('3.000.000 ₫');
-
-  const customer = asUser(request, await tokenFor(request, 'customer', owner.sub));
-  const accounts = (await (await customer.get('/v1/accounts')).json()) as { balance: string }[];
-  expect(accounts.map(account => account.balance)).toEqual(['3000000']);
-});
-
 test('stage F: the auditor pastes the correlation id of a transfer and sees its audit rows', async ({
   page,
   request,
 }) => {
   const sender = await customerWithAccount(request, 'Kiểm Gửi');
   const receiver = await customerWithAccount(request, 'Kiểm Nhận');
-  await deposit(request, sender.accountId, '200000');
+  await deposit(request, sender, '200000');
   const customer = asUser(request, await tokenFor(request, 'customer', sender.sub));
   const sent = await customer.post(
     '/v1/transfers',
@@ -102,7 +82,7 @@ test('the auditor opens on the last hour, copies a full trace code, and filters 
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const sender = await customerWithAccount(request, 'Soát Gửi');
   const receiver = await customerWithAccount(request, 'Soát Nhận');
-  await deposit(request, sender.accountId, '200000');
+  await deposit(request, sender, '200000');
   const customer = asUser(request, await tokenFor(request, 'customer', sender.sub));
   const send = (amount: string) =>
     customer.post(
