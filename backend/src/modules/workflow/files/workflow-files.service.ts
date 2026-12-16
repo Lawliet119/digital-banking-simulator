@@ -33,12 +33,29 @@ function contentTypeOf(bytes: Buffer): string | null {
   return null;
 }
 
-/** The name as it is shown and offered for download: no path, no control characters. */
-function cleanName(raw: string): string {
+const EXTENSIONS: Record<string, string[]> = {
+  'application/pdf': ['.pdf'],
+  'image/png': ['.png'],
+  'image/jpeg': ['.jpg', '.jpeg'],
+};
+
+/**
+ * The name as it is shown and offered for download: no path, no control or direction-changing
+ * characters, and always ending in what the file is. The checker's computer picks the program that
+ * opens a saved file from this ending, so it is not the uploader's to choose.
+ */
+function cleanName(raw: string, contentType: string): string {
   // multer reads the header bytes as latin1; browsers send UTF-8.
   const decoded = Buffer.from(raw, 'latin1').toString('utf8');
-  const base = (decoded.split(/[/\\]/).pop() ?? '').normalize('NFC').replace(/\p{Cc}/gu, '');
-  return [...base.trim()].slice(-200).join('') || 'tep';
+  const base = (decoded.split(/[/\\]/).pop() ?? '')
+    .normalize('NFC')
+    .replace(/[\p{Cc}\p{Cf}]/gu, '')
+    .trim();
+  const allowed = EXTENSIONS[contentType];
+  const own = allowed.find(ext => base.toLowerCase().endsWith(ext));
+  const ending = own ? base.slice(-own.length) : allowed[0];
+  const stem = own ? base.slice(0, -own.length) : base;
+  return ([...stem].slice(-(200 - ending.length)).join('') || 'tep') + ending;
 }
 
 export interface Download {
@@ -70,7 +87,7 @@ export class WorkflowFiles {
         message: 'Only PDF, PNG and JPEG files are accepted',
       });
     }
-    const name = cleanName(file.originalname);
+    const name = cleanName(file.originalname, contentType);
     const storageKey = `workflow-files/${randomUUID()}`;
     // Bytes first: a row always points at bytes that exist.
     await this.storage.put(storageKey, file.buffer, contentType);

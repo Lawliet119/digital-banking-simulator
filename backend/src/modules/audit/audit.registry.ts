@@ -74,6 +74,8 @@ export const AUDIT_ACTIONS = [
   'workflow.start',
   'workflow.task.decide',
   'workflow.file.download',
+  // The start form of a workflow showed an operator an account's holder, fraud flags and alerts.
+  'workflow.account_context.read',
   // ADR-25 workflow builder: an admin made a draft, published a version, or retired the published one.
   'workflow.version.create',
   'workflow.version.publish',

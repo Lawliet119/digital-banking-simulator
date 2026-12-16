@@ -120,7 +120,13 @@ Ba workflow gài sẵn có bản published mới (migration `1795000053000`); l�
 - **Đọc:** `GET /v1/workflow-files/{id}` chỉ cho người start và người được giao task của lượt, người khác 404. Mỗi lần tải có audit `workflow.file.download`.
 - **Nơi lưu:** `WORKFLOW_FILES_BUCKET` thì S3 (task role chỉ có `PutObject`, `GetObject`); không có thì thư mục local, trừ `staging`/`production` là trả 503 `WORKFLOW_FILE_STORAGE_UNAVAILABLE` vì đĩa container mất theo task.
 - **WAF:** common rule set không soi `POST /v1/workflow-files` (`SizeRestrictions_BODY` chặn body trên 8 KB); rate limit và known-bad-inputs vẫn áp dụng.
+- **Tên tệp:** đuôi tên luôn theo loại đã nhận diện (`x.hta` chứa PDF thành `x.hta.pdf`), bỏ ký tự điều khiển và ký tự đổi chiều chữ, vì máy người duyệt chọn chương trình mở theo đuôi.
 - **Chưa làm:** dọn tệp đã tải lên mà không gắn vào lượt nào, và quét mã độc.
+
+### Deploy và rollback
+
+- **Trước khi deploy** image có migration `1795000054000` lên một stack đang chạy: apply Terraform của `envs/*/session` (bucket, quyền task role, `WORKFLOW_FILES_BUCKET`, ngoại lệ WAF), rồi thử tải lên một tệp. Giấy nộp tiền là bắt buộc, nên thiếu kho tệp thì nạp tiền tại quầy dừng.
+- **Không rollback image** về bản trước `1795000052000` sau khi các migration này đã chạy: ba migration publish graph mà code cũ không đọc được (`limits.depositApprovalRemaining`, kiểu field `id_number`, `file`), và `GET /v1/workflows/startable` của bản cũ trả 500 cho mọi nhân viên. Lỗi sau deploy thì sửa tiến (roll-forward). Down migration từ chối khi đã có lượt chạy ghim vào bản mới.
 
 ## Các phương án đã loại
 

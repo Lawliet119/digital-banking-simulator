@@ -8,7 +8,7 @@ export interface StartRequest extends PromiseLike<request.Response> {
   expect(status: number): Promise<request.Response>;
 }
 
-async function uploadPdf(url: string, token: string | undefined): Promise<string> {
+export async function uploadPdf(url: string, token: string | undefined): Promise<string> {
   const req = request(url)
     .post('/v1/workflow-files')
     .attach('file', Buffer.from('%PDF-1.4\ntest\n%%EOF'), 'chung-tu.pdf');

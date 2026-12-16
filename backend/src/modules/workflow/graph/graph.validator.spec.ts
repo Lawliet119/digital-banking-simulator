@@ -1,3 +1,4 @@
+import * as seedGraphs from '@database/seeds/workflow-seed.graphs';
 import { COUNTER_DEPOSIT_GRAPH, CREATE_STAFF_GRAPH } from '@database/seeds/workflow-seed.graphs';
 import type { ApiConfig, StartConfig, WorkflowGraph } from './graph.types';
 import { validateGraph, type ActionCatalog } from './graph.validator';
@@ -102,6 +103,17 @@ describe('validateGraph', () => {
     expect(validateGraph(valid(), catalog)).toEqual([]);
     expect(validateGraph(CREATE_STAFF_GRAPH as WorkflowGraph, catalog)).toEqual([]);
     expect(validateGraph(COUNTER_DEPOSIT_GRAPH as WorkflowGraph, catalog)).toEqual([]);
+  });
+
+  // An admin edits a planted workflow from its published version, so every version must publish again.
+  const planted = Object.entries(seedGraphs).filter(([name]) => name.endsWith('_GRAPH'));
+  it.each(planted)('TC-WF-40b %s can be published from the builder', (_name, graph) => {
+    const anyAction: ActionCatalog = {
+      has: () => true,
+      requiredParams: () => [],
+      allowedStart: () => ({ roles: ['operator', 'admin'], kind: null }),
+    };
+    expect(validateGraph(graph as unknown as WorkflowGraph, anyAction)).toEqual([]);
   });
 
   it('TC-WF-41 refuses no start and two starts', () => {

@@ -210,15 +210,44 @@ export class WorkflowService {
     return { ...field, requiredIf: { ...field.requiredIf, value } };
   }
 
-  accountContext(accountNumber: string): Promise<AccountContextDto> {
-    return this.tx.run(manager => this.accountContexts.context(manager, accountNumber));
+  /** Fraud flags and alerts of any account: staff of the counter only, and the look is recorded (BR-10). */
+  accountContext(
+    user: CurrentUserInfo,
+    accountNumber: string,
+    correlationId: string,
+  ): Promise<AccountContextDto> {
+    return this.tx.run(async manager => {
+      await this.requireStaff(manager, user);
+      const id = await accountIdByNumber(manager, accountNumber);
+      if (id) {
+        await this.audit.record(manager, {
+          actor: user.userId,
+          role: actorRoleOf(user.roles),
+          action: 'workflow.account_context.read',
+          outcome: 'SUCCESS',
+          target: { type: 'account', id },
+          correlationId,
+        });
+      }
+      return this.accountContexts.context(manager, accountNumber);
+    });
+  }
+
+  private async requireStaff(manager: EntityManager, user: CurrentUserInfo): Promise<void> {
+    if (await this.staff.find(manager, user.userId)) return;
+    throw new ForbiddenException({
+      errorCode: ErrorCode.STAFF_NOT_REGISTERED,
+      message: 'Your account is not in the staff directory',
+    });
   }
 
   /** What a maker may still deposit into an account today without naming a checker. */
-  depositAllowance(accountNumber: string): Promise<DepositAllowanceDto> {
-    return this.tx.run(async manager => ({
-      remaining: (await this.allowance.remaining(manager, accountNumber)).toString(),
-    }));
+  /** What an account took in today is its owner's business: only staff of the counter may ask. */
+  depositAllowance(user: CurrentUserInfo, accountNumber: string): Promise<DepositAllowanceDto> {
+    return this.tx.run(async manager => {
+      await this.requireStaff(manager, user);
+      return { remaining: (await this.allowance.remaining(manager, accountNumber)).toString() };
+    });
   }
 
   private limitsForForms(): { depositApprovalThreshold: string } {
@@ -329,6 +358,10 @@ export class WorkflowService {
           ? noteIssues(definition.graph, checked.input)
           : checked.issues;
         if (!checked.ok || issues.length > 0) {
+          // A retry can reach this point only after its own first request committed, and be refused
+          // for what that request did (the day's allowance it used). Its answer is that run.
+          const winner = await this.findByKey(manager, user.userId, idempotencyKey);
+          if (winner) return this.replayOf(manager, winner, workflowKey, rawInput, user.userId);
           throw new UnprocessableEntityException({
             errorCode: ErrorCode.WORKFLOW_INPUT_INVALID,
             message: 'The form has errors',

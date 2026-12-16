@@ -109,7 +109,7 @@ describe('Workflow file attachments', () => {
         contentType: 'application/pdf',
         size: pdf().length,
       });
-      expect((await upload(PNG, 'anh.bin').expect(201)).body.contentType).toBe('image/png');
+      expect((await upload(PNG, 'anh.png').expect(201)).body.contentType).toBe('image/png');
       expect((await upload(JPEG, 'anh.jpg').expect(201)).body.contentType).toBe('image/jpeg');
     });
 
@@ -121,6 +121,21 @@ describe('Workflow file attachments', () => {
       ] as const) {
         const res = await upload(bytes, name).expect(415);
         expect(res.body.errorCode).toBe('WORKFLOW_FILE_TYPE_NOT_ALLOWED');
+      }
+    });
+
+    it('TC-WF-405 the name it is offered under ends in what the file is, whatever the uploader called it', async () => {
+      const disguised = Buffer.from('%PDF-1.4\n<script>alert(1)</script>');
+      for (const [bytes, sent, stored] of [
+        [disguised, 'giay-nop-tien.hta', 'giay-nop-tien.hta.pdf'],
+        [disguised, 'don.html', 'don.html.pdf'],
+        [disguised, 'khong-duoi', 'khong-duoi.pdf'],
+        [disguised, 'bien-ban\u202Efdp.exe', 'bien-banfdp.exe.pdf'],
+        [disguised, 'Sao kê.PDF', 'Sao kê.PDF'],
+        [PNG, 'anh.svg', 'anh.svg.png'],
+        [JPEG, 'anh.jpeg', 'anh.jpeg'],
+      ] as const) {
+        expect((await upload(bytes, sent).expect(201)).body.name).toBe(stored);
       }
     });
 

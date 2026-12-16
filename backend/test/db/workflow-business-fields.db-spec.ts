@@ -467,6 +467,31 @@ describe('Business fields of the planted workflows', () => {
       await get(maker, '/v1/workflow-account-context?accountNumber=1').expect(400);
     });
 
+    it('TC-WF-333 is for registered operators, and each look at an account leaves an audit record', async () => {
+      const target = await account();
+      const path = `/v1/workflow-account-context?accountNumber=${target.number}`;
+      for (const token of [
+        await app.issuer.token('admin', { sub: randomUUID() }),
+        await app.issuer.token('operator', { sub: randomUUID() }),
+      ]) {
+        await request(app.url).get(path).auth(token, { type: 'bearer' }).expect(403);
+      }
+      const res = await get(maker, path).expect(200);
+      expect(
+        await q(
+          `SELECT actor_user_id, action, outcome, target_id FROM audit_log WHERE correlation_id = $1`,
+          [res.headers['x-correlation-id']],
+        ),
+      ).toEqual([
+        {
+          actor_user_id: maker.id,
+          action: 'workflow.account_context.read',
+          outcome: 'SUCCESS',
+          target_id: target.accountId,
+        },
+      ]);
+    });
+
     it('TC-WF-332 the checker sees balance, recent movements, flags and alerts while the task is open', async () => {
       const target = await account();
       await start('counter-deposit', cash(target.number, '2500000', { note: 'Tiền hàng' })).expect(

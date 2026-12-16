@@ -62,7 +62,7 @@ test('counter deposit: above the threshold the money waits for the checker, who 
   const checker = await staff(request, 'checker');
   await signIn(page, 'operator', maker.sub);
   await openForm(page, owner.accountNumber, '150.000.000');
-  await page.getByLabel('Nguồn tiền').selectOption({ label: 'Tiền tiết kiệm' });
+  await page.getByLabel('Nguồn tiền', { exact: true }).selectOption({ label: 'Tiền tiết kiệm' });
   await attach(page, 'Chứng từ nguồn tiền', 'sao-ke.pdf');
   await page.getByLabel('Người duyệt').selectOption({ label: checker.email });
   await page.getByRole('button', { name: 'Bắt đầu' }).click();
