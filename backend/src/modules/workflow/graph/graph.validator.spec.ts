@@ -379,6 +379,18 @@ describe('validateGraph', () => {
   it.each<[string, unknown]>([
     ['no title', { assignee: 'who', requireNote: false }],
     ['requireNote is not a boolean', { title: 'Duyệt', assignee: 'who' }],
+    [
+      'an empty approve label',
+      { title: 'Duyệt', assignee: 'who', requireNote: false, approveLabel: '' },
+    ],
+    [
+      'a reject label of 41 characters',
+      { title: 'Duyệt', assignee: 'who', requireNote: false, rejectLabel: 'x'.repeat(41) },
+    ],
+    [
+      'a label that is not text',
+      { title: 'Duyệt', assignee: 'who', requireNote: false, approveLabel: 7 },
+    ],
   ])('TC-WF-218 refuses a human step with %s', (_name, config) => {
     const graph = valid();
     graph.nodes.push({ id: 'h', type: 'human', label: 'H', position: { x: 0, y: 0 }, config });
@@ -391,6 +403,30 @@ describe('validateGraph', () => {
     expect(validateGraph(graph, catalog)).toEqual([
       expect.objectContaining({ code: 'BAD_CONFIG', nodeId: 'h' }),
     ]);
+  });
+
+  it('TC-WF-218b accepts a human step that names its two buttons', () => {
+    const graph = valid();
+    graph.nodes.push({
+      id: 'h',
+      type: 'human',
+      label: 'H',
+      position: { x: 0, y: 0 },
+      config: {
+        title: 'Quyết định khóa',
+        assignee: 'who',
+        requireNote: false,
+        approveLabel: 'Khóa thật',
+        rejectLabel: 'Bỏ khóa',
+      },
+    });
+    graph.edges = graph.edges.filter(e => e.from !== 's');
+    graph.edges.push(
+      edge('s', 'next', 'h') as never,
+      edge('h', 'approved', 'a') as never,
+      edge('h', 'rejected', 'err') as never,
+    );
+    expect(validateGraph(graph, catalog)).toEqual([]);
   });
 
   it('TC-WF-219 refuses an End with an unknown result and an action parameter that is not text', () => {

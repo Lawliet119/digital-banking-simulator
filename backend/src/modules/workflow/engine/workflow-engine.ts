@@ -17,6 +17,7 @@ import type {
 } from '../graph/graph.types';
 import { resolveRef } from '../graph/expression';
 import { StaffDirectoryService } from '../staff/staff-directory.service';
+import type { AfterCommit } from './after-commit';
 
 /** A graph is acyclic when published, so this only stops a corrupted one. */
 const MAX_STEPS = 100;
@@ -33,6 +34,7 @@ interface InstanceRow {
 export interface RunContext {
   correlationId: string;
   starterRoles: Role[];
+  afterCommit: AfterCommit;
 }
 
 /**
@@ -76,6 +78,7 @@ export class WorkflowEngine {
     const start = nodes.find(node => node.type === 'start');
     let current = instance.currentNode ?? start?.id;
     let approverId: string | null = null;
+    let deciderId: string | null = null;
     let lastError: string | null = null;
     const step = async (
       node: GraphNode,
@@ -122,7 +125,9 @@ export class WorkflowEngine {
               starterId: instance.startedBy,
               starterRoles: ctx.starterRoles,
               approverId,
+              deciderId,
               correlationId: ctx.correlationId,
+              afterCommit: ctx.afterCommit,
             },
             params,
           );
@@ -170,6 +175,7 @@ export class WorkflowEngine {
           if (task.status === 'OPEN') return 'WAITING';
           // Decided: follow the edge of the decision. The approver pays, so the ledger names them.
           await step(node, task.decision as string);
+          deciderId = task.assigneeId;
           if (task.decision === 'approved') approverId = task.assigneeId;
           current = follow(node, task.decision as string);
           break;

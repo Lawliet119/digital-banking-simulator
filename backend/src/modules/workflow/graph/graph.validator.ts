@@ -379,6 +379,10 @@ export function validateGraph(
       if (!isText(config.title) || typeof config.requireNote !== 'boolean') {
         badConfig(node, 'needs a title, and whether a note is required');
       }
+      const labels: unknown[] = [config.approveLabel, config.rejectLabel];
+      if (labels.some(label => label !== undefined && (!isText(label) || label.length > 40))) {
+        badConfig(node, 'has a button label that is not a text of 1 to 40 characters');
+      }
       const field = fields.find(item => item.key === config.assignee);
       if (!field || field.type !== 'staff') {
         issues.push({

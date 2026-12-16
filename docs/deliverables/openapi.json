@@ -19026,6 +19026,16 @@
             "type": "boolean",
             "example": false
           },
+          "approveLabel": {
+            "type": "string",
+            "nullable": true,
+            "example": "Khóa thật"
+          },
+          "rejectLabel": {
+            "type": "string",
+            "nullable": true,
+            "example": "Bỏ khóa"
+          },
           "note": {
             "type": "string",
             "nullable": true,
@@ -19058,6 +19068,8 @@
           "createdAt",
           "decidedAt",
           "requireNote",
+          "approveLabel",
+          "rejectLabel",
           "note",
           "fields",
           "account"

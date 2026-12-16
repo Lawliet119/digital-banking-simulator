@@ -167,6 +167,8 @@ export class TaskAccountDto {
 
 export class TaskDetailDto extends TaskSummaryDto {
   @ApiProperty({ example: false }) requireNote!: boolean;
+  @ApiProperty({ nullable: true, type: String, example: 'Khóa thật' }) approveLabel!: string | null;
+  @ApiProperty({ nullable: true, type: String, example: 'Bỏ khóa' }) rejectLabel!: string | null;
   @ApiProperty({ nullable: true, type: String, example: null }) note!: string | null;
   @ApiProperty({ type: [FieldValueDto] }) fields!: FieldValueDto[];
   @ApiProperty({ type: TaskAccountDto, nullable: true }) account!: TaskAccountDto | null;

@@ -77,6 +77,8 @@ describe('Workflow actions', () => {
     starterId: randomUUID(),
     starterRoles: ['operator'],
     approverId: null,
+    deciderId: null,
+    afterCommit: () => undefined,
     correlationId: randomUUID(),
     ...over,
   });

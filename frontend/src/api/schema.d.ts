@@ -3329,6 +3329,10 @@ export interface components {
       decidedAt: string | null;
       /** @example false */
       requireNote: boolean;
+      /** @example Khóa thật */
+      approveLabel: string | null;
+      /** @example Bỏ khóa */
+      rejectLabel: string | null;
       /** @example null */
       note: string | null;
       fields: components['schemas']['FieldValueDto'][];

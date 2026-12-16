@@ -604,6 +604,42 @@ describe('Workflow engine', () => {
     expect(fresh.body.errorCode).toBe('WORKFLOW_NOT_FOUND');
   });
 
+  it('TC-WF-130 a task carries the button labels of its Human node, and null when the node names none', async () => {
+    // A published graph never changes, so the labelled one is inserted as it is.
+    const [seed] = (await q(
+      `SELECT v.graph FROM workflow_versions v JOIN workflow_definitions d ON d.id = v.definition_id
+        WHERE d.key = 'counter-deposit' AND v.version = 1`,
+    )) as { graph: { nodes: { type: string; config: Record<string, unknown> }[] } }[];
+    for (const node of seed.graph.nodes) {
+      if (node.type === 'human') {
+        Object.assign(node.config, { approveLabel: 'Khóa thật', rejectLabel: 'Bỏ khóa' });
+      }
+    }
+    await q(
+      `WITH d AS (
+         INSERT INTO workflow_definitions (key, name, start_roles, start_kind)
+         SELECT 'counter-deposit-130', name, start_roles, start_kind
+           FROM workflow_definitions WHERE key = 'counter-deposit' RETURNING id)
+       INSERT INTO workflow_versions (definition_id, version, status, graph, published_at)
+       SELECT d.id, 1, 'published', $1::jsonb, now() FROM d`,
+      [JSON.stringify(seed.graph)],
+    );
+    const maker = await person('operator', 'maker');
+    const checker = await person('operator', 'checker');
+    const target = await account();
+    const input = { accountNumber: target.number, amount: '200000000', approver: checker.id };
+
+    const labelled = await start(maker, 'counter-deposit-130', input).expect(202);
+    const [first] = await tasksOf(labelled.body.instanceId);
+    const withLabels = await get(checker, `/v1/workflow-tasks/${first.id}`).expect(200);
+    expect(withLabels.body).toMatchObject({ approveLabel: 'Khóa thật', rejectLabel: 'Bỏ khóa' });
+
+    const plain = await start(maker, 'counter-deposit', input).expect(202);
+    const [second] = await tasksOf(plain.body.instanceId);
+    const without = await get(checker, `/v1/workflow-tasks/${second.id}`).expect(200);
+    expect(without.body).toMatchObject({ approveLabel: null, rejectLabel: null });
+  });
+
   it('TC-WF-117 the audit lines carry the workflow key and the decision, never the input', async () => {
     const maker = await person('operator', 'maker');
     const target = await account();
