@@ -341,6 +341,14 @@ describe('Business fields of the planted workflows', () => {
       expect(res.body.errorCode).toBe('ACCOUNT_SUSPENDED');
       expect(res.text).not.toContain('police');
       expect(res.text).not.toContain('987/CV-BI-MAT');
+      // Nor does anything the lock sends towards the customer or other services.
+      const outward = JSON.stringify([
+        await q('SELECT * FROM outbox_events'),
+        await q('SELECT * FROM notification_log'),
+        await q('SELECT * FROM audit_log'),
+      ]);
+      expect(outward).not.toContain('police_request');
+      expect(outward).not.toContain('987/CV-BI-MAT');
     });
 
     it('TC-WF-315 "Khóa thật" needs a note; "Bỏ khóa" does not', async () => {
