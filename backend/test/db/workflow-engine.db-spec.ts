@@ -413,9 +413,10 @@ describe('Workflow engine', () => {
                 AND status='published'`);
     await q(
       `INSERT INTO workflow_versions (definition_id, version, status, graph, published_at)
-       SELECT definition_id, 2, 'published', jsonb_set(graph, '{nodes,0,label}', '"Nạp tiền v2"'), now()
+       SELECT definition_id, version + 1, 'published', jsonb_set(graph, '{nodes,0,label}', '"Nạp tiền bản mới"'), now()
          FROM workflow_versions
-        WHERE definition_id=(SELECT id FROM workflow_definitions WHERE key='counter-deposit') AND version=1`,
+        WHERE definition_id=(SELECT id FROM workflow_definitions WHERE key='counter-deposit')
+        ORDER BY version DESC LIMIT 1`,
     );
     const [task] = await tasksOf(res.body.instanceId);
     const done = await decide(checker, task.id, 'approved').expect(200);
@@ -541,7 +542,7 @@ describe('Workflow engine', () => {
       `INSERT INTO workflow_versions (definition_id, version, status, graph, published_at)
        SELECT (SELECT id FROM workflow_definitions WHERE key=$1), 1, 'published', v.graph, now()
          FROM workflow_versions v JOIN workflow_definitions d ON d.id = v.definition_id
-        WHERE d.key='counter-deposit' AND v.version=1`,
+        WHERE d.key='counter-deposit' AND v.status='published'`,
       [key],
     );
   };

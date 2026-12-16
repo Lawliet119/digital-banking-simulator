@@ -546,6 +546,7 @@ sequenceDiagram
 | GET | `/v1/workflow-tasks` | operator, admin | UC-3 | Task giao cho tôi, `status=open` hoặc `done` |
 | GET | `/v1/workflow-tasks/{id}` | operator, admin | UC-3 | Một task của tôi hoặc của lượt tôi start; số tài khoản kèm tên chủ **đã che** (ADR-22) để người duyệt biết mình duyệt cho ai |
 | POST | `/v1/workflow-tasks/{id}/decide` | operator, admin | UC-3 | Duyệt hoặc từ chối task giao cho tôi, quyết một lần: không phải người được giao → 403 `TASK_NOT_ASSIGNEE`; đã quyết → 409 `TASK_ALREADY_DECIDED`. Duyệt thì workflow chạy tiếp trong cùng transaction (nạp tiền thì ghi sổ, người duyệt là `initiated_by`). Audit `workflow.task.decide` |
+| GET | `/v1/workflow-deposit-allowance` | operator, admin | UC-3 | Số tiền còn được nạp hôm nay vào tài khoản `accountNumber` mà chưa cần checker: ngưỡng duyệt trừ tổng nạp tại quầy trong ngày và các lượt nạp đang chờ duyệt (ADR-25) |
 | GET | `/v1/workflow-staff` | operator, admin | UC-3 | Operator theo `role=operator` và `kind=maker\|checker` cho ô chọn người duyệt; không gồm chính tôi |
 | GET | `/v1/workflow-staff/me` | operator, admin | UC-3 | Vai trò và loại maker/checker của tôi, để giao diện biết hiện menu nào |
 | GET | `/v1/admin/workflows` | admin | UC-12 | Mọi workflow, kèm số của bản đang publish (ADR-25) |
@@ -583,6 +584,7 @@ sequenceDiagram
 | `FUND_CLOSED` | 422 | Không còn trả cho lệnh mới: quỹ vẫn nhận tiền sau khi hết đợt. Giữ cho các lệnh cũ đã lưu lý do này | ADR-17 · lưu ở `reject_reason` |
 | `FUND_NOT_AVAILABLE` | 422 | Chuyển ra từ tài khoản nhận ủng hộ khi đợt chưa kết thúc | ADR-17 · lưu ở `reject_reason` |
 | `DEPOSIT_LIMIT_EXCEEDED` | 422 | Lệnh nạp tại quầy lớn hơn `DEPOSIT_LIMIT_PER_TX` | Không tạo lệnh; audit `deposit` `DENIED` |
+| `DEPOSIT_APPROVAL_REQUIRED` | 422 | Bước `deposit` chưa có checker duyệt mà tổng nạp tại quầy trong ngày của tài khoản (kể cả lượt đang chờ duyệt) cộng lượt này vượt `DEPOSIT_APPROVAL_THRESHOLD` | Không tạo lệnh; audit `deposit` `DENIED`; mã nằm ở `errorCode` của lượt chạy `FAILED` |
 | `APPROVAL_ALREADY_DECIDED` | 409 | Yêu cầu maker-checker đã được duyệt hoặc từ chối | Quyết một lần |
 | `APPROVAL_SELF_DECISION` | 422 | Người tạo yêu cầu tự duyệt hoặc tự từ chối | Bốn mắt; DB cũng chặn |
 | `WORKFLOW_NOT_FOUND` | 404 | Workflow, lượt chạy hoặc task không có, hoặc không phải của người gọi | ADR-25 |

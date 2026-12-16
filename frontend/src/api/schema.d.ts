@@ -908,6 +908,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/workflow-deposit-allowance': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * What may still be deposited into an account today without a checker
+     * @description For the start form, to know whether it must ask for an approver. The start itself checks again.
+     *
+     *     Vai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['WorkflowController_depositAllowance_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/workflow-staff': {
     parameters: {
       query?: never;
@@ -2751,7 +2773,7 @@ export interface components {
       /** @example true */
       required: boolean;
       /**
-       * @description `{ field, op, value }`: required when the other field matches.
+       * @description `{ field, op, value }`: required when the other field matches. `perAccount: true` means `value` is the whole approval threshold and the real bound is `GET /v1/workflow-deposit-allowance`.
        * @example {
        *       "field": "amount",
        *       "op": ">",
@@ -3015,6 +3037,13 @@ export interface components {
        */
       instanceStatus: 'RUNNING' | 'WAITING' | 'COMPLETED' | 'REJECTED' | 'FAILED';
     };
+    DepositAllowanceDto: {
+      /**
+       * @description Whole VND that may still be deposited into the account today without a checker: the approval threshold less today’s counter deposits and the deposits waiting for approval. Never negative.
+       * @example 16000000
+       */
+      remaining: string;
+    };
     StaffMemberDto: {
       /**
        * Format: uuid
@@ -3273,6 +3302,7 @@ export interface components {
         | 'FUND_CLOSED'
         | 'FUND_NOT_AVAILABLE'
         | 'DEPOSIT_LIMIT_EXCEEDED'
+        | 'DEPOSIT_APPROVAL_REQUIRED'
         | 'APPROVAL_ALREADY_DECIDED'
         | 'APPROVAL_SELF_DECISION'
         | 'WORKFLOW_NOT_FOUND'
@@ -7165,6 +7195,76 @@ export interface operations {
       };
       /** @description WORKFLOW_INPUT_INVALID (a note is required) / WORKFLOW_REVIEW_UNRESOLVED */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  WorkflowController_depositAllowance_v1: {
+    parameters: {
+      query: {
+        accountNumber: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DepositAllowanceDto'];
+        };
+      };
+      /** @description accountNumber is 12 digits */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
         headers: {
           [name: string]: unknown;
         };

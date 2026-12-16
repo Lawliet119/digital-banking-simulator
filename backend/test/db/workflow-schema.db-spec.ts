@@ -63,7 +63,7 @@ describe('Workflow engine schema', () => {
     const rows = (await q(
       `SELECT d.key, d.start_roles AS "startRoles", d.start_kind AS "startKind", v.version, v.status
        FROM workflow_definitions d JOIN workflow_versions v ON v.definition_id = d.id
-       ORDER BY d.key`,
+       WHERE v.status = 'published' ORDER BY d.key`,
     )) as {
       key: string;
       startRoles: string[];
@@ -76,7 +76,7 @@ describe('Workflow engine schema', () => {
         key: 'counter-deposit',
         startRoles: ['operator'],
         startKind: 'maker',
-        version: 1,
+        version: 2,
         status: 'published',
       },
       {
@@ -98,7 +98,8 @@ describe('Workflow engine schema', () => {
 
   it('TC-WF-02 every planted graph has one start, an end, and every outgoing edge of its node type', async () => {
     const rows = (await q(
-      `SELECT d.key, v.graph FROM workflow_versions v JOIN workflow_definitions d ON d.id = v.definition_id`,
+      `SELECT d.key, v.graph FROM workflow_versions v JOIN workflow_definitions d ON d.id = v.definition_id
+        WHERE v.status = 'published'`,
     )) as {
       key: string;
       graph: {
@@ -245,10 +246,28 @@ describe('Workflow engine schema', () => {
 
   it('TC-WF-10 down refuses once an instance exists and reverts cleanly on an empty database', async () => {
     const fresh = await createTempDatabase();
+    /** Reverts migrations, newest first, up to and including the named one. */
+    const undoThrough = async (name: string) => {
+      for (;;) {
+        const [last] = (await fresh.runner.query(
+          'SELECT name FROM migrations ORDER BY id DESC LIMIT 1',
+        )) as { name: string }[];
+        await migrate(fresh.url, 'undoLast');
+        if (last.name === name) return;
+      }
+    };
+    const FRAUD = 'AddFraudReviewLock1795000051000';
+    const run = (key: string, idem: string, starter: string) =>
+      fresh.runner.query(
+        `INSERT INTO workflow_instances (version_id, started_by, status, input, context, idempotency_key, finished_at)
+         SELECT v.id, $1, 'COMPLETED', '{}', '{}', $3, now()
+           FROM workflow_versions v JOIN workflow_definitions d ON d.id = v.definition_id
+          WHERE d.key = $2 AND v.version = 1`,
+        [starter, key, idem],
+      );
     try {
       await migrate(fresh.url);
-      // 51 (the fraud-review workflow) sits on top of 50 (the engine).
-      await migrate(fresh.url, 'undoLast');
+      await undoThrough(FRAUD);
       expect(
         await fresh.runner.query(`SELECT 1 FROM workflow_definitions WHERE key = 'fraud-review'`),
       ).toEqual([]);
@@ -263,24 +282,12 @@ describe('Workflow engine schema', () => {
           randomUUID(),
         ])) as { id: string }[]
       )[0].id;
-      await fresh.runner.query(
-        `INSERT INTO workflow_instances (version_id, started_by, status, input, context, idempotency_key, finished_at)
-         SELECT v.id, $1, 'COMPLETED', '{}', '{}', 'k', now()
-           FROM workflow_versions v JOIN workflow_definitions d ON d.id = v.definition_id
-          WHERE d.key = 'counter-deposit'`,
-        [starter],
-      );
-      await migrate(fresh.url, 'undoLast');
+      await run('counter-deposit', 'k', starter);
+      await undoThrough(FRAUD);
       await expect(migrate(fresh.url, 'undoLast')).rejects.toThrow(/evidence/i);
       await migrate(fresh.url);
-      await fresh.runner.query(
-        `INSERT INTO workflow_instances (version_id, started_by, status, input, context, idempotency_key, finished_at)
-         SELECT v.id, $1, 'COMPLETED', '{}', '{}', 'k2', now()
-           FROM workflow_versions v JOIN workflow_definitions d ON d.id = v.definition_id
-          WHERE d.key = 'fraud-review'`,
-        [starter],
-      );
-      await expect(migrate(fresh.url, 'undoLast')).rejects.toThrow(/fraud review lock/);
+      await run('fraud-review', 'k2', starter);
+      await expect(undoThrough(FRAUD)).rejects.toThrow(/fraud review lock/);
     } finally {
       await fresh.drop();
     }

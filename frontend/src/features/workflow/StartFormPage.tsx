@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { call, callWithMeta, type Schemas } from '../../api/client';
@@ -11,7 +11,13 @@ import { PageHead } from '../../components/ui';
 import { accountNumberError, cleanAccountNumber } from '../../lib/account-number';
 import { beginAttempt, settleAttempt } from '../../lib/idempotency';
 import { formatVnd, parseVndInput } from '../../lib/money';
-import { buildStartInput, missingRequired, staffFilterOf, visibleFields } from '../../lib/workflow';
+import {
+  buildStartInput,
+  missingRequired,
+  needsAllowance,
+  staffFilterOf,
+  visibleFields,
+} from '../../lib/workflow';
 import { optionLabel } from './labels';
 
 type StartField = Schemas['StartFieldDto'];
@@ -60,6 +66,7 @@ export function StartFormPage() {
   const { key = '' } = useParams();
   const api = useApi();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const startable = useQuery({
     queryKey: ['workflow', 'startable'],
     queryFn: () => call(api.GET('/v1/workflows/startable')),
@@ -79,8 +86,21 @@ export function StartFormPage() {
     if (field.type === 'account_number' && given && !(field.key in edited))
       values[field.key] = given;
   }
-  const shown = visibleFields(fields, values);
-  const missing = missingRequired(fields, values);
+  const accountKey = fields.find(field => field.type === 'account_number')?.key;
+  const typedAccount = accountKey ? cleanAccountNumber(values[accountKey] ?? '') : '';
+  const allowance = useQuery({
+    queryKey: ['workflow', 'deposit-allowance', typedAccount],
+    enabled: needsAllowance(fields) && /^[0-9]{12}$/.test(typedAccount),
+    queryFn: () =>
+      call(
+        api.GET('/v1/workflow-deposit-allowance', {
+          params: { query: { accountNumber: typedAccount } },
+        }),
+      ),
+  });
+  const remaining = allowance.data?.remaining;
+  const shown = visibleFields(fields, values, remaining);
+  const missing = missingRequired(fields, values, remaining);
   const attempt = `workflow-start:${key}`;
 
   function set(name: string, value: string) {
@@ -117,7 +137,7 @@ export function StartFormPage() {
       const { data } = await callWithMeta(
         api.POST('/v1/workflows/{key}/start', {
           params: { path: { key }, header: { 'Idempotency-Key': idempotencyKey } },
-          body: { input: buildStartInput(fields, values) },
+          body: { input: buildStartInput(fields, values, remaining) },
         }),
       );
       status = 202;
@@ -127,6 +147,8 @@ export function StartFormPage() {
       status = caught instanceof ApiProblem ? caught.status : undefined;
       settleAttempt(attempt, status);
       setError(caught);
+      // Someone else may have deposited into the account since the form asked.
+      void queryClient.invalidateQueries({ queryKey: ['workflow', 'deposit-allowance'] });
     } finally {
       setSending(false);
     }

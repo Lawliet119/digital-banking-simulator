@@ -20,13 +20,16 @@ import { ErrorCode } from '@common/errors/error-code.enum';
 import { safeErrorMetadata } from '@common/logging/logging.options';
 import { maskedOwner } from '@common/pii';
 import type { HumanConfig, StartConfig, StartField, WorkflowGraph } from './graph/graph.types';
-import { resolveRef } from './graph/expression';
-import { validateStartInput } from './graph/input-validator';
+import { refsIn, REMAINING_REF, resolveRef } from './graph/expression';
+import { validateStartInput, type InputIssue } from './graph/input-validator';
+import { DepositAllowance } from './deposit-allowance';
+import { noteIssues } from './actions/transfer-note';
 import { runWithAfterCommit } from './engine/after-commit';
 import { WorkflowEngine } from './engine/workflow-engine';
 import { StaffDirectoryService, type StaffKind } from './staff/staff-directory.service';
 import type {
   DecideResultDto,
+  DepositAllowanceDto,
   FieldValueDto,
   InstanceDetailDto,
   InstanceSummaryDto,
@@ -60,6 +63,16 @@ const sameInput = (a: Record<string, string>, b: Record<string, string>): boolea
   );
 };
 
+/** The string values of a request body that has not been validated yet. */
+const textValues = (raw: unknown): Record<string, string> =>
+  typeof raw === 'object' && raw !== null && !Array.isArray(raw)
+    ? Object.fromEntries(
+        Object.entries(raw).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string',
+        ),
+      )
+    : {};
+
 const fieldsOf = (graph: WorkflowGraph): StartField[] =>
   (graph.nodes.find(node => node.type === 'start')?.config as StartConfig | undefined)?.fields ??
   [];
@@ -78,6 +91,7 @@ export class WorkflowService {
     private readonly staff: StaffDirectoryService,
     private readonly audit: AuditService,
     private readonly holders: AccountHolderReader,
+    private readonly allowance: DepositAllowance,
     @Inject(limitsConfig.KEY) private readonly limits: ConfigType<typeof limitsConfig>,
   ) {}
 
@@ -158,15 +172,30 @@ export class WorkflowService {
     return { instanceId: found.id, status: found.status };
   }
 
-  /** `requiredIf` compares with a limit by name in the graph; the form only knows numbers, so the server resolves it. */
+  /**
+   * `requiredIf` compares with a limit by name in the graph; the form only knows numbers, so the server
+   * resolves it. A rule on the day's allowance is marked `perAccount`: the form asks again once it knows the account.
+   */
   private withLimits(field: StartField): StartField {
     if (!field.requiredIf) return field;
+    if (refsIn(field.requiredIf.value).includes(REMAINING_REF)) {
+      const value = this.limitsForForms().depositApprovalThreshold;
+      const requiredIf = { ...field.requiredIf, value, perAccount: true };
+      return { ...field, requiredIf };
+    }
     const value = resolveRef(field.requiredIf.value, {
       input: {},
       limits: this.limitsForForms(),
       actor: '',
     });
     return { ...field, requiredIf: { ...field.requiredIf, value } };
+  }
+
+  /** What a maker may still deposit into an account today without naming a checker. */
+  depositAllowance(accountNumber: string): Promise<DepositAllowanceDto> {
+    return this.tx.run(async manager => ({
+      remaining: (await this.allowance.remaining(manager, accountNumber)).toString(),
+    }));
   }
 
   private limitsForForms(): { depositApprovalThreshold: string } {
@@ -255,19 +284,29 @@ export class WorkflowService {
           }
         }
 
+        // Locks the accounts this run would deposit into, so the rule of the approver field and the
+        // waiting task this run may leave behind are decided together.
+        const remaining = await this.allowance.remainingFor(
+          manager,
+          definition.graph,
+          textValues(rawInput),
+        );
         const checked = await validateStartInput(fieldsOf(definition.graph), rawInput, {
           starterId: user.userId,
-          limits: this.limitsForForms(),
+          limits: { ...this.limitsForForms(), depositApprovalRemaining: remaining.toString() },
           staffLookup: async (userId, filter) => {
             const row = await this.staff.find(manager, userId);
             return row?.role === filter.role && row.kind === filter.kind;
           },
         });
-        if (!checked.ok) {
+        const issues: InputIssue[] = checked.ok
+          ? noteIssues(definition.graph, checked.input)
+          : checked.issues;
+        if (!checked.ok || issues.length > 0) {
           throw new UnprocessableEntityException({
             errorCode: ErrorCode.WORKFLOW_INPUT_INVALID,
             message: 'The form has errors',
-            issues: checked.issues,
+            issues,
           });
         }
 

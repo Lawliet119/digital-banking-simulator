@@ -87,6 +87,16 @@ Admin dựng, kiểm tra, publish và ngừng workflow trên giao diện (`/work
 - **Start bị từ chối có audit.** 403 `WORKFLOW_NOT_STARTABLE` và `STAFF_NOT_REGISTERED` ném từ service nên không qua `RolesGuard`; service ghi cùng dòng `access.denied` / `DENIED` cho `POST /v1/workflows/:key/start` (BL-132), như route nạp cũ từng có. TC-WF-123.
 - **Rủi ro đã biết:** admin ngừng `counter-deposit` hoặc publish một bản hỏng thì không còn đường nạp tiền nào cho tới khi publish lại một bản chạy được. Rollback code về trước PR này không cần migration.
 
+## Cập nhật 2026-12-17: ngưỡng duyệt tính theo ngày
+
+Ngưỡng so theo từng lượt thì chia nhỏ là lách được: ba lượt 84 triệu không cần checker. Ngưỡng nay áp cho **tổng nạp tại quầy trong ngày của một tài khoản**.
+
+- **Còn lại hôm nay** = `DEPOSIT_APPROVAL_THRESHOLD` − các lệnh nạp đã ghi có từ 00:00 giờ Việt Nam (kể cả lệnh checker đã duyệt) − các lượt đang chờ duyệt nạp vào tài khoản đó, không âm. Lượt bị từ chối không tính.
+- **Luật giữ ở hành động `deposit`, không ở đồ thị:** bước `deposit` chưa có quyết định duyệt phía trước mà vượt phần còn lại thì lỗi `DEPOSIT_APPROVAL_REQUIRED`. Bản admin tự publish thiếu Guard hay dùng Guard cũ cũng không lách được.
+- **Đồng thời:** start của lượt có node `deposit` lấy `pg_advisory_xact_lock` theo số tài khoản trước khi kiểm form và giữ tới khi commit, kể cả lượt chỉ dừng chờ duyệt. Lượt thứ hai thấy task đang chờ của lượt thứ nhất.
+- **Form và Guard dùng cùng một số:** tham chiếu `{{limits.depositApprovalRemaining}}`. `startable` trả `requiredIf.perAccount = true`, form hỏi `GET /v1/workflow-deposit-allowance` khi đã có số tài khoản. `counter-deposit` có bản published mới (migration `1795000052000`); lượt đang chờ vẫn chạy theo bản cũ.
+- **Ghi chú** của node `deposit` (`params.note`) thành nội dung giao dịch, hiện ở lịch sử của khách. Tối đa 140 ký tự như nội dung chuyển khoản.
+
 ## Các phương án đã loại
 
 | Phương án | Vì sao loại |

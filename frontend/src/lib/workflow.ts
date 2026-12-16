@@ -9,6 +9,8 @@ export interface RequiredIf {
   field: string;
   op: string;
   value: string;
+  /** `value` is the whole approval threshold; the real bound is what the typed account has left today. */
+  perAccount?: boolean;
 }
 export interface StaffFilter {
   role: string;
@@ -34,37 +36,42 @@ function normalised(field: Field | undefined, value: string): string {
 const DIGITS = /^[0-9]+$/;
 
 /** `requiredIf` of a field against what is typed so far; the same rule as the server (`>` is BigInt). */
-function ruleHolds(rule: RequiredIf, fields: Field[], values: Values): boolean {
+function ruleHolds(rule: RequiredIf, fields: Field[], values: Values, remaining?: string): boolean {
   const source = fields.find(field => field.key === rule.field);
   const have = normalised(source, values[rule.field] ?? '');
   if (have === '') return false;
-  if (rule.op === '>')
-    return DIGITS.test(have) && DIGITS.test(rule.value) && BigInt(have) > BigInt(rule.value);
-  return rule.op === '==' ? have === rule.value : have !== rule.value;
+  const want = rule.perAccount && remaining !== undefined ? remaining : rule.value;
+  if (rule.op === '>') return DIGITS.test(have) && DIGITS.test(want) && BigInt(have) > BigInt(want);
+  return rule.op === '==' ? have === want : have !== want;
+}
+
+/** Whether the form has to ask what the typed account may still receive today. */
+export function needsAllowance(fields: Field[]): boolean {
+  return fields.some(field => requiredIfOf(field)?.perAccount === true);
 }
 
 type Values = Record<string, string>;
 
 /** A field with a `requiredIf` shows only while the rule holds (the kind of an operator, the approver above the threshold). */
-export function visibleFields(fields: Field[], values: Values): Field[] {
+export function visibleFields(fields: Field[], values: Values, remaining?: string): Field[] {
   return fields.filter(field => {
     const rule = requiredIfOf(field);
-    return !rule || ruleHolds(rule, fields, values);
+    return !rule || ruleHolds(rule, fields, values, remaining);
   });
 }
 
 /** The keys of the visible required fields that are still empty. */
-export function missingRequired(fields: Field[], values: Values): string[] {
-  return visibleFields(fields, values)
+export function missingRequired(fields: Field[], values: Values, remaining?: string): string[] {
+  return visibleFields(fields, values, remaining)
     .filter(field => field.required || field.requiredIf)
     .filter(field => normalised(field, values[field.key] ?? '') === '')
     .map(field => field.key);
 }
 
 /** The body of the start request: visible fields only, empty ones left out, money and account number cleaned. */
-export function buildStartInput(fields: Field[], values: Values): Values {
+export function buildStartInput(fields: Field[], values: Values, remaining?: string): Values {
   const input: Values = {};
-  for (const field of visibleFields(fields, values)) {
+  for (const field of visibleFields(fields, values, remaining)) {
     const raw = values[field.key] ?? '';
     const value =
       field.type === 'account_number' ? cleanAccountNumber(raw) : normalised(field, raw);

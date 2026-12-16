@@ -14,6 +14,7 @@ import { LocalUserDirectory } from '../../src/modules/identity/user-directory';
 import { StaffDirectoryService } from '../../src/modules/workflow/staff/staff-directory.service';
 import { CreateStaffAction } from '../../src/modules/workflow/actions/create-staff.action';
 import { DepositAction } from '../../src/modules/workflow/actions/deposit.action';
+import { DepositAllowance } from '../../src/modules/workflow/deposit-allowance';
 import type { AccountReviewLockService } from '@modules/accounts';
 import { ConfirmLockAction } from '@modules/workflow/actions/confirm-lock.action';
 import { ReleaseLockAction } from '@modules/workflow/actions/release-lock.action';
@@ -111,7 +112,10 @@ describe('Workflow actions', () => {
     await migrate(db.url);
     app = await startDepositApp(db.url);
     const staff = new StaffDirectoryService();
-    deposit = new DepositAction(get(DepositService));
+    deposit = new DepositAction(
+      get(DepositService),
+      new DepositAllowance(get(DepositService), app.limits as never),
+    );
     createStaff = new CreateStaffAction(
       new LocalUserDirectory(),
       get(IdentityService),

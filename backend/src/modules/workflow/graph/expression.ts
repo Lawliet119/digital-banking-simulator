@@ -3,7 +3,7 @@ import type { GuardConfig } from './graph.types';
 /** What a `{{reference}}` can name: a field of the start form, a system limit, or the person acting. */
 export interface Scope {
   input: Record<string, string>;
-  limits: { depositApprovalThreshold: string };
+  limits: { depositApprovalThreshold: string; depositApprovalRemaining?: string };
   actor: string;
 }
 
@@ -16,6 +16,9 @@ export class ExpressionError extends Error {
   }
 }
 
+/** What may still be deposited today into the run's account without a checker; the engine fills it in. */
+export const REMAINING_REF = 'limits.depositApprovalRemaining';
+
 const REF = /\{\{\s*([A-Za-z0-9_.]+)\s*\}\}/g;
 const WHOLE = /^-?[0-9]+$/;
 
@@ -27,6 +30,9 @@ export function refsIn(value: string): string[] {
 function lookup(name: string, scope: Scope): string {
   if (name === 'actor') return scope.actor;
   if (name === 'limits.depositApprovalThreshold') return scope.limits.depositApprovalThreshold;
+  // Without an account to measure, the whole threshold is left.
+  if (name === REMAINING_REF)
+    return scope.limits.depositApprovalRemaining ?? scope.limits.depositApprovalThreshold;
   // Own keys only: `__proto__` and `constructor` are never a field of the form.
   if (Object.prototype.hasOwnProperty.call(scope.input, name)) return scope.input[name];
   throw new ExpressionError('UNKNOWN_REF', `Unknown reference ${name}`);

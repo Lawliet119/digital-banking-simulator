@@ -1,4 +1,4 @@
-import { refsIn } from './expression';
+import { REMAINING_REF, refsIn } from './expression';
 import {
   OUT_LABELS,
   type ApiConfig,
@@ -34,7 +34,7 @@ export interface GraphIssue {
 
 const NODE_TYPES = new Set<string>(Object.keys(OUT_LABELS));
 const LIMIT_REF = 'limits.depositApprovalThreshold';
-const SYSTEM_REFS = new Set(['actor', LIMIT_REF]);
+const SYSTEM_REFS = new Set(['actor', LIMIT_REF, REMAINING_REF]);
 
 const FIELD_KEY = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
 /** Names the engine's scope uses: a field called one of them would hide, or be hidden by, a system value. */
