@@ -44,6 +44,7 @@ class FakeBackend {
     this.tls = tls;
     this.users = new Map();
     this.accounts = new Map();
+    this.tasks = new Map();
     this.seq = 0;
     this.logins = new Map([
       ["a@dbs.invalid", { pw: PW.a, sub: "sub-a", group: "customer" }],
@@ -62,7 +63,7 @@ class FakeBackend {
     return this.cfg.frozenMs ?? Date.now();
   }
   who(sub) {
-    return { "sub-a": "A", "sub-b": "B", "sub-op": "OP" }[sub] ?? sub;
+    return { "sub-a": "A", "sub-b": "B", "sub-maker": "MAKER", "sub-checker": "CHECKER" }[sub] ?? sub;
   }
   issue(sub, group) {
     const iat = Math.floor(this.now() / 1000);
@@ -71,14 +72,20 @@ class FakeBackend {
     return t;
   }
   user(sub) {
-    if (!this.users.has(sub)) this.users.set(sub, { marker: null, customer: false });
+    if (!this.users.has(sub)) this.users.set(sub, { marker: null, customer: false, userId: randomUUID() });
     return this.users.get(sub);
+  }
+  // Task mở của workflow fraud-review đang giữ tài khoản (khóa xem xét). Tài khoản LOCKED mà không có task là khóa thật.
+  openReview(accountId) {
+    const task = { id: randomUUID(), instanceId: randomUUID(), accountId, open: true };
+    this.tasks.set(task.id, task);
+    return task;
   }
   seedAccounts(sub, statuses) {
     this.user(sub).customer = true;
     return statuses.map((status) => {
       const id = randomUUID();
-      this.accounts.set(id, { id, sub, type: "CHECKING", status, createdAt: new Date(1_700_000_000_000 + ++this.seq * 1000).toISOString() });
+      this.accounts.set(id, { id, sub, accountNumber: String(100_000_000_000 + this.seq + 1), type: "CHECKING", status, createdAt: new Date(1_700_000_000_000 + ++this.seq * 1000).toISOString() });
       return id;
     });
   }
@@ -216,17 +223,35 @@ class FakeBackend {
     const body = raw ? JSON.parse(raw) : {};
     const p = url.pathname;
     let mm;
-    if ((mm = /^\/v1\/operator\/accounts\/([^/]+)\/(lock|unlock)$/.exec(p)) && req.method === "POST") {
-      if (!groups.includes("operator")) return finish(403, { errorCode: "FORBIDDEN" });
-      const reasons = mm[2] === "lock" ? ["CONFIRMED_FRAUD", "OPERATOR_LOCK"] : ["OPERATOR_UNLOCK", "CUSTOMER_REQUEST"];
-      if (!reasons.includes(body.reason)) return finish(400, { errorCode: "VALIDATION_FAILED" });
-      const a = this.accounts.get(mm[1]);
-      if (!a) return finish(404, { errorCode: "NOT_FOUND" });
-      const target = mm[2] === "lock" ? "LOCKED" : "ACTIVE";
-      if (mm[2] === "lock" && a.status === "ACTIVE") this.setMarker(a.sub, this.now() + this.cfg.markerOffsetMs);
-      a.status = target;
-      if (mm[2] === "lock" && this.cfg.frozenMs !== null) this.cfg.frozenMs += this.cfg.advanceAfterLockMs;
-      return finish(200, { id: a.id, type: a.type, status: a.status, updatedAt: new Date(this.now()).toISOString() });
+    if (p === "/v1/identity/me" && req.method === "GET") return finish(200, { userId: u.userId });
+    if (p === "/v1/workflows/fraud-review/start" && req.method === "POST") {
+      if (sub !== "sub-maker") return finish(403, { errorCode: "WORKFLOW_NOT_STARTABLE" });
+      if (!req.headers["idempotency-key"]) return finish(400, { errorCode: "IDEMPOTENCY_KEY_REQUIRED" });
+      if (body.input?.checker !== this.user("sub-checker").userId) return finish(422, { errorCode: "WORKFLOW_INPUT_INVALID" });
+      const a = [...this.accounts.values()].find((x) => x.accountNumber === body.input.accountNumber);
+      if (!a || a.status !== "ACTIVE") return finish(202, { instanceId: randomUUID(), status: "FAILED" });
+      this.setMarker(a.sub, this.now() + this.cfg.markerOffsetMs);
+      a.status = "LOCKED";
+      if (this.cfg.frozenMs !== null) this.cfg.frozenMs += this.cfg.advanceAfterLockMs;
+      return finish(202, { instanceId: this.openReview(a.id).instanceId, status: "WAITING" });
+    }
+    if (p.startsWith("/v1/workflow-tasks") && groups.includes("operator")) {
+      if (sub !== "sub-checker") return finish(403, { errorCode: "TASK_NOT_ASSIGNEE" });
+      const open = [...this.tasks.values()].filter((t) => t.open);
+      if (p === "/v1/workflow-tasks" && req.method === "GET" && url.searchParams.get("status") === "open")
+        return finish(200, open.map((t) => ({ id: t.id, instanceId: t.instanceId, status: "OPEN" })));
+      mm = /^\/v1\/workflow-tasks\/([^/]+)(\/decide)?$/.exec(p);
+      const t = mm && open.find((x) => x.id === mm[1]);
+      if (!t) return finish(404, { errorCode: "WORKFLOW_NOT_FOUND" });
+      const a = this.accounts.get(t.accountId);
+      if (!mm[2] && req.method === "GET")
+        return finish(200, { id: t.id, instanceId: t.instanceId, status: "OPEN", approveLabel: "Khóa thật", rejectLabel: "Bỏ khóa", account: { accountNumber: a.accountNumber } });
+      if (mm[2] && req.method === "POST") {
+        if (body.decision !== "rejected") return finish(400, { errorCode: "VALIDATION_FAILED" });
+        t.open = false;
+        a.status = "ACTIVE";
+        return finish(200, { status: "COMPLETED" });
+      }
     }
     if (!groups.includes("customer")) return finish(403, { errorCode: "FORBIDDEN" });
     if (p === "/v1/customers/me" && req.method === "POST") {
@@ -234,7 +259,7 @@ class FakeBackend {
       return finish(200, { id: randomUUID(), fullName: String(body.idCardQr ?? "").split("|")[2], createdAt: new Date().toISOString() });
     }
     if (p === "/v1/accounts" && req.method === "GET")
-      return finish(200, this.accountsOf(sub).map((a) => ({ id: a.id, type: a.type, status: a.status, balance: "0", createdAt: a.createdAt })));
+      return finish(200, this.accountsOf(sub).map((a) => ({ id: a.id, accountNumber: a.accountNumber, type: a.type, status: a.status, balance: "0", createdAt: a.createdAt })));
     if (p === "/v1/accounts" && req.method === "POST") {
       if (!u.customer) return finish(404, { errorCode: "NOT_FOUND" });
       if (this.accountsOf(sub).length >= 3) return finish(409, { errorCode: "ACCOUNT_LIMIT_REACHED" });
@@ -298,7 +323,7 @@ class FakeBackend {
     }
     if (name === "token") {
       const role = q.role;
-      const t = role === "operator" ? this.issue("sub-op", "operator") : this.issue(role === "a" ? "sub-a" : "sub-b", "customer");
+      const t = role === "maker" || role === "checker" ? this.issue(`sub-${role}`, "operator") : this.issue(role === "a" ? "sub-a" : "sub-b", "customer");
       return this.send(res, 200, t);
     }
     return this.send(res, 404, "unknown");

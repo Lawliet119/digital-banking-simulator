@@ -5,12 +5,14 @@
 //
 // Dùng (đủ tham số: xem USAGE bên dưới và tài liệu; lệnh hook có biến môi trường DRILL_* tương ứng):
 //   node infra/scripts/drill-revocation-cloud.mjs --base-url https://<alb> --insecure --confirm-idle --out <thư-mục> \
-//     --operator-token-cmd '<in một dòng JWT>' \
+//     --maker-token-cmd '<in một dòng JWT>' --checker-token-cmd '<in một dòng JWT>' \
 //     --cognito-client-id <dbs-app> --user-a-email <a> --user-b-email <b>   (mật khẩu: DRILL_USER_A_PASSWORD, DRILL_USER_B_PASSWORD) \
 //     --flush-cmd '…' --down-cmd '…' --up-cmd '…' --sql-marker-cmd '…' --invariants-cmd '…'
 //
 // Driver KHÔNG biết cơ chế flush/down và không nối RDS/Redis: mọi thứ cần quyền đó là hook (lệnh shell). Thứ tự đúng
 // của mỗi kiểu: lock -> fault -> request kế tiếp của A (không có request nào của A xen giữa fault và phép kiểm).
+// Khóa là khóa xem xét của workflow `fraud-review` (ADR-26): maker start và chỉ định checker; drill trả tài khoản về
+// ACTIVE bằng quyết định `rejected` ("Bỏ khóa") của checker. Drill không bao giờ bấm "Khóa thật": khóa đó vĩnh viễn.
 // Driver không tin mã thoát của hook là bằng chứng fault đã xảy ra: down phải làm `/health/ready` báo `redis: degraded`,
 // flush phải in `DRILL_REVOKED_KEYS_BEFORE>=1` và `DRILL_REVOKED_KEYS_AFTER=0`; thiếu thì thoát 3, không bao giờ PASS.
 // Token (JWT), Authorization, mật khẩu, token Redis không bao giờ được in hoặc ghi: mọi đầu ra qua `redact` và chỉ các
@@ -68,7 +70,8 @@ export function redact(text, extraSecrets = []) {
 const VALUE_OPTS = {
   "base-url": "DRILL_BASE_URL",
   out: null,
-  "operator-token-cmd": "DRILL_OPERATOR_TOKEN_CMD",
+  "maker-token-cmd": "DRILL_MAKER_TOKEN_CMD",
+  "checker-token-cmd": "DRILL_CHECKER_TOKEN_CMD",
   "token-a-cmd": "DRILL_TOKEN_A_CMD",
   "token-b-cmd": "DRILL_TOKEN_B_CMD",
   "cognito-client-id": "DRILL_COGNITO_CLIENT_ID",
@@ -99,7 +102,7 @@ const VALUE_OPTS = {
 const FLAG_OPTS = ["confirm-idle", "insecure", "help"];
 
 const USAGE = `Dùng: node infra/scripts/drill-revocation-cloud.mjs --base-url <url> --out <dir> --confirm-idle
-  --operator-token-cmd <cmd> (--cognito-client-id <id> --user-a-email <e> --user-b-email <e> | --token-a-cmd <cmd> --token-b-cmd <cmd>)
+  --maker-token-cmd <cmd> --checker-token-cmd <cmd> (--cognito-client-id <id> --user-a-email <e> --user-b-email <e> | --token-a-cmd <cmd> --token-b-cmd <cmd>)
   --sql-marker-cmd <cmd> --invariants-cmd <cmd> [--flush-cmd <cmd>] [--down-cmd <cmd> --up-cmd <cmd>]
   [--scenarios flush,down|none] [--same-second-attempts 4] [--same-second-down-attempts 2] [--same-second-modes hit,flush[,down]]
   [--insecure (chỉ cho API)] [--shell <đường-dẫn>] [--hook-env NAME,NAME] [--settle-ms 2500] [--recovery-timeout-s 300]
@@ -140,7 +143,7 @@ export function parseConfig(argv, env = process.env) {
     out: get("out"),
     insecure: Boolean(given.insecure),
     confirmIdle: Boolean(given["confirm-idle"]),
-    operatorTokenCmd: get("operator-token-cmd"),
+    staffTokenCmd: { maker: get("maker-token-cmd"), checker: get("checker-token-cmd") },
     tokenCmd: { a: get("token-a-cmd"), b: get("token-b-cmd") },
     clientId: get("cognito-client-id"),
     region: get("cognito-region") ?? "ap-southeast-2",
@@ -182,7 +185,8 @@ export function parseConfig(argv, env = process.env) {
   const need = (v, what) => {
     if (!v) throw new UsageError(`Thiếu ${what}`);
   };
-  need(cfg.operatorTokenCmd, "--operator-token-cmd");
+  need(cfg.staffTokenCmd.maker, "--maker-token-cmd");
+  need(cfg.staffTokenCmd.checker, "--checker-token-cmd");
   need(cfg.cmd.marker, "--sql-marker-cmd");
   need(cfg.cmd.invariants, "--invariants-cmd");
   for (const who of ["a", "b"]) {
@@ -346,7 +350,7 @@ class Drill {
   }
 
   // ---- HTTP vào API ----
-  async api(method, p, { token, body } = {}) {
+  async api(method, p, { token, body, headers = {} } = {}) {
     this.checkAbort();
     let claims = null;
     if (token) {
@@ -356,7 +360,7 @@ class Drill {
     }
     let res;
     try {
-      res = await request(`${this.cfg.baseUrl}${p}`, { method, headers: token ? { authorization: `Bearer ${token}` } : {}, body, insecure: this.cfg.insecure });
+      res = await request(`${this.cfg.baseUrl}${p}`, { method, headers: token ? { ...headers, authorization: `Bearer ${token}` } : headers, body, insecure: this.cfg.insecure });
     } catch (e) {
       throw new EnvError(`Không gọi được API ${method} ${idOf(p)}: ${e && e.message}`);
     }
@@ -403,7 +407,7 @@ class Drill {
   // ---- token ----
   async token(role) {
     this.checkAbort();
-    if (role === "operator") return this.fromCmd("operator-token", this.cfg.operatorTokenCmd);
+    if (role === "maker" || role === "checker") return this.fromCmd(`${role}-token`, this.cfg.staffTokenCmd[role]);
     if (this.cfg.tokenCmd[role]) return this.fromCmd(`token-${role}`, this.cfg.tokenCmd[role]);
     let res;
     try {
@@ -579,17 +583,33 @@ class Drill {
     this.state.upConfirmed = true;
     return { upHookMs, recoveryMs: Date.now() - t0 };
   }
-  async lockTarget(opToken, what) {
-    const r = await this.api("POST", `/v1/operator/accounts/${this.state.target}/lock`, { token: opToken, body: { reason: "CONFIRMED_FRAUD" } });
-    this.expect(r, 200, what);
-    if (r.json?.status !== "LOCKED") throw new AssertionFail(`${what}: tài khoản không ở trạng thái LOCKED`);
+  async lockTarget(makerToken, what) {
+    const r = await this.api("POST", "/v1/workflows/fraud-review/start", {
+      token: makerToken,
+      headers: { "idempotency-key": randomUUID() },
+      body: { input: { accountNumber: this.state.targetNumber, checker: this.state.checkerId } },
+    });
+    this.expect(r, 202, what);
+    if (r.json?.status !== "WAITING") throw new AssertionFail(`${what}: workflow fraud-review không dừng ở quyết định của checker (status ${r.json?.status ?? "không có"}); tài khoản chưa vào khóa xem xét`);
     this.state.targetLocked = true;
     return r;
   }
-  async unlock(id, opToken, what) {
-    const r = await this.api("POST", `/v1/operator/accounts/${id}/unlock`, { token: opToken, body: { reason: "OPERATOR_UNLOCK" } });
-    this.expect(r, 200, what);
-    return r;
+  // "Bỏ khóa": quyết định `rejected` trên task xem xét đang mở của đúng tài khoản. Khóa thật không có task nào.
+  async unlock(accountNumber, what) {
+    const token = (await this.token("checker")).token;
+    const list = await this.api("GET", "/v1/workflow-tasks?status=open", { token });
+    this.expect(list, 200, `${what}: danh sách task của checker`);
+    for (const t of Array.isArray(list.json) ? list.json : []) {
+      if (!UUID.test(String(t.id))) continue;
+      const d = await this.api("GET", `/v1/workflow-tasks/${t.id}`, { token });
+      this.expect(d, 200, `${what}: chi tiết task của checker`);
+      if (d.json?.rejectLabel !== "Bỏ khóa" || d.json?.account?.accountNumber !== accountNumber) continue;
+      const r = await this.api("POST", `/v1/workflow-tasks/${t.id}/decide`, { token, body: { decision: "rejected" } });
+      this.expect(r, 200, what);
+      if (r.json?.status !== "COMPLETED") throw new AssertionFail(`${what}: bỏ khóa không hoàn tất (status ${r.json?.status ?? "không có"})`);
+      return r;
+    }
+    throw new EnvError(`${what}: tài khoản đang LOCKED mà checker không có task xem xét nào đang mở cho nó (khóa thật, hoặc checker khác giữ task): dùng khách khác`);
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -608,12 +628,11 @@ class Drill {
       rep.redisHealth = { before: redis };
       return "200, redis up";
     });
-    await this.step("prepare", "khách A và B: hồ sơ, tài khoản, mở khóa nếu còn LOCKED", async () => {
+    await this.step("prepare", "khách A và B: hồ sơ, tài khoản, bỏ khóa nếu còn đang xem xét", async () => {
       const tokens = { a: await this.token("a"), b: await this.token("b") };
       const accounts = {};
       let opened = 0;
       let unlocked = 0;
-      let opToken = null;
       const listOf = async (who, label) => {
         const list = await this.api("GET", "/v1/accounts", { token: tokens[who].token });
         this.expect(list, 200, `GET /v1/accounts (${label})`);
@@ -641,15 +660,20 @@ class Drill {
           items = await listOf(who, label); // đọc lại, không bao giờ gửi lại POST
         }
         for (const a of items.filter((x) => x.status === "LOCKED")) {
-          opToken ??= (await this.token("operator")).token;
-          await this.unlock(a.id, opToken, `mở khóa tài khoản còn LOCKED của ${label}`);
+          await this.unlock(a.accountNumber, `bỏ khóa tài khoản còn LOCKED của ${label}`);
           unlocked++;
         }
         accounts[who] = items;
       }
       if (accounts.a.length < 2) throw new AssertionFail("Khách A không có đủ hai tài khoản");
       this.state.target = accounts.a[0].id;
+      this.state.targetNumber = accounts.a[0].accountNumber;
       this.state.companion = accounts.a[1].id;
+      // Đọc một lần ở đây: lúc khóa (nhất là BL-222) không được chen thêm request.
+      const checker = await this.api("GET", "/v1/identity/me", { token: (await this.token("checker")).token });
+      this.expect(checker, 200, "GET /v1/identity/me (checker)");
+      this.state.checkerId = checker.json?.userId;
+      if (!UUID.test(String(this.state.checkerId))) throw new AssertionFail("userId của checker không phải UUID");
       if (!UUID.test(this.state.target) || !UUID.test(this.state.companion)) throw new AssertionFail("id tài khoản không phải UUID");
       rep.openedAccounts = opened;
       rep.unlockedAccounts = unlocked;
@@ -679,8 +703,8 @@ class Drill {
       this.expect(r, 200, "B trước khi khóa");
       return `${r.status}`;
     });
-    const op = await this.token("operator");
-    await this.step("flush.lock", "operator khóa tài khoản đích của A", async () => {
+    const op = await this.token("maker");
+    await this.step("flush.lock", "maker khóa xem xét tài khoản đích của A", async () => {
       const r = await this.lockTarget(op.token, "khóa tài khoản đích");
       return `${r.status} LOCKED`;
     });
@@ -724,9 +748,8 @@ class Drill {
     const S = this.state;
     let unlocked = false;
     if (S.targetLocked) {
-      const op = await this.token("operator");
-      await this.step("down.unlock", "operator mở khóa tài khoản đích (mở khóa không xóa mốc)", async () => {
-        await this.unlock(S.target, op.token, "mở khóa tài khoản đích");
+      await this.step("down.unlock", "checker bỏ khóa tài khoản đích (bỏ khóa không xóa mốc)", async () => {
+        await this.unlock(S.targetNumber, "bỏ khóa tài khoản đích");
         S.targetLocked = false;
         unlocked = true;
         return "200";
@@ -755,8 +778,8 @@ class Drill {
       this.expect(r, 200, "token A mới sau mở khóa");
       return "200";
     });
-    await this.step("down.lock", "operator khóa lần hai", async () => {
-      const r = await this.lockTarget((await this.token("operator")).token, "khóa lần hai");
+    await this.step("down.lock", "maker khóa xem xét lần hai", async () => {
+      const r = await this.lockTarget((await this.token("maker")).token, "khóa lần hai");
       return `${r.status} LOCKED`;
     });
     const d1 = await this.marker("down");
@@ -824,10 +847,10 @@ class Drill {
       for (let i = 1; i <= N; i++) {
         await this.step(`bl222.${mode}.${i}`, `lần thử ${i}/${N}: đăng nhập rồi khóa ngay; token +1; request sau fault`, async () => {
           if (S.targetLocked) {
-            await this.unlock(S.target, (await this.token("operator")).token, "mở khóa tài khoản đích trước lần thử");
+            await this.unlock(S.targetNumber, "bỏ khóa tài khoản đích trước lần thử");
             S.targetLocked = false;
           }
-          const op = await this.token("operator"); // lấy TRƯỚC khi đăng nhập khách: lệnh này mất vài giây
+          const op = await this.token("maker"); // lấy TRƯỚC khi đăng nhập khách: lệnh này mất vài giây
           const tLogin = Date.now();
           const tok = await this.token("a");
           await this.lockTarget(op.token, "khóa tài khoản đích (BL-222)");

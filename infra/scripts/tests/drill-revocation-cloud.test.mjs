@@ -64,7 +64,8 @@ function driverArgs(fake, out, extra = []) {
     "--cognito-client-id", "test-client",
     "--user-a-email", "a@dbs.invalid",
     "--user-b-email", "b@dbs.invalid",
-    "--operator-token-cmd", hook("token operator"),
+    "--maker-token-cmd", hook("token maker"),
+    "--checker-token-cmd", hook("token checker"),
     "--flush-cmd", hook("flush"),
     "--down-cmd", hook("down"),
     "--up-cmd", hook("up"),
@@ -134,7 +135,7 @@ describe("TC-186-04 ca đạt", () => {
       assert.equal(log[flushAt].phase, "flush");
       const target = log[flushAt].account;
       assert.match(target, /^[0-9a-f-]{36}$/);
-      const lock1 = indexOfEvent(log, (e) => e.kind === "req" && e.path === `/v1/operator/accounts/${target}/lock`);
+      const lock1 = indexOfEvent(log, (e) => e.kind === "req" && e.who === "MAKER" && e.path === "/v1/workflows/fraud-review/start" && e.status === 202);
       assert.ok(lock1 >= 0 && lock1 < flushAt, "lock trước flush");
       assert.deepEqual(
         log.slice(lock1 + 1, flushAt).filter((e) => e.kind === "req" && e.who === "A"),
@@ -157,7 +158,7 @@ describe("TC-186-04 ca đạt", () => {
       const upAt = indexOfEvent(log, (e) => e.kind === "hook" && e.name === "up");
       assert.ok(downAt > flushAt && upAt > downAt, "up chạy sau down");
       assert.equal(log[downAt].phase, "down");
-      const lock2 = log.map((e, i) => [e, i]).filter(([e]) => e.kind === "req" && e.path.endsWith("/lock")).map(([, i]) => i).pop();
+      const lock2 = log.map((e, i) => [e, i]).filter(([e]) => e.kind === "req" && e.path === "/v1/workflows/fraud-review/start").map(([, i]) => i).pop();
       assert.ok(lock2 < downAt);
       assert.deepEqual(log.slice(lock2 + 1, downAt).filter((e) => e.kind === "req" && e.who === "A"), []);
       const afterDown = log.slice(downAt + 1, upAt).filter((e) => e.kind === "req");
@@ -599,9 +600,10 @@ describe("TC-186-12 tham số và chạy lại", () => {
     });
   });
 
-  test("chạy lại khi tài khoản đang LOCKED: tự mở khóa rồi PASS", async () => {
+  test("chạy lại khi tài khoản đang LOCKED vì một lần xem xét còn mở: checker bỏ khóa rồi PASS", async () => {
     await withFake({}, async (fake) => {
       const [t, c] = fake.seedAccounts("sub-a", ["LOCKED", "ACTIVE"]);
+      fake.openReview(t);
       fake.setMarker("sub-a", Date.now() - 20000);
       fake.seedAccounts("sub-b", ["ACTIVE"]);
       const r = await runDriver(fake, ["--scenarios", "flush"]);
@@ -610,6 +612,19 @@ describe("TC-186-12 tham số và chạy lại", () => {
       assert.equal(r.report.prepare.openedAccounts, 0);
       assert.equal(fake.accounts.get(c).status, "ACTIVE");
       assert.equal(fake.accounts.get(t).status, "LOCKED", "đích bị khóa bởi chính drill");
+    });
+  });
+
+  test("tài khoản bị khóa thật (LOCKED, không có task mở): dừng và báo cần khách khác, không có fault nào", async () => {
+    await withFake({}, async (fake) => {
+      const [t] = fake.seedAccounts("sub-a", ["LOCKED", "ACTIVE"]);
+      fake.seedAccounts("sub-b", ["ACTIVE"]);
+      const r = await runDriver(fake, ["--scenarios", "flush"]);
+      assert.equal(r.code, 3, why(r));
+      assert.equal(r.report.failedStep, "prepare");
+      assert.match(r.report.failure, /khóa thật.*khách khác/);
+      assert.equal(fake.accounts.get(t).status, "LOCKED");
+      assert.equal(fake.events("hook").filter((e) => e.name === "flush").length, 0);
     });
   });
 
