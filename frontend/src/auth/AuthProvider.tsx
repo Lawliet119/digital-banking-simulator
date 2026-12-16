@@ -1,6 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { call, createApiClient, type ApiClient, type Schemas } from '../api/client';
+import {
+  call,
+  createApiClient,
+  type ApiClient,
+  type Schemas,
+  type Suspension,
+} from '../api/client';
 import { rolesFromGroups, type AuthSource, type Role } from './auth-source';
 
 export const EXPIRED_NOTICE = 'Phiên đã hết hạn hoặc bị thu hồi';
@@ -26,7 +32,7 @@ interface AuthState {
   completeSignIn: () => void;
   signOut: () => Promise<void>;
   /** The API answered `ACCOUNT_SUSPENDED`: the app shows only the suspension screen (ML M10). */
-  suspended: boolean;
+  suspended: false | Suspension;
 }
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
@@ -35,8 +41,8 @@ export function AuthProvider({ source, children }: { source: AuthSource; childre
   const queryClient = useQueryClient();
   const [signedIn, setSignedIn] = useState(() => source.hasSession());
   const [notice, setNotice] = useState<string | undefined>();
-  const [suspended, setSuspended] = useState(false);
-  const suspend = useCallback(() => setSuspended(true), []);
+  const [suspended, setSuspended] = useState<false | Suspension>(false);
+  const suspend = useCallback((suspension: Suspension) => setSuspended(suspension), []);
 
   const expire = useCallback(() => {
     void source.signOut();
@@ -79,7 +85,7 @@ export function AuthProvider({ source, children }: { source: AuthSource; childre
       me: signedIn ? meQuery.data : undefined,
       meLoading: signedIn && meQuery.isPending,
       notice,
-      suspended: signedIn && suspended,
+      suspended: signedIn ? suspended : false,
       completeSignIn() {
         queryClient.clear();
         setNotice(undefined);

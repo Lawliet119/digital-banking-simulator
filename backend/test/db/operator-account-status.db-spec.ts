@@ -148,7 +148,7 @@ describe('DBS-113 a locked account and its owner', () => {
         403,
         ErrorCode.ACCOUNT_SUSPENDED,
       ]);
-      expect(JSON.stringify(res.body)).not.toMatch(/fraud|CONFIRMED|UNDER_REVIEW/i);
+      expect(JSON.stringify(res.body)).not.toMatch(/fraud|CONFIRMED|lock_reason/i);
     }
     // Nothing was moved and no transfer row was written for the blocked request.
     const [bal] = await q('SELECT balance FROM accounts WHERE id = $1', [second]);
@@ -389,9 +389,12 @@ describe('DBS-113 a locked account and its owner', () => {
       getTransactions: getTransactions.body,
       getTransfer: getTransfer.body,
     });
+    // The 403 says the lock is under review (ADR-26); nothing else the customer gets does.
+    expect(
+      JSON.stringify([outboxRows, listAccounts.body, getAccount.body, getTransactions.body]),
+    ).not.toContain('UNDER_REVIEW');
     for (const secret of [
       instanceId,
-      'UNDER_REVIEW',
       'CONFIRMED_FRAUD',
       'fraud',
       'lock_reason',

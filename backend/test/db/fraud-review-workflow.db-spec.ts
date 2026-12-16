@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { lockLegacy } from '../support/account-lock';
+import { lockForever, lockLegacy } from '../support/account-lock';
 import { IdentityService } from '@modules/identity';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
@@ -447,4 +447,68 @@ describe('fraud-review workflow', () => {
     const after = await readAccounts(token).expect(401);
     expect(after.body.errorCode).toBe('SESSION_REVOKED');
   });
+
+  /** What `GET /v1/customers/me` answers the owner, with a token issued after the lock revoked their sessions. */
+  const profileOf = async (account: Target) => {
+    const [row] = (await q(
+      'SELECT floor(extract(epoch FROM sessions_revoked_at))::int AS s FROM users WHERE id=$1',
+      [account.userId],
+    )) as { s: number | null }[];
+    const iat = row.s === null ? Math.floor(Date.now() / 1000) : row.s + 1;
+    const token = await app.issuer.token('customer', { sub: account.sub, iat });
+    return request(app.url).get('/v1/customers/me').auth(token, { type: 'bearer' });
+  };
+
+  it('TC-FR-30 the owner of an account under review is told it is under review', async () => {
+    const { account } = await underReview();
+
+    const res = await profileOf(account);
+
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ errorCode: 'ACCOUNT_SUSPENDED', suspension: 'UNDER_REVIEW' });
+  });
+
+  it('TC-FR-31 once the checker makes the lock permanent, the owner is told it is locked', async () => {
+    const { account, taskId } = await underReview();
+    await decide(checker, taskId, 'approved').expect(200);
+
+    const res = await profileOf(account);
+
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ errorCode: 'ACCOUNT_SUSPENDED', suspension: 'LOCKED' });
+  });
+
+  it('TC-FR-32 a permanent lock outranks a review on another account, and lifting the review does not unblock', async () => {
+    const { account, taskId } = await underReview();
+    const second = randomUUID();
+    await q(
+      `INSERT INTO accounts(id,customer_id,type,status)
+       SELECT $1, customer_id, 'CHECKING', 'ACTIVE' FROM accounts WHERE id=$2`,
+      [second, account.accountId],
+    );
+    await lockForever(db.runner, second);
+    expect((await profileOf(account)).body.suspension).toBe('LOCKED');
+
+    await decide(checker, taskId, 'rejected').expect(200);
+
+    const after = await profileOf(account);
+    expect(after.status).toBe(403);
+    expect(after.body.suspension).toBe('LOCKED');
+  });
+
+  it.each(['CONFIRMED_FRAUD', 'SUSPICIOUS_ACTIVITY', 'COMPLIANCE_HOLD', null])(
+    'TC-FR-33 a lock for %s reads as locked and the answer never carries the reason',
+    async reason => {
+      const account = await target();
+      await lockLegacy(db.runner, account.accountId, reason);
+
+      const res = await profileOf(account);
+
+      expect(res.status).toBe(403);
+      expect(res.body.suspension).toBe('LOCKED');
+      expect(JSON.stringify(res.body)).not.toMatch(
+        /lock_reason|lockReason|FRAUD|SUSPICIOUS|COMPLIANCE/,
+      );
+    },
+  );
 });
