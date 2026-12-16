@@ -1,6 +1,6 @@
 # 03 — High-Level Architecture: Digital Banking Simulator
 
-> **Status:** Accepted v1.13 (chốt 2026-10-11, bổ sung 2026-11-08) · **Owner:** Dev (duyệt kiến trúc) · **Verified against code:** một phần: đã có code cho identity (JWT guard, vai trò), accounts (onboarding, mở tài khoản, lịch sử giao dịch, tra cứu operator, khóa/mở khóa tài khoản UC-11), ledger (nạp tiền, chuyển tiền, idempotency replay, hạn mức lần/ngày, tra cứu lệnh), rate limit (IP + user), audit (ghi + tìm kiếm), outbox writer, outbox relay và consumer thông báo (`notification_log`), health, khung risk và adapter AI độc lập (`ADR-14`); thu hồi phiên SQL + cache Redis sau COMMIT ở `JwtAuthGuard`/IdentityService; script role `dbs_api` / `dbs_worker` đã có và được kiểm (chưa áp dụng cho task ECS); chưa có consumer và scoring đầy đủ của risk, hạ tầng worker/SQS/alarm; job đối soát ledger (5 kiểm tra, gồm bộ đếm hạn mức ngày BL-421, lưu `reconciliation_runs`) đã chạy ở role worker (DBS-117); phần ledger (§6.1 khóa, replay, retry, hạn mức; §8 bất biến, index, đối soát) đối chiếu lại với code ngày 2026-11-22 (DBS-142); các phần còn lại của dòng này (hạ tầng worker/SQS/alarm…) chưa đối chiếu lại · **Cập nhật:** 2026-12-06 (§4, §6.3, §6.5, §7, §14, §15, §18 theo ADR-17…21; các phần còn lại chưa đối chiếu lại)
+> **Status:** Accepted v1.13 (chốt 2026-10-11, bổ sung 2026-11-08) · **Owner:** Dev (duyệt kiến trúc) · **Verified against code:** một phần: đã có code cho identity (JWT guard, vai trò), accounts (onboarding, mở tài khoản, lịch sử giao dịch, tra cứu operator, khóa tài khoản UC-11 qua workflow `fraud-review`), ledger (nạp tiền, chuyển tiền, idempotency replay, hạn mức lần/ngày, tra cứu lệnh), rate limit (IP + user), audit (ghi + tìm kiếm), outbox writer, outbox relay và consumer thông báo (`notification_log`), health, khung risk và adapter AI độc lập (`ADR-14`); thu hồi phiên SQL + cache Redis sau COMMIT ở `JwtAuthGuard`/IdentityService; script role `dbs_api` / `dbs_worker` đã có và được kiểm (chưa áp dụng cho task ECS); chưa có consumer và scoring đầy đủ của risk, hạ tầng worker/SQS/alarm; job đối soát ledger (5 kiểm tra, gồm bộ đếm hạn mức ngày BL-421, lưu `reconciliation_runs`) đã chạy ở role worker (DBS-117); phần ledger (§6.1 khóa, replay, retry, hạn mức; §8 bất biến, index, đối soát) đối chiếu lại với code ngày 2026-11-22 (DBS-142); các phần còn lại của dòng này (hạ tầng worker/SQS/alarm…) chưa đối chiếu lại · **Cập nhật:** 2026-12-06 (§4, §6.3, §6.5, §7, §14, §15, §18 theo ADR-17…21; các phần còn lại chưa đối chiếu lại)
 
 > **Cập nhật ADR-21 (Accepted 2026-12-05):** chấm điểm gian lận là **một điểm 0–100 do model `lgbm-v5-20261205-s20261206` chấm** ở ba mốc t=0, 1 ngày và 7 ngày; cờ mở khi điểm ≥ 50, mức cao từ 80, cùng ngưỡng cho ba mốc. Sáu luật R1–R6, `ScoringService`, chạy bóng và ba model cũ đã bị bỏ; bộ luật `v7` (`model_only`) chỉ còn cấu hình model, ngưỡng và mốc. Model chạy trong tiến trình Node (không gọi dịch vụ ngoài); mốc 24 giờ và 168 giờ do `worker-graph` chấm lại, vì cần đặc trưng đồ thị ở Neo4j. Lịch sử: [ADR-19](adr/0019-ml-risk-scoring.md) (NO-GO), [ADR-20](adr/0020-one-model-three-marks.md) (bị thay), [ADR-21](adr/0021-one-score.md). Các ghi chú ADR-14 và ADR-16 dưới đây là lịch sử.
 >
@@ -144,7 +144,7 @@ Mỗi module tương ứng một bounded context ở BRD Phần 3 §6.
 flowchart TB
     subgraph APIM[Chạy ở role api]
         IDM[identity<br/>JWT guard, vai trò,<br/>mốc thu hồi phiên]
-        ACCM[accounts<br/>khách hàng, tài khoản,<br/>khóa / mở khóa]
+        ACCM[accounts<br/>khách hàng, tài khoản,<br/>khóa xem xét, khóa thật]
         LEDM[ledger<br/>nạp tiền, chuyển tiền,<br/>idempotency, hạn mức]
     end
     subgraph SHM[Chạy ở cả hai role]
@@ -253,7 +253,7 @@ sequenceDiagram
 
 ### 6.2 Khóa tài khoản và thu hồi phiên (UC-11)
 
-Nhân viên tìm tài khoản cần khóa bằng `GET /v1/operator/accounts`, như ở 6.4.
+Nhân viên tìm tài khoản cần khóa bằng `GET /v1/operator/accounts`, như ở 6.4. Khóa chỉ đi qua workflow `fraud-review` ([ADR-26](adr/0026-fraud-review-lock.md)): maker start thì tài khoản bị **khóa xem xét** và phiên bị thu hồi (sơ đồ dưới), sau đó checker được chỉ định quyết định task bằng `POST /v1/workflow-tasks/{id}/decide`: `approved` là **Khóa thật** (vĩnh viễn, đóng cờ), `rejected` là **Bỏ khóa** (về `ACTIVE`, cờ giữ nguyên). Trigger `accounts_lock_transition` từ chối mọi chuyển trạng thái khác.
 
 JWT được xác minh tại chỗ bằng khóa công khai (JWKS), nên API không tự biết token đã bị thu hồi. Cách xử lý: lưu **mốc thu hồi phiên** của user; token nào phát hành trước mốc đó thì bị từ chối.
 
@@ -265,14 +265,15 @@ sequenceDiagram
     participant R as Redis
     participant K as Khách hàng
 
-    O->>A: POST /v1/operator/accounts/{id}/lock (lý do)
+    O->>A: POST /v1/workflows/fraud-review/start (maker)
     A->>DB: BEGIN
-    A->>DB: UPDATE accounts SET status = LOCKED
+    A->>DB: UPDATE accounts SET status = LOCKED, lock_reason = UNDER_REVIEW
+    A->>DB: INSERT workflow_tasks (giao cho checker)
     A->>DB: UPDATE users SET sessions_revoked_at = now() (chủ tài khoản)
     A->>DB: INSERT audit_log + outbox(AccountStatusChanged)
     A->>DB: COMMIT
     A->>R: SET revoked_at:{userId} = epoch giây của mốc DB đã commit (TTL token)
-    A-->>O: 200 LOCKED
+    A-->>O: 202 WAITING
     K->>A: Bất kỳ request nào với token cũ
     A->>R: GET revoked_at:{userId}
     alt marker cache đủ để từ chối token
@@ -423,7 +424,7 @@ sequenceDiagram
 
 ### 6.5 Review cờ gian lận (UC-10) — nhân viên đi qua từng thành phần
 
-Cờ đã được worker tạo sau giao dịch (cuối 6.3), hoặc ở mốc 24 giờ và 168 giờ do `worker-graph` chấm lại. Khóa tài khoản sau khi kết luận gian lận là UC-11, xem 6.2. Từ ADR-21, nhân viên cũng kết luận cả đường dây ở màn đồ thị: «Khóa đường dây» khóa lần lượt các tài khoản khách của alert (mỗi lệnh khóa với lý do `CONFIRMED_FRAUD` tự đóng các cờ OPEN có tài khoản đó ở phía gửi hoặc nhận), «Bỏ qua đường dây» chuyển các cờ mở của đường dây sang `FALSE_POSITIVE`. Khách có tài khoản bị khóa nhận `403 ACCOUNT_SUSPENDED` ở mọi route khách.
+Cờ đã được worker tạo sau giao dịch (cuối 6.3), hoặc ở mốc 24 giờ và 168 giờ do `worker-graph` chấm lại. Khóa tài khoản là UC-11, xem 6.2: từng tài khoản qua workflow `fraud-review`, và chỉ quyết định «Khóa thật» của checker mới đóng các cờ OPEN có tài khoản đó ở phía gửi hoặc nhận. Ở màn đồ thị, nhân viên kết luận cả đường dây bằng «Đã xem xét» (không đụng cờ) hoặc «Bỏ qua đường dây» (cờ mở của đường dây sang `FALSE_POSITIVE`). Khách có tài khoản bị khóa nhận `403 ACCOUNT_SUSPENDED` ở mọi route khách.
 
 ```mermaid
 sequenceDiagram
@@ -459,7 +460,7 @@ sequenceDiagram
         API-->>APP: 200 đã ghi kết luận
     end
     opt Kết luận là gian lận thật
-        NV->>APP: Chọn khóa tài khoản (UC-11, xem 6.2)
+        NV->>APP: Start khóa xem xét tài khoản (UC-11, xem 6.2)
     end
     Note over KH,API: Khách xem lịch sử hay trạng thái giao dịch: không có trường nào về cờ
 ```
@@ -519,8 +520,8 @@ sequenceDiagram
 | GET | `/v1/notifications` | customer | UC-5, UC-11 | Thông báo của chính người gọi, mới nhất trước theo thời điểm sự kiện (`occurred_at, id`, BL-211); phân trang cursor (gắn với bộ lọc), `limit` 1–50 (mặc định 20), `filter` = `all`\|`in`\|`out`\|`account`, tham số lạ → 400. Trả `{items, nextCursor, unreadCount}`; mỗi dòng có `id, kind, message, occurredAt, read, accountNumber, transfer`; `transfer` (hoặc null) gồm chiều, số tiền và số dư sau **đọc từ sổ cái**, tên đã che và số tài khoản bên kia (null khi nạp tiền). Không trả `event_id`, `correlation_id`, không có gì về cờ hay lý do khóa (BR-13). Không audit (dữ liệu của chính mình) |
 | POST | `/v1/notifications/read` | customer | UC-5 | Body đúng `{upToId}`; đánh dấu đã đọc thông báo đó và các thông báo cũ hơn **của chính người gọi**, trả `{unreadCount}`; id của người khác không đổi gì. `dbs_api` chỉ có `UPDATE (read_at)` |
 | GET | `/v1/operator/accounts` | operator | UC-3, UC-11 | Tìm tài khoản của khách bằng `q`: một UUID đầy đủ là `accountId`, đúng 12 chữ số là số tài khoản (khớp chính xác), còn lại là khớp một phần, không phân biệt hoa thường **và không phân biệt dấu** (tìm `nguyen` ra `Nguyễn`; `lower(unaccent())` trên cả tên khách và từ khóa, BL-178), trên tên khách (`%`, `_` là chữ thường). Tối đa 20 kết quả theo `full_name, created_at, id`; mỗi phần tử chỉ có `id`, `accountNumber`, `type`, `status`, `ownerName` (**không** số dư; không có tài khoản `funding`; tài khoản LOCKED có). `q` 1–100 ký tự, thiếu hoặc sai → 400. Chỉ operator (customer, auditor, admin → 403). Mỗi lần tra cứu hợp lệ, kể cả rỗng, ghi audit `operator.account.search` cùng transaction (BR-10): người tra, `count`, và `accountId` hoặc 32 ký tự đầu của SHA-256 từ khóa; **không** lưu tên khách (PII). Audit lỗi → 500, không trả dữ liệu. Không có index trên `customers.full_name` (database-design §6.2) |
-| GET | `/v1/operator/accounts/{id}/owner-name` | operator | UC-3, UC-11 | **Hiện đầy đủ** họ tên chủ tài khoản (P3, ADR-22). Mọi màn nhân viên chỉ thấy tên che dạng `Nguyễn ••• Anh` (kể cả `ownerName` ở tìm kiếm tài khoản, chi tiết cờ, đồ thị, hàng chờ duyệt); lời gọi này trả `{ accountId, ownerName }` đầy đủ và ghi audit `pii.reveal` (người xem, tài khoản bị xem, **không** có tên) cùng transaction: audit lỗi → 500, không trả tên. Không có khách (SYSTEM) hoặc không tồn tại → 404; id sai → 400 |
-| POST | `/v1/operator/accounts/{id}/deferred-credit/enable` | operator | UC-11 | Biến tài khoản CHECKING của khách thành tài khoản nhận ủng hộ (`deferred_credit`, ADR-17): lệnh chuyển vào chỉ khóa người gửi, worker ghi có theo lô khoảng 1 giây sau. Bắt buộc `{ reason }` như khóa tài khoản; một transaction (`FOR UPDATE OF a`) đổi cờ + ghi `audit_log` `account.deferred_credit.enable` (`metadata.reason = OPERATOR_DEFERRED_CREDIT`, `metadata.id` là dấu vân tay lý do). Trả 200 `{ id, status, deferredCredit, updatedAt }`; không phải CHECKING thì 400; SYSTEM hoặc không có thì 404. Không phát event. Xem [ADR-17](adr/0017-deferred-credit-donation-accounts.md) Tùy chọn `opensAt` và `availableAt` (ISO 8601 có múi giờ, `null` để xóa): ngày bắt đầu và kết thúc đợt ủng hộ; `opensAt` phải trước `availableAt`. Trang Quỹ chỉ tính các khoản trong đợt. Tài khoản luôn nhận tiền, nhưng chỉ được chi từ `availableAt` (trước đó là `FUND_NOT_AVAILABLE`). |
+| GET | `/v1/operator/accounts/{id}/owner-name` | operator | UC-3, UC-11 | **Hiện đầy đủ** họ tên chủ tài khoản (P3, ADR-22). Mọi màn nhân viên chỉ thấy tên che dạng `Nguyễn ••• Anh` (kể cả `ownerName` ở tìm kiếm tài khoản, chi tiết cờ, đồ thị, task workflow); lời gọi này trả `{ accountId, ownerName }` đầy đủ và ghi audit `pii.reveal` (người xem, tài khoản bị xem, **không** có tên) cùng transaction: audit lỗi → 500, không trả tên. Không có khách (SYSTEM) hoặc không tồn tại → 404; id sai → 400 |
+| POST | `/v1/operator/accounts/{id}/deferred-credit/enable` | operator | UC-11 | Biến tài khoản CHECKING của khách thành tài khoản nhận ủng hộ (`deferred_credit`, ADR-17): lệnh chuyển vào chỉ khóa người gửi, worker ghi có theo lô khoảng 1 giây sau. Bắt buộc `{ reason }`; một transaction (`FOR UPDATE OF a`) đổi cờ + ghi `audit_log` `account.deferred_credit.enable` (`metadata.reason = OPERATOR_DEFERRED_CREDIT`, `metadata.id` là dấu vân tay lý do). Trả 200 `{ id, status, deferredCredit, updatedAt }`; không phải CHECKING thì 400; SYSTEM hoặc không có thì 404. Không phát event. Xem [ADR-17](adr/0017-deferred-credit-donation-accounts.md) Tùy chọn `opensAt` và `availableAt` (ISO 8601 có múi giờ, `null` để xóa): ngày bắt đầu và kết thúc đợt ủng hộ; `opensAt` phải trước `availableAt`. Trang Quỹ chỉ tính các khoản trong đợt. Tài khoản luôn nhận tiền, nhưng chỉ được chi từ `availableAt` (trước đó là `FUND_NOT_AVAILABLE`). |
 | POST | `/v1/operator/accounts/{id}/deferred-credit/disable` | operator | UC-11 | Tắt chế độ nhận ủng hộ: lệnh mới lại khóa tài khoản như thường; tiền đang chờ vẫn được worker ghi có. Cùng hợp đồng với `enable`, audit `account.deferred_credit.disable`. Xem [ADR-17](adr/0017-deferred-credit-donation-accounts.md) |
 | GET | `/v1/operator/fraud-flags` | operator | UC-10 | Lọc theo trạng thái, mức rủi ro. Mỗi cờ có `source`: `MODEL` (từ ADR-21, ở mọi mốc 0 / 24 giờ / 168 giờ, mở khi điểm ≥ 50, mức cao từ 80; `mlMarkHours` cho biết mốc) hoặc nguồn cũ `RULES`, `DELAYED_ML_V2`, `DELAYED_ML_V3` của dữ liệu trước ADR-21. Lọc thêm theo cảnh báo đồ thị bằng `graph_alert` (mã alert) |
 | GET | `/v1/operator/fraud-flags/summary` | operator | UC-9 | Số cờ theo trạng thái review: `{open, confirmedFraud, falsePositive}`. Audit `fraud_flag.search`. Danh sách và chi tiết cờ có thêm `amount`, số tài khoản và tên chủ hai bên |
@@ -603,7 +604,7 @@ sequenceDiagram
 | `UNAUTHENTICATED` | 401 | Thiếu token, token sai dạng, sai chữ ký, khóa ký lạ, sai `iss` / `client_id` / `token_use`; hoặc route có `@Roles` mà không có người gọi (route `@Public`) | Đăng nhập lại, gửi lại cùng token không bao giờ được |
 | `TOKEN_EXPIRED` | 401 | `exp` của access token đã qua | Khác `UNAUTHENTICATED`: client có refresh token được phép làm mới im lặng |
 | `FORBIDDEN` | 403 | Token hợp lệ nhưng không vai trò nào của người gọi được dùng endpoint này | Không nêu vai trò đang có hay cần. Tài nguyên của người khác là 404, không phải mã này (AC-5.8). Mỗi 403 để lại đúng một dòng `audit_log` `DENIED` (action `access.denied`, FR-AUD-02, BL-132); nếu không ghi được dòng đó thì trả 500/503 chứ không trả 403 không có bằng chứng |
-| `ACCOUNT_SUSPENDED` | 403 | Khách có ít nhất một tài khoản `LOCKED` với mã điều tra (`CONFIRMED_FRAUD`, `SUSPICIOUS_ACTIVITY`, `COMPLIANCE_HOLD`, hoặc khóa cũ chưa có mã; BL-472) gọi một route `@Roles('customer')` bất kỳ, trừ bốn route đọc trong danh sách cho phép `SUSPENDED_READ_ROUTES` (BL-473: `GET /v1/accounts`, `GET /v1/accounts/{id}`, `GET /v1/accounts/{id}/transactions`, `GET /v1/notifications`) (ML M10, `SuspendedCustomerGuard`). Khóa vì `CUSTOMER_REQUEST` hoặc `OPERATOR_LOCK` chỉ đóng băng tài khoản đó, app vẫn dùng được | Không nêu tài khoản nào hay lý do khóa. Giao diện chỉ hiện màn tạm khóa, danh sách tài khoản và số dư chỉ đọc (BL-473), và nút Quay lại (đăng xuất); `GET /v1/customers/me` vẫn bị chặn nên mọi trang khách đều hiện màn này. Lệnh ghi bị chặn (POST, PUT, PATCH, DELETE) ghi một dòng `audit_log` `customer.suspended_attempt` (DENIED, `target_type = 'route'`, `target_id = '<METHOD> <mẫu route>'`, `metadata.reason = ACCOUNT_SUSPENDED`, không ghi thân request), tối đa một dòng mỗi người dùng mỗi phút (BL-468); lệnh đọc bị chặn không ghi. `GET /v1/identity/me` và route của nhân viên không bị chặn. Hết chặn ngay khi mở khóa |
+| `ACCOUNT_SUSPENDED` | 403 | Khách có ít nhất một tài khoản `LOCKED` với `UNDER_REVIEW` hoặc mã điều tra (`CONFIRMED_FRAUD`, `SUSPICIOUS_ACTIVITY`, `COMPLIANCE_HOLD`, hoặc khóa cũ chưa có mã; BL-472) gọi một route `@Roles('customer')` bất kỳ, trừ bốn route đọc trong danh sách cho phép `SUSPENDED_READ_ROUTES` (BL-473: `GET /v1/accounts`, `GET /v1/accounts/{id}`, `GET /v1/accounts/{id}/transactions`, `GET /v1/notifications`) (ML M10, `SuspendedCustomerGuard`). Khóa vì `CUSTOMER_REQUEST` hoặc `OPERATOR_LOCK` chỉ đóng băng tài khoản đó, app vẫn dùng được | Không nêu tài khoản nào hay lý do khóa; body có `suspension` = `UNDER_REVIEW` (chỉ có khóa xem xét) hoặc `LOCKED` (có khóa thật), ADR-26. Giao diện chỉ hiện màn tạm khóa, danh sách tài khoản và số dư chỉ đọc (BL-473), và nút Quay lại (đăng xuất); `GET /v1/customers/me` vẫn bị chặn nên mọi trang khách đều hiện màn này. Lệnh ghi bị chặn (POST, PUT, PATCH, DELETE) ghi một dòng `audit_log` `customer.suspended_attempt` (DENIED, `target_type = 'route'`, `target_id = '<METHOD> <mẫu route>'`, `metadata.reason = ACCOUNT_SUSPENDED`, không ghi thân request), tối đa một dòng mỗi người dùng mỗi phút (BL-468); lệnh đọc bị chặn không ghi. `GET /v1/identity/me` và route của nhân viên không bị chặn. Hết chặn ngay khi mở khóa |
 | `SESSION_REVOKED` | 401 | Token phát hành trước mốc thu hồi phiên (ví dụ tài khoản bị khóa) | BR-12 · khác "hết hạn": dùng lại token không bao giờ được |
 | `RATE_LIMITED` | 429 | Vượt giới hạn tần suất | NFR-SEC-05 |
 | `SERVICE_TEMPORARILY_UNAVAILABLE` | 503 | Lỗi database tạm thời | Kèm `Retry-After`; gửi lại cùng `Idempotency-Key` |
@@ -841,7 +842,7 @@ flowchart LR
 |---|---|---|
 | `TransferCompleted` | Nạp tiền hoặc chuyển tiền hoàn tất | `risk-events`, `notification-events` |
 | `TransferRejected` | Lệnh bị từ chối | **Không phát ở v1** |
-| `AccountStatusChanged` | Khóa / mở khóa tài khoản | `notification-events` |
+| `AccountStatusChanged` | Khóa xem xét / bỏ khóa tài khoản | `notification-events` |
 
 Ở v1 chỉ `TransferCompleted` và `AccountStatusChanged` đi qua outbox. `TransferRejected` không phát vì chưa có bên tiêu thụ: risk chỉ chấm giao dịch hoàn tất, còn khách đã nhận 422 ngay trong request; lệnh bị từ chối vẫn được lưu ở `transfers` và `audit_log`. `occurredAt` của `TransferCompleted` là `transfers.created_at`, nên cửa sổ thời gian của luật gian lận và hạn mức ngày dùng cùng một đồng hồ (DB). `FraudFlagRaised` và `FraudFlagReviewed` (docs/BRD.md Phần 3 §9) là khái niệm miền: việc tạo và kết luận cờ đã được lưu ở `fraud_flags` và `audit_log`, nên chưa phát sự kiện cho tới khi có bên tiêu thụ. Trường của từng sự kiện nằm ở [event-contract](components/_shared/event-contract.md).
 

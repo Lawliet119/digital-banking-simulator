@@ -123,8 +123,8 @@ Khi lỗi do `ValidationPipe` (400), phản hồi có thêm mảng `errors: stri
 | 12 | `POST /v1/workflows/counter-deposit/start` | `operator` (maker) | UC-3 | `100/phút/IP` | Bắt buộc (`Idempotency-Key`) | `workflow.start`, `deposit` | **Implemented** ([ADR-25](../../adr/0025-workflow-engine.md); thay route của [DBS-60](../../features/DBS-60-operator-deposits.md)) |
 | 13 | `GET /v1/operator/accounts` | `operator` | UC-3, UC-11 | `100/phút/IP` | — | `operator.account.search` | **Implemented** ([DBS-88](../../features/DBS-88-operator-account-search.md)) |
 | 14 | `GET /v1/audit/entries` | `auditor` | UC-8 | `100/phút/IP` | — | `audit.search` | **Implemented** ([DBS-103](../../features/DBS-103-audit-search.md)) |
-| 15 | `POST /v1/operator/accounts/:id/lock` | `operator` | UC-11 | `100/phút/IP` | Idempotent theo trạng thái | `account.lock` | **Implemented** (DBS-113, `docs/03` §6.2, §7) |
-| 16 | `POST /v1/operator/accounts/:id/unlock` | `operator` | UC-11 | `100/phút/IP` | Idempotent theo trạng thái | `account.unlock` | **Implemented** (DBS-113, `docs/03` §6.2, §7) |
+| 15 | `POST /v1/workflows/fraud-review/start` | `operator` (maker) | UC-11 | `100/phút/IP` | `Idempotency-Key` | `account.lock` | **Implemented** ([ADR-26](../../adr/0026-fraud-review-lock.md)) |
+| 16 | `POST /v1/workflow-tasks/:id/decide` | `operator` (checker được chỉ định) | UC-11 | `100/phút/IP` | Task quyết một lần (`409`) | `account.lock` hoặc `account.unlock` | **Implemented** ([ADR-26](../../adr/0026-fraud-review-lock.md)) |
 | 17 | `GET /v1/operator/fraud-flags` (`+:transferId`, `POST .../review`) | `operator` | UC-10 | `100/phút/IP` | Chặn review lần 2 (`409`) | `fraud_flag.view` / `fraud_flag.review` | **Implemented** (DBS-129/130) |
 | 18 | `GET /v1/admin/risk-config` (`+POST .../versions`) | `admin` | UC-12 | `100/phút/IP` | Version tăng đơn điệu | `risk_config.create` | **Implemented** (DBS-160) |
 
@@ -460,16 +460,18 @@ Khi lỗi do `ValidationPipe` (400), phản hồi có thêm mảng `errors: stri
 
 ## 5. Đặc tả endpoint UC-10, UC-11, UC-12 (UC-10 và UC-11 đã triển khai, UC-12 `Planned`)
 
-> Cập nhật DBS-137: lock/unlock (DBS-113) và fraud-flags (DBS-129/130) đã có trong `main`; chỉ UC-12 chưa triển khai (DBS-160). Đặc tả chính xác của phần đã triển khai là OpenAPI sinh từ app (`/docs-json`, `docs/deliverables/openapi.json`); phần dưới là thiết kế ban đầu.
+> Cập nhật DBS-137 (lock/unlock trực tiếp đã gỡ ở ADR-26): fraud-flags (DBS-129/130) đã có trong `main`; chỉ UC-12 chưa triển khai (DBS-160). Đặc tả chính xác của phần đã triển khai là OpenAPI sinh từ app (`/docs-json`, `docs/deliverables/openapi.json`); phần dưới là thiết kế ban đầu.
 
 Các endpoint dưới đây đã được chốt hợp đồng trong [`docs/03_HIGH_LEVEL_ARCHITECTURE.md` §6.2, §6.5, §7](../../03_HIGH_LEVEL_ARCHITECTURE.md), [`docs/components/risk/02-architecture.md` §3.3](../risk/02-architecture.md#33-endpoint-http-chạy-ở-role-api) và [`FRAUD-API-01`](../../features/FRAUD-API-01-external-ai-decision.md):
 
-### 5.1. Khoá & Mở khoá Tài khoản (UC-11 — `operator`)
+### 5.1. Khoá tài khoản (UC-11 — workflow `fraud-review`, ADR-26)
+
+Không có route khóa hay mở khóa trực tiếp.
 
 | Endpoint | Hành vi Transaction & Bảo mật | Response |
 |---|---|---|
-| `POST /v1/operator/accounts/:id/lock` | `@Roles('operator')`. Khoá dòng `accounts` (`FOR UPDATE`), đổi `status = 'LOCKED'`, gọi `IdentityService.revokeSessions(manager, ownerUserId)` để cập nhật `users.sessions_revoked_at = clock_timestamp()`, ghi `outbox_events (AccountStatusChanged)` và `audit_log (action = 'account.lock')` trong **cùng một transaction**. Sau COMMIT mới SET cache marker; Redis lỗi không rollback thao tác, guard vẫn xác nhận SQL. Mọi access token phát hành trước mốc này sẽ nhận `401 SESSION_REVOKED` ngay lập tức. Tài khoản `SYSTEM` hoặc không tồn tại trả `404`. | `200 OK` `{ "id": "<uuid>", "status": "LOCKED", "updatedAt": "<iso>" }` |
-| `POST /v1/operator/accounts/:id/unlock` | `@Roles('operator')`. Khoá dòng `accounts`, đổi `status = 'ACTIVE'`, ghi `outbox_events (AccountStatusChanged)` và `audit_log (action = 'account.unlock')` cùng transaction. | `200 OK` `{ "id": "<uuid>", "status": "ACTIVE", "updatedAt": "<iso>" }` |
+| `POST /v1/workflows/fraud-review/start` | Operator **maker**, `{ "input": { "accountNumber", "checker", "note"? } }`. Trong một transaction: khoá dòng `accounts`, `ACTIVE → LOCKED` với `lock_reason = 'UNDER_REVIEW'`, `IdentityService.revokeSessions`, `outbox_events (AccountStatusChanged)`, `audit_log (account.lock)` và task cho checker. Sau COMMIT mới SET cache marker; Redis lỗi không rollback. Tài khoản đã `LOCKED` thì lượt chạy `FAILED` và không đụng tài khoản. | `202` `{ "instanceId": "<uuid>", "status": "WAITING" \| "FAILED" }` |
+| `POST /v1/workflow-tasks/:id/decide` | Chỉ checker được chỉ định. `approved` (Khóa thật): `lock_reason = 'CONFIRMED_FRAUD'`, đóng cờ OPEN của tài khoản, vĩnh viễn. `rejected` (Bỏ khóa): về `ACTIVE`, cờ giữ nguyên, `audit_log (account.unlock)`. Cùng transaction với quyết định. | `200` `{ "status": ... }`; `403 TASK_NOT_ASSIGNEE`; `409 TASK_ALREADY_DECIDED` |
 
 ### 5.2. Tra cứu & Duyệt Cờ Gian lận (UC-10 — `operator`)
 

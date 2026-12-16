@@ -3,6 +3,7 @@
 - Trạng thái: Accepted
 - Ngày: 2026-12-14
 - Người quyết định: techlead
+- Bị thay thế một phần: **mở khóa hai người** (yêu cầu loại `UNLOCK`, hàng chờ của operator, `FOUR_EYES_UNLOCK`) đã gỡ ở [ADR-26](0026-fraud-review-lock.md), và nạp tiền trên ngưỡng đã chuyển sang workflow ở [ADR-25](0025-workflow-engine.md). Phần cấu hình rủi ro, trần nạp và che tên giữ nguyên.
 
 ## Bối cảnh
 

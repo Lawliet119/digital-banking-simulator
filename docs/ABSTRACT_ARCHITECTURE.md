@@ -13,7 +13,7 @@ Một ngân hàng số mô phỏng: khách hàng mở tài khoản, nhận tiề
 | Tác nhân | Việc chính |
 |---|---|
 | Khách hàng | Đăng ký, xem số dư và lịch sử, chuyển tiền |
-| Nhân viên vận hành | Nạp tiền, khóa/mở khóa tài khoản, xét cờ gian lận |
+| Nhân viên vận hành | Nạp tiền, khóa tài khoản (maker và checker), xét cờ gian lận |
 | Kiểm toán viên | Tra nhật ký theo người, thời gian, mã truy vết (chỉ đọc) |
 | Quản trị viên | Xem cấu hình chấm điểm gian lận theo phiên bản (model, ngưỡng, mốc) và danh sách model |
 

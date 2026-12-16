@@ -24,7 +24,7 @@ Migration `AddAppendOnlyTriggers1792627200002` bật hai trigger cho mỗi bản
 
 ## Export công khai (`index.ts`)
 
-`LedgerModule` phục vụ ghi sổ nạp tiền cho workflow, hàng chờ duyệt mở khóa, customer transfer, lịch sử và trạng thái giao dịch ở api/both; không nạp HTTP ledger trong worker. `LedgerReconciliationModule` (job đối soát) chỉ nằm ở `workerModules`. Ngoài hai module, `index.ts` export: `ReconciliationService`, `RECONCILIATION_CHECK_SQL`, `classifyReconciliationSnapshot` và các kiểu của kết quả đối soát; `SyncGuardService`, `SENT_TODAY_SQL`; `buildHistorySql`, `TransactionItemDto` (module `risk` dùng để dựng lịch sử cho fraud); `transferCorrelationId`.
+`LedgerModule` phục vụ ghi sổ nạp tiền cho workflow, customer transfer, lịch sử và trạng thái giao dịch ở api/both; không nạp HTTP ledger trong worker. `LedgerReconciliationModule` (job đối soát) chỉ nằm ở `workerModules`. Ngoài hai module, `index.ts` export: `ReconciliationService`, `RECONCILIATION_CHECK_SQL`, `classifyReconciliationSnapshot` và các kiểu của kết quả đối soát; `SyncGuardService`, `SENT_TODAY_SQL`; `buildHistorySql`, `TransactionItemDto` (module `risk` dùng để dựng lịch sử cho fraud); `transferCorrelationId`.
 
 `transferCorrelationId(manager, transferId)` (DBS-135) trả `transfers.correlation_id` trên `manager` của người gọi (`undefined` nếu không có giao dịch). Module khác (hiện là `risk`, khi ghi audit của review) gọi hàm này thay vì đọc bảng `transfers`.
 

@@ -2,7 +2,7 @@
 
 > **Status:** Active (diễn tập trọn trên AWS qua CloudFront ngày 2026-11-29, image `3e076adb`, 14 bước đạt, 0 lỗi 5xx; chưa quay). **Cập nhật 2026-12-06:** mục D, E, G và phần hỏi đáp viết lại theo ADR-21 (một điểm 0–100, không còn luật); chưa diễn tập lại trọn kịch bản này trên bản mới (kiểm chức năng cờ MODEL trên AWS ngày 06/12 đạt 7/7 nhưng dùng dữ liệu riêng, không phải chuyển 20.000.000 ở mục C) · **Owner:** Dev · **Chuẩn bị môi trường:** [demo-checklist.md](../runbooks/demo-checklist.md) · **Bản API bằng `curl`:** [demo-midterm-end-to-end.md](demo-midterm-end-to-end.md)
 
-Một lượt khoảng 15 phút, chỉ dùng trình duyệt, theo đúng một câu chuyện: một khách mới mở tài khoản bằng CCCD, được nạp tiền, chuyển gần hết số dư cho người khác; hệ thống chuyển tiền ngay nhưng gắn cờ cho nhân viên xem; nhân viên kết luận và khóa tài khoản; kiểm toán viên truy lại cả chuỗi bằng một mã. Mỗi bước có **điều cần nói**, **thấy gì** và **nếu lệch**.
+Một lượt khoảng 15 phút, chỉ dùng trình duyệt, theo đúng một câu chuyện: một khách mới mở tài khoản bằng CCCD, được nạp tiền, chuyển gần hết số dư cho người khác; hệ thống chuyển tiền ngay nhưng gắn cờ cho nhân viên xem; nhân viên kết luận và khóa xem xét tài khoản; kiểm toán viên truy lại cả chuỗi bằng một mã. Mỗi bước có **điều cần nói**, **thấy gì** và **nếu lệch**.
 
 ## Chuẩn bị
 
@@ -53,10 +53,10 @@ Một lượt khoảng 15 phút, chỉ dùng trình duyệt, theo đúng một c
 
 | Bước | Làm | Thấy gì | Điều cần nói |
 |---|---|---|---|
-| E1 | Tab Nhân viên → **Tìm tài khoản** → số tài khoản khách mới → **Khóa** → lý do «Khách báo mất điện thoại» → **Xác nhận khóa** | Trạng thái **Bị khóa** | Lý do bắt buộc và vào nhật ký kiểm toán |
+| E1 | Tab Nhân viên (maker) → **Tìm tài khoản** → số tài khoản khách mới → **Khóa xem xét** → chọn checker → **Bắt đầu** | Trạng thái **Bị khóa**, checker có một task | Không ai tự khóa một mình: maker mở, checker được chỉ định quyết |
 | E2 | Tab Khách mới → bấm **Chuyển tiền** | Bị đưa về màn đăng nhập: «Phiên đã hết hạn hoặc bị thu hồi» | Khóa là thu hồi **mọi** phiên ngay (mốc thu hồi trong Valkey), không đợi token 15 phút hết hạn |
-| E3 | Tab Nhân viên → **Mở khóa** → lý do → xác nhận | **Hoạt động** | |
-| E4 | Tab Nhân viên → **Cảnh báo đồ thị** → mở một cảnh báo (dữ liệu từ `seed-ml-marks.mjs`, chu trình B→C→A) → xem trước **Khóa đường dây** → xác nhận | Danh sách tài khoản của đường dây kèm số cờ sẽ đóng; sau khi khóa, các cờ mở của đường dây thành «Gian lận thật», alert chuyển sang REVIEWED | Một lần bấm kết luận cả đường dây: khóa từng tài khoản (mỗi lệnh có nhật ký) và đóng các cờ liên quan; «Bỏ qua đường dây» thì cờ mở thành «Báo nhầm» |
+| E3 | Tab checker → **My Tasks** → mở task → **Bỏ khóa** (hoặc **Khóa thật**, vĩnh viễn: dùng khách bỏ đi) | **Hoạt động** | Khóa thật không mở lại được, kể cả bằng API (ADR-26) |
+| E4 | Tab Nhân viên → **Cảnh báo đồ thị** → mở một cảnh báo (dữ liệu từ `seed-ml-marks.mjs`, chu trình B→C→A) → **Đã xem xét** hoặc **Bỏ qua đường dây** → xác nhận | Alert chuyển sang REVIEWED hoặc DISMISSED | «Bỏ qua đường dây» thì cờ mở thành «Báo nhầm»; muốn khóa thì khóa xem xét từng tài khoản |
 | E5 (tùy chọn, làm giữa E2 và E3) | Tab Khách mới → đăng nhập lại khi tài khoản còn bị khóa | Chỉ còn hộp thoại tạm khóa với nút «Quay lại»; API trả `403 ACCOUNT_SUSPENDED` cho mọi route khách | Khách bị khóa không thao tác được; không còn tạo thêm lệnh bị từ chối `ACCOUNT_NOT_ACTIVE` |
 
 ## F. Kiểm toán viên truy một giao dịch (2 phút)

@@ -76,10 +76,10 @@ Lý do 404 thay vì 403: không tiết lộ tài khoản đó có tồn tại ([
 | Bước | Làm | Kết quả mong đợi | Test chứng minh |
 |---|---|---|---|
 | C1 | Trước khi khóa, An gọi `curl -sS -o /dev/null -w '%{http_code}\n' $API/v1/accounts -H "Authorization: Bearer $AN"` | 200 | TC-159-07 |
-| C2 | Operator khóa: `curl -sS -X POST $API/v1/operator/accounts/$AN_ACC/lock -H "Authorization: Bearer $OP" -H 'Content-Type: application/json' -d '{"reason":"CONFIRMED_FRAUD"}'` | 200 `{id,type,status:"LOCKED",updatedAt}`, không có số dư | TC-113-01 (`test/db/operator-account-status.db-spec.ts`) |
+| C2 | Maker khóa xem xét: `curl -sS -X POST $API/v1/workflows/fraud-review/start -H "Authorization: Bearer $OP" -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' -d '{"input":{"accountNumber":"'$AN_NUMBER'","checker":"'$CHECKER_ID'"}}'` (`$OP` là maker, `$CHECKER_ID` là `userId` của một checker) | 202 `{instanceId, status:"WAITING"}`, tài khoản `LOCKED` | TC-113-01 (`test/db/operator-account-status.db-spec.ts`) |
 | C3 | An lặp lại đúng lệnh ở C1 với **token cũ** | 401 `SESSION_REVOKED` ngay, không chờ token hết hạn; thử cả một lệnh chuyển từ tài khoản còn `ACTIVE` của An: cũng 401, không ghi gì | TC-159-07, TC-113-04, TC-114-01 (đường Redis), TC-114-04 và TC-114-05..07 (Redis xóa, chậm hoặc chết vẫn không mở lại token cũ) |
 | C4 | Bình chuyển cho tài khoản đã khóa của An | 422 `ACCOUNT_NOT_ACTIVE` kèm `transferId` (lệnh bị từ chối vẫn được lưu) | TC-113-04 |
-| C5 | Auditor tra `action=account.lock`; operator mở khóa (`/unlock`, `{"reason":"OPERATOR_UNLOCK"}`); chờ qua giây kế tiếp rồi lấy token mới cho An (`AN=$(tok customer tran-van-an)`) | Có dòng `account.lock` do operator; sau mở khóa, token **cấp sau** thời điểm khóa dùng được, token cũ vẫn 401 | TC-113-02, TC-159-07 (nửa sau), TC-114-08 |
+| C5 | Auditor tra `action=account.lock`; checker chọn **Bỏ khóa** ở My Tasks (`POST $API/v1/workflow-tasks/$TASK/decide`, `{"decision":"rejected"}`); chờ qua giây kế tiếp rồi lấy token mới cho An (`AN=$(tok customer tran-van-an)`) | Có dòng `account.lock` do maker; sau khi bỏ khóa, token **cấp sau** thời điểm khóa dùng được, token cũ vẫn 401 | TC-113-02, TC-159-07 (nửa sau), TC-114-08 |
 
 Giới hạn khi giải thích: thu hồi dựa trên mốc `users.sessions_revoked_at` (giây) so với `iat` của token; token cấp trong cùng giây với lệnh khóa vẫn bị coi là cũ ([docs/03 §7](../03_HIGH_LEVEL_ARCHITECTURE.md#7-api-tổng-quan), dòng `lock`).
 
