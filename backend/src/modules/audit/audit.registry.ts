@@ -73,6 +73,10 @@ export const AUDIT_ACTIONS = [
   'staff.create',
   'workflow.start',
   'workflow.task.decide',
+  // ADR-25 workflow builder: an admin made a draft, published a version, or retired the published one.
+  'workflow.version.create',
+  'workflow.version.publish',
+  'workflow.version.deactivate',
   // Workers (no logged-in user)
   'notification.sent',
   'fraud.flagged',
@@ -111,6 +115,7 @@ export const AUDIT_TARGET_TYPES = [
   'user',
   'workflow_instance',
   'workflow_task',
+  'workflow_version',
 ] as const;
 
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];

@@ -1,5 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import type { Role } from '@modules/identity';
+import type { Starters } from '../graph/graph.validator';
 
 /** What a workflow action may use: the engine's transaction, who started the instance and who approved it. */
 export interface ActionContext {
@@ -19,5 +20,7 @@ export type ActionResult =
 export interface WorkflowAction {
   readonly name: string;
   readonly requiredParams: string[];
+  /** Who may start a workflow that calls this action (spec §4): checked when a version is published. */
+  readonly allowedStart: Starters;
   run(ctx: ActionContext, params: Record<string, string>): Promise<ActionResult>;
 }

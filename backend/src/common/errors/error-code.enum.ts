@@ -42,6 +42,12 @@ export enum ErrorCode {
   WORKFLOW_NOT_STARTABLE = 'WORKFLOW_NOT_STARTABLE',
   /** The start form did not pass validation; `issues` lists each field (HTTP 422). */
   WORKFLOW_INPUT_INVALID = 'WORKFLOW_INPUT_INVALID',
+  /** The graph cannot be saved or published; `issues` lists what is wrong, with the node (HTTP 422). */
+  WORKFLOW_VALIDATION_FAILED = 'WORKFLOW_VALIDATION_FAILED',
+  /** The version is not in the status the request needs: edit and publish need a draft, retiring needs the published one (HTTP 409). */
+  WORKFLOW_VERSION_LOCKED = 'WORKFLOW_VERSION_LOCKED',
+  /** A workflow with this key already exists (HTTP 409). */
+  WORKFLOW_KEY_TAKEN = 'WORKFLOW_KEY_TAKEN',
   /** The caller is not the person the task was given to (HTTP 403). */
   TASK_NOT_ASSIGNEE = 'TASK_NOT_ASSIGNEE',
   /** The task was already decided (HTTP 409). */

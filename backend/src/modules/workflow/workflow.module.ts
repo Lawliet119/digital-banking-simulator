@@ -5,6 +5,8 @@ import { IdentityModule } from '@modules/identity';
 import { LedgerModule } from '@modules/ledger';
 import { CreateStaffAction } from './actions/create-staff.action';
 import { ActionCatalogService } from './actions/catalog';
+import { AdminWorkflowController } from './admin/admin-workflow.controller';
+import { AdminWorkflowService } from './admin/admin-workflow.service';
 import { DepositAction } from './actions/deposit.action';
 import { WorkflowEngine } from './engine/workflow-engine';
 import { StaffDirectoryService } from './staff/staff-directory.service';
@@ -13,7 +15,7 @@ import { WorkflowService } from './workflow.service';
 
 @Module({
   imports: [AccountsModule, AuditModule, IdentityModule, LedgerModule],
-  controllers: [WorkflowController],
+  controllers: [WorkflowController, AdminWorkflowController],
   providers: [
     StaffDirectoryService,
     CreateStaffAction,
@@ -21,6 +23,7 @@ import { WorkflowService } from './workflow.service';
     ActionCatalogService,
     WorkflowEngine,
     WorkflowService,
+    AdminWorkflowService,
   ],
 })
 export class WorkflowModule {}

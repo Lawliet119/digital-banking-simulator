@@ -7,5 +7,6 @@ Engine workflow low-code (ADR-25): đồ thị node lưu trong DB, mỗi lượt
 - `engine/`: `WorkflowEngine.run` chạy từ node hiện tại tới chỗ phải chờ người hoặc tới End, trong transaction của người gọi.
 - `staff/`: danh bạ nhân viên (`staff_directory`), chỉ thêm.
 - `workflow.service.ts`, `workflow.controller.ts`: API của nhân viên (`/v1/workflows/*`, `/v1/workflow-*`).
+- `admin/`: API của Workflow Builder (`/v1/admin/workflow*`, chỉ admin): workflow, phiên bản, lưu nháp, kiểm tra, publish, ngừng. Publish là nơi duy nhất chạy `validateGraph` với `start_roles`/`start_kind` của workflow, kể cả hành động nào được phép cho ai.
 
 Phụ thuộc: `accounts` (số tài khoản, tên chủ đã che), `audit`, `identity` (`UserDirectory`, `IdentityService`), `ledger` (`DepositService.postForWorkflow`). Không module nào khác phụ thuộc `workflow`.

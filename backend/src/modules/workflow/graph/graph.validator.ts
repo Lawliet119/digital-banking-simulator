@@ -12,10 +12,18 @@ import {
   type WorkflowGraph,
 } from './graph.types';
 
-/** The actions a workflow may call (Task 5 implements it), as far as the graph needs to know them. */
+/** Who starts a workflow: the roles and the operator kind of its definition. */
+export interface Starters {
+  roles: readonly string[];
+  kind: 'maker' | 'checker' | null;
+}
+
+/** The actions a workflow may call, as far as the graph needs to know them. */
 export interface ActionCatalog {
   has(name: string): boolean;
   requiredParams(name: string): string[];
+  /** The roles that may be behind a run that calls this action, and the operator kind it asks for. */
+  allowedStart(name: string): Starters;
 }
 
 export interface GraphIssue {
@@ -87,7 +95,11 @@ function fieldProblem(field: Record<string, unknown>, keys: Set<unknown>): strin
  * the start form (or a system value), the person of a Human step is a staff field, every action exists and
  * has its parameters. The graph comes from JSON a person edited, so nothing in it is trusted.
  */
-export function validateGraph(graph: WorkflowGraph, catalog: ActionCatalog): GraphIssue[] {
+export function validateGraph(
+  graph: WorkflowGraph,
+  catalog: ActionCatalog,
+  starters?: Starters,
+): GraphIssue[] {
   if (!isObject(graph) || !Array.isArray(graph.nodes) || !Array.isArray(graph.edges)) {
     return [{ code: 'MALFORMED', message: 'A graph has nodes and edges' }];
   }
@@ -327,6 +339,19 @@ export function validateGraph(graph: WorkflowGraph, catalog: ActionCatalog): Gra
           message: `${node.id} calls an action that does not exist`,
         });
         continue;
+      }
+      if (starters) {
+        const allowed = catalog.allowedStart(config.action);
+        if (
+          !starters.roles.every(role => allowed.roles.includes(role)) ||
+          (allowed.kind !== null && starters.kind !== allowed.kind)
+        ) {
+          issues.push({
+            code: 'ACTION_NOT_ALLOWED',
+            nodeId: node.id,
+            message: `${node.id} calls ${config.action}, which the people who start this workflow may not`,
+          });
+        }
       }
       const params = isObject(config.params) ? config.params : {};
       for (const required of catalog.requiredParams(config.action)) {

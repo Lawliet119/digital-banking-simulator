@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ActionCatalog } from '../graph/graph.validator';
+import type { ActionCatalog, Starters } from '../graph/graph.validator';
 import type { WorkflowAction } from './action';
 import { CreateStaffAction } from './create-staff.action';
 import { DepositAction } from './deposit.action';
@@ -19,6 +19,17 @@ export class ActionCatalogService implements ActionCatalog {
 
   requiredParams(name: string): string[] {
     return this.get(name).requiredParams;
+  }
+
+  allowedStart(name: string): Starters {
+    return this.get(name).allowedStart;
+  }
+
+  /** What the builder offers for an API node, in a stable order. */
+  list(): { name: string; requiredParams: string[] }[] {
+    return [...this.byName.values()]
+      .map(action => ({ name: action.name, requiredParams: action.requiredParams }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   get(name: string): WorkflowAction {

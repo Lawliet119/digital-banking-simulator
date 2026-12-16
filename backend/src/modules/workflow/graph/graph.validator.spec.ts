@@ -5,6 +5,8 @@ import { validateGraph, type ActionCatalog } from './graph.validator';
 const catalog: ActionCatalog = {
   has: name => name === 'deposit' || name === 'create_staff_account',
   requiredParams: name => (name === 'deposit' ? ['accountNumber', 'amount'] : ['email', 'role']),
+  allowedStart: name =>
+    name === 'deposit' ? { roles: ['operator'], kind: 'maker' } : { roles: ['admin'], kind: null },
 };
 const edge = (from: string, label: string, to: string) => ({
   id: `${from}:${label}`,
@@ -379,6 +381,18 @@ describe('validateGraph', () => {
     expect(validateGraph(param, catalog)).toEqual([
       expect.objectContaining({ code: 'BAD_CONFIG', nodeId: 'a' }),
     ]);
+  });
+
+  it.each<[string, string[], 'maker' | 'checker' | null, boolean]>([
+    ['a maker', ['operator'], 'maker', true],
+    ['any operator', ['operator'], null, false],
+    ['a checker', ['operator'], 'checker', false],
+    ['an admin', ['admin'], null, false],
+    ['an operator or an admin', ['operator', 'admin'], null, false],
+  ])('TC-WF-220 a deposit started by %s', (_name, roles, kind, allowed) => {
+    expect(validateGraph(valid(), catalog, { roles, kind })).toEqual(
+      allowed ? [] : [expect.objectContaining({ code: 'ACTION_NOT_ALLOWED', nodeId: 'a' })],
+    );
   });
 
   it('TC-WF-49 does not trust the shape of the JSON it is given', () => {

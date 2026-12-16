@@ -30,6 +30,7 @@ const TARGET_ID_FORMATS: Record<AuditTargetType, (id: string) => boolean> = {
   /** `<METHOD> <route template>`; `(unknown route)` when Express set no route. Never a URL with a query. */
   workflow_instance: id => UUID.test(id),
   workflow_task: id => UUID.test(id),
+  workflow_version: id => UUID.test(id),
   route: id => /^[A-Z]{3,7} [^\s?][^?\r\n]{0,254}$/.test(id),
 };
 

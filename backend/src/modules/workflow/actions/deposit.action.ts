@@ -9,6 +9,7 @@ import type { ActionContext, ActionResult, WorkflowAction } from './action';
 export class DepositAction implements WorkflowAction {
   readonly name = 'deposit';
   readonly requiredParams = ['accountNumber', 'amount'];
+  readonly allowedStart = { roles: ['operator'], kind: 'maker' } as const;
 
   constructor(private readonly deposits: DepositService) {}
 
