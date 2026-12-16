@@ -37,7 +37,7 @@ class OnboardingFixtureConfig {
         { provide: appConfig.KEY, useValue: settings },
         { provide: authConfig.KEY, useValue: auth },
         // AccountsModule reads the maker-checker switch of the unlock (OperatorAccountStatusService).
-        { provide: limitsConfig.KEY, useValue: { fourEyesUnlock: true, fourEyesRiskConfig: true } },
+        { provide: limitsConfig.KEY, useValue: { fourEyesRiskConfig: true } },
         {
           provide: databaseConfig.KEY,
           useValue: {

@@ -109,7 +109,6 @@ describe('DBS-118: intentional mismatch and concurrent transfers lifecycle', () 
         perTx: parsePositiveMoney('2000000000'),
         approvalThreshold: parsePositiveMoney('100000000'),
       },
-      fourEyesUnlock: true,
       fourEyesRiskConfig: true,
     });
 
@@ -334,7 +333,6 @@ describe('DBS-118: boundary case - large signed integer precision', () => {
         perTx: parsePositiveMoney('2000000000'),
         approvalThreshold: parsePositiveMoney('100000000'),
       },
-      fourEyesUnlock: true,
       fourEyesRiskConfig: true,
     });
 

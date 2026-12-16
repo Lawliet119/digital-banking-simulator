@@ -100,7 +100,7 @@ export class OwnershipProbeDatabaseModule {
         // AccountsModule reads the maker-checker switch of the unlock (OperatorAccountStatusService).
         {
           provide: limitsConfig.KEY,
-          useValue: { fourEyesUnlock: true, fourEyesRiskConfig: true },
+          useValue: { fourEyesRiskConfig: true },
         },
         { provide: DataSource, useValue: source },
         { provide: TransactionService, useValue: ownershipTransactions(source) },

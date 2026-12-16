@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { putUnderReview } from '../support/account-lock';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
@@ -513,11 +514,7 @@ describe('Workflow engine', () => {
       approver: checker.id,
     }).expect(202);
     expect(started.body.status).toBe('WAITING');
-    await request(app.url)
-      .post(`/v1/operator/accounts/${target.accountId}/lock`)
-      .auth(maker.token, { type: 'bearer' })
-      .send({ reason: 'CUSTOMER_REQUEST' })
-      .expect(200);
+    await putUnderReview(db.runner, target.accountId);
     const [task] = await tasksOf(started.body.instanceId);
     const done = await decide(checker, task.id, 'approved').expect(200);
     expect(done.body).toEqual({ instanceStatus: 'FAILED' });

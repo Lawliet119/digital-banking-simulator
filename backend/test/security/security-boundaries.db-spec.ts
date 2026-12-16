@@ -109,8 +109,11 @@ describe('DBS-158 security boundaries on the real app and PostgreSQL', () => {
       ],
       ['/v1/accounts', 'POST', { type: 'CHECKING' }],
       ['/v1/customers/me', 'POST', sampleSignUp('Trần Văn An')],
-      [`/v1/operator/accounts/${target.accountId}/lock`, 'POST', { reason: 'CONFIRMED_FRAUD' }],
-      [`/v1/operator/accounts/${target.accountId}/unlock`, 'POST', { reason: 'OPERATOR_UNLOCK' }],
+      [
+        `/v1/operator/accounts/${target.accountId}/deferred-credit/disable`,
+        'POST',
+        { reason: 'Quỹ từ thiện' },
+      ],
       [`/v1/operator/fraud-flags/${randomUUID()}/review`, 'POST', { decision: 'FALSE_POSITIVE' }],
     ];
     const correlationIds: string[] = [];
@@ -138,8 +141,7 @@ describe('DBS-158 security boundaries on the real app and PostgreSQL', () => {
       'POST /v1/operator/accounts/:id/deferred-credit/enable',
       'POST /v1/accounts',
       'POST /v1/customers/me',
-      'POST /v1/operator/accounts/:id/lock',
-      'POST /v1/operator/accounts/:id/unlock',
+      'POST /v1/operator/accounts/:id/deferred-credit/disable',
       'POST /v1/operator/fraud-flags/:transferId/review',
     ]);
     for (const row of rows) {

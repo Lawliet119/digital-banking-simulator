@@ -9,11 +9,8 @@ import {
   Post,
   Query,
   Req,
-  Res,
 } from '@nestjs/common';
-import type { Response } from 'express';
 import {
-  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
@@ -33,13 +30,7 @@ import type { RequestWithCorrelationId } from '@common/middleware/correlation-id
 import { OperatorAccountSearchDto, OwnerNameRevealDto } from './operator-account-search.dto';
 import { SearchQueryPipe, type ParsedSearch } from './operator-account-search.query';
 import { OperatorAccountSearchService } from './operator-account-search.service';
-import {
-  OperatorAccountLockBodyDto,
-  OperatorAccountStatusBodyDto,
-  OperatorAccountStatusResponseDto,
-} from './operator-account-status.dto';
-import { OperatorAccountStatusService } from './operator-account-status.service';
-import { PendingApprovalDto } from './approval-requests';
+import { OperatorAccountStatusBodyDto } from './operator-account-status.dto';
 import {
   OperatorDeferredCreditBodyDto,
   OperatorDeferredCreditResponseDto,
@@ -53,7 +44,6 @@ import {
 export class OperatorAccountsController {
   constructor(
     private readonly search: OperatorAccountSearchService,
-    private readonly status: OperatorAccountStatusService,
     private readonly deferredCredit: OperatorDeferredCreditService,
   ) {}
 
@@ -112,76 +102,6 @@ export class OperatorAccountsController {
   ): Promise<OwnerNameRevealDto> {
     if (!request.correlationId) throw new Error('Missing server correlation context');
     return this.search.reveal(user.userId, id, request.correlationId);
-  }
-
-  @Post(':id/lock')
-  @HttpCode(HttpStatus.OK)
-  @Header('Cache-Control', 'no-store')
-  @ApiOperation({
-    summary: 'Operator: lock a customer account with a mandatory reason (UC-11)',
-    description:
-      'Atomically locks a customer account (status = LOCKED), revokes the owner active sessions (users.sessions_revoked_at = clock_timestamp()), writes a fail-closed audit row, and emits AccountStatusChanged in one transaction. Never returns a balance and never exposes the lock reason in events or customer responses (BR-13).',
-  })
-  @ApiParam({ name: 'id', required: true, schema: { type: 'string', format: 'uuid' } })
-  @ApiBody({ type: OperatorAccountLockBodyDto })
-  @ApiOkResponse({ type: OperatorAccountStatusResponseDto })
-  @ApiBadRequestResponse({ description: 'Invalid account UUID or invalid/missing reason' })
-  @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED, TOKEN_EXPIRED, or SESSION_REVOKED' })
-  @ApiForbiddenResponse({ description: 'FORBIDDEN; the caller is not an operator' })
-  @ApiNotFoundResponse({ description: 'Account does not exist or is a SYSTEM account' })
-  @ApiInternalServerErrorResponse({
-    description: 'Internal server error; rolls back if audit or outbox fails',
-  })
-  @ApiServiceUnavailableResponse({
-    description: 'SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds',
-  })
-  lock(
-    @Param('id') id: string,
-    @Body() body: OperatorAccountLockBodyDto,
-    @CurrentUser() user: CurrentUserInfo,
-    @Req() request: RequestWithCorrelationId,
-  ): Promise<OperatorAccountStatusResponseDto> {
-    if (!request.correlationId) throw new Error('Missing server correlation context');
-    return this.status.lock(user.userId, id, body, request.correlationId);
-  }
-
-  @Post(':id/unlock')
-  @HttpCode(HttpStatus.OK)
-  @Header('Cache-Control', 'no-store')
-  @ApiOperation({
-    summary: 'Operator: unlock a customer account with a mandatory reason (UC-11)',
-    description:
-      'Atomically unlocks a customer account (status = ACTIVE), writes a fail-closed audit row, and emits AccountStatusChanged in one transaction without clearing prior session revocation timestamps.',
-  })
-  @ApiParam({ name: 'id', required: true, schema: { type: 'string', format: 'uuid' } })
-  @ApiBody({ type: OperatorAccountStatusBodyDto })
-  @ApiOkResponse({ type: OperatorAccountStatusResponseDto })
-  @ApiAcceptedResponse({
-    type: PendingApprovalDto,
-    description:
-      'Maker-checker: the account is locked for CONFIRMED_FRAUD, SUSPICIOUS_ACTIVITY or COMPLIANCE_HOLD, so the unlock waits for a second operator (POST /v1/operator/approvals/{id}/approve). The account is unchanged.',
-  })
-  @ApiBadRequestResponse({ description: 'Invalid account UUID or invalid/missing reason' })
-  @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED, TOKEN_EXPIRED, or SESSION_REVOKED' })
-  @ApiForbiddenResponse({ description: 'FORBIDDEN; the caller is not an operator' })
-  @ApiNotFoundResponse({ description: 'Account does not exist or is a SYSTEM account' })
-  @ApiInternalServerErrorResponse({
-    description: 'Internal server error; rolls back if audit or outbox fails',
-  })
-  @ApiServiceUnavailableResponse({
-    description: 'SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds',
-  })
-  async unlock(
-    @Param('id') id: string,
-    @Body() body: OperatorAccountStatusBodyDto,
-    @CurrentUser() user: CurrentUserInfo,
-    @Req() request: RequestWithCorrelationId,
-    @Res({ passthrough: true }) response: Response,
-  ): Promise<OperatorAccountStatusResponseDto | PendingApprovalDto> {
-    if (!request.correlationId) throw new Error('Missing server correlation context');
-    const result = await this.status.unlock(user.userId, id, body, request.correlationId);
-    if ('approvalId' in result) response.status(HttpStatus.ACCEPTED);
-    return result;
   }
 
   @Post(':id/deferred-credit/enable')

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { putUnderReview } from '../support/account-lock';
 import { TransactionService } from '@database/transaction.service';
 import { RECONCILIATION_CHECK_SQL } from '@modules/ledger/reconciliation.service';
 import { DeferredCreditSettlementService } from '@modules/ledger/deferred-credit-settlement.service';
@@ -292,12 +293,7 @@ describe('ADR-17 deferred credit (donation account)', () => {
       fund = await customer('Quy Tu Thien Mau');
     await enable(fund.accountId).expect(200);
     await donate(donor, fund, '4000').expect(201);
-    await post(
-      `/v1/operator/accounts/${fund.accountId}/lock`,
-      operator,
-      { reason: 'OPERATOR_LOCK' },
-      null,
-    ).expect(200);
+    await putUnderReview(db.runner, fund.accountId);
     const refused = await donate(donor, fund, '1000').expect(422);
     expect(refused.body.errorCode).toBe('ACCOUNT_NOT_ACTIVE');
     expect(await balanceOf(donor.accountId)).toBe('96000');

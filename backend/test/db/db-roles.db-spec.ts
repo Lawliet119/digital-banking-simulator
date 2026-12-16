@@ -596,7 +596,6 @@ describe('least-privilege roles dbs_api, dbs_worker, dbs_migrator (DBS-119)', ()
         perTx: parsePositiveMoney('2000000000'),
         approvalThreshold: parsePositiveMoney('100000000'),
       },
-      fourEyesUnlock: true,
       fourEyesRiskConfig: true,
     });
 

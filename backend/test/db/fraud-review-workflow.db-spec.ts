@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { lockLegacy } from '../support/account-lock';
 import { IdentityService } from '@modules/identity';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
@@ -302,10 +303,7 @@ describe('fraud-review workflow', () => {
     'TC-FR-13 a start on an account already locked for %s fails and touches nothing',
     async reason => {
       const account = await target();
-      await q(`UPDATE accounts SET status = 'LOCKED', lock_reason = $2 WHERE id = $1`, [
-        account.accountId,
-        reason,
-      ]);
+      await lockLegacy(db.runner, account.accountId, reason);
 
       const res = await start(maker, account).expect(202);
 

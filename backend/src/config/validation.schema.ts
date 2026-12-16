@@ -70,7 +70,6 @@ export interface Env {
   PII_ENCRYPTION_KEY?: string;
   PII_KMS_KEY_ID?: string;
   TRANSACTION_PIN_ENFORCED: boolean;
-  FOUR_EYES_UNLOCK: boolean;
   FOUR_EYES_RISK_CONFIG: boolean;
   AUTH_MODE: 'cognito' | 'local';
   AUTH_LOCAL_JWKS_PATH?: string;
@@ -274,14 +273,6 @@ export const validationSchema = Joi.object<Env>({
   // every other environment (development, staging, production) refuses it, Terraform never sets it, and the browser tests, the seeds and
   // the load tests all run with it on. `transaction-pin.db-spec` covers the enforced path.
   TRANSACTION_PIN_ENFORCED: Joi.boolean().when('NODE_ENV', {
-    is: 'test',
-    then: Joi.boolean().default(true),
-    otherwise: Joi.boolean().valid(true).default(true),
-  }),
-
-  // Maker-checker for the unlock of an account locked for an investigation code. Like the PIN, only
-  // NODE_ENV=test may switch it off (suites that unlock as a side step); everywhere else it is on.
-  FOUR_EYES_UNLOCK: Joi.boolean().when('NODE_ENV', {
     is: 'test',
     then: Joi.boolean().default(true),
     otherwise: Joi.boolean().valid(true).default(true),

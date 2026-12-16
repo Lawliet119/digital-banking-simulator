@@ -262,7 +262,6 @@ describe('reconciliation.types & ReconciliationService lifecycle (DBS-117)', () 
           perTx: parsePositiveMoney('2000000000'),
           approvalThreshold: parsePositiveMoney('100000000'),
         },
-        fourEyesUnlock: true,
         fourEyesRiskConfig: true,
       };
 

@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { fraudReview } from '../support/account-lock';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { DomainEvent } from '@common/events';
 import { TransactionService } from '@database/transaction.service';
@@ -213,17 +214,9 @@ describe('correlationId across API → outbox → SQS → consumer (real Postgre
 
   it('TC-134-07 a lock links audit, event and notice by one id; the unlock is a different chain', async () => {
     const target = await seedDepositTarget(db.runner);
-    const lock = await request(app.url)
-      .post(`/v1/operator/accounts/${target.accountId}/lock`)
-      .auth(operatorToken, { type: 'bearer' })
-      .set('X-Correlation-Id', randomUUID())
-      .send({ reason: 'CONFIRMED_FRAUD' })
-      .expect(200);
-    const unlock = await request(app.url)
-      .post(`/v1/operator/accounts/${target.accountId}/unlock`)
-      .auth(operatorToken, { type: 'bearer' })
-      .send({ reason: 'OPERATOR_UNLOCK' })
-      .expect(200);
+    const review = fraudReview(() => app, q);
+    const lock = await review.lock(target.accountId, { 'X-Correlation-Id': randomUUID() });
+    const unlock = await review.release(target.accountId);
     const lockId = String(lock.headers['x-correlation-id']);
     const unlockId = String(unlock.headers['x-correlation-id']);
     expect(lockId).not.toBe(unlockId);

@@ -44,7 +44,7 @@ describe('DBS-186 committed lock survives Redis data loss and outage', () => {
     async mode => {
       const other = await f.otherCustomer();
       expect((await f.me()).status).toBe(200);
-      expect((await f.lock()).status).toBe(200);
+      expect((await f.lock()).status).toBe(202);
       const before = await stamp();
       const mark = await f.marker();
       expect(mark).not.toBeNull();
@@ -85,7 +85,7 @@ describe('DBS-186 committed lock survives Redis data loss and outage', () => {
         .auth(oldToken, { type: 'bearer' })
         .send({ type: 'SAVINGS' })
         .expect(201);
-      expect((await f.lock()).status).toBe(200);
+      expect((await f.lock()).status).toBe(202);
       const mark = (await f.marker())!;
       const before = await stamp();
       expect(await f.admin.get(f.key())).toBe(String(mark));

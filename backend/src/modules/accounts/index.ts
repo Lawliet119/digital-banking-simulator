@@ -5,11 +5,8 @@ export { accountIdByNumber } from './account-id-by-number';
 export { AccountNumberReader } from './account-number.reader';
 export { TransactionPinService } from './transaction-pin.service';
 export { AccountReviewLockService } from './account-review-lock.service';
-export { OperatorAccountStatusService } from './operator-account-status.service';
 export {
   ApprovalRequestStore,
-  ApprovalListDto,
-  ApprovalRequestDto,
   RiskConfigApprovalDto,
   RiskConfigApprovalListDto,
   PendingApprovalDto,

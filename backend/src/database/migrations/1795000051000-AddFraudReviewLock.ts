@@ -8,8 +8,14 @@ const REASONS_BEFORE = `'CONFIRMED_FRAUD', 'SUSPICIOUS_ACTIVITY', 'CUSTOMER_REQU
 /**
  * Locking a customer account goes through the `fraud-review` workflow (ADR-26). A review lock is
  * `status = LOCKED` with `lock_reason = 'UNDER_REVIEW'`, and `review_instance_id` names the run holding it:
- * only that run makes the lock permanent or lifts it. `down` refuses while a review lock exists or once the
- * workflow has been used.
+ * only that run makes the lock permanent or lifts it.
+ *
+ * The database keeps the three moves a lock may make, for every role including the API's own
+ * (`accounts_lock_transition`): ACTIVE to a review lock, a review lock to `CONFIRMED_FRAUD`, a review lock to
+ * ACTIVE. Every other change of `status` or `lock_reason` is refused (42501), so a permanent lock is neither
+ * lifted nor relabelled as a review lock first. A lock from before this migration is permanent too.
+ *
+ * `down` refuses while a review lock exists or once the workflow has been used.
  */
 export class AddFraudReviewLock1795000051000 implements MigrationInterface {
   name = 'AddFraudReviewLock1795000051000';
@@ -32,6 +38,26 @@ export class AddFraudReviewLock1795000051000 implements MigrationInterface {
     // The engine asks "does this run still hold a lock?" every time a run ends.
     await queryRunner.query(`CREATE INDEX accounts_review_instance_idx
       ON public.accounts (review_instance_id) WHERE review_instance_id IS NOT NULL`);
+
+    await queryRunner.query(`CREATE FUNCTION public.accounts_lock_transition() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        IF (OLD.status = 'ACTIVE' AND NEW.status = 'LOCKED'
+              AND NEW.lock_reason IS NOT DISTINCT FROM 'UNDER_REVIEW')
+          OR (OLD.status = 'LOCKED' AND OLD.lock_reason IS NOT DISTINCT FROM 'UNDER_REVIEW' AND (
+                (NEW.status = 'LOCKED' AND NEW.lock_reason IS NOT DISTINCT FROM 'CONFIRMED_FRAUD')
+                OR (NEW.status = 'ACTIVE' AND NEW.lock_reason IS NULL)))
+        THEN
+          RETURN NEW;
+        END IF;
+        RAISE EXCEPTION 'the lock of account % cannot change this way', OLD.id USING ERRCODE = '42501';
+      END;
+      $$`);
+    await queryRunner.query(`CREATE TRIGGER accounts_lock_transition
+      BEFORE UPDATE OF status, lock_reason ON public.accounts
+      FOR EACH ROW
+      WHEN (OLD.status IS DISTINCT FROM NEW.status OR OLD.lock_reason IS DISTINCT FROM NEW.lock_reason)
+      EXECUTE FUNCTION public.accounts_lock_transition()`);
 
     const [{ id }] = (await queryRunner.query(
       `INSERT INTO public.workflow_definitions (key, name, description, start_roles, start_kind)
@@ -81,6 +107,8 @@ export class AddFraudReviewLock1795000051000 implements MigrationInterface {
       'ALTER TABLE public.workflow_versions ENABLE TRIGGER workflow_versions_no_delete',
     );
 
+    await queryRunner.query('DROP TRIGGER accounts_lock_transition ON public.accounts');
+    await queryRunner.query('DROP FUNCTION public.accounts_lock_transition()');
     await queryRunner.query('DROP INDEX public.accounts_review_instance_idx');
     await queryRunner.query(`ALTER TABLE public.accounts
       DROP CONSTRAINT accounts_review_instance_check,

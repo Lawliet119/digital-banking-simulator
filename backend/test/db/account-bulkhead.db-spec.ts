@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { fraudReview } from '../support/account-lock';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { startDepositApp, type DepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
@@ -49,6 +50,7 @@ describe('account bulkhead (TRANSFER_ACCOUNT_CONCURRENCY)', () => {
     await migrate(db.url);
     // A long lock timeout: the waiting transfer must outlast the time the test holds the row.
     app = await startDepositApp(db.url, {
+      workflow: true,
       accountConcurrency: 1,
       timeouts: { lockTimeoutMs: 15000 },
     });
@@ -145,12 +147,10 @@ describe('account bulkhead (TRANSFER_ACCOUNT_CONCURRENCY)', () => {
       const started = Date.now();
       await transfer(fund, relief, '1000').expect(201);
       await post(enable, operator, { reason: 'Quy cuu tro' }, null).expect(200);
-      await post(
-        `/v1/operator/accounts/${fund.accountId}/lock`,
-        operator,
-        { reason: 'Nghi ngo gian lan' },
-        null,
-      ).expect(200);
+      await fraudReview(
+        () => app,
+        (sql, args) => db.runner.query(sql, args),
+      ).lock(fund.accountId);
       expect(Date.now() - started).toBeLessThan(10000); // lock_timeout is 15 s here
     } finally {
       await donation.rollbackTransaction();

@@ -15,7 +15,6 @@ import { AccountReviewLockService } from './account-review-lock.service';
 import { AccountNumberReader } from './account-number.reader';
 import { AccountQueryService } from './account-query.service';
 import { OperatorAccountSearchService } from './operator-account-search.service';
-import { OperatorAccountStatusService } from './operator-account-status.service';
 import { OperatorDeferredCreditService } from './operator-deferred-credit.service';
 import { OperatorAccountsController } from './operator-accounts.controller';
 
@@ -33,7 +32,6 @@ import { OperatorAccountsController } from './operator-accounts.controller';
     AccountLockHooks,
     AccountReviewLockService,
     OperatorAccountSearchService,
-    OperatorAccountStatusService,
     OperatorDeferredCreditService,
     ApprovalRequestStore,
   ],
@@ -44,7 +42,6 @@ import { OperatorAccountsController } from './operator-accounts.controller';
     AccountLockHooks,
     AccountReviewLockService,
     TransactionPinService,
-    OperatorAccountStatusService,
     ApprovalRequestStore,
   ],
 })

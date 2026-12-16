@@ -83,14 +83,6 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
       'TRANSACTION_PIN_NOT_SET',
     ],
   },
-  'POST /v1/operator/approvals/{id}/approve': {
-    '409': ['APPROVAL_ALREADY_DECIDED'],
-    '422': ['APPROVAL_SELF_DECISION'],
-  },
-  'POST /v1/operator/approvals/{id}/reject': {
-    '409': ['APPROVAL_ALREADY_DECIDED'],
-    '422': ['APPROVAL_SELF_DECISION'],
-  },
   'POST /v1/admin/risk-config/approvals/{id}/approve': {
     '409': ['APPROVAL_ALREADY_DECIDED'],
     '422': ['APPROVAL_SELF_DECISION'],

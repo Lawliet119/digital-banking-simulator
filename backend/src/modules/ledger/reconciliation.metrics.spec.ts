@@ -21,7 +21,6 @@ const config = {
     perTx: parsePositiveMoney('2000000000'),
     approvalThreshold: parsePositiveMoney('100000000'),
   },
-  fourEyesUnlock: true,
   fourEyesRiskConfig: true,
 };
 const clock: Clock = { now: () => new Date('2026-11-14T00:00:00.000Z') };

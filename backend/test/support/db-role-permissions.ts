@@ -187,7 +187,7 @@ export function auditInsert(transfer: TransferFact) {
 
 /** Own cluster: no role credential/GRANT mutation can affect Compose or Jest's global server. */
 export async function createRolePermissionsFixture(
-  options: { fraud?: boolean } = {},
+  options: { fraud?: boolean; workflow?: boolean } = {},
 ): Promise<RolePermissionsFixture> {
   let container: StartedPostgreSqlContainer | undefined;
   let app: Awaited<ReturnType<typeof startDepositApp>> | undefined;
@@ -245,7 +245,10 @@ export async function createRolePermissionsFixture(
       worker = await connect(urls.dbs_worker);
     await assertRuntimeRole(api, 'dbs_api');
     await assertRuntimeRole(worker, 'dbs_worker');
-    app = await startDepositApp(urls.dbs_api, { fraud: options.fraud });
+    app = await startDepositApp(urls.dbs_api, {
+      fraud: options.fraud,
+      workflow: options.workflow,
+    });
     const httpApp = app;
     const post = async (
       path: string,

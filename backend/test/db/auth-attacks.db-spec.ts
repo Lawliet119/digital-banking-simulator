@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { exportSPKI, importJWK, SignJWT } from 'jose';
 import request from 'supertest';
+import { fraudReview } from '../support/account-lock';
 import { ErrorCode } from '../../src/common/errors/error-code.enum';
 import { checkLedgerInvariants } from '../support/invariants';
 import { startDepositApp } from '../support/deposit-app';
@@ -367,7 +368,7 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
         .expect(403);
       expect(dep.body.errorCode).toBe(ErrorCode.FORBIDDEN);
       const lock = await request(app.url)
-        .post(`/v1/operator/accounts/${an.accounts[0]}/lock?role=operator`)
+        .post(`/v1/operator/accounts/${an.accounts[0]}/deferred-credit/disable?role=operator`)
         .auth(binh.token, { type: 'bearer' })
         .set(forgedHeaders)
         .send({ reason: 'CONFIRMED_FRAUD', ...forgedBody })
@@ -394,7 +395,7 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
           action: 'access.denied',
           outcome: 'DENIED',
           target_type: 'route',
-          target_id: 'POST /v1/operator/accounts/:id/lock',
+          target_id: 'POST /v1/operator/accounts/:id/deferred-credit/disable',
           metadata: { reason: 'NO_PERMISSION' },
         },
       ]);
@@ -432,9 +433,9 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
           .auth(token, { type: 'bearer' })
           .send({ reason: 'Quỹ từ thiện' });
         const lock = await request(app.url)
-          .post(`/v1/operator/accounts/${an.accounts[0]}/lock`)
+          .post(`/v1/operator/accounts/${an.accounts[0]}/deferred-credit/disable`)
           .auth(token, { type: 'bearer' })
-          .send({ reason: 'CONFIRMED_FRAUD' });
+          .send({ reason: 'Quỹ từ thiện' });
         for (const res of [dep, lock]) {
           expect({ role, status: res.status, errorCode: res.body.errorCode }).toEqual({
             role,
@@ -505,11 +506,11 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
   describe('DoD #2 a revoked session (T2, AC-11.1), run last because it locks an account', () => {
     it('TC-159-07 after a lock, the old token is 401 SESSION_REVOKED on a transfer from the still ACTIVE account; a token issued the next second passes the session check (403 ACCOUNT_SUSPENDED while the owner has a LOCKED account, ML M10) and works after the unlock', async () => {
       const oldToken = an.token;
-      await request(app.url)
-        .post(`/v1/operator/accounts/${an.accounts[1]}/lock`)
-        .auth(chi, { type: 'bearer' })
-        .send({ reason: 'CONFIRMED_FRAUD' })
-        .expect(200);
+      const review = fraudReview(
+        () => app,
+        (sql, args) => q(sql, args),
+      );
+      await review.lock(an.accounts[1]);
       const [{ seconds }] = await q<{ seconds: string }>(
         'SELECT floor(extract(epoch FROM sessions_revoked_at))::bigint::text AS seconds FROM users WHERE id=$1',
         [an.userId],
@@ -535,11 +536,7 @@ describe('DBS-159 attacks on identity, keys and roles (security, real PostgreSQL
       expect(suspended.body.errorCode).toBe(ErrorCode.ACCOUNT_SUSPENDED);
       // BL-468: nothing moves; the blocked write leaves its one attempt line in the audit.
       expect(await snapshot()).toEqual({ ...before, audit: before.audit + 1 });
-      await request(app.url)
-        .post(`/v1/operator/accounts/${an.accounts[1]}/unlock`)
-        .auth(chi, { type: 'bearer' })
-        .send({ reason: 'CUSTOMER_REQUEST' })
-        .expect(200);
+      await review.release(an.accounts[1]);
       const ok = await transfer(fresh, randomUUID(), move).expect(201);
       expect(ok.body.status).toBe('COMPLETED');
     });

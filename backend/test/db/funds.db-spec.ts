@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { putUnderReview } from '../support/account-lock';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { startDepositApp, type DepositApp } from '../support/deposit-app';
 import { sampleSignUp } from '../../src/common/id-card/id-card-sample';
@@ -340,14 +341,7 @@ describe('funds API (ADR-17 UI)', () => {
       null,
     ).expect(200);
     expect((await get('/v1/funds', viewer.token).expect(200)).body.items).toHaveLength(1);
-    await post(
-      `/v1/operator/accounts/${fund.accountId}/lock`,
-      operator,
-      {
-        reason: 'OPERATOR_LOCK',
-      },
-      null,
-    ).expect(200);
+    await putUnderReview(db.runner, fund.accountId);
     // Within 5 s the cached list still shows it; the detail of a locked fund is a 404 once fresh.
     expect((await get('/v1/funds', viewer.token).expect(200)).body.items).toHaveLength(1);
     await get(`/v1/funds/${fund.accountId}`, viewer.token).expect(404);

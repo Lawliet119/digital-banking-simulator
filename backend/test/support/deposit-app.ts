@@ -58,7 +58,6 @@ export interface FixtureLimits {
   /** Counter deposits: hard cap and maker-checker threshold (the env defaults). */
   deposit: { perTx: bigint; approvalThreshold: bigint };
   /** Maker-checker for unlocking an investigation lock; suites that unlock as a side step switch it off. */
-  fourEyesUnlock: boolean;
   fourEyesRiskConfig: boolean;
   rateLimit: {
     transfersPerMinute: number;
@@ -163,7 +162,6 @@ export async function startDepositApp(
      */
     deposit?: { perTx: bigint; approvalThreshold: bigint };
     /** Maker-checker for unlocking an investigation lock. Default false here, true in production. */
-    fourEyesUnlock?: boolean;
     /** ADR-25: mount the workflow engine and its routes, as `AppModule` does on the API. */
     workflow?: boolean;
   } = {},
@@ -180,7 +178,6 @@ export async function startDepositApp(
       accountConcurrency: options.accountConcurrency ?? 1000,
     },
     deposit: options.deposit ?? { perTx: NO_CAP, approvalThreshold: NO_CAP },
-    fourEyesUnlock: options.fourEyesUnlock ?? false,
     fourEyesRiskConfig: false,
     rateLimit: {
       transfersPerMinute: options.rateLimit?.transfersPerMinute ?? 10,
