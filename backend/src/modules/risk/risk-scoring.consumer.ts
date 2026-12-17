@@ -92,13 +92,17 @@ export class RiskScoringConsumer extends ConsumerBase {
   }
 
   /**
-   * True when this event, or another event of the same transfer, was already handled. Only saves
-   * the Redis and SQL reads of a duplicate: the claims inside the transaction are what decide.
+   * True when there is nothing to score: this event, or another event of the same transfer, was
+   * already handled, or the money went into a deferred-credit (donation) account (ADR-17): such a
+   * transfer has its `pending_credits` row from the same transaction, so the answer does not change
+   * when the flag of the account is turned off later. For a duplicate this only saves the Redis and
+   * SQL reads: the claims inside the transaction are what decide.
    */
   protected async earlyDedup(event: DomainEvent & { transferId: string }): Promise<boolean> {
     const [row] = await this.db.query<{ done: boolean }[]>(
       `SELECT EXISTS (SELECT 1 FROM processed_events WHERE consumer = $1 AND event_id = $2)
-           OR EXISTS (SELECT 1 FROM risk_decisions WHERE transfer_id = $3) AS done`,
+           OR EXISTS (SELECT 1 FROM risk_decisions WHERE transfer_id = $3)
+           OR EXISTS (SELECT 1 FROM pending_credits WHERE transfer_id = $3) AS done`,
       [RISK_CONSUMER, event.eventId, event.transferId],
     );
     return row.done;

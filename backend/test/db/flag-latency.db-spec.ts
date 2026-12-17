@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import { installSilentRootLogger } from '../support/silent-root-logger';
 import { DataSource } from 'typeorm';
 import { startDepositApp } from '../support/deposit-app';
@@ -22,6 +23,7 @@ interface Lag {
 interface Win {
   transfers: number;
   deposits: number;
+  donations: number;
   decided: number;
   undecided: number;
   flagged: number;
@@ -29,7 +31,7 @@ interface Win {
   decisionLagMs: Lag;
   flagLagMs: Lag;
   modes: unknown[];
-  perMinute: { transfers: number; flagged: number }[];
+  perMinute: { transfers: number; donations: number; flagged: number }[];
   sourceAccountRows30d: { source: string; rows30d: number }[];
 }
 type Db = { query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }> };
@@ -199,5 +201,29 @@ describe('DBS-174 flag latency tool on PostgreSQL', () => {
       to: new Date(first.created_at.getTime() + 1).toISOString(),
     });
     expect(from.transfers).toBe(1); // created_at = from is inside
+  });
+
+  it('TC-174-25 a donation into a deferred-credit account is not scored by design: counted as a donation, never as undecided (ADR-17)', async () => {
+    const operator = await app.issuer.token('operator', { sub: randomUUID() });
+    const em = await fx.customer('Vũ Văn Em');
+    const fund = await fx.customer('Quỹ Ủng Hộ');
+    await fx.deposit(em.accounts[0], '100000');
+    await request(app.url)
+      .post(`/v1/operator/accounts/${fund.accounts[0]}/deferred-credit/enable`)
+      .auth(operator, { type: 'bearer' })
+      .send({ reason: 'Quy tu thien' })
+      .expect(200);
+    const before = await measureWindow(client(), wide());
+    const id = await fx.transfer(em.token, em.accounts[0], fund.accounts[0], '1000');
+    await parts.consumer.handle(await eventFor(db.runner, id), message);
+
+    const after = await measureWindow(client(), wide());
+    expect(after.transfers).toBe(before.transfers + 1); // still a committed transfer of the run
+    expect(after.donations).toBe(before.donations + 1);
+    expect(after.undecided).toBe(before.undecided);
+    expect(after.decided).toBe(before.decided);
+    expect(after.perMinute.reduce((n, m) => n + m.donations, 0)).toBe(after.donations);
+    const report = await measure(client(), [wide()], { settleSeconds: 0 });
+    expect(report.undecidedAfterSettle).toBe(after.undecided);
   });
 });

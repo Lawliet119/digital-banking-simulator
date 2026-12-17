@@ -6,6 +6,8 @@
 //   quyết định: risk_decisions.decided_at − transfers.created_at   (mọi giao dịch được chấm, cả LOW)
 //   cờ:         fraud_flags.created_at   − transfers.created_at   (chỉ giao dịch MEDIUM/HIGH)
 // Cờ và quyết định ghi trong cùng một transaction của worker, nên độ trễ quyết định là cận trên của độ trễ cờ cộng vài ms.
+// Lượt vào tài khoản nhận ủng hộ (ADR-17, có dòng `pending_credits`) không được chấm theo thiết kế: đếm riêng ở
+// `donations`, không bao giờ là «chưa có quyết định».
 
 const SLO_MS = 5000; // docs/03 §14, ADR-03: p95 từ giao dịch tới cờ < 5 giây
 const MINUTE_MS = 60_000;
@@ -20,6 +22,7 @@ const LAG_CTE = `
   WITH lag AS (
     SELECT tr.id, tr.from_account_id, tr.created_at, d.decided_at, f.created_at AS flagged_at,
            f.risk_level,
+           EXISTS (SELECT 1 FROM pending_credits p WHERE p.transfer_id = tr.id) AS donation,
            EXTRACT(EPOCH FROM d.decided_at - tr.created_at) * 1000 AS decision_ms,
            EXTRACT(EPOCH FROM f.created_at - tr.created_at) * 1000 AS flag_ms
       FROM transfers tr
@@ -30,7 +33,8 @@ const LAG_CTE = `
   )`;
 
 const SUMMARY_SQL = `${LAG_CTE}
-  SELECT count(*)::int AS transfers, count(decided_at)::int AS decided, count(flagged_at)::int AS flagged,
+  SELECT count(*)::int AS transfers, count(*) FILTER (WHERE donation)::int AS donations,
+         count(decided_at)::int AS decided, count(flagged_at)::int AS flagged,
          percentile_cont(ARRAY[0.5, 0.95, 0.99]) WITHIN GROUP (ORDER BY decision_ms) AS decision_pct,
          max(decision_ms) AS decision_max, avg(decision_ms) AS decision_avg,
          percentile_cont(ARRAY[0.5, 0.95, 0.99]) WITHIN GROUP (ORDER BY flag_ms) AS flag_pct,
@@ -42,6 +46,7 @@ const MODE_SQL = `${LAG_CTE}
 
 const MINUTE_SQL = `${LAG_CTE}
   SELECT floor(EXTRACT(EPOCH FROM created_at - $1::timestamptz) / 60)::int AS minute, count(*)::int AS transfers,
+         count(*) FILTER (WHERE donation)::int AS donations,
          count(decided_at)::int AS decided, count(flagged_at)::int AS flagged,
          percentile_cont(0.95) WITHIN GROUP (ORDER BY decision_ms) AS decision_p95, max(decision_ms) AS decision_max,
          percentile_cont(0.95) WITHIN GROUP (ORDER BY flag_ms) AS flag_p95
@@ -66,7 +71,8 @@ const DEPOSITS_SQL = `
 const UNDECIDED_SQL = `
   SELECT count(*)::int AS undecided FROM transfers tr
    WHERE tr.type = 'TRANSFER' AND tr.status = 'COMPLETED' AND tr.created_at >= $1::timestamptz AND tr.created_at < $2::timestamptz
-     AND NOT EXISTS (SELECT 1 FROM risk_decisions d WHERE d.transfer_id = tr.id)`;
+     AND NOT EXISTS (SELECT 1 FROM risk_decisions d WHERE d.transfer_id = tr.id)
+     AND NOT EXISTS (SELECT 1 FROM pending_credits p WHERE p.transfer_id = tr.id)`;
 
 /** @param {unknown} pct @returns {{p50:number|null,p95:number|null,p99:number|null}} */
 function percentiles(pct) {
@@ -148,6 +154,7 @@ async function measureWindow(client, window, { label = true } = {}) {
   const perMinute = (await client.query(MINUTE_SQL, params)).rows.map(r => ({
     minute: r.minute,
     transfers: r.transfers,
+    donations: r.donations ?? 0,
     decided: r.decided,
     flagged: r.flagged,
     decisionP95Ms: round(r.decision_p95),
@@ -157,19 +164,21 @@ async function measureWindow(client, window, { label = true } = {}) {
   const sources = (await client.query(SOURCE_ROWS_SQL, params)).rows.map(r => ({ account: r.account, rows30d: r.rows }));
   const deposits = (await client.query(DEPOSITS_SQL, params)).rows[0]?.deposits ?? 0;
   const transfers = summary?.transfers ?? 0;
+  const donations = summary?.donations ?? 0;
   const decided = summary?.decided ?? 0;
   const decision = percentiles(summary?.decision_pct);
   const flag = percentiles(summary?.flag_pct);
   // Còn giao dịch chưa có quyết định thì p95 chỉ tính trên phần đã chấm: không được tuyên bố đạt (null = chưa kết luận được).
-  const conclusive = transfers === decided;
+  const conclusive = transfers - donations === decided;
   const result = {
     label: window.label,
     from: window.from,
     to: window.to,
     transfers,
     deposits,
+    donations,
     decided,
-    undecided: transfers - decided,
+    undecided: transfers - donations - decided,
     flagged: summary?.flagged ?? 0,
     decisionLagMs: { ...decision, max: round(summary?.decision_max), mean: round(summary?.decision_avg) },
     flagLagMs: { ...flag, max: round(summary?.flag_max), mean: round(summary?.flag_avg) },
