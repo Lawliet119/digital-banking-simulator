@@ -314,8 +314,14 @@ Quy ước: tiền là **string** (`"500000"`); lỗi theo RFC 7807 `application
 | 6 | Bộ đếm hạn mức ngày `sent_today`/`sent_day` bằng các dòng `DEBIT` (BL-418) | Trigger trong cùng transaction; đối soát và `check:invariants` kiểm lại |
 
 **Hai bộ kiểm khác nhau, đừng nhầm:**
-- **Job đối soát** (worker, mỗi chu kỳ, một snapshot): tổng Nợ = tổng Có (1); tổng số dư = 0 (2); số dư từng tài khoản (4); mỗi lệnh `COMPLETED` có đúng một dòng Nợ và một dòng Có đúng số tiền và tài khoản; và bộ đếm (6, BL-421). Không kiểm số dư khách ≥ 0 (3, đã có `CHECK` ở DB). Lệch thì ghi `MISMATCH` (alarm `reconciliation-failed`) và dòng log có `failedChecks` nêu kiểm tra nào lệch; chi tiết từng tài khoản nằm ở `check:invariants`.
+- **Job đối soát** (worker, mỗi chu kỳ; cách lấy số ở ngay dưới danh sách): tổng Nợ = tổng Có (1); tổng số dư = 0 (2); số dư từng tài khoản (4); mỗi lệnh `COMPLETED` có đúng một dòng Nợ và một dòng Có đúng số tiền và tài khoản; và bộ đếm (6, BL-421). Không kiểm số dư khách ≥ 0 (3, đã có `CHECK` ở DB). Lệch thì ghi `MISMATCH` (alarm `reconciliation-failed`) và dòng log có `failedChecks` nêu kiểm tra nào lệch; chi tiết từng tài khoản nằm ở `check:invariants`.
 - **`npm run check:invariants`** (script, chạy tay sau **mỗi** lần load test): sáu kiểm tra, thêm số dư khách ≥ 0, in từng vi phạm theo tài khoản.
+
+**Job lấy số thế nào (2026-12-17).** Đọc cả sổ ở mỗi chu kỳ tốn hơn 11 giây trên 250 nghìn giao dịch (báo cáo tải 13), nên job giữ một **mốc** trong bộ nhớ: tổng Nợ, tổng Có và tổng Nợ của ngày gần nhất theo từng tài khoản, tính tới một dòng sổ cũ hơn 60 giây.
+
+- **Lượt thường (tăng dần):** chỉ đọc các dòng sổ sau mốc, cộng vào mốc, rồi so **mọi** tài khoản (số dư, bộ đếm, tiền đang chờ). Một câu `SELECT`, một snapshot.
+- **Lượt đủ:** đọc cả sổ như trước. Chạy khi worker khởi động, sau mỗi `RECONCILIATION_FULL_INTERVAL_MS` (mặc định 1 giờ; 0 = lượt nào cũng đủ), sau một lượt không `OK`, và ngay trong lượt khi lượt tăng dần thấy lệch: kết quả ghi là của lượt đủ, nên mốc sai không thể tự sinh báo động.
+- **Giới hạn:** lượt tăng dần không thấy dòng sổ cũ (trước mốc) bị sửa mà số dư không đổi, hay lệnh `COMPLETED` không có dòng sổ nào. Lượt đủ kế tiếp thấy, nên chậm nhất là một chu kỳ đủ. Dòng log `reconciliation_run` có `mode`.
 
 Hai bên viết SQL riêng cho cùng một quy tắc. Chỉ bộ đếm có test so hai kết quả (`reconciliation-daily-counter.db-spec.ts`); bốn kiểm còn lại chưa có (BL-428). Đổi quy tắc ở một bên thì rà bên kia.
 

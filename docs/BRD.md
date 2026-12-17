@@ -1,6 +1,6 @@
 # BRD — Business Requirements Document: Digital Banking Simulator
 
-> **Status:** Accepted v1.2 (chốt 2026-10-11; gộp từ hai tài liệu 01 và 02 ngày 2026-11-08) · **Owner:** cả nhóm (dẫn dắt P1: #2) · **Verified against code:** n/a (không nhắc công nghệ) · **Cập nhật:** 2026-12-07 (chấm điểm gian lận theo ADR-21)
+> **Status:** Accepted v1.2 (chốt 2026-10-11; gộp từ hai tài liệu 01 và 02 ngày 2026-11-08) · **Owner:** cả nhóm (dẫn dắt P1: #2) · **Verified against code:** n/a (không nhắc công nghệ) · **Cập nhật:** 2026-12-17 (FR-RSK-01: không chấm lượt vào tài khoản nhận ủng hộ); 2026-12-07 (chấm điểm gian lận theo ADR-21)
 
 > **ADR-21 (Accepted 2026-12-05):** chấm điểm gian lận là **một điểm 0–100 do model chấm**, ở ba mốc (ngay sau giao dịch, sau 1 ngày, sau 7 ngày); cờ mở từ 50, mức Cao từ 80. Sáu luật R1–R6 và tùy chọn API AI ngoài (ADR-08, ADR-14, ADR-16) đã bị thay; danh mục luật ở §2.1 giữ làm lịch sử thiết kế. Xem [ADR-21](adr/0021-one-score.md) và [báo cáo kỹ thuật](deliverables/technical-report.md).
 
@@ -555,7 +555,7 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 | FR-LED-09 | Trả trạng thái và lý do của một giao dịch | UC-7 | BR-10 | Must |
 | FR-LED-10 | Đối soát định kỳ: tổng Nợ = tổng Có, số dư = tổng bút toán; cảnh báo khi lệch | — | BR-02 | Should |
 | **Rủi ro và gian lận** |||||
-| FR-RSK-01 | Chấm điểm mọi giao dịch hoàn tất loại **TRANSFER** **sau khi** giao dịch xong, không làm chậm khách; không chấm `DEPOSIT` | UC-9 | BR-11 | Must |
+| FR-RSK-01 | Chấm điểm mọi giao dịch hoàn tất loại **TRANSFER** **sau khi** giao dịch xong, không làm chậm khách; không chấm `DEPOSIT`, và không chấm lượt chuyển **vào** tài khoản nhận ủng hộ ([ADR-17](adr/0017-deferred-credit-donation-accounts.md)); tiền chuyển **ra** từ tài khoản đó vẫn chấm | UC-9 | BR-11 | Must |
 | FR-RSK-02 | Chấm **một điểm 0–100** bằng model chạy trong hệ thống ở ba mốc (ngay sau giao dịch, sau 1 ngày, sau 7 ngày); không gọi dịch vụ bên ngoài (thay cho sáu luật R1–R6 của bản 1.1, ADR-21) | UC-9 | — | Must |
 | FR-RSK-03 | Tạo cờ khi điểm từ 50 trở lên (mức Cao từ 80); lưu điểm, ba lý do chính và điểm từng mốc làm giải thích | UC-9 | BR-11 | Must |
 | FR-RSK-04 | Không tạo cờ trùng khi cùng giao dịch được chấm điểm nhiều lần | UC-9 | — | Must |
