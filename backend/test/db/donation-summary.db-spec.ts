@@ -191,4 +191,17 @@ describe('BL-452 donation summary notices', () => {
     const all = await summaries(fund.accountId);
     expect(all.reduce((sum, s) => sum + BigInt(s.donation_amount), 0n)).toBe(25000n);
   });
+
+  it('donations credited just before the account stops being a donation account are still summarized', async () => {
+    await donate(donorA, '7000');
+    await settle(fund.accountId);
+    await post(`/v1/operator/accounts/${fund.accountId}/deferred-credit/disable`, operator, {
+      reason: 'Dong quy',
+    }).expect(200);
+    expect(await summary.summarizeOnce({ marginSeconds: 0, minGapSeconds: 0 })).toBe(1);
+    expect((await summaries(fund.accountId)).at(-1)).toMatchObject({
+      donation_count: 1,
+      donation_amount: '7000',
+    });
+  });
 });
