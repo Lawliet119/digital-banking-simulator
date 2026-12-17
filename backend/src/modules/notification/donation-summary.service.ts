@@ -33,7 +33,8 @@ const LOCK_SQL = "SELECT pg_try_advisory_xact_lock(hashtext('dbs:donation-summar
 export const DONATION_SUMMARY_SQL = `
 WITH b AS (SELECT clock_timestamp() - make_interval(secs => $1::float8) AS cutoff),
 funds AS (
-  -- An account just credited, whatever its mode: only the last two minutes of credits are read.
+  -- An account just credited, whatever its mode: only the last two minutes of credits are read. This branch is for
+  -- a donation account just switched off; it assumes DONATION_SUMMARY_INTERVAL_MS (default 15 s) stays under that.
   SELECT p.account_id
   FROM pending_credits p, b
   WHERE p.settled_at > b.cutoff - interval '2 minutes' AND p.settled_at <= b.cutoff
