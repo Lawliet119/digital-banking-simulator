@@ -289,6 +289,10 @@ export class FraudHttpService {
         flag.fromAccountId,
         flag.toAccountId,
       ]);
+      const last4 = await this.holders.idNumberLast4Of(manager, [
+        flag.fromAccountId,
+        flag.toAccountId,
+      ]);
       const fromState = lockStates.get(flag.fromAccountId);
       const toState = lockStates.get(flag.toAccountId);
       return {
@@ -297,6 +301,8 @@ export class FraudHttpService {
         fromAccountStatus: fromState?.customerId ? fromState.status : null,
         toAccountStatus: toState?.customerId ? toState.status : null,
         sameOwner: !!fromState?.customerId && fromState.customerId === toState?.customerId,
+        fromIdNumberLast4: last4.get(flag.fromAccountId) ?? null,
+        toIdNumberLast4: last4.get(flag.toAccountId) ?? null,
         decidedAt,
         closedByAction,
         topFeatures,

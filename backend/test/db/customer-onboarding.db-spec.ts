@@ -61,7 +61,7 @@ describe('DBS-62 HTTP onboarding (sign-up with the ID card QR) on real PostgreSQ
     expect(res.body.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(res.body.createdAt).toMatch(/Z$/);
     expect(res.body.verifiedAt).toMatch(/Z$/);
-    // The full number is stored nowhere: only its HMAC (32 bytes) and the last four digits.
+    // The full number is never in the clear: sealed in pii_data, beside its HMAC and last four digits.
     const [stored] = await q(
       'SELECT row_to_json(c)::text AS json, length(id_number_hmac) AS bytes FROM customers c WHERE id=$1',
       [res.body.id],

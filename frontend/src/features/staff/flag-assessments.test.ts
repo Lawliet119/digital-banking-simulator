@@ -29,6 +29,8 @@ const oneScore: Detail = {
   fromOwnerName: 'Hồ Bích Ngọc',
   toAccountNumber: '100000000011',
   toOwnerName: 'Ngô Trung Kiên',
+  fromIdNumberLast4: '2345',
+  toIdNumberLast4: null,
   amount: '9000000',
   score: 78,
   riskLevel: 'MEDIUM',

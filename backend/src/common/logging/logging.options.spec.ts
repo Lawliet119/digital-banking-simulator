@@ -161,6 +161,22 @@ describe('DBS-42 JSON logging options', () => {
       expect(log.rows()[0]).toMatchObject(safe);
     });
 
+    it('masks every key that carries an ID number', () => {
+      const log = capture();
+      log.logger.info(
+        {
+          idNumber: 'sensitive-a',
+          payerIdNumber: 'sensitive-b',
+          id_number: 'sensitive-c',
+          cccd: 'sensitive-d',
+          idCardQr: 'sensitive-e',
+          nationalId: 'sensitive-f',
+        },
+        'Fixed message',
+      );
+      expect(log.text()).not.toContain('sensitive-');
+    });
+
     it('scans every string value, not only message', () => {
       const log = capture();
       log.logger.info(

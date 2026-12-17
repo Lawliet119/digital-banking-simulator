@@ -141,6 +141,20 @@ export class FraudDetailDto extends FraudFlagDto {
   })
   toAccountStatus!: 'ACTIVE' | 'LOCKED' | null;
   @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '2345',
+    description: 'Bốn số cuối CCCD của chủ tài khoản gửi; null khi không có',
+  })
+  fromIdNumberLast4!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '6789',
+    description: 'Bốn số cuối CCCD của chủ tài khoản nhận; null khi không có',
+  })
+  toIdNumberLast4!: string | null;
+  @ApiProperty({
     example: false,
     description:
       'true khi tài khoản gửi và nhận cùng một khách (so khóa khách hàng, không so tên): chuyển nội bộ, nhận không phải nạn nhân nào khác.',

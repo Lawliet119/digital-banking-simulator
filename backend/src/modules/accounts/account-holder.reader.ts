@@ -53,6 +53,23 @@ export class AccountHolderReader {
   }
 
   /**
+   * Last four ID digits of the owners, for staff screens only. Apart from `holdersOf` on purpose:
+   * that one also feeds customer screens, and these digits must never ride along.
+   */
+  async idNumberLast4Of(
+    manager: EntityManager,
+    ids: readonly string[],
+  ): Promise<Map<string, string | null>> {
+    const rows: { id: string; last4: string | null }[] = await manager.query(
+      `SELECT a.id, c.id_number_last4 AS "last4"
+       FROM accounts a JOIN customers c ON c.id = a.customer_id
+       WHERE a.id = ANY($1::uuid[])`,
+      [[...new Set(ids)]],
+    );
+    return new Map(rows.map(row => [row.id, row.last4]));
+  }
+
+  /**
    * Status and owning customer of account ids, read only. Ids with no account are left out of the map.
    * Two accounts have the same owner when their `customerId` is the same, never when the names match.
    */

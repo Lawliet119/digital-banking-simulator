@@ -24,6 +24,8 @@ import { CustomerProfileDto } from './customer-profile.dto';
 import { parseIdCardQr, type IdCard, type IdCardProblem } from '@common/id-card/id-card';
 import { normalizePhoneNumber } from '@common/id-card/phone-number';
 import { TransactionPinService } from './transaction-pin.service';
+import { parseAccountUuid } from './operator-account-status.dto';
+import type { IdNumberRevealDto } from './operator-account-search.dto';
 
 interface ProfileRow {
   id: string;
@@ -43,6 +45,8 @@ interface CustomerPii {
   dateOfBirth: string | null;
   permanentAddress: string | null;
   phoneNumber: string | null;
+  /** The whole ID number; absent in blocks sealed before it was kept. Never part of the profile DTO. */
+  idNumber?: string;
 }
 
 const COLUMNS = `id, full_name AS "fullName", gender,
@@ -118,6 +122,7 @@ export class CustomerProfileService {
       dateOfBirth: card.dateOfBirth,
       permanentAddress: card.permanentAddress,
       phoneNumber: phone,
+      idNumber: card.idNumber,
     };
     const sealed = await this.cipher.seal(userId.toLowerCase(), pii);
 
@@ -178,6 +183,49 @@ export class CustomerProfileService {
     return this.response(row, userId);
   }
 
+  /**
+   * The whole ID number of one account's owner, for an operator. The row is read and the audit row
+   * (`pii.id_number.reveal`, target = the account, never the number) written in one transaction;
+   * the block is opened only after it commits, so no audit means no number, and no database
+   * connection waits for KMS. Unknown account and SYSTEM account answer the same 404.
+   */
+  async revealIdNumber(
+    operatorId: string,
+    rawAccountId: string,
+    correlationId: string,
+  ): Promise<IdNumberRevealDto> {
+    const accountId = parseAccountUuid(rawAccountId);
+    const row = await this.tx.run(async manager => {
+      const [found]: { userId: string; piiDek: Buffer | null; piiData: Buffer | null }[] =
+        await manager.query(
+          `SELECT c.user_id AS "userId", c.pii_dek AS "piiDek", c.pii_data AS "piiData"
+           FROM accounts a JOIN customers c ON c.id = a.customer_id WHERE a.id = $1::uuid`,
+          [accountId],
+        );
+      if (!found) throw new NotFoundException('Account not found');
+      await this.audit.record(manager, {
+        actor: operatorId,
+        role: 'operator',
+        action: 'pii.id_number.reveal',
+        outcome: 'SUCCESS',
+        target: { type: 'account', id: accountId },
+        correlationId,
+      });
+      return found;
+    });
+    const pii = await this.open(row.userId, row.piiDek, row.piiData);
+    return { accountId, idNumber: pii?.idNumber ?? null };
+  }
+
+  private async open(
+    userId: string,
+    dek: Buffer | null,
+    data: Buffer | null,
+  ): Promise<CustomerPii | undefined> {
+    if (!dek || !data) return undefined;
+    return this.cipher.open<CustomerPii>(userId.toLowerCase(), { dek, data });
+  }
+
   /** The caller's profile with its read audit, or undefined (and no audit) when there is none. */
   private readOwn(userId: string, correlationId: string): Promise<ProfileRow | undefined> {
     return this.tx.run(async manager => {
@@ -225,13 +273,7 @@ export class CustomerProfileService {
 
   /** Opens the sealed fields; a row with none (made before sign-up by ID card) shows them as null. */
   private async response(row: ProfileRow, userId: string): Promise<CustomerProfileDto> {
-    const pii =
-      row.piiDek && row.piiData
-        ? await this.cipher.open<CustomerPii>(userId.toLowerCase(), {
-            dek: row.piiDek,
-            data: row.piiData,
-          })
-        : undefined;
+    const pii = await this.open(userId, row.piiDek, row.piiData);
     return {
       id: row.id,
       fullName: row.fullName,

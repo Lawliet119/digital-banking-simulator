@@ -77,6 +77,7 @@ export class OperatorAccountSearchService {
         type: row.type,
         status: row.status,
         ownerName: maskName(row.ownerName, 'Khách hàng'),
+        idNumberLast4: row.idNumberLast4,
         donationAccount: row.donationAccount,
         fundsOpenAt: row.fundsOpenAt?.toISOString() ?? null,
         fundsAvailableAt: row.fundsAvailableAt?.toISOString() ?? null,

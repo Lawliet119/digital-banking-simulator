@@ -6,7 +6,7 @@
 
 ## Bối cảnh
 
-Rà soát trước bảo vệ (gap P4): `customers.date_of_birth`, `permanent_address` và `phone_number` nằm ở dạng rõ. Mã hóa at-rest của RDS chỉ bảo vệ đĩa và snapshot, không bảo vệ trước người đọc được bảng: một câu `SELECT` lạc, một bản dump, một tài khoản DB quản trị bị lộ. Số CCCD đã được xử lý từ trước (chỉ lưu HMAC và 4 số cuối).
+Rà soát trước bảo vệ (gap P4): `customers.date_of_birth`, `permanent_address` và `phone_number` nằm ở dạng rõ. Mã hóa at-rest của RDS chỉ bảo vệ đĩa và snapshot, không bảo vệ trước người đọc được bảng: một câu `SELECT` lạc, một bản dump, một tài khoản DB quản trị bị lộ. Lúc đó số CCCD đã được xử lý riêng (chỉ lưu HMAC và 4 số cuối); phạm vi mở rộng ở mục "Bổ sung" bên dưới.
 
 ## Quyết định
 
@@ -16,6 +16,16 @@ Rà soát trước bảo vệ (gap P4): `customers.date_of_birth`, `permanent_ad
 - Tùy chọn: đặt `PII_KMS_KEY_ID` thì dòng **mới** được bọc khóa bằng AWS KMS (`GenerateDataKey`, encryption context là `user_id`). Byte đầu của `pii_dek` ghi nhà cung cấp khóa, nên dòng cũ bọc bằng khóa local vẫn đọc được.
 - Giải mã lỗi thì trả 500 với thông điệp cố định, không kèm bản mã, bản rõ hay khóa.
 - `full_name` giữ dạng rõ vì nhân viên tra cứu khách theo tên. `gender`, `id_issued_on`, `id_number_last4` giữ dạng rõ.
+
+## Bổ sung 2026-12-18: số CCCD đầy đủ nằm trong khối mã hóa
+
+Ngân hàng phải lưu được số giấy tờ của khách, không chỉ đủ để so trùng. Khối `pii_data` có thêm trường `idNumber`, cùng DEK, KEK và AAD: **không migration, không cột mới, không khóa mới**.
+
+- `id_number_hmac` vẫn chặn một thẻ mở hai khách, `id_number_last4` vẫn là thứ màn hình hiện sẵn.
+- Số đầy đủ chỉ ra khỏi API qua `GET /v1/operator/accounts/{id}/id-number` (chỉ operator, `no-store`). Lời gọi ghi audit `pii.id_number.reveal` (ai xem, tài khoản nào, không ghi số) và commit **trước** khi giải mã: ghi audit lỗi thì không trả số. `GET /v1/customers/me` không trả số đầy đủ.
+- Khách đăng ký trước thay đổi này không có số đầy đủ: trả `null`, màn hình hiện "Chưa có". Không bắt quét lại thẻ.
+- Lùi về image cũ: image cũ đọc khối mới bình thường và bỏ qua `idNumber`; khách đăng ký trong lúc đó không có số đầy đủ.
+- Đổi lại: từ nay mất KEK hoặc bị chiếm tiến trình api thì ảnh hưởng cả số CCCD, không chỉ ba trường cũ.
 
 ## Chưa làm
 

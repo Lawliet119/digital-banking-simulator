@@ -205,7 +205,7 @@ Mô hình mối đe dọa STRIDE cho hai luồng tiền (chuyển và nạp): [t
 | Định danh | Cognito (4 nhóm, access token 15 phút); đăng nhập SRP, mật khẩu không qua máy chủ của dự án; JWT xác minh bằng JWKS | [ADR-06](../adr/0006-cognito-ecs-fargate.md) |
 | Phân quyền | Guard theo vai trò **và** kiểm sở hữu ở service; tài nguyên của người khác trả 404 và ghi `DENIED` | [docs/03 §12](../03_HIGH_LEVEL_ARCHITECTURE.md) |
 | Thu hồi | Khóa tài khoản ghi mốc thu hồi ở DB + cache Valkey; request kế tiếp bị 401 `SESSION_REVOKED`, không đợi token hết hạn; Valkey mất thì đọc lại từ SQL | [DBS-186](../features/DBS-186-redis-revocation-drill.md) |
-| Danh tính khách | QR CCCD đọc **trên trình duyệt**; API kiểm lại (mã tỉnh, đủ 18 tuổi, ngày cấp); chỉ lưu HMAC số CCCD và 4 số cuối; một thẻ mở một khách | [demo-v2-web](../demos/demo-v2-web.md) |
+| Danh tính khách | QR CCCD đọc **trên trình duyệt**; API kiểm lại (mã tỉnh, đủ 18 tuổi, ngày cấp); lưu số CCCD đã mã hóa (ADR-23), kèm HMAC để một thẻ chỉ mở một khách và 4 số cuối để hiện; nhân viên xem số đầy đủ có ghi nhật ký | [demo-v2-web](../demos/demo-v2-web.md) |
 | Giới hạn tần suất | 10 lệnh chuyển/phút/khách, 100 yêu cầu/phút/IP (Valkey); WAF `rate-limit` 1.000 yêu cầu/300 s (WAF tắt khi bật web và khi đo tải) | [DBS-153](../features/DBS-153-waf-alb.md) |
 | Mạng | Ba vùng: biên (ALB) → ứng dụng (chỉ nhận từ ALB) → dữ liệu (không route ra internet); task Fargate ở public subnet, không NAT để tiết kiệm | [ADR-10](../adr/0010-fargate-egress-public-subnet.md) |
 | Mã hóa | TLS mọi kết nối; KMS CMK xoay khóa 365 ngày cho RDS, Valkey, SQS, Secrets Manager | [DBS-154](../features/DBS-154-kms-cmk.md) |

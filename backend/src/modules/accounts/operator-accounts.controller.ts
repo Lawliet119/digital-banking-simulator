@@ -27,7 +27,12 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser, type CurrentUserInfo, Roles } from '@modules/identity';
 import type { RequestWithCorrelationId } from '@common/middleware/correlation-id.middleware';
-import { OperatorAccountSearchDto, OwnerNameRevealDto } from './operator-account-search.dto';
+import {
+  IdNumberRevealDto,
+  OperatorAccountSearchDto,
+  OwnerNameRevealDto,
+} from './operator-account-search.dto';
+import { CustomerProfileService } from './customer-profile.service';
 import { SearchQueryPipe, type ParsedSearch } from './operator-account-search.query';
 import { OperatorAccountSearchService } from './operator-account-search.service';
 import { OperatorAccountStatusBodyDto } from './operator-account-status.dto';
@@ -45,6 +50,7 @@ export class OperatorAccountsController {
   constructor(
     private readonly search: OperatorAccountSearchService,
     private readonly deferredCredit: OperatorDeferredCreditService,
+    private readonly profiles: CustomerProfileService,
   ) {}
 
   @Get()
@@ -102,6 +108,32 @@ export class OperatorAccountsController {
   ): Promise<OwnerNameRevealDto> {
     if (!request.correlationId) throw new Error('Missing server correlation context');
     return this.search.reveal(user.userId, id, request.correlationId);
+  }
+
+  @Get(':id/id-number')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Operator: show the whole ID number of an account owner (audited)',
+    description:
+      'Staff screens show the last four digits. This returns the whole number of one account owner and writes a fail-closed audit row (pii.id_number.reveal, the operator and the account, never the number) first: no audit, no number. null when the customer signed up before the whole number was kept.',
+  })
+  @ApiParam({ name: 'id', required: true, schema: { type: 'string', format: 'uuid' } })
+  @ApiOkResponse({ type: IdNumberRevealDto })
+  @ApiBadRequestResponse({ description: 'Invalid account UUID' })
+  @ApiUnauthorizedResponse({ description: 'UNAUTHENTICATED or TOKEN_EXPIRED' })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN; the caller is not an operator' })
+  @ApiNotFoundResponse({ description: 'Account does not exist or is a SYSTEM account' })
+  @ApiInternalServerErrorResponse({ description: 'Internal server error; no data if audit fails' })
+  @ApiServiceUnavailableResponse({
+    description: 'SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds',
+  })
+  revealIdNumber(
+    @Param('id') id: string,
+    @CurrentUser() user: CurrentUserInfo,
+    @Req() request: RequestWithCorrelationId,
+  ): Promise<IdNumberRevealDto> {
+    if (!request.correlationId) throw new Error('Missing server correlation context');
+    return this.profiles.revealIdNumber(user.userId, id, request.correlationId);
   }
 
   @Post(':id/deferred-credit/enable')
