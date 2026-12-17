@@ -39,6 +39,8 @@ export type ReconciliationOutcome =
       executed: true;
       startedAt: Date;
       finishedAt: Date;
+      /** `incremental` = the ledger up to the checkpoint was taken as already checked. */
+      mode: 'full' | 'incremental';
     } & ClassifiedReconciliationRun);
 
 const SIGNED_INT64_PATTERN = /^(0|-?[1-9]\d{0,18})$/;

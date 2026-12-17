@@ -3,6 +3,7 @@ import type { Clock } from '@common/clock';
 import { parsePositiveMoney } from '@common/money';
 import type { TransactionService } from '@database/transaction.service';
 import { ReconciliationService } from './reconciliation.service';
+import { RECONCILIATION_FOLD_SQL, RECONCILIATION_MARK_SQL } from './reconciliation.sql';
 
 const config = {
   transfer: {
@@ -14,6 +15,7 @@ const config = {
   outbox: { retentionDays: 7, processedEventsRetentionDays: 7 },
   rateLimit: { transfersPerMinute: 10, requestsPerIpPerMinute: 100, lookupsPerMinute: 20 },
   reconciliationIntervalMs: 60_000,
+  reconciliationFullIntervalMs: 3_600_000,
   deferredCredit: { intervalMs: 1000, batchSize: 5000 },
   deposit: {
     perTx: parsePositiveMoney('2000000000'),
@@ -57,12 +59,20 @@ describe('structured log of a reconciliation run (DBS-123)', () => {
     const service = make(sql => {
       if (sql.includes('pg_try_advisory_xact_lock')) return [{ acquired: true }];
       if (sql.includes('INSERT INTO public.reconciliation_runs')) return [];
+      if (sql === RECONCILIATION_MARK_SQL) return [{ mark: '0' }];
+      if (sql === RECONCILIATION_FOLD_SQL) return [];
       return [SNAPSHOT_OK];
     });
     await service.reconcileOnce();
     expect(log).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalledWith(
-      { event: 'reconciliation_run', status: 'OK', durationMs: 250, mismatchedAccounts: 0 },
+      {
+        event: 'reconciliation_run',
+        mode: 'full',
+        status: 'OK',
+        durationMs: 250,
+        mismatchedAccounts: 0,
+      },
       'Ledger reconciliation run finished',
     );
   });
@@ -71,6 +81,8 @@ describe('structured log of a reconciliation run (DBS-123)', () => {
     const service = make(sql => {
       if (sql.includes('pg_try_advisory_xact_lock')) return [{ acquired: true }];
       if (sql.includes('INSERT INTO public.reconciliation_runs')) return [];
+      if (sql === RECONCILIATION_MARK_SQL) return [{ mark: '0' }];
+      if (sql === RECONCILIATION_FOLD_SQL) return [];
       return [
         {
           ...SNAPSHOT_OK,
@@ -85,6 +97,7 @@ describe('structured log of a reconciliation run (DBS-123)', () => {
     // The exact key set: nobody can add a balance or an account id to the line unnoticed.
     expect(fields).toEqual({
       event: 'reconciliation_run',
+      mode: 'full',
       status: 'MISMATCH',
       durationMs: 250,
       mismatchedAccounts: 1,
@@ -107,6 +120,8 @@ describe('structured log of a reconciliation run (DBS-123)', () => {
     const service = make(sql => {
       if (sql.includes('pg_try_advisory_xact_lock')) return [{ acquired: true }];
       if (sql.includes('INSERT INTO public.reconciliation_runs')) return [];
+      if (sql === RECONCILIATION_MARK_SQL) return [{ mark: '0' }];
+      if (sql === RECONCILIATION_FOLD_SQL) return [];
       return [{ ...SNAPSHOT_OK, total_debit: '9223372036854775808' }];
     });
     await service.reconcileOnce();
@@ -125,6 +140,8 @@ describe('structured log of a reconciliation run (DBS-123)', () => {
     const service = make(sql => {
       if (sql.includes('pg_try_advisory_xact_lock')) return [{ acquired: true }];
       if (sql.includes('INSERT INTO public.reconciliation_runs')) return [];
+      if (sql === RECONCILIATION_MARK_SQL) return [{ mark: '0' }];
+      if (sql === RECONCILIATION_FOLD_SQL) return [];
       return [{ ...SNAPSHOT_OK, daily_counters_valid: false }];
     });
     const outcome = await service.reconcileOnce();
@@ -148,6 +165,8 @@ describe('structured log of a reconciliation run (DBS-123)', () => {
     const service = make(sql => {
       if (sql.includes('pg_try_advisory_xact_lock')) return [{ acquired: true }];
       if (sql.includes('INSERT INTO public.reconciliation_runs')) return [];
+      if (sql === RECONCILIATION_MARK_SQL) return [{ mark: '0' }];
+      if (sql === RECONCILIATION_FOLD_SQL) return [];
       return [withoutField];
     });
     expect(await service.reconcileOnce()).toMatchObject({ executed: true, status: 'MISMATCH' });
