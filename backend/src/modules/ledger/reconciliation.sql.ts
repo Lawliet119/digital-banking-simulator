@@ -90,8 +90,8 @@ WITH
     WHERE a.balance::numeric <> COALESCE(e.credit_amount - e.debit_amount, 0)
     ORDER BY a.id ASC
   ),
-  -- The lines of each transfer are counted first and the money in flight is joined to the result: joined inside the
-  -- aggregation, the planner compared every transfer with every unsettled row (more than 60 s under load).
+  -- Counted per transfer first, then compared with the money in flight by set operations: a join with it could be
+  -- planned as one pass over the unsettled rows per transfer (more than 60 s under load).
   transfer_lines AS (
     SELECT
       t.id,
@@ -108,14 +108,14 @@ WITH
     GROUP BY t.id, t.amount, t.from_account_id, t.to_account_id
   ),
   invalid_completed_transfers AS (
-    SELECT l.id
-    FROM transfer_lines l
-    LEFT JOIN unsettled u ON u.transfer_id = l.id
-    WHERE
-      l.lines <> CASE WHEN u.transfer_id IS NULL THEN 2 ELSE 1 END
-      OR l.debits <> 1
-      OR l.credits <> CASE WHEN u.transfer_id IS NULL THEN 1 ELSE 0 END
-    LIMIT 1
+    -- One matching DEBIT, at most one matching CREDIT, and no other line.
+    (SELECT id FROM transfer_lines WHERE debits <> 1 OR credits > 1 OR lines <> debits + credits)
+    UNION ALL
+    -- Not credited, yet not in flight.
+    (SELECT id FROM transfer_lines WHERE credits = 0 EXCEPT SELECT transfer_id FROM unsettled)
+    UNION ALL
+    -- Credited, yet still in flight.
+    (SELECT id FROM transfer_lines WHERE credits = 1 INTERSECT SELECT transfer_id FROM unsettled)
   )
 SELECT
   et.debit::text AS total_debit,
