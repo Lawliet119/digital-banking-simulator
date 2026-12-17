@@ -3,4 +3,5 @@ export { read, write, donate, spend, ownerRead, journey1, journey2, journey3 } f
 export const options = workload("fan-in", __ENV.SMOKE === "1", {
   spend: __ENV.FANIN_SPEND !== "0",
   background: __ENV.FANIN_BACKGROUND,
+  plan: __ENV.FANIN_PLAN,
 });

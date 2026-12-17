@@ -205,6 +205,46 @@ test("fan-in with the population background swaps only the ordinary traffic for 
   assert.equal(workload("fan-in", false, { background: "" }).scenarios.read_120.rate, base.scenarios.read_120.rate);
 });
 
+test("fan-in with FANIN_BACKGROUND=none drives the fund alone: no ordinary traffic and no thresholds for it", () => {
+  const base = workload("fan-in");
+  const w = workload("fan-in", false, { background: "none" });
+  assert.deepEqual(
+    Object.keys(w.scenarios),
+    Object.keys(base.scenarios).filter((k) => k.startsWith("fanin_")),
+  );
+  for (const k of Object.keys(w.scenarios)) assert.deepEqual(w.scenarios[k], base.scenarios[k]);
+  assert.equal(Object.keys(w.thresholds).filter((k) => k.includes("plateau:120")).length, 0);
+  assert.deepEqual(w.thresholds["transfer_latency{phase:p300}"], ["p(95)<300", "p(99)<1000"]);
+  // a typo must not silently add 120 RPS of background to a paid run
+  assert.throws(() => workload("fan-in", false, { background: "None" }), /FANIN_BACKGROUND/);
+});
+
+test("FANIN_PLAN=short climbs 100, 200, 300 and stops: no bursts, no 400 probe", () => {
+  const plan = fanInPlan(false, "short");
+  assert.deepEqual(
+    plan.phases.map((p) => [p.label, p.rate, p.start, p.seconds]),
+    [["p100", 100, 0, 120], ["p200", 200, 120, 120], ["p300", 300, 240, 180]],
+  );
+  assert.equal(plan.seconds, 420);
+  assert.equal(fanInTransfers(false, "short"), 100 * 120 + 200 * 120 + 300 * 180 + 3);
+  assert.equal(durationSeconds("fan-in", false, "short"), 450);
+  const w = workload("fan-in", false, { plan: "short", background: "none", spend: false });
+  assert.deepEqual(Object.keys(w.scenarios), ["fanin_p100", "fanin_p200", "fanin_p300", "fanin_owner_read"]);
+  assert.equal(w.scenarios.fanin_owner_read.duration, "420s");
+  assert.deepEqual(w.thresholds["transfer_latency{phase:p300}"], ["p(95)<300", "p(99)<1000"]);
+  for (const phase of ["p50", "burst"]) assert.equal(w.thresholds[`transfer_latency{phase:${phase}}`], undefined);
+});
+
+test("FANIN_PLAN=hold300 is five minutes at 300/s; an unknown plan is refused", () => {
+  const plan = fanInPlan(false, "hold300");
+  assert.deepEqual(plan.phases.map((p) => [p.label, p.rate, p.start, p.seconds]), [["p300", 300, 0, 300]]);
+  assert.equal(plan.seconds, 300);
+  assert.equal(workload("fan-in", false, { plan: "hold300" }).scenarios.read_120.duration, "300s");
+  assert.equal(fanInPlan(false, "").seconds, 1800);
+  assert.equal(fanInPlan(false, "full").seconds, 1800);
+  assert.throws(() => fanInPlan(false, "shrot"), /FANIN_PLAN/);
+});
+
 test("fan-in with population donors: the customers donate, there are no own senders", () => {
   const pop = (customers, senders = []) => ({
     population: { clean: customers.length },

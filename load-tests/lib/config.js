@@ -59,8 +59,12 @@ export function sameCompletedBodies(bodies) {
  * is the stop rule of stage 0c ("ceiling >= 300: stop and discuss"). The bursts add 500/s on top of the 100/s recovery
  * scenario for 10 s each (600/s in total); they are separate scenarios tagged `phase:burst` so they never mix into the
  * 400/s statistics. Times are seconds from the start of the run.
+ *
+ * `name` (env FANIN_PLAN): "full" (default, 30 min); "short" climbs 100 → 200 → 300 in 7 minutes, to check an
+ * environment before the full run; "hold300" is 5 minutes at 300/s alone. A smoke run ignores it.
  */
-export function fanInPlan(smoke = false) {
+export function fanInPlan(smoke = false, name = "full") {
+  if (name && !FANIN_PLANS.includes(name)) throw new Error(`FANIN_PLAN must be one of ${FANIN_PLANS.join(", ")}`);
   if (smoke)
     return {
       phases: [
@@ -73,6 +77,8 @@ export function fanInPlan(smoke = false) {
       spend: { every: 5, start: 5, amount: AMOUNT },
       ownerReadEvery: 2,
     };
+  if (name === "short") return steadyPlan([["p100", 100, 120], ["p200", 200, 120], ["p300", 300, 180]]);
+  if (name === "hold300") return steadyPlan([["p300", 300, 300]]);
   const phases = [
     { label: "p50", rate: 50, start: 0, seconds: 180, phase: "p50" },
     { label: "p100", rate: 100, start: 180, seconds: 420, phase: "p100" },
@@ -100,9 +106,28 @@ export function fanInPlan(smoke = false) {
   };
 }
 
+const FANIN_PLANS = ["full", "short", "hold300"];
+
+/** Phases one after the other, with the payout and the owner's reads of the full plan. */
+function steadyPlan(steps) {
+  let start = 0;
+  const phases = steps.map(([label, rate, seconds]) => {
+    const phase = { label, rate, start, seconds, phase: label };
+    start += seconds;
+    return phase;
+  });
+  return {
+    phases,
+    seconds: start,
+    background: 120,
+    spend: { every: 60, start: 60, amount: "100000" },
+    ownerReadEvery: 2,
+  };
+}
+
 /** Donations of the plan, plus one per scenario for an iteration released on the duration boundary. */
-export function fanInTransfers(smoke = false) {
-  const { phases } = fanInPlan(smoke);
+export function fanInTransfers(smoke = false, name = "full") {
+  const { phases } = fanInPlan(smoke, name);
   return phases.reduce((n, p) => n + p.rate * p.seconds + 1, 0);
 }
 
@@ -184,7 +209,11 @@ export function workload(kind, smoke = false, opts = {}) {
         ];
       });
     } else if (kind === "fan-in") {
-      const plan = fanInPlan(smoke);
+      const plan = fanInPlan(smoke, opts.plan);
+      // FANIN_BACKGROUND: empty = the 3-customer mix, "population" = the v2 session mix, "none" = the fund alone.
+      // Anything else is refused: a typo must not put 120 RPS of background into a paid run.
+      if (opts.background && !["population", "none"].includes(opts.background))
+        throw new Error('FANIN_BACKGROUND must be empty, "population" or "none"');
       for (const p of plan.phases) {
         options.scenarios[`fanin_${p.label}`] = {
           executor: "constant-arrival-rate",
@@ -203,7 +232,9 @@ export function workload(kind, smoke = false, opts = {}) {
       }
       // Ordinary traffic in parallel: the baseline 120 RPS mix (80% reads / 20% transfers among the 3 customers).
       const bg = plan.background;
-      if (opts.background === "population") {
+      if (opts.background === "none") {
+        // No ordinary traffic at all.
+      } else if (opts.background === "population") {
         // Ordinary traffic as the v2 session mix on the 8.000-customer population (J1 35 % / J2 55 % / J3 10 %), the
         // same background as KB-04 (hot merchant). The 3-customer 80/20 mix makes three accounts hot and takes the
         // PIN row lock of three customers on every transfer; it measured the fund and that background together.
@@ -264,10 +295,13 @@ export function workload(kind, smoke = false, opts = {}) {
         plan.phases.some((p) => p.phase === ph),
       ))
         thresholds[`transfer_latency{phase:${phase}}`] = ["p(95)<300", "p(99)<1000"];
-      thresholds["transfer_latency{phase:burst}"] = ["p(99)<2000"];
-      thresholds[`transfer_latency{plateau:${bg}}`] = ["p(95)<300", "p(99)<1000"];
-      for (const operation of ["balance", "history"])
-        thresholds[`read_latency{plateau:${bg},operation:${operation}}`] = ["p(95)<150"];
+      if (plan.phases.some((p) => p.phase === "burst"))
+        thresholds["transfer_latency{phase:burst}"] = ["p(99)<2000"];
+      if (opts.background !== "none") {
+        thresholds[`transfer_latency{plateau:${bg}}`] = ["p(95)<300", "p(99)<1000"];
+        for (const operation of ["balance", "history"])
+          thresholds[`read_latency{plateau:${bg},operation:${operation}}`] = ["p(95)<150"];
+      }
       thresholds.fanin_completed = ["count>0"];
     } else if (kind === "v2-smoke" || kind === "v2-warmup" || kind === "v2-baseline") {
       // P0-B (§1.2, §4 KB-00 / KB-01 / KB-02): session mix J1 (35 %) / J2 (55 %) / J3 (10 %).
@@ -499,9 +533,9 @@ export function workload(kind, smoke = false, opts = {}) {
   return options;
 }
 
-export function durationSeconds(kind, smoke = false) {
+export function durationSeconds(kind, smoke = false, fanInName = "full") {
   if (kind === "rate-limit") return 180;
-  if (kind === "fan-in") return fanInPlan(smoke).seconds + 30;
+  if (kind === "fan-in") return fanInPlan(smoke, fanInName).seconds + 30;
   if (kind === "v2-smoke") return smoke ? 30 : 150;
   if (kind === "v2-warmup") return smoke ? 30 : 1830;
   if (kind === "v2-baseline") return smoke ? 30 : 2750;
