@@ -65,7 +65,7 @@ async function main(argv = process.argv.slice(2)) {
     assertTokensOutliveRun,
     durationSeconds,
     maxTransfers,
-    populationRequiredBudget,
+    populationBudget,
     requireBudget,
     cleanUrl,
     validateFanIn,
@@ -165,13 +165,15 @@ async function main(argv = process.argv.slice(2)) {
             perSender,
           );
       }
-      const total = maxTransfers(kind, smoke) + (fanIn && fixture.fanIn.donors === "population" ? fanInTransfers(smoke, env.FANIN_PLAN) : 0);
+      const total = fanIn && env.FANIN_BACKGROUND === "none" ? 0 : maxTransfers(kind, smoke);
       const byId = new Map(before.accounts.map((a) => [a.id, a]));
       if (fixture.population) {
-        const perCustomer = Math.ceil(total / fixture.customers.length);
-        const required = populationRequiredBudget(perCustomer);
-        for (const c of fixture.customers)
-          requireBudget(byId.get(c.accountId), perCustomer, undefined, required);
+        const required = populationBudget({
+          customers: fixture.customers.length,
+          background: total,
+          donations: fanIn && fixture.fanIn.donors === "population" ? fanInTransfers(smoke, env.FANIN_PLAN) : 0,
+        });
+        for (const c of fixture.customers) requireBudget(byId.get(c.accountId), 1, undefined, required);
       } else {
         const sources = ["hot-account", "duplicate", "rate-limit"].includes(kind)
           ? [fixture.customers[0]]
