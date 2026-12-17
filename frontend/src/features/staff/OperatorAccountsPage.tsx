@@ -7,6 +7,7 @@ import { Icon } from '../../components/Icon';
 import { PageHead, Tag } from '../../components/ui';
 import { formatDateTime, fromVietnamInput, vietnamInputValue } from '../../lib/dates';
 import { ACCOUNT_STATUS, ACCOUNT_TYPE } from '../customer/labels';
+import { RevealIdNumber } from './RevealIdNumber';
 import { RevealName } from './RevealName';
 import { ReviewLockButton } from './ReviewLockButton';
 
@@ -67,6 +68,7 @@ export function OperatorAccountsPage() {
                 <thead>
                   <tr>
                     <th>Chủ tài khoản</th>
+                    <th>CCCD</th>
                     <th>Số tài khoản</th>
                     <th>Loại</th>
                     <th>Trạng thái</th>
@@ -80,6 +82,9 @@ export function OperatorAccountsPage() {
                         <b>
                           <RevealName accountId={account.id} masked={account.ownerName} />
                         </b>
+                      </td>
+                      <td>
+                        <RevealIdNumber accountId={account.id} last4={account.idNumberLast4} />
                       </td>
                       <td className="mono">{account.accountNumber}</td>
                       <td>{ACCOUNT_TYPE[account.type]}</td>

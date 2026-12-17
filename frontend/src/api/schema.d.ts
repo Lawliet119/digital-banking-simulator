@@ -284,6 +284,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/operator/accounts/{id}/id-number': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Operator: show the whole ID number of an account owner (audited)
+     * @description Staff screens show the last four digits. This returns the whole number of one account owner and writes a fail-closed audit row (pii.id_number.reveal, the operator and the account, never the number) first: no audit, no number. null when the customer signed up before the whole number was kept.
+     *
+     *     Vai trò: operator. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['OperatorAccountsController_revealIdNumber_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/operator/accounts/{id}/deferred-credit/enable': {
     parameters: {
       query?: never;
@@ -1644,6 +1666,11 @@ export interface components {
       /** @example Nguyễn ••• Anh */
       ownerName: string;
       /**
+       * @description Last four digits of the owner ID number; null when the customer has none
+       * @example 2345
+       */
+      idNumberLast4: string | null;
+      /**
        * @description Donation account (deferred credit, ADR-17)
        * @example false
        */
@@ -1673,6 +1700,18 @@ export interface components {
       accountId: string;
       /** @example Nguyễn Minh Anh */
       ownerName: string;
+    };
+    IdNumberRevealDto: {
+      /**
+       * Format: uuid
+       * @example 2e859a80-d4d0-471d-8cee-e9d0de9d4bc7
+       */
+      accountId: string;
+      /**
+       * @description null when the customer signed up before the whole number was kept
+       * @example 079203001234
+       */
+      idNumber: string | null;
     };
     OperatorDeferredCreditBodyDto: {
       /**
@@ -2453,6 +2492,16 @@ export interface components {
        * @enum {string|null}
        */
       toAccountStatus: 'ACTIVE' | 'LOCKED' | null;
+      /**
+       * @description Bốn số cuối CCCD của chủ tài khoản gửi; null khi không có
+       * @example 2345
+       */
+      fromIdNumberLast4: string | null;
+      /**
+       * @description Bốn số cuối CCCD của chủ tài khoản nhận; null khi không có
+       * @example 6789
+       */
+      toIdNumberLast4: string | null;
       /**
        * @description true khi tài khoản gửi và nhận cùng một khách (so khóa khách hàng, không so tên): chuyển nội bộ, nhận không phải nạn nhân nào khác.
        * @example false
@@ -4898,6 +4947,94 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['OwnerNameRevealDto'];
+        };
+      };
+      /** @description Invalid account UUID */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED or TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN; the caller is not an operator */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Account does not exist or is a SYSTEM account */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Internal server error; no data if audit fails */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description SERVICE_TEMPORARILY_UNAVAILABLE; Retry-After seconds */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  OperatorAccountsController_revealIdNumber_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IdNumberRevealDto'];
         };
       };
       /** @description Invalid account UUID */

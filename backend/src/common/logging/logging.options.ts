@@ -25,7 +25,7 @@ const LEVELS: Record<string, Level> = {
 // holds "pan") match the whole key, or only as a suffix, so "toAccountNo" and "newPin" are
 // caught while "cardNotPresent" and "accountNotFound" are not.
 const PRIVATE_KEY =
-  /authorization|password|passwd|secret|token|cookie|accountnumber|iban|cardnumber|cvv|credential|apikey|privatekey|pwd|jwt|passphrase|connectionstring|databaseurl|securitycode/;
+  /authorization|password|passwd|secret|token|cookie|accountnumber|iban|cardnumber|cvv|credential|apikey|privatekey|pwd|jwt|passphrase|connectionstring|databaseurl|securitycode|idnumber|cccd|idcardqr|nationalid/;
 const PRIVATE_EXACT_KEYS = new Set([
   'pan',
   'cardpan',

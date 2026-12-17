@@ -27,6 +27,23 @@ test('stage F: the operator finds an account by number; only a maker is offered 
   await expect(row.getByRole('button', { name: /Khóa|Mở khóa/ })).toHaveCount(0);
 });
 
+test('the operator sees the last four ID digits and the whole number only on request', async ({
+  page,
+  request,
+}) => {
+  const owner = await customerWithAccount(request, 'Ngô Căn Cước');
+  await signIn(page, 'operator', freshSub('operator'));
+  await page.getByLabel('Tên khách, số tài khoản hoặc mã tài khoản').fill(owner.accountNumber);
+  await page.getByRole('button', { name: 'Tìm' }).click();
+
+  const shown = page.getByTestId('operator-account-row').getByTestId('id-number');
+  await expect(shown).toHaveText(/^•••• \d{4}$/);
+  const last4 = (await shown.innerText()).slice(-4);
+  await page.getByTestId('reveal-id-button').click();
+  await expect(shown).toHaveText(new RegExp(`^\\d{8}${last4}$`));
+  await expect(page.getByTestId('reveal-id-button')).toHaveCount(0);
+});
+
 test('stage F: the auditor pastes the correlation id of a transfer and sees its audit rows', async ({
   page,
   request,

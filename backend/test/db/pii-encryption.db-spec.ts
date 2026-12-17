@@ -58,6 +58,17 @@ describe('P4 (ADR-23) personal data is stored encrypted', () => {
   it('keeps no clear value in the row and still answers the owner with the clear values', async () => {
     const user = await signUp();
     expect(user.body).toMatchObject(CLEAR);
+    const [{ dek, data, userId }] = await q(
+      'SELECT pii_dek AS dek, pii_data AS data, user_id AS "userId" FROM customers WHERE id=$1',
+      [user.id],
+    );
+    // The whole ID number is sealed with the other fields (ADR-23): in the block, never in the row.
+    const opened = await createPiiCipher({
+      encryptionKey: DEVELOPMENT_PII_ENCRYPTION_KEY,
+    }).open<{ idNumber: string }>(userId, { dek, data });
+    expect(opened.idNumber).toMatch(/^\d{12}$/);
+    expect((data as Buffer).includes(Buffer.from(opened.idNumber, 'utf8'))).toBe(false);
+    expect(JSON.stringify(user.body)).not.toContain(opened.idNumber);
     const [row] = await q(
       'SELECT row_to_json(c)::text AS json, pii_dek, pii_data FROM customers c WHERE id=$1',
       [user.id],

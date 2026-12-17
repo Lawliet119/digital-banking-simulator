@@ -36,6 +36,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   'risk_config.reject': 'Từ chối cấu hình chấm điểm',
   'risk_config.approvals': 'Xem cấu hình chờ duyệt',
   'pii.reveal': 'Xem tên đầy đủ của khách',
+  'pii.id_number.reveal': 'Xem số CCCD của khách',
   'operator.account.search': 'Tìm tài khoản',
   'fraud_flag.search': 'Xem danh sách cờ gian lận',
   'fraud_flag.view': 'Xem cờ gian lận',

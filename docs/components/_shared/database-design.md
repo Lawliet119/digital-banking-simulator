@@ -187,11 +187,11 @@ CREATE TABLE customers (
   full_name  text NOT NULL,
   gender           text,                              -- từ mã QR CCCD, cùng ba cột id_* dưới
   id_issued_on     date,
-  id_number_hmac   bytea,                             -- HMAC-SHA-256 số CCCD, unique; không lưu số nguyên
+  id_number_hmac   bytea,                             -- HMAC-SHA-256 số CCCD, unique; số đầy đủ chỉ nằm trong pii_data
   id_number_last4  text,
   verified_at      timestamptz,
   pii_dek          bytea,                             -- ADR-23: khóa dữ liệu của dòng, đã bọc
-  pii_data         bytea,                             -- ADR-23: ngày sinh, địa chỉ, số điện thoại (AES-256-GCM)
+  pii_data         bytea,                             -- ADR-23: ngày sinh, địa chỉ, số điện thoại, số CCCD (AES-256-GCM)
   pin_hash            bytea,                         -- ADR-18: HMAC-SHA-256 của mã PIN giao dịch; NULL = chưa có (DB trước ADR-18)
   pin_failed_attempts integer NOT NULL DEFAULT 0,    -- số lần sai liên tiếp, về 0 khi đúng; CHECK 0..100
   pin_locked_until    timestamptz,                   -- chuyển tiền bị khóa tới lúc này (giờ DB)
@@ -201,7 +201,7 @@ CREATE TABLE customers (
 
 Các cột `pin_*` (migration `AddTransactionPin1795000022000`, [ADR-18](../../adr/0018-transaction-pin.md)): api kiểm mã PIN trong một transaction riêng, trước transaction của lệnh chuyển, với dòng khách khóa `FOR UPDATE`. `dbs_api` chỉ được `UPDATE (pin_failed_attempts, pin_locked_until)`: `pin_hash` ghi một lần lúc `INSERT`, không ai sửa. Giá trị không bao giờ ra khỏi API, log, sự kiện hay nhật ký.
 
-Ngày sinh, địa chỉ thường trú và số điện thoại chỉ được lưu đã mã hóa (migration `EncryptCustomerPii1795000043000`, [ADR-23](../../adr/0023-pii-column-encryption.md)); CHECK `customers_pii_shape` giữ `pii_dek` và `pii_data` đi cặp. `dbs_api` không có `UPDATE` trên hai cột này.
+Ngày sinh, địa chỉ thường trú, số điện thoại và số CCCD đầy đủ chỉ được lưu đã mã hóa (số CCCD thêm vào cùng khối, không đổi schema; migration `EncryptCustomerPii1795000043000`, [ADR-23](../../adr/0023-pii-column-encryption.md)); CHECK `customers_pii_shape` giữ `pii_dek` và `pii_data` đi cặp. `dbs_api` không có `UPDATE` trên hai cột này.
 
 Dòng `users` được tạo bằng `INSERT … ON CONFLICT (cognito_sub) DO NOTHING` ở token hợp lệ đầu tiên của mọi vai trò (khách, nhân viên, kiểm toán viên, admin). Không lưu vai trò: nguồn sự thật duy nhất là nhóm Cognito trong JWT (`cognito:groups`). Lưu thêm một cột `role` là tạo hai nơi có thể lệch nhau mà không có ai dùng; nhật ký ghi vai trò tại thời điểm thao tác ở `audit_log.actor_role`. Không lưu email: Cognito giữ danh tính, `users` chỉ giữ `cognito_sub`; số điện thoại khách khai khi đăng ký nằm mã hóa ở `customers`. Ít dữ liệu cá nhân hơn nghĩa là ít thứ phải bảo vệ.
 

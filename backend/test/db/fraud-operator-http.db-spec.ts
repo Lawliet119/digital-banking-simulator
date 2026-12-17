@@ -372,6 +372,8 @@ describe('DBS-129/130 actual operator fraud HTTP and PostgreSQL', () => {
     const body = (await get(`/${id}`).expect(200)).body as Record<string, unknown>;
     expect(body).toMatchObject({
       fromAccountStatus: 'ACTIVE',
+      fromIdNumberLast4: null,
+      toIdNumberLast4: null,
       toAccountStatus: 'ACTIVE',
       sameOwner: false,
     });

@@ -41,6 +41,8 @@ export const AUDIT_ACTIONS = [
   'operator.account.search',
   // P3: an operator asked to see the full name the staff screens hide. Who, whose account; never the name.
   'pii.reveal',
+  // An operator asked to see the whole ID number. Who, whose account; never the number.
+  'pii.id_number.reveal',
   'account.lock',
   'account.unlock',
   // ADR-17: an operator turns deferred credit (donation account) on or off.

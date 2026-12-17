@@ -394,6 +394,14 @@ Khi lỗi do `ValidationPipe` (400), phản hồi có thêm mảng `errors: stri
   }
   ```
 
+#### `GET /v1/operator/accounts/:id/id-number` (UC-3, UC-11: Xem số CCCD đầy đủ, [ADR-23](../../adr/0023-pii-column-encryption.md))
+
+- **Auth:** `@Roles('operator')`. **Response Header:** `Cache-Control: no-store`.
+- **200:** `{ "accountId": "<uuid>", "idNumber": "079203001234" }`; `idNumber` là `null` khi khách đăng ký trước khi số đầy đủ được lưu.
+- **Audit:** `pii.id_number.reveal` (người xem, tài khoản bị xem, không có số), commit trước khi giải mã; audit lỗi → 500, không trả số.
+- **Lỗi:** 400 id không phải UUID; 403 không phải operator; 404 tài khoản không tồn tại hoặc tài khoản hệ thống.
+- Tìm tài khoản trả thêm `idNumberLast4` (`null` khi khách không có).
+
 #### `GET /v1/operator/accounts` (UC-3, UC-11: Tìm kiếm tài khoản khách hàng cho Operator)
 - **Auth:** `@Roles('operator')`.
 - **Response Header:** `Cache-Control: no-store`.
