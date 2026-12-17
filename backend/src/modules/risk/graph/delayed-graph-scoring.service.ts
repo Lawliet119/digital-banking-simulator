@@ -41,6 +41,14 @@ const RETRY_BACKOFF_MAX_ENTRIES = 500;
 /** How long the gauge query may run; past it the flush skips the gauge for this minute. */
 const DUE_AGE_STATEMENT_TIMEOUT_MS = 2_000;
 
+/**
+ * How far the lower bound of the due query stays behind "now - mark": a decision is committed well within this after
+ * its `decided_at`, and the clocks of the worker and the database differ by less.
+ */
+export const DELAYED_BOUND_SLACK_MS = 60_000;
+/** The lower bound is dropped this often, so the whole history is read again (cheap insurance). */
+export const DELAYED_BOUND_RESET_MS = 60 * 60 * 1000;
+
 /** DI token for the optional 20-feature delayed ML shadow scorer (wired in ML M7). */
 export const DELAYED_ML_SCORER = Symbol('DELAYED_ML_SCORER');
 
@@ -123,9 +131,12 @@ SELECT e.transfer_id,
        e.at_ms::text AS at_ms,
        d.feature_snapshot->'ml' AS ml_features,
        d.feature_snapshot->'rule' AS rule_features
-  FROM public.v_graph_edges e
-  LEFT JOIN public.risk_decisions d ON d.transfer_id = e.transfer_id
- WHERE e.at_ms + $1::bigint <= $2::bigint
+  FROM public.risk_decisions d
+ CROSS JOIN LATERAL (
+   SELECT g.transfer_id, g.at_ms FROM public.v_graph_edges g WHERE g.transfer_id = d.transfer_id OFFSET 0
+ ) e
+ WHERE d.decided_at >= to_timestamp($6::float8 / 1000)
+   AND e.at_ms + $1::bigint <= $2::bigint
    AND (NOT $4::boolean OR EXISTS (
      SELECT 1 FROM public.risk_rule_sets s
       WHERE s.version = d.rule_set_version AND s.config ? 'model'
@@ -146,6 +157,11 @@ SELECT e.transfer_id,
 `.trim();
 
 /**
+ * The due query starts from the decisions, not from the transfers: a donation into a deferred-credit account has none
+ * (ADR-17), so it costs nothing here. $6 (ms) is the lower bound on `decided_at`: everything decided before it was
+ * already worked through. It is safe because a decision is never older than its transfer, so a transfer still to do
+ * with `at_ms >= bound` has `decided_at >= bound`, also when it was scored late.
+ *
  * Gauge (BL-458): seconds since the OLDEST transfer still waiting for a mark became due. 0 when none waits.
  * Read once per metrics flush, per mark of the rule set; backoff is NOT left out here, so a transfer stuck in
  * retries keeps the gauge up. Under the load test of 2026-12-04 the loop stopped scoring for good and nothing
@@ -274,6 +290,12 @@ export class DelayedGraphScoringService
   /** Transfers whose last attempt failed: when they may be tried again, and how many attempts failed. */
   private readonly backoff = new Map<string, { nextMs: number; attempts: number }>();
   private lastRetryMs = Number.NEGATIVE_INFINITY;
+  /** Per mark: the lower bound of the due query (see FIND_DUE_TRANSFERS_SQL). */
+  private readonly bounds = new Map<DelayedMarkHours, number>();
+  /** Per mark: `transfer|as_of_ms` -> time of the transfer, for those the graph could not read yet. */
+  private readonly unread = new Map<DelayedMarkHours, Map<string, number>>();
+  private boundsFor = '';
+  private boundsSinceMs = 0;
   private readonly loop = new PollingLoop(
     async () => {
       const outcome = await this.scoreDueOnce();
@@ -340,6 +362,7 @@ export class DelayedGraphScoringService
           1,
           marks.includes(168),
           [],
+          String(this.bounds.get(hours) ?? 0),
         ]);
       });
       if (rows.length > 0) {
@@ -373,6 +396,12 @@ export class DelayedGraphScoringService
     }
 
     const marks = await this.marks(this.delayedScorer);
+    // Another set of marks means another rule set, which may make old decisions due again.
+    if (marks.join() !== this.boundsFor || nowMs - this.boundsSinceMs >= DELAYED_BOUND_RESET_MS) {
+      this.bounds.clear();
+      this.boundsFor = marks.join();
+      this.boundsSinceMs = nowMs;
+    }
     const waiting = [...this.backoff].filter(([, b]) => b.nextMs > nowMs).map(([key]) => key);
     let processed = 0;
     let scored = 0;
@@ -385,8 +414,12 @@ export class DelayedGraphScoringService
         limit,
         marks.includes(168),
         waiting,
+        String(this.bounds.get(hours) ?? 0),
       ]);
-      if (due.length === 0) continue;
+      if (due.length === 0) {
+        this.advanceBound(hours, nowMs, markMs);
+        continue;
+      }
       const queries = due.map(row => ({
         transferId: row.transfer_id,
         asOfMs: Number(row.at_ms) + markMs,
@@ -398,6 +431,14 @@ export class DelayedGraphScoringService
         // Neo4j stopped the query on its read timeout: back the transfer off like a failed score, so the next
         // polls take the transfers after it (FIND_DUE_TRANSFERS_SQL leaves the keys in backoff out).
         this.deferKey(`${failed.transferId}|${failed.asOfMs}`, nowMs);
+        this.unreadOf(hours).set(`${failed.transferId}|${failed.asOfMs}`, failed.asOfMs - markMs);
+      }
+      for (const item of batch.items)
+        this.unreadOf(hours).delete(`${item.transferId}|${item.asOfMs}`);
+      // A full batch leaves later transfers for the next poll; the rows come ordered by time.
+      if (batch.items.length + (batch.failed?.length ?? 0) === due.length) {
+        const full = due.length >= limit ? Number(due[due.length - 1].at_ms) : undefined;
+        this.advanceBound(hours, nowMs, markMs, full);
       }
       const historicalOf = new Map(due.map(row => [row.transfer_id, row.ml_features]));
       const ruleOf = new Map(due.map(row => [row.transfer_id, row.rule_features]));
@@ -510,6 +551,27 @@ export class DelayedGraphScoringService
       );
       return 'failed';
     }
+  }
+
+  private unreadOf(hours: DelayedMarkHours): Map<string, number> {
+    let unread = this.unread.get(hours);
+    if (!unread) this.unread.set(hours, (unread = new Map<string, number>()));
+    return unread;
+  }
+
+  /**
+   * Moves the lower bound of a mark forward: to "now - mark - slack", but not past the last transfer of a full batch
+   * nor past a transfer the graph still has to read. It never moves back, except for those.
+   */
+  private advanceBound(
+    hours: DelayedMarkHours,
+    nowMs: number,
+    markMs: number,
+    lastMs?: number,
+  ): void {
+    const caughtUp = Math.min(nowMs, Date.now()) - markMs - DELAYED_BOUND_SLACK_MS;
+    const next = Math.max(this.bounds.get(hours) ?? 0, Math.min(caughtUp, lastMs ?? caughtUp));
+    this.bounds.set(hours, Math.max(0, Math.min(next, ...this.unreadOf(hours).values())));
   }
 
   /** Puts `transfer|as_of_ms` in exponential backoff; returns how many attempts have now failed. */

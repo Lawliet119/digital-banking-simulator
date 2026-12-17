@@ -147,10 +147,23 @@ describe('ML M10 one score at the marks 24 h and 168 h', () => {
       1000,
       true,
       [],
+      '0',
     ]);
     expect(due.map(r => r.transfer_id)).toContain(withRule);
     expect(due.map(r => r.transfer_id)).not.toContain(without);
     expect(due.find(r => r.transfer_id === withRule)?.rule_features).toEqual(RULE);
+    // The lower bound is on the time of the DECISION, so an old transfer scored late is still found.
+    const bounded = (from: number) =>
+      q<{ transfer_id: string }>(FIND_DUE_TRANSFERS_SQL, [
+        String(DAY),
+        String(AT + 3 * WEEK),
+        1000,
+        true,
+        [],
+        String(from),
+      ]);
+    expect((await bounded(Date.now() - 60_000)).map(r => r.transfer_id)).toContain(withRule);
+    expect(await bounded(Date.now() + 60_000)).toEqual([]);
   });
 
   it('TC-M10-64 the retry query leaves out a decision without the raw columns', async () => {
