@@ -13,7 +13,19 @@ import { Clock } from '@common/clock';
 import { runsJob } from '@common/app-role/app-role';
 import { safeErrorMetadata } from '@common/logging/logging.options';
 import { PollingLoop } from '@common/utils/polling-loop';
+import {
+  foldRows,
+  incrementalParams,
+  type Checkpoint,
+  type FoldRow,
+} from './reconciliation.checkpoint';
 import { countReconciliationRun } from './reconciliation.metrics';
+import {
+  RECONCILIATION_CHECK_SQL,
+  RECONCILIATION_FOLD_SQL,
+  RECONCILIATION_INCREMENTAL_SQL,
+  RECONCILIATION_MARK_SQL,
+} from './reconciliation.sql';
 import {
   classifyReconciliationSnapshot,
   failedReconciliationChecks,
@@ -24,139 +36,11 @@ import {
   type ReconciliationOutcome,
 } from './reconciliation.types';
 
-const DEFAULT_RECONCILIATION_STATEMENT_TIMEOUT_MS = 60_000;
+export { RECONCILIATION_CHECK_SQL };
 
-/**
- * Single read-only MVCC snapshot query checking all 4 ledger invariants (`DBS-117` DoD #2, #3):
- * 1. Total DEBIT equals total CREDIT across `public.ledger_entries`.
- * 2. Every row in `public.accounts` has `balance = SUM(CREDIT) - SUM(DEBIT)`.
- * 3. `SUM(accounts.balance) = 0`.
- * 4. Every `COMPLETED` transfer in `public.v_transfer_facts` has exactly 1 matching `DEBIT` and
- *    1 matching `CREDIT` in `public.ledger_entries`.
- * 5. (BL-421) The daily debit counter of every non-SYSTEM account (`accounts.sent_day`, `sent_today`,
- *    kept by the trigger of BL-418) equals the latest Vietnam day with a `DEBIT` line and that day's
- *    sum: the same rule as check 6 (`daily_debit_totals`) of `invariants.sql`, written in one pass.
- *
- * ADR-17: a transfer into a deferred-credit account has its DEBIT line at once and its CREDIT line
- * when the settlement job runs; the unsettled `pending_credits` rows are the money in flight. So
- * check 1 is "DEBIT − CREDIT = in flight", check 3 "sum of balances = −in flight", and check 4
- * expects no CREDIT line (instead of one) exactly for the transfers with an unsettled row. All read
- * in this one statement, so the in-flight total and the ledger come from the same snapshot.
- *
- * Uses `public.v_transfer_facts` (never `public.transfers`) so the least-privilege `dbs_worker`
- * role (`database-design.md` §8.1) can execute it without `SELECT` on `transfers`.
- */
-export const RECONCILIATION_CHECK_SQL = `
-WITH
-  unsettled AS (
-    SELECT transfer_id, amount
-    FROM public.pending_credits
-    WHERE settled_at IS NULL
-  ),
-  in_flight AS (
-    SELECT COALESCE(SUM(amount::numeric), 0) AS amount FROM unsettled
-  ),
-  entry_by_account AS (
-    SELECT
-      account_id,
-      COALESCE(SUM(amount::numeric) FILTER (WHERE direction = 'DEBIT'), 0) AS debit_amount,
-      COALESCE(SUM(amount::numeric) FILTER (WHERE direction = 'CREDIT'), 0) AS credit_amount
-    FROM public.ledger_entries
-    GROUP BY account_id
-  ),
-  entry_totals AS (
-    SELECT
-      COALESCE(SUM(debit_amount), 0) AS debit,
-      COALESCE(SUM(credit_amount), 0) AS credit
-    FROM entry_by_account
-  ),
-  balance_sum AS (
-    SELECT COALESCE(SUM(balance::numeric), 0) AS total_balance
-    FROM public.accounts
-  ),
-  -- BL-421: one pass over the DEBIT lines (a day and its sum per account), then the latest day only.
-  debit_by_day AS (
-    SELECT
-      account_id,
-      (created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS day,
-      SUM(amount::numeric) AS total
-    FROM public.ledger_entries
-    WHERE direction = 'DEBIT'
-    GROUP BY account_id, day
-  ),
-  latest_debit_day AS (
-    SELECT DISTINCT ON (account_id) account_id, day, total
-    FROM debit_by_day
-    ORDER BY account_id, day DESC
-  ),
-  counter_diffs AS (
-    SELECT 1
-    FROM public.accounts a
-    LEFT JOIN latest_debit_day l ON l.account_id = a.id
-    WHERE a.type <> 'SYSTEM'
-      AND (
-        a.sent_day IS DISTINCT FROM l.day
-        OR a.sent_today::numeric <> COALESCE(l.total, 0)
-      )
-    LIMIT 1
-  ),
-  account_diffs AS (
-    SELECT
-      a.id AS account_id,
-      a.balance::text AS balance,
-      COALESCE(e.credit_amount - e.debit_amount, 0)::text AS ledger_balance
-    FROM public.accounts a
-    LEFT JOIN entry_by_account e ON e.account_id = a.id
-    WHERE a.balance::numeric <> COALESCE(e.credit_amount - e.debit_amount, 0)
-    ORDER BY a.id ASC
-  ),
-  invalid_completed_transfers AS (
-    SELECT t.id
-    FROM public.v_transfer_facts t
-    LEFT JOIN public.ledger_entries e ON e.transfer_id = t.id
-    LEFT JOIN unsettled u ON u.transfer_id = t.id
-    WHERE t.status = 'COMPLETED'
-    GROUP BY t.id, t.amount, t.from_account_id, t.to_account_id, u.transfer_id
-    HAVING
-      COUNT(e.id) <> CASE WHEN u.transfer_id IS NULL THEN 2 ELSE 1 END
-      OR COUNT(e.id) FILTER (
-        WHERE e.direction = 'DEBIT'
-          AND e.amount = t.amount
-          AND e.account_id = t.from_account_id
-      ) <> 1
-      OR COUNT(e.id) FILTER (
-        WHERE e.direction = 'CREDIT'
-          AND e.amount = t.amount
-          AND e.account_id = t.to_account_id
-      ) <> CASE WHEN u.transfer_id IS NULL THEN 1 ELSE 0 END
-    LIMIT 1
-  )
-SELECT
-  et.debit::text AS total_debit,
-  et.credit::text AS total_credit,
-  bs.total_balance::text AS total_balance,
-  (et.debit - et.credit = fl.amount) AS debit_equals_credit,
-  (bs.total_balance = -fl.amount) AS total_balance_is_zero,
-  NOT EXISTS (SELECT 1 FROM invalid_completed_transfers) AS completed_pairs_valid,
-  NOT EXISTS (SELECT 1 FROM counter_diffs) AS daily_counters_valid,
-  COALESCE(
-    (
-      SELECT jsonb_agg(
-        jsonb_build_object(
-          'accountId', d.account_id::text,
-          'balance', d.balance,
-          'ledgerBalance', d.ledger_balance
-        )
-        ORDER BY d.account_id ASC
-      )
-      FROM account_diffs d
-    ),
-    '[]'::jsonb
-  ) AS mismatched_details
-FROM entry_totals et
-CROSS JOIN balance_sum bs
-CROSS JOIN in_flight fl
-`;
+const DEFAULT_RECONCILIATION_STATEMENT_TIMEOUT_MS = 60_000;
+/** Lines younger than this stay out of the checkpoint (see RECONCILIATION_MARK_SQL). */
+const DEFAULT_FOLD_MARGIN_SECONDS = 60;
 
 const INSERT_RECONCILIATION_RUN_SQL = `
 INSERT INTO public.reconciliation_runs (
@@ -173,11 +57,15 @@ INSERT INTO public.reconciliation_runs (
 
 export interface ReconcileOnceOptions {
   statementTimeoutMs?: number;
+  /** Tests fold at once (0); the job leaves the last minute out of its checkpoint. */
+  foldMarginSeconds?: number;
 }
 
 @Injectable()
 export class ReconciliationService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(ReconciliationService.name);
+  /** Kept only after a clean run; without it the next run reads the whole ledger. */
+  private checkpoint?: Checkpoint;
   private readonly loop = new PollingLoop(
     async () => {
       await this.reconcileOnce();
@@ -218,6 +106,7 @@ export class ReconciliationService implements OnApplicationBootstrap, OnApplicat
       this.logger.log(
         {
           event: 'reconciliation_run',
+          mode: outcome.mode,
           status: outcome.status,
           durationMs: outcome.finishedAt.getTime() - outcome.startedAt.getTime(),
           mismatchedAccounts: outcome.mismatchedAccounts,
@@ -226,6 +115,76 @@ export class ReconciliationService implements OnApplicationBootstrap, OnApplicat
       );
     }
     return outcome;
+  }
+
+  private classify(rows: RawReconciliationSnapshot[]): {
+    snapshot: RawReconciliationSnapshot;
+    classified: ClassifiedReconciliationRun;
+  } {
+    const raw = rows[0];
+    const snapshot: RawReconciliationSnapshot = {
+      total_debit: String(raw.total_debit),
+      total_credit: String(raw.total_credit),
+      total_balance: String(raw.total_balance),
+      debit_equals_credit: Boolean(raw.debit_equals_credit),
+      total_balance_is_zero: Boolean(raw.total_balance_is_zero),
+      completed_pairs_valid: Boolean(raw.completed_pairs_valid),
+      daily_counters_valid: Boolean(raw.daily_counters_valid),
+      mismatched_details: Array.isArray(raw.mismatched_details)
+        ? raw.mismatched_details
+        : (JSON.parse(String(raw.mismatched_details)) as MismatchedAccountDetail[]),
+    };
+    return { snapshot, classified: classifyReconciliationSnapshot(snapshot) };
+  }
+
+  /**
+   * The check of one run: on the lines after the checkpoint when there is a fresh one, on the whole ledger otherwise.
+   * A difference found on the new lines is never reported as it is: the whole ledger is read first.
+   * Returns the checkpoint to keep, `undefined` when the next run has to read everything.
+   */
+  private async check(manager: EntityManager, nowMs: number, foldMarginSeconds: number) {
+    const previous =
+      this.checkpoint && nowMs - this.checkpoint.fullAtMs < this.config.reconciliationFullIntervalMs
+        ? this.checkpoint
+        : undefined;
+    // Taken before the check: every line up to here was committed before the snapshot of the check.
+    const mark = async (from: string): Promise<string> =>
+      (
+        await manager.query<{ mark: string }[]>(RECONCILIATION_MARK_SQL, [from, foldMarginSeconds])
+      )[0].mark;
+
+    let base = previous;
+    let next = await mark(base?.mark ?? '0');
+    let result = this.classify(
+      await (base
+        ? manager.query<RawReconciliationSnapshot[]>(
+            RECONCILIATION_INCREMENTAL_SQL,
+            incrementalParams(base),
+          )
+        : manager.query<RawReconciliationSnapshot[]>(RECONCILIATION_CHECK_SQL)),
+    );
+    if (base && result.classified.status !== 'OK') {
+      base = undefined;
+      next = await mark('0');
+      result = this.classify(
+        await manager.query<RawReconciliationSnapshot[]>(RECONCILIATION_CHECK_SQL),
+      );
+    }
+
+    let checkpoint: Checkpoint | undefined;
+    if (result.classified.status === 'OK') {
+      const rows = await manager.query<FoldRow[]>(RECONCILIATION_FOLD_SQL, [
+        base?.mark ?? '0',
+        next,
+      ]);
+      checkpoint = {
+        mark: next,
+        fullAtMs: base?.fullAtMs ?? nowMs,
+        accounts: foldRows(base?.accounts ?? new Map(), rows),
+      };
+    }
+    const mode: 'full' | 'incremental' = base ? 'incremental' : 'full';
+    return { ...result, mode, checkpoint };
   }
 
   private async runOnce(options?: ReconcileOnceOptions): Promise<ReconciliationOutcome> {
@@ -249,21 +208,11 @@ export class ReconciliationService implements OnApplicationBootstrap, OnApplicat
           lockAcquired = true;
           startedAt = this.clock.now();
 
-          const rows = await manager.query<RawReconciliationSnapshot[]>(RECONCILIATION_CHECK_SQL);
-          const raw = rows[0];
-          const snapshot: RawReconciliationSnapshot = {
-            total_debit: String(raw.total_debit),
-            total_credit: String(raw.total_credit),
-            total_balance: String(raw.total_balance),
-            debit_equals_credit: Boolean(raw.debit_equals_credit),
-            total_balance_is_zero: Boolean(raw.total_balance_is_zero),
-            completed_pairs_valid: Boolean(raw.completed_pairs_valid),
-            daily_counters_valid: Boolean(raw.daily_counters_valid),
-            mismatched_details: Array.isArray(raw.mismatched_details)
-              ? raw.mismatched_details
-              : (JSON.parse(String(raw.mismatched_details)) as MismatchedAccountDetail[]),
-          };
-          const classified = classifyReconciliationSnapshot(snapshot);
+          const { snapshot, classified, mode, checkpoint } = await this.check(
+            manager,
+            startedAt.getTime(),
+            options?.foldMarginSeconds ?? DEFAULT_FOLD_MARGIN_SECONDS,
+          );
           const finishedAt = this.clock.now();
 
           await this.insertRun(manager, startedAt, finishedAt, classified);
@@ -289,10 +238,12 @@ export class ReconciliationService implements OnApplicationBootstrap, OnApplicat
             );
           }
 
+          this.checkpoint = checkpoint;
           return {
             executed: true,
             startedAt,
             finishedAt,
+            mode,
             ...classified,
           };
         },
@@ -328,6 +279,7 @@ export class ReconciliationService implements OnApplicationBootstrap, OnApplicat
         executed: true,
         startedAt,
         finishedAt,
+        mode: this.checkpoint ? 'incremental' : 'full',
         ...errorRun,
       };
     }

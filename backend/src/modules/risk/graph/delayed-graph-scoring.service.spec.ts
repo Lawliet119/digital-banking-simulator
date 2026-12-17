@@ -55,7 +55,14 @@ describe('DelayedGraphScoringService (G5 24h delayed mark)', () => {
       { enabled: true, user: 'neo4j', database: 'neo4j', delayedMarkMs: 180_000 },
     );
     await service.scoreDueOnce({ nowMs: 1_000_000, limit: 10 });
-    expect(query).toHaveBeenCalledWith(expect.any(String), ['180000', '1000000', 10, false, []]);
+    expect(query).toHaveBeenCalledWith(expect.any(String), [
+      '180000',
+      '1000000',
+      10,
+      false,
+      [],
+      '0',
+    ]);
   });
 
   describe('BL-458 a transfer Neo4j stops on the read timeout', () => {
@@ -120,6 +127,82 @@ describe('DelayedGraphScoringService (G5 24h delayed mark)', () => {
       await t.service.scoreDueOnce({ nowMs: DUE_AT + 1 });
       await t.service.scoreDueOnce({ nowMs: DUE_AT + 1 + DELAYED_RETRY_INTERVAL_MS + 60_000 });
       expect(t.dueCalls[1][4]).toEqual([]);
+    });
+  });
+
+  describe('due-query lower bound (decisions already worked through are not read again)', () => {
+    const AT = 1_700_000_000_000;
+    const DUE_AT = AT + DELAYED_MARK_MS;
+    const SLACK = 60_000;
+    const NOW = DUE_AT + 600_000;
+
+    function setup(
+      answer: (poll: number) => { id: string; atMs: number }[],
+      fail = new Set<string>(),
+    ) {
+      const bounds: string[] = [];
+      const db = {
+        query: jest.fn((sql: string, params: unknown[]) => {
+          if (sql !== FIND_DUE_TRANSFERS_SQL) return Promise.resolve([]);
+          bounds.push(params[5] as string);
+          const waiting = params[4] as string[];
+          return Promise.resolve(
+            answer(bounds.length)
+              .filter(r => !waiting.includes(`${r.id}|${r.atMs + DELAYED_MARK_MS}`))
+              .map(r => ({ transfer_id: r.id, at_ms: String(r.atMs), ml_features: null })),
+          );
+        }),
+      } as unknown as DataSource;
+      const graphFeatures = {
+        isEnabled: true,
+        computeOnlineBatch: jest.fn((queries: { transferId: string; asOfMs: number }[]) =>
+          Promise.resolve({
+            items: queries
+              .filter(q => !fail.has(q.transferId))
+              .map(q => ({ ...q, features: { inGraph: true } })),
+            failed: queries.filter(q => fail.has(q.transferId)),
+            latencyMs: 1,
+          }),
+        ),
+      } as unknown as GraphFeatureService;
+      return { service: new DelayedGraphScoringService(db, graphFeatures), bounds, fail };
+    }
+
+    it('starts from the beginning, then from the mark once everything due was processed', async () => {
+      const t = setup(() => [{ id: 'a', atMs: AT }]);
+      await t.service.scoreDueOnce({ nowMs: NOW });
+      await t.service.scoreDueOnce({ nowMs: NOW + 1_000 });
+      expect(t.bounds).toEqual(['0', String(NOW - DELAYED_MARK_MS - SLACK)]);
+    });
+
+    it('a full batch advances only to the last transfer it processed', async () => {
+      const t = setup(() => [
+        { id: 'a', atMs: AT },
+        { id: 'b', atMs: AT + 5 },
+      ]);
+      await t.service.scoreDueOnce({ nowMs: NOW, limit: 2 });
+      await t.service.scoreDueOnce({ nowMs: NOW, limit: 2 });
+      expect(t.bounds[1]).toBe(String(AT + 5));
+    });
+
+    it('never passes a transfer the graph could not read, and moves on once it could', async () => {
+      const t = setup(() => [{ id: 'slow', atMs: AT }], new Set(['slow']));
+      await t.service.scoreDueOnce({ nowMs: NOW });
+      await t.service.scoreDueOnce({ nowMs: NOW + 1_000 });
+      expect(t.bounds[1]).toBe(String(AT)); // held at the unread transfer
+      t.fail.clear();
+      await t.service.scoreDueOnce({ nowMs: NOW + DELAYED_RETRY_INTERVAL_MS + 2_000 });
+      await t.service.scoreDueOnce({ nowMs: NOW + DELAYED_RETRY_INTERVAL_MS + 3_000 });
+      expect(Number(t.bounds[3])).toBeGreaterThan(AT);
+    });
+
+    it('reads the whole history again after an hour', async () => {
+      const t = setup(() => []);
+      await t.service.scoreDueOnce({ nowMs: NOW });
+      await t.service.scoreDueOnce({ nowMs: NOW + 1_000 });
+      await t.service.scoreDueOnce({ nowMs: NOW + 3_600_000 });
+      expect(t.bounds[1]).not.toBe('0');
+      expect(t.bounds[2]).toBe('0');
     });
   });
 

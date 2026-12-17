@@ -87,6 +87,8 @@ Không thêm HTTP endpoint mới. Task cung cấp:
 
 ### 2.2 Bốn kiểm tra bất biến chỉ đọc trong một snapshot (`DoD #2`, `DoD #3`)
 
+> **Cập nhật 2026-12-17:** câu đọc cả sổ giờ là **lượt đủ**; giữa hai lượt đủ job chỉ cộng phần mới. Xem [brief sổ cái](../components/ledger/01-concept-brief.md), mục đối soát. SQL nằm ở `reconciliation.sql.ts`.
+
 Ngay sau khi lấy được khóa advisory, `ReconciliationService` ghi nhận `startedAt = this.clock.now()` và thực thi **một câu SQL `WITH ... SELECT` duy nhất** (`RECONCILIATION_CHECK_SQL`). Vì toàn bộ phép đọc nằm trong một câu lệnh `SELECT` duy nhất:
 - PostgreSQL dùng **cùng một MVCC snapshot** cho cả 4 phép kiểm tra (các giao dịch chuyển/nạp tiền đang diễn ra đồng thời hoặc đã commit trọn vẹn cả `transfers` + `ledger_entries` + `accounts`, hoặc chưa xuất hiện trong snapshot — không bao giờ thấy trạng thái nửa chừng).
 - Chỉ giữ `AccessShareLock` mức bảng của `SELECT`, **không giữ bất kỳ khóa hàng (`FOR UPDATE` / `FOR SHARE`) hay khóa ghi nào trên `accounts`**, nên không bao giờ chặn lệnh chuyển tiền hay nạp tiền.

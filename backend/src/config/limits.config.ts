@@ -34,6 +34,8 @@ export const limitsConfig = registerAs('limits', () => {
       lookupsPerMinute: env.RATE_LIMIT_LOOKUPS_PER_MINUTE,
     },
     reconciliationIntervalMs: env.RECONCILIATION_INTERVAL_MS,
+    /** How often the job reads the whole ledger again; between two such runs it adds only the new lines. */
+    reconciliationFullIntervalMs: env.RECONCILIATION_FULL_INTERVAL_MS,
     /** ADR-17: settlement of deferred credits (donation accounts) by the worker. */
     deferredCredit: {
       intervalMs: env.DEFERRED_CREDIT_INTERVAL_MS,

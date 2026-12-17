@@ -97,6 +97,7 @@ Mô hình «chiến dịch kêu gọi»: một quỹ công bố số tài khoả
 | `fanin_spend` | quỹ chi 100.000 đ cho điểm cứu trợ mỗi phút (khóa dòng quỹ giữa lúc tiền đổ vào) | | phải 201 |
 | `fanin_owner_read` | chủ quỹ đọc 20 dòng lịch sử mỗi 2 giây (thay cho trang công khai, chưa có) | | |
 
+- **Chọn lượt chạy (biến môi trường):** `FANIN_PLAN` để trống = bảng trên (30 phút); `short` = 100 (2 phút) → 200 (2 phút) → 300 (3 phút), để thử môi trường trước lượt đủ; `hold300` = 5 phút ở 300/giây. `FANIN_BACKGROUND` để trống = `baseline` giữa 3 khách; `population` = phiên J1/J2/J3 trên dân số; `none` = chỉ đánh vào quỹ, không nền và không ngưỡng của nền. Giá trị lạ bị từ chối để không chạy nhầm một lượt tốn tiền.
 - **Người gửi:** mặc định 200 (`LOAD_FANIN_SENDERS`), tối thiểu 120 để mỗi người ≤ 5 lệnh/giây ngay cả lúc dồn 600/giây. Kế hoạch ban đầu ghi 1.000; số người gửi không đổi việc của DB (mỗi lệnh vẫn khóa một dòng người gửi và dòng quỹ), chỉ thêm việc tạo người dùng.
 - **Số tiền:** cố định 1.000 đ như mọi bài tải (khoảng 376.000 lệnh). Số tiền thật 10k–500k sẽ vượt số dư và hạn mức ngày 200 triệu của người gửi mà không đổi gì ở DB.
 - **Chờ lâu hơn:** client chờ tới 10 giây (bài khác 2 giây) để đo được độ trễ lúc dồn cục thay vì cắt; VU tính cho khoảng 3 giây trễ ở mỗi pha (bản đầy đủ tối đa 2.710 VU, nên dùng máy tải `t3.large`).

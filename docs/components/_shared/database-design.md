@@ -446,6 +446,7 @@ CREATE TABLE fraud_rule_hits (
 - `feature_snapshot` chỉ bị ép là object; allowlist FRAUD-API-01 §2.3 (không ID, tên, email, ghi chú, nhãn) do writer DBS-111 kiểm.
 - `probability` `NaN`/`Infinity`/`-Infinity` bị `risk_decisions_status_probability` từ chối; `fraud_rule_hits_weight_check` ép `weight >= 0`.
 - Migration từ chối (`55000`) khi `fraud_flags` có cờ chưa có decision; revert từ chối khi `risk_decisions` có dòng.
+- Index BRIN `risk_decisions_decided_at_brin` (migration `1795000055000`, 2026-12-17): job chấm lại mốc 24/168 giờ chỉ đọc các quyết định mới hơn mốc nó đã xử lý xong, thay vì quét mọi lệnh chuyển. Mốc nằm trong bộ nhớ; sau khi worker khởi động và mỗi giờ nó đọc lại từ đầu, lượt đó đắt hơn (đo trên DB thử 268 nghìn lệnh: khoảng 1,6 giây, các lượt sau dưới 1 ms).
 
 ### 4.9 `notification_log`, `reconciliation_runs`
 

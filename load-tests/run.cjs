@@ -142,7 +142,7 @@ async function main(argv = process.argv.slice(2)) {
         loadFixture(env.LOAD_FIXTURE),
         baseUrl,
       );
-      assertTokensOutliveRun(fixture, durationSeconds(kind, smoke));
+      assertTokensOutliveRun(fixture, durationSeconds(kind, smoke, env.FANIN_PLAN));
       const before = await snapshot(fixture);
       let fanInBefore = null;
       if (fanIn) {
@@ -150,7 +150,7 @@ async function main(argv = process.argv.slice(2)) {
         const f = fixture.fanIn;
         assertTokensOutliveRun(
           { customers: [f.fund, f.relief, ...f.senders] },
-          durationSeconds(kind, smoke),
+          durationSeconds(kind, smoke, env.FANIN_PLAN),
         );
         fanInBefore = await snapshotFanIn(fixture);
         writeFileSync(
@@ -158,14 +158,14 @@ async function main(argv = process.argv.slice(2)) {
           JSON.stringify({ runId, fund: fanInBefore.fund, at: fanInBefore.at }),
         );
         // Own senders are budgeted here; population donors share the population budget below (donations added to the total).
-        const perSender = Math.ceil(fanInTransfers(smoke) / Math.max(1, f.senders.length));
+        const perSender = Math.ceil(fanInTransfers(smoke, env.FANIN_PLAN) / Math.max(1, f.senders.length));
         for (const c of f.senders)
           requireBudget(
             fanInBefore.accounts.find((a) => a.id === c.accountId),
             perSender,
           );
       }
-      const total = maxTransfers(kind, smoke) + (fanIn && fixture.fanIn.donors === "population" ? fanInTransfers(smoke) : 0);
+      const total = maxTransfers(kind, smoke) + (fanIn && fixture.fanIn.donors === "population" ? fanInTransfers(smoke, env.FANIN_PLAN) : 0);
       const byId = new Map(before.accounts.map((a) => [a.id, a]));
       if (fixture.population) {
         const perCustomer = Math.ceil(total / fixture.customers.length);
@@ -194,7 +194,7 @@ async function main(argv = process.argv.slice(2)) {
       let injector = null;
       if (isV2 && env.LOAD_INJECT_FRAUD === "1") {
         const injProfile = kind === "v2-baseline" && !smoke ? "baseline" : "smoke";
-        const injDuration = Math.max(10, durationSeconds(kind, smoke) - 20);
+        const injDuration = Math.max(10, durationSeconds(kind, smoke, env.FANIN_PLAN) - 20);
         injector = spawnAsync(
           process.execPath,
           [
@@ -219,7 +219,7 @@ async function main(argv = process.argv.slice(2)) {
           join(results, "summary.json"),
           join(__dirname, `${kind}.js`),
         ],
-        { cwd: __dirname, timeout: (durationSeconds(kind, smoke) + 60) * 1000 },
+        { cwd: __dirname, timeout: (durationSeconds(kind, smoke, env.FANIN_PLAN) + 60) * 1000 },
       );
       if (injector) {
         await new Promise((resolveDone) => {

@@ -5,6 +5,7 @@ import { parsePositiveMoney } from '@common/money';
 import type { TransactionService } from '@database/transaction.service';
 import { countReconciliationRun, RECONCILIATION_RUNS_METRIC } from './reconciliation.metrics';
 import { ReconciliationService } from './reconciliation.service';
+import { RECONCILIATION_FOLD_SQL, RECONCILIATION_MARK_SQL } from './reconciliation.sql';
 
 const config = {
   transfer: {
@@ -16,6 +17,7 @@ const config = {
   outbox: { retentionDays: 7, processedEventsRetentionDays: 7 },
   rateLimit: { transfersPerMinute: 10, requestsPerIpPerMinute: 100, lookupsPerMinute: 20 },
   reconciliationIntervalMs: 300_000,
+  reconciliationFullIntervalMs: 3_600_000,
   deferredCredit: { intervalMs: 1000, batchSize: 5000 },
   deposit: {
     perTx: parsePositiveMoney('2000000000'),
@@ -51,6 +53,9 @@ function fake(script: (sql: string, call: number) => unknown): {
   const manager = {
     query: jest.fn((sql: string) => {
       queries.push(sql);
+      // The checkpoint statements around the check carry no rows here.
+      if (sql === RECONCILIATION_MARK_SQL) return Promise.resolve([{ mark: '0' }]);
+      if (sql === RECONCILIATION_FOLD_SQL) return Promise.resolve([]);
       return Promise.resolve().then(() => script(sql, queries.length));
     }),
   };

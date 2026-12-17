@@ -89,6 +89,7 @@ export interface Env {
   RATE_LIMIT_LOOKUPS_PER_MINUTE: number;
 
   RECONCILIATION_INTERVAL_MS: number;
+  RECONCILIATION_FULL_INTERVAL_MS: number;
   DEFERRED_CREDIT_INTERVAL_MS: number;
   DEFERRED_CREDIT_BATCH_SIZE: number;
   DONATION_SUMMARY_INTERVAL_MS: number;
@@ -309,6 +310,8 @@ export const validationSchema = Joi.object<Env>({
   RATE_LIMIT_LOOKUPS_PER_MINUTE: Joi.number().integer().min(1).default(20),
 
   RECONCILIATION_INTERVAL_MS: Joi.number().integer().min(1000).max(86_400_000).default(300_000),
+  // 0 = every run reads the whole ledger.
+  RECONCILIATION_FULL_INTERVAL_MS: Joi.number().integer().min(0).max(86_400_000).default(3_600_000),
   // ADR-17: how often the worker credits deferred-credit (donation) accounts, and how many pending
   // credits one settlement writes at most (the bound of settle_pending_credits is 20000).
   DEFERRED_CREDIT_INTERVAL_MS: Joi.number().integer().min(100).max(60_000).default(1000),

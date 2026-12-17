@@ -48,6 +48,7 @@ describe('BL-421 reconciliation checks the daily debit counter (real PostgreSQL)
       outbox: { retentionDays: 7, processedEventsRetentionDays: 7 },
       rateLimit: { transfersPerMinute: 10, requestsPerIpPerMinute: 100, lookupsPerMinute: 20 },
       reconciliationIntervalMs: 300_000,
+      reconciliationFullIntervalMs: 3_600_000,
       deferredCredit: { intervalMs: 1000, batchSize: 5000 },
       deposit: {
         perTx: parsePositiveMoney('2000000000'),

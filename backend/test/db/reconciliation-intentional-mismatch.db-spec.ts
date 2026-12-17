@@ -3,11 +3,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionService } from '@database/transaction.service';
 import { SystemClock } from '@common/clock';
-import {
-  ReconciliationService,
-  type ReconciliationOutcome,
-  type ClassifiedReconciliationRun,
-} from '@modules/ledger';
+import { ReconciliationService, type ReconciliationOutcome } from '@modules/ledger';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
@@ -16,11 +12,9 @@ import { fundAccount } from '../support/fund';
 type App = Awaited<ReturnType<typeof startDepositApp>>;
 type Target = Awaited<ReturnType<typeof seedDepositTarget>> & { token: string };
 
-function assertExecuted(run: ReconciliationOutcome): asserts run is {
-  executed: true;
-  startedAt: Date;
-  finishedAt: Date;
-} & ClassifiedReconciliationRun {
+function assertExecuted(
+  run: ReconciliationOutcome,
+): asserts run is Extract<ReconciliationOutcome, { executed: true }> {
   expect(run.executed).toBe(true);
   if (!run.executed) {
     throw new Error('Expected reconciliation run to be executed');
@@ -104,6 +98,7 @@ describe('DBS-118: intentional mismatch and concurrent transfers lifecycle', () 
       outbox: { retentionDays: 7, processedEventsRetentionDays: 7 },
       rateLimit: { transfersPerMinute: 10, requestsPerIpPerMinute: 100, lookupsPerMinute: 20 },
       reconciliationIntervalMs: 300_000,
+      reconciliationFullIntervalMs: 3_600_000,
       deferredCredit: { intervalMs: 1000, batchSize: 5000 },
       deposit: {
         perTx: parsePositiveMoney('2000000000'),
@@ -328,6 +323,7 @@ describe('DBS-118: boundary case - large signed integer precision', () => {
       outbox: { retentionDays: 7, processedEventsRetentionDays: 7 },
       rateLimit: { transfersPerMinute: 10, requestsPerIpPerMinute: 100, lookupsPerMinute: 20 },
       reconciliationIntervalMs: 300_000,
+      reconciliationFullIntervalMs: 3_600_000,
       deferredCredit: { intervalMs: 1000, batchSize: 5000 },
       deposit: {
         perTx: parsePositiveMoney('2000000000'),

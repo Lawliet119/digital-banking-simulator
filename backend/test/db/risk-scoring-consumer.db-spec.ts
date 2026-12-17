@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { installSilentRootLogger } from '../support/silent-root-logger';
 import { register as defaultRegister } from 'prom-client';
+import request from 'supertest';
 import { DataSource } from 'typeorm';
 import type { DomainEvent } from '@common/events';
 import { MetricsService } from '@common/metrics';
@@ -244,6 +245,44 @@ describe('DBS-111 risk scoring consumer on PostgreSQL', () => {
       await count("processed_events WHERE consumer = 'risk' AND event_id = $1", [payload.eventId]),
     ).toBe(1);
     expect(await count('risk_decisions WHERE transfer_id = $1', [payload.transferId])).toBe(0);
+  });
+
+  it('TC-111-20 a transfer into a deferred-credit account is not scored; money out of the fund and ordinary transfers still are', async () => {
+    const operator = await app.issuer.token('operator', { sub: randomUUID() });
+    const donor = await fx.customer('Lê Văn Góp');
+    const fund = await fx.customer('Quỹ Ủng Hộ');
+    await fx.deposit(donor.accounts[0], '1000000');
+    await fx.deposit(fund.accounts[0], '1000000');
+    const setDeferred = (action: 'enable' | 'disable') =>
+      request(app.url)
+        .post(`/v1/operator/accounts/${fund.accounts[0]}/deferred-credit/${action}`)
+        .auth(operator, { type: 'bearer' })
+        .send({ reason: 'Quy tu thien' })
+        .expect(200);
+    await setDeferred('enable');
+    const donationId = await fx.transfer(donor.token, donor.accounts[0], fund.accounts[0], '1000');
+    const payoutId = await fx.transfer(fund.token, fund.accounts[0], donor.accounts[0], '2000');
+    const extract = jest.spyOn(parts.provider, 'extract');
+
+    const donation = await eventFor(db.runner, donationId);
+    await parts.consumer.handle(donation, message(1));
+    expect(await count('risk_decisions WHERE transfer_id = $1', [donationId])).toBe(0);
+    expect(await count('fraud_flags WHERE transfer_id = $1', [donationId])).toBe(0);
+    // Handled: claimed like a deposit, so the message is not redelivered, and no feature was read.
+    expect(
+      await count("processed_events WHERE consumer = 'risk' AND event_id = $1", [donation.eventId]),
+    ).toBe(1);
+    expect(extract).not.toHaveBeenCalled();
+
+    await parts.consumer.handle(await eventFor(db.runner, payoutId), message(1));
+    expect(await count('risk_decisions WHERE transfer_id = $1', [payoutId])).toBe(1);
+
+    // What makes it a donation is the row written with the transfer, not the flag of the account today.
+    await q('SELECT * FROM settle_pending_credits($1::uuid, 1000)', [fund.accounts[0]]);
+    const late = { ...donation, eventId: randomUUID() };
+    await setDeferred('disable');
+    await parts.consumer.handle(late, message(1));
+    expect(await count('risk_decisions WHERE transfer_id = $1', [donationId])).toBe(0);
   });
 
   it('TC-111-08 an AccountStatusChanged on risk-events is poison at once and writes nothing', async () => {
