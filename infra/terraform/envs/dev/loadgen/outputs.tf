@@ -32,3 +32,13 @@ output "redis_auth_secret_arn" {
   description = "Secret AUTH token của Valkey (REDIS_AUTH_SECRET_ID của run.env). Rỗng khi tắt."
   value       = var.redis_fault_enabled ? local.base.redis_auth_secret_arn : ""
 }
+
+output "jwks_bucket" {
+  description = "Bucket khóa công khai (self_signed_jwks=true): JWKS_BUCKET trong run.env. Rỗng khi tắt."
+  value       = try(aws_s3_bucket.jwks[0].bucket, "")
+}
+
+output "jwks_issuer_url" {
+  description = "Issuer của token tự ký: LOAD_TOKEN_ISSUER trong run.env và COGNITO_ISSUER của api qua api_extra_environment. Rỗng khi tắt."
+  value       = try("https://${aws_s3_bucket.jwks[0].bucket_regional_domain_name}", "")
+}

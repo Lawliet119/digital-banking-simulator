@@ -265,3 +265,12 @@ test("fan-in with population donors: the customers donate, there are no own send
   // A VU checks the fixture before the shared array of customers exists.
   assert.doesNotThrow(() => validateFanIn({ ...f, customers: undefined }, 5));
 });
+
+test("populationBudget: donations cost their own amount, only background transfers are priced as v2 transfers", async () => {
+  const { populationBudget } = await import("../lib/config.js");
+  // The full fund run with population donors and no background: 8.000 donors on a 50M clean deposit.
+  assert.equal(populationBudget({ customers: 8000, background: 0, donations: fanInTransfers(false, "full") }), 48_000n);
+  assert.equal(populationBudget({ customers: 8000, background: 43_201, donations: 0 }), 9_000_000n);
+  assert.equal(populationBudget({ customers: 8000, background: 43_201, donations: 376_011 }), 9_048_000n);
+  assert.equal(populationBudget({ customers: 10, background: 400, donations: 0 }), 60_000_000n);
+});

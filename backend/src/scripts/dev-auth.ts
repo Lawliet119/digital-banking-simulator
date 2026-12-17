@@ -102,6 +102,9 @@ export interface TokenClaimsOptions {
   iat?: number;
   /** Seconds since the epoch. Defaults to `iat + 900`. */
   exp?: number;
+  /** `iss` and `client_id`; default to the local ones. The load test passes those of its temporary stack. */
+  issuer?: string;
+  clientId?: string;
 }
 
 function assertEpoch(name: string, value: number): void {
@@ -132,8 +135,8 @@ export function buildAccessTokenClaims(options: TokenClaimsOptions): Record<stri
   }
   return {
     sub,
-    iss: LOCAL_ISSUER,
-    client_id: LOCAL_CLIENT_ID,
+    iss: options.issuer ?? LOCAL_ISSUER,
+    client_id: options.clientId ?? LOCAL_CLIENT_ID,
     token_use: 'access',
     'cognito:groups': [options.role],
     jti: randomUUID(),

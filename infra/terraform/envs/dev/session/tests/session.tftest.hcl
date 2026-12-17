@@ -1394,3 +1394,33 @@ run "bl464_container_insights_rejects_invalid" {
 
   expect_failures = [var.container_insights]
 }
+
+# Đo tải không Cognito: api xác minh token bằng khóa công khai của máy tải, đặt trên một bucket S3 (COGNITO_ISSUER).
+run "loadtest_api_extra_environment_accepts_s3_issuer" {
+  command = apply
+
+  variables {
+    api_extra_environment = {
+      COGNITO_ISSUER = "https://dbs-loadgen-jwks-123456789012-ap-southeast-2.s3.ap-southeast-2.amazonaws.com"
+    }
+  }
+
+  assert {
+    condition = [
+      for e in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].environment : e.value if e.name == "COGNITO_ISSUER"
+    ] == ["https://dbs-loadgen-jwks-123456789012-ap-southeast-2.s3.ap-southeast-2.amazonaws.com"]
+    error_message = "the issuer replaces the pool's, once"
+  }
+}
+
+run "loadtest_api_extra_environment_rejects_other_issuers" {
+  command = plan
+
+  variables {
+    api_extra_environment = {
+      COGNITO_ISSUER = "https://issuer.example.com"
+    }
+  }
+
+  expect_failures = [var.api_extra_environment]
+}

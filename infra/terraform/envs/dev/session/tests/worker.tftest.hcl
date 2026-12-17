@@ -183,7 +183,7 @@ run "worker_task_definition" {
     condition = (
       toset([for e in jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment : e.name]) == toset([
         "NODE_ENV", "APP_ROLE", "TRUST_PROXY_HOPS", "AWS_REGION", "LOG_LEVEL", "COGNITO_USER_POOL_ID", "COGNITO_CLIENT_ID", "COGNITO_ISSUER",
-        "DB_HOST", "DB_PORT", "DB_NAME", "DATABASE_SSL", "DATABASE_SSL_CA_PATH", "REDIS_HOST", "REDIS_PORT", "SQS_RISK_QUEUE_URL", "SQS_NOTIFICATION_QUEUE_URL", "RECONCILIATION_INTERVAL_MS", "OUTBOX_RELAY_IDLE_DELAY_MS", "OUTBOX_RELAY_BATCH_SIZE", "WORKER_JOBS",
+        "DB_HOST", "DB_PORT", "DB_NAME", "DATABASE_SSL", "DATABASE_SSL_CA_PATH", "REDIS_HOST", "REDIS_PORT", "SQS_RISK_QUEUE_URL", "SQS_NOTIFICATION_QUEUE_URL", "RECONCILIATION_INTERVAL_MS", "RECONCILIATION_FULL_INTERVAL_MS", "OUTBOX_RELAY_IDLE_DELAY_MS", "OUTBOX_RELAY_BATCH_SIZE", "WORKER_JOBS",
       ])
     )
     error_message = "worker env must be exactly the documented set: no SQS_ENDPOINT, no PORT, no secrets in plain text"

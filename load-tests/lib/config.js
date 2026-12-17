@@ -611,6 +611,15 @@ export function populationRequiredBudget(transfersPerCustomer) {
   return scaled > minOne ? scaled : minOne;
 }
 
+/**
+ * What one population customer must hold before a run: the background transfers at the v2 budget above, plus its share of
+ * the donations, which are AMOUNT each. Pricing donations as v2 transfers asks for more than the clean deposit.
+ */
+export function populationBudget({ customers, background, donations }) {
+  const transfers = background ? populationRequiredBudget(Math.ceil(background / customers)) : 0n;
+  return transfers + BigInt(Math.ceil(donations / customers)) * BigInt(AMOUNT);
+}
+
 export function requireBudget(row, transfers, limit = dailyLimit(), perTransfer = AMOUNT) {
   const required =
     typeof perTransfer === "bigint" ? perTransfer : BigInt(transfers) * BigInt(perTransfer);

@@ -225,3 +225,41 @@ run "redis_fault_enabled_is_scoped" {
     error_message = "outputs feed REDIS_FAULT_NACL_ID and REDIS_FAULT_DENY_CIDRS; the deny CIDRs are the public subnets, never the private ones"
   }
 }
+
+# Đo tải không Cognito: bucket khóa công khai chỉ có khi bật, và chỉ công khai đúng một tệp.
+run "jwks_bucket_is_off_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(aws_s3_bucket.jwks) == 0 && output.jwks_issuer_url == ""
+    error_message = "a normal load stack must not create a public bucket"
+  }
+}
+
+run "jwks_bucket_makes_only_the_key_file_public" {
+  command = apply
+
+  variables {
+    self_signed_jwks = true
+  }
+
+  override_resource {
+    target = aws_s3_bucket.jwks
+    values = {
+      arn                         = "arn:aws:s3:::dbs-loadgen-jwks-123456789012-ap-southeast-2"
+      bucket_regional_domain_name = "dbs-loadgen-jwks-123456789012-ap-southeast-2.s3.ap-southeast-2.amazonaws.com"
+    }
+  }
+
+  assert {
+    condition = [
+      for s in jsondecode(aws_s3_bucket_policy.jwks[0].policy).Statement : [s.Action, s.Resource] if s.Effect == "Allow"
+    ] == [["s3:GetObject", "arn:aws:s3:::dbs-loadgen-jwks-123456789012-ap-southeast-2/.well-known/jwks.json"]]
+    error_message = "anonymous read covers the public key file and nothing else"
+  }
+
+  assert {
+    condition     = output.jwks_issuer_url == "https://dbs-loadgen-jwks-123456789012-ap-southeast-2.s3.ap-southeast-2.amazonaws.com"
+    error_message = "the issuer is the bucket's https address, without a trailing slash"
+  }
+}
