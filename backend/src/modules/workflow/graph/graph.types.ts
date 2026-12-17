@@ -25,7 +25,9 @@ export type FieldType =
   /** A fraud flag of the account the form names, by transfer id. */
   | 'fraud_flag'
   /** A money-laundering alert the account the form names is part of. */
-  | 'graph_alert';
+  | 'graph_alert'
+  /** The notes handed over, `500000:10,100000:2`; their total is the money field named by `matches`. */
+  | 'cash_count';
 
 export interface StaffFilter {
   role: 'operator';
@@ -47,6 +49,8 @@ export interface StartField {
   requiredIf?: RequiredIf;
   options?: string[];
   staffFilter?: StaffFilter;
+  /** A `cash_count` only: the key of the required money field its notes must add up to. */
+  matches?: string;
 }
 
 export interface StartConfig {

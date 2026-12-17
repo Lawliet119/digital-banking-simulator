@@ -67,7 +67,7 @@ for (let wave = 1; wave <= Number(waves); wave += 1) {
   const fresh = await call(A, 'POST', '/v1/accounts', { type: 'CHECKING' });
   // Counter deposit (ADR-25): the operator of this script must be a registered maker.
   const depositSlip = await uploadSlip(operator);
-  const paid = await call(operator, 'POST', '/v1/workflows/counter-deposit/start', { input: { accountNumber: fresh.accountNumber, amount: '21000000', payerName: 'Seed', payerIdNumber: '000000000000', depositSlip } }, true);
+  const paid = await call(operator, 'POST', '/v1/workflows/counter-deposit/start', { input: { accountNumber: fresh.accountNumber, amount: '21000000', cashCount: '500000:42', payerName: 'Seed', payerIdNumber: '000000000000', depositSlip } }, true);
   if (paid.status !== 'COMPLETED') throw new Error(`nạp tiền chưa xong: lượt ${paid.instanceId} đang ${paid.status}`);
   const toB = await firstChecking(B);
   const toC = await firstChecking(C);

@@ -23,6 +23,52 @@ const run = (raw: unknown, allowed = [checkerId], fields = FIELDS) =>
   validateStartInput(fields, raw, { staffLookup: staffLookup(allowed), starterId, limits: LIMITS });
 const base = { accountNumber: '0123 4567 8901', amount: '250000000', approver: checkerId };
 
+describe('validateStartInput: cash count', () => {
+  const cash: StartField[] = [
+    { key: 'amount', label: 'Số tiền', type: 'money', required: true },
+    { key: 'cashCount', label: 'Bảng kê', type: 'cash_count', required: true, matches: 'amount' },
+  ];
+  const count = (amount: string, cashCount: string) => run({ amount, cashCount }, [], cash);
+
+  it('keeps the canonical string when the notes add up to the amount', async () => {
+    expect(await count('5200000', '100000:2,500000:10')).toEqual({
+      ok: true,
+      input: { amount: '5200000', cashCount: '500000:10,100000:2' },
+    });
+  });
+
+  it.each([
+    ['5201000', '500000:10,100000:2', 'CASH_COUNT_MISMATCH'],
+    ['5199000', '500000:10,100000:2', 'CASH_COUNT_MISMATCH'],
+    ['1500', '1000:1', 'CASH_COUNT_MISMATCH'],
+    ['5200000', '500000:10,100000:0', 'INVALID_CASH_COUNT'],
+    ['5200000', 'nonsense', 'INVALID_CASH_COUNT'],
+  ])('refuses amount %s counted as %s', async (amount, cashCount, code) => {
+    expect(await count(amount, cashCount)).toEqual({
+      ok: false,
+      issues: [{ field: 'cashCount', code }],
+    });
+  });
+
+  it('asks for the count, and says nothing about the total of an amount that is wrong', async () => {
+    expect(await run({ amount: '5000' }, [], cash)).toEqual({
+      ok: false,
+      issues: [{ field: 'cashCount', code: 'REQUIRED' }],
+    });
+    expect(await count('0', '1000:1')).toEqual({
+      ok: false,
+      issues: [{ field: 'amount', code: 'INVALID_MONEY' }],
+    });
+  });
+
+  it('compares after every field is read, whatever the order of the form', async () => {
+    const reversed = [cash[1], cash[0]];
+    expect(await run({ amount: '1000', cashCount: '2000:1' }, [], reversed)).toMatchObject({
+      issues: [{ field: 'cashCount', code: 'CASH_COUNT_MISMATCH' }],
+    });
+  });
+});
+
 describe('validateStartInput', () => {
   it('TC-WF-30 normalises a valid input', async () => {
     const result = await run({ ...base, note: '  Hồ sơ HS-2291 ' });

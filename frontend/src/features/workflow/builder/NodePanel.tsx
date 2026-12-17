@@ -20,6 +20,7 @@ const FIELD_TYPES: [string, string][] = [
   ['text', 'Chữ'],
   ['email', 'Email'],
   ['money', 'Số tiền'],
+  ['cash_count', 'Bảng kê tiền'],
   ['account_number', 'Số tài khoản'],
   ['select', 'Danh sách chọn'],
   ['id_number', 'CCCD'],
@@ -75,12 +76,15 @@ function StartFieldCard({
   field,
   index,
   keys,
+  moneyKeys,
   onChange,
   onRemove,
 }: {
   field: StartField;
   index: number;
   keys: string[];
+  /** Keys of the money fields: what a cash count may be matched against. */
+  moneyKeys: string[];
   onChange: (field: StartField) => void;
   onRemove: () => void;
 }) {
@@ -95,6 +99,8 @@ function StartFieldCard({
     const rest: StartField = { ...field, type: next };
     delete rest.options;
     delete rest.staffFilter;
+    delete rest.matches;
+    if (next === 'cash_count') rest.matches = moneyKeys[0] ?? '';
     if (next === 'select') rest.options = [];
     if (next === 'staff') rest.staffFilter = { role: 'operator', kind: 'checker' };
     setTyped('');
@@ -133,6 +139,14 @@ function StartFieldCard({
                 .filter(Boolean),
             });
           }}
+        />
+      )}
+      {type === 'cash_count' && (
+        <Select
+          label="Ô tiền đối chiếu"
+          value={text(field.matches)}
+          options={[['', 'Chọn'], ...moneyKeys.map((key): [string, string] => [key, key])]}
+          onChange={matches => onChange({ ...field, matches })}
         />
       )}
       {type === 'staff' && (
@@ -208,6 +222,7 @@ export function StartEditor({
 }) {
   const fields = startFields(config);
   const keys = fields.map(field => text(field.key));
+  const moneyKeys = fields.filter(field => field.type === 'money').map(field => text(field.key));
   // Cards hold local input state, so removing one must not hand its state to the next.
   const [generation, setGeneration] = useState(0);
   const set = (next: StartField[]) => onChange({ ...config, fields: next });
@@ -219,6 +234,7 @@ export function StartEditor({
           field={field}
           index={index}
           keys={keys}
+          moneyKeys={moneyKeys}
           onChange={next => set(fields.map((other, i) => (i === index ? next : other)))}
           onRemove={() => {
             setGeneration(value => value + 1);

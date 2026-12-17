@@ -102,7 +102,7 @@ test("P0-C runInjection executes all 6 patterns including mid-run ATO_DRAIN and 
     assert(entries.every((e) => e.label === "FRAUD"));
     // Verify ATO_DRAIN opened a fresh account and deposited 13M then drained 12M
     const atoDeposit = calls.find((c) => c.path === "/v1/workflows/counter-deposit/start");
-    assert.deepEqual(atoDeposit.body.input, { accountNumber: "100000000006", amount: "13000000", payerName: "Load test", payerIdNumber: "000000000000", depositSlip: "slip-1" });
+    assert.deepEqual(atoDeposit.body.input, { accountNumber: "100000000006", amount: "13000000", cashCount: "500000:26", payerName: "Load test", payerIdNumber: "000000000000", depositSlip: "slip-1" });
     const atoEntry = entries.find((e) => e.pattern === "ATO_DRAIN");
     assert.equal(atoEntry.steps[0].amount, "12000000");
   } finally {

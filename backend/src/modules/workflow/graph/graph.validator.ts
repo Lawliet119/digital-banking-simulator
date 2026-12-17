@@ -57,6 +57,7 @@ const FIELD_TYPES = new Set([
   'file',
   'fraud_flag',
   'graph_alert',
+  'cash_count',
 ]);
 const REQUIRED_IF_OPS = new Set(['==', '!=', '>']);
 const GUARD_OPS = new Set(['>', '>=', '<', '<=', '==', '!=']);
@@ -68,7 +69,11 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
 
 /** What is wrong with one field of a start form, or `null`. The key has its own check. */
-function fieldProblem(field: Record<string, unknown>, keys: Set<unknown>): string | null {
+function fieldProblem(
+  field: Record<string, unknown>,
+  keys: Set<unknown>,
+  all: unknown[],
+): string | null {
   if (!isText(field.label)) return 'needs a label';
   if (typeof field.type !== 'string' || !FIELD_TYPES.has(field.type)) return 'has an unknown type';
   if (typeof field.required !== 'boolean') return 'must say whether it is required';
@@ -77,6 +82,18 @@ function fieldProblem(field: Record<string, unknown>, keys: Set<unknown>): strin
     !(Array.isArray(field.options) && field.options.length > 0 && field.options.every(isText))
   ) {
     return 'needs options';
+  }
+  if (
+    field.type === 'cash_count' &&
+    !all.some(
+      other =>
+        isObject(other) &&
+        other.key === field.matches &&
+        other.type === 'money' &&
+        other.required === true,
+    )
+  ) {
+    return 'needs a required money field to match';
   }
   if (field.type === 'staff') {
     const filter = field.staffFilter;
@@ -294,7 +311,7 @@ export function validateGraph(
         });
       }
       seen.add(key);
-      const problem = fieldProblem(raw, keys);
+      const problem = fieldProblem(raw, keys, raws);
       if (problem) {
         issues.push({ code: 'BAD_CONFIG', nodeId: node.id, message: `Field "${key}" ${problem}` });
       }

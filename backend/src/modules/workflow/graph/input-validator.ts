@@ -1,3 +1,4 @@
+import { parseCashCount } from '@common/money/cash-count';
 import { resolveRef } from './expression';
 import type { StaffFilter, StartField } from './graph.types';
 
@@ -69,6 +70,10 @@ async function clean(
       const email = raw.normalize('NFC').trim().toLowerCase();
       if (email.length > 254 || !EMAIL.test(email)) return { code: 'INVALID_EMAIL' };
       return { value: email };
+    }
+    case 'cash_count': {
+      const counted = parseCashCount(raw);
+      return counted ? { value: counted.value } : { code: 'INVALID_CASH_COUNT' };
     }
     case 'money':
       return MONEY.test(raw) ? { value: raw } : { code: 'INVALID_MONEY' };
@@ -153,6 +158,15 @@ export async function validateStartInput(
     const attempted = Object.prototype.hasOwnProperty.call(source, field.key);
     if (!present && !attempted && isRequired(field, values, ctx)) {
       issues.push({ field: field.key, code: 'REQUIRED' });
+    }
+  }
+  // Only now is every field read: a count is compared with its amount wherever the two sit in the form.
+  for (const field of fields) {
+    if (field.type !== 'cash_count' || !field.matches) continue;
+    if (!Object.prototype.hasOwnProperty.call(values, field.key)) continue;
+    if (!Object.prototype.hasOwnProperty.call(values, field.matches)) continue;
+    if (parseCashCount(values[field.key])?.total !== BigInt(values[field.matches])) {
+      issues.push({ field: field.key, code: 'CASH_COUNT_MISMATCH' });
     }
   }
   if (issues.length > 0) return { ok: false, issues };

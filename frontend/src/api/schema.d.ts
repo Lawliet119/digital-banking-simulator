@@ -2894,9 +2894,15 @@ export interface components {
         | 'id_number'
         | 'file'
         | 'fraud_flag'
-        | 'graph_alert';
+        | 'graph_alert'
+        | 'cash_count';
       /** @example true */
       required: boolean;
+      /**
+       * @description A cash_count field only: the key of the money field its notes must add up to
+       * @example amount
+       */
+      matches?: string;
       /**
        * @description `{ field, op, value }`: required when the other field matches. `perAccount: true` means `value` is the whole approval threshold and the real bound is `GET /v1/workflow-deposit-allowance`.
        * @example {
@@ -2990,7 +2996,7 @@ export interface components {
       /** @example money */
       type: string;
       /**
-       * @description A staff field shows the person’s email, not their id. A citizen id is masked, except to the checker of an open task of the run. A file field shows the file’s name.
+       * @description A staff field shows the person’s email, not their id. A citizen id is masked, except to the checker of an open task of the run. A file field shows the file’s name. A cash_count field is the canonical count, largest note first: `500000:10,100000:2`.
        * @example 150000000
        */
       value: string;

@@ -69,6 +69,18 @@ export async function customerWithAccount(
   return { sub, fullName, accountId: body.id, accountNumber: body.accountNumber };
 }
 
+/** The fewest notes that add up to an amount that is a multiple of 1.000. */
+function cashCountOf(amount: string) {
+  let left = BigInt(amount);
+  return [500000n, 200000n, 100000n, 50000n, 20000n, 10000n, 5000n, 2000n, 1000n]
+    .flatMap(note => {
+      const count = left / note;
+      left %= note;
+      return count > 0n ? [`${note}:${count}`] : [];
+    })
+    .join(',');
+}
+
 /** A counter cash-in below the approval threshold: a fresh maker starts `counter-deposit` (ADR-25). */
 export async function deposit(
   request: APIRequestContext,
@@ -95,6 +107,7 @@ export async function deposit(
       input: {
         accountNumber: account.accountNumber,
         amount,
+        cashCount: cashCountOf(amount),
         payerName: 'Người nộp e2e',
         payerIdNumber: '000000000000',
         depositSlip,

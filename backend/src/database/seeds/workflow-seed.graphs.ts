@@ -381,6 +381,20 @@ export const COUNTER_DEPOSIT_FILES_GRAPH: SeedGraph = (() => {
   return graph;
 })();
 
+/** `counter-deposit` with the notes counted at the counter, which must add up to the amount. */
+export const COUNTER_DEPOSIT_CASH_GRAPH: SeedGraph = (() => {
+  const graph = clone(COUNTER_DEPOSIT_FILES_GRAPH);
+  const all = fieldsIn(graph);
+  all.splice(all.findIndex(field => field.key === 'amount') + 1, 0, {
+    key: 'cashCount',
+    label: 'Bảng kê tiền',
+    type: 'cash_count',
+    required: true,
+    matches: 'amount',
+  });
+  return graph;
+})();
+
 /** `fraud-review` with the document a reason rests on: the customer's report or the police letter. */
 export const FRAUD_REVIEW_FILES_GRAPH: SeedGraph = (() => {
   const graph = clone(FRAUD_REVIEW_REASON_GRAPH);

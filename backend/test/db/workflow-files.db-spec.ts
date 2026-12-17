@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
+import { cashOf } from '../support/counter-deposit';
 import { checkLedgerInvariants } from '../support/invariants';
 
 const THRESHOLD = 100_000_000n;
@@ -64,6 +65,7 @@ describe('Workflow file attachments', () => {
   const cash = (accountNumber: string, amount: string, extra: Input = {}): Input => ({
     accountNumber,
     amount,
+    cashCount: cashOf(amount),
     payerName: 'Lê Văn Nộp',
     payerIdNumber: '079203004567',
     ...extra,

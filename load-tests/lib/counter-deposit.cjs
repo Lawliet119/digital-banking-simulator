@@ -1,3 +1,14 @@
+/** The fewest notes that add up to an amount; the form refuses one that is not a multiple of 1.000. */
+function cashCountOf(amount) {
+  let left = BigInt(amount);
+  const parts = [];
+  for (const note of [500000n, 200000n, 100000n, 50000n, 20000n, 10000n, 5000n, 2000n, 1000n]) {
+    if (left >= note) parts.push(`${note}:${left / note}`);
+    left %= note;
+  }
+  return parts.join(",");
+}
+
 /**
  * Puts money into an account the way the counter does (ADR-25): starts the `counter-deposit` workflow.
  * The operator token must belong to a registered maker, and the amount must be at or below the approval
@@ -16,6 +27,7 @@ async function counterDeposit(call, baseUrl, token, account, amount, key) {
       input: {
         accountNumber: account.accountNumber,
         amount,
+        cashCount: cashCountOf(amount),
         payerName: "Load test",
         payerIdNumber: "000000000000",
         depositSlip: slip.json.id,

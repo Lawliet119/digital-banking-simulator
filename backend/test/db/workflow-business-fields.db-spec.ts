@@ -3,7 +3,7 @@ import request from 'supertest';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
 import { checkLedgerInvariants } from '../support/invariants';
-import { startWithFiles } from '../support/counter-deposit';
+import { cashOf, startWithFiles } from '../support/counter-deposit';
 
 const THRESHOLD = 100_000_000n;
 const CCCD = '079203004567';
@@ -66,6 +66,7 @@ describe('Business fields of the planted workflows', () => {
   const cash = (number: string, amount: string, extra: Input = {}): Input => ({
     accountNumber: number,
     amount,
+    cashCount: cashOf(amount),
     payerName: 'Lê Văn Nộp',
     payerIdNumber: CCCD,
     ...extra,
@@ -150,6 +151,7 @@ describe('Business fields of the planted workflows', () => {
       const res = await start('counter-deposit', {
         accountNumber: target.number,
         amount: '5000000',
+        cashCount: '500000:10',
       }).expect(422);
       expect(res.body.issues).toEqual([
         { field: 'payerName', code: 'REQUIRED' },

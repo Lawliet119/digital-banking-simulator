@@ -9,6 +9,7 @@ import { Field } from '../../components/Field';
 import { Icon } from '../../components/Icon';
 import { PageHead } from '../../components/ui';
 import { accountNumberError, cleanAccountNumber } from '../../lib/account-number';
+import { cashTotal } from '../../lib/cash-count';
 import { formatDateTime } from '../../lib/dates';
 import { beginAttempt, settleAttempt } from '../../lib/idempotency';
 import { formatVnd, parseVndInput } from '../../lib/money';
@@ -20,6 +21,7 @@ import {
   staffFilterOf,
   visibleFields,
 } from '../../lib/workflow';
+import { CashCount } from './CashCount';
 import { FileInput } from './FileInput';
 import { optionLabel, patternLabel } from './labels';
 
@@ -142,6 +144,17 @@ export function StartFormPage() {
     });
   }
 
+  /** The amount a cash count has to add up to, once it is typed as a number. */
+  function expectedOf(field: StartField): bigint | undefined {
+    const amount = parseVndInput(values[field.matches ?? ''] ?? '');
+    return amount === null ? undefined : BigInt(amount);
+  }
+  const miscounted = shown.some(field => {
+    const value = values[field.key] ?? '';
+    const expected = field.type === 'cash_count' ? expectedOf(field) : undefined;
+    return value !== '' && expected !== undefined && cashTotal(value) !== expected;
+  });
+
   function problemOf(field: StartField): string | undefined {
     const value = values[field.key] ?? '';
     if (field.type === 'money' && value && parseVndInput(value) === null)
@@ -156,6 +169,7 @@ export function StartFormPage() {
     event.preventDefault();
     setTouched(true);
     const blocked =
+      miscounted ||
       missing.length > 0 ||
       shown.some(field => {
         const value = values[field.key] ?? '';
@@ -223,6 +237,17 @@ export function StartFormPage() {
                     key={field.key}
                     field={field}
                     value={value}
+                    onChange={next => set(field.key, next)}
+                  />
+                );
+              if (field.type === 'cash_count')
+                return (
+                  <CashCount
+                    key={field.key}
+                    label={field.label}
+                    value={value}
+                    expected={expectedOf(field)}
+                    error={problemOf(field)}
                     onChange={next => set(field.key, next)}
                   />
                 );
@@ -302,7 +327,7 @@ export function StartFormPage() {
             >
               Hủy
             </button>
-            <button type="submit" disabled={sending || uploading > 0}>
+            <button type="submit" disabled={sending || uploading > 0 || miscounted}>
               <Icon name="play" size={16} /> Bắt đầu
             </button>
           </div>

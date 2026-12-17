@@ -466,6 +466,42 @@ describe('validateGraph', () => {
     );
   });
 
+  it.each<[string, Record<string, unknown>, boolean]>([
+    ['the required amount', { matches: 'amount' }, true],
+    ['nothing', {}, false],
+    ['a field that does not exist', { matches: 'total' }, false],
+    ['a field that is not money', { matches: 'accountNumber' }, false],
+    ['itself', { matches: 'cashCount' }, false],
+  ])('a cash count that matches %s', (_name, extra, allowed) => {
+    const graph = valid();
+    (graph.nodes[0].config as StartConfig).fields.push({
+      key: 'cashCount',
+      label: 'Bảng kê',
+      type: 'cash_count',
+      required: true,
+      ...extra,
+    });
+    expect(validateGraph(graph, catalog)).toEqual(
+      allowed ? [] : [expect.objectContaining({ code: 'BAD_CONFIG', nodeId: 's' })],
+    );
+  });
+
+  it('a cash count cannot match an optional amount', () => {
+    const graph = valid();
+    const fields = (graph.nodes[0].config as StartConfig).fields;
+    fields.push({ key: 'fee', label: 'Phí', type: 'money', required: false });
+    fields.push({
+      key: 'cashCount',
+      label: 'Bảng kê',
+      type: 'cash_count',
+      required: true,
+      matches: 'fee',
+    });
+    expect(validateGraph(graph, catalog)).toEqual([
+      expect.objectContaining({ code: 'BAD_CONFIG', nodeId: 's' }),
+    ]);
+  });
+
   it('TC-WF-49 does not trust the shape of the JSON it is given', () => {
     expect(validateGraph({ nodes: 'x', edges: null } as never, catalog).length).toBeGreaterThan(0);
     expect(

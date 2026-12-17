@@ -4,6 +4,7 @@ import {
   sampleIdCardQr,
   type SampleIdCard,
 } from '@common/id-card/id-card-sample';
+import { cashCountOf } from '@common/money/cash-count';
 
 /**
  * BL-252: phần lõi của seed, KHÔNG import `dev-auth` (công cụ ký token, bị loại khỏi image production theo ADR-06).
@@ -337,6 +338,7 @@ export async function counterDeposit(
         input: {
           accountNumber: account.accountNumber,
           amount,
+          cashCount: cashCountOf(BigInt(amount)),
           ...SEED_PAYER,
           depositSlip: await uploadSeedSlip(baseUrl, token),
         },

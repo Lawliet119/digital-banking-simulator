@@ -121,6 +121,7 @@ export class StartFieldDto {
       'file',
       'fraud_flag',
       'graph_alert',
+      'cash_count',
     ],
     example: 'money',
   })
@@ -134,8 +135,14 @@ export class StartFieldDto {
     | 'id_number'
     | 'file'
     | 'fraud_flag'
-    | 'graph_alert';
+    | 'graph_alert'
+    | 'cash_count';
   @ApiProperty({ example: true }) required!: boolean;
+  @ApiPropertyOptional({
+    description: 'A cash_count field only: the key of the money field its notes must add up to',
+    example: 'amount',
+  })
+  matches?: string;
   @ApiPropertyOptional({
     type: 'object',
     additionalProperties: true,
@@ -216,7 +223,8 @@ export class FieldValueDto {
   @ApiProperty({
     description:
       'A staff field shows the person’s email, not their id. A citizen id is masked, except to the ' +
-      'checker of an open task of the run. A file field shows the file’s name.',
+      'checker of an open task of the run. A file field shows the file’s name. A cash_count field is ' +
+      'the canonical count, largest note first: `500000:10,100000:2`.',
     example: '150000000',
   })
   value!: string;

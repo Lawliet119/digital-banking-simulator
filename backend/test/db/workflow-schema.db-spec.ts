@@ -76,7 +76,7 @@ describe('Workflow engine schema', () => {
         key: 'counter-deposit',
         startRoles: ['operator'],
         startKind: 'maker',
-        version: 4,
+        version: 5,
         status: 'published',
       },
       {
