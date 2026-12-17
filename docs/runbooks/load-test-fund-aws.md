@@ -9,6 +9,7 @@
 - [ ] Image `dbs-api:<SHA40>` của commit cần đo đã có trên ECR. Workflow `Image` chỉ lấy được role AWS từ `main`: hoặc đo một commit đã merge, hoặc tự build và push tag bằng SHA của commit cần đo. Dùng đúng tag này ngay lần `apply` đầu.
 - [ ] `aws s3control get-public-access-block --account-id <id>`: nếu cấp account đang chặn bucket policy công khai thì dừng và hỏi.
 - [ ] `export AWS_PROFILE=<profile> AWS_REGION=ap-southeast-2`. `base` đã apply.
+- [ ] Từ lúc `apply` `session` tới lúc hủy: **không merge vào `main`**. Workflow `Deploy` chạy sau mỗi image mới và sẽ đổi task definition giữa lượt đo.
 - [ ] Quota Fargate đủ 6 vCPU: `api` 4 × 0,5 + `worker` 3 × 0,5 + `worker-graph` 2 = 5,5.
 
 ## 1. Máy tải và bucket khóa công khai (rẻ, làm trước RDS)
