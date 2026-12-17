@@ -36,6 +36,17 @@ variable "reconciliation_interval_ms" {
   }
 }
 
+variable "reconciliation_full_interval_ms" {
+  description = "Giữa hai lượt đọc cả sổ, job đối soát chỉ cộng phần mới (RECONCILIATION_FULL_INTERVAL_MS). 0 = lượt nào cũng đọc cả sổ; mặc định 1 giờ như ứng dụng."
+  type        = number
+  default     = 3600000
+
+  validation {
+    condition     = var.reconciliation_full_interval_ms >= 0 && var.reconciliation_full_interval_ms <= 86400000
+    error_message = "reconciliation_full_interval_ms must be between 0 and 86400000."
+  }
+}
+
 # DBS-175: chu kỳ poll khi rảnh và cỡ lô của outbox relay (chạy trong worker). Mặc định là giá trị code vẫn dùng (500 ms, 100 sự kiện):
 # không đặt thì hành vi không đổi. Mỗi lần đổi là một lần triển khai lại worker (task definition mới); số đo ở
 # docs/components/load-tests/06-ket-qua-thoi-gian-toi-co-2026-11-22.md.
@@ -181,6 +192,7 @@ locals {
     { name = "SQS_NOTIFICATION_QUEUE_URL", value = local.base.sqs_notification_queue_url },
     # DBS-123: job đối soát mỗi 60 s để MISMATCH tới alarm trong 5 phút.
     { name = "RECONCILIATION_INTERVAL_MS", value = tostring(var.reconciliation_interval_ms) },
+    { name = "RECONCILIATION_FULL_INTERVAL_MS", value = tostring(var.reconciliation_full_interval_ms) },
     # DBS-175: poll và lô của relay.
     { name = "OUTBOX_RELAY_IDLE_DELAY_MS", value = tostring(var.relay_idle_delay_ms) },
     { name = "OUTBOX_RELAY_BATCH_SIZE", value = tostring(var.relay_batch_size) },

@@ -9,6 +9,10 @@
 #                              tải từ s3://$BUCKET/$FANIN_TOKENS_S3_KEY rồi xóa ngay, cả trên máy lẫn trong bucket.
 #   quiesce                    đợi hệ thống lặng: hai lần đếm bảng transfers cách nhau 30 giây phải bằng nhau (chạy trước
 #                              `duplicate`, vì postflight của nó so delta chính xác toàn bảng)
+#   self-sign                  (đo tải không Cognito, `LOAD_SELF_SIGNED=1`) tạo khóa RS256 trên máy này, đẩy khóa công khai
+#                              lên s3://$JWKS_BUCKET/.well-known/jwks.json và ký token cho prepare-population/fan-in
+#   self-sign-check            api có chấp nhận token tự ký không (chạy trước prepare-population)
+#   self-sign-destroy          xóa khóa riêng và token tự ký (chạy cuối phiên)
 #   run <kịch bản> [--smoke]   chạy `node load-tests/run.cjs` (luôn kèm checker bất biến DBS-69), rút gọn raw.json bằng
 #                              aggregate-raw.cjs, nén raw, ghi exit.json và run.log cạnh kết quả, đẩy tất cả lên S3
 #
@@ -22,7 +26,56 @@ HOME_DIR=/opt/loadgen
 export PATH="$HOME_DIR/node/bin:$HOME_DIR/k6:$PATH"
 # shellcheck disable=SC1091
 source "$HOME_DIR/run.env"
-: "${BUCKET:?}" "${BASE_URL:?}" "${DB_HOST:?}" "${TOKENS_S3_KEY:?}"
+# LOAD_SELF_SIGNED=1 (run.env): không dùng Cognito, token do máy tải tự ký (xem `self-sign`); nếu không thì như trước.
+SELF_SIGNED_DIR="$HOME_DIR/self-signed"
+
+# Đặt biến $1 = đường dẫn tệp token cho prepare-*: tệp tự ký (tên $3) hoặc tệp tải từ s3://$BUCKET/$2.
+fetch_tokens() {
+  if [ "${LOAD_SELF_SIGNED:-0}" = 1 ]; then
+    export "$1=$SELF_SIGNED_DIR/$3"
+    [ -s "$SELF_SIGNED_DIR/$3" ] || { echo "chưa có token tự ký: chạy \`self-sign\` trước" >&2; exit 1; }
+  else
+    export "$1=$HOME_DIR/$3"
+    aws s3 cp "s3://$BUCKET/$2" "$HOME_DIR/$3" --only-show-errors
+    chmod 600 "$HOME_DIR/$3"
+  fi
+}
+# Xóa tệp token khỏi máy và, nếu đến từ S3, khỏi bucket.
+drop_tokens() {
+  shred -u "$1" 2>/dev/null || rm -f "$1"
+  [ "${LOAD_SELF_SIGNED:-0}" = 1 ] || aws s3 rm "s3://$BUCKET/$2" --only-show-errors
+}
+
+# Hai lệnh này không cần DB hay ALB, nên chạy được ngay sau khi dựng stack loadgen: thử bucket khóa công khai TRƯỚC khi
+# tốn tiền dựng RDS.
+case "${1:-}" in
+  self-sign)
+    # Cặp khóa mới, khóa công khai lên bucket JWKS (stack loadgen, `self_signed_jwks = true`), rồi ký token cho dân số
+    # và quỹ. Khóa riêng không rời máy này. Cần trong run.env: JWKS_BUCKET, LOAD_TOKEN_ISSUER, LOAD_TOKEN_CLIENT_ID.
+    : "${JWKS_BUCKET:?}" "${LOAD_TOKEN_ISSUER:?}" "${LOAD_TOKEN_CLIENT_ID:?}"
+    mkdir -p "$SELF_SIGNED_DIR" && chmod 700 "$SELF_SIGNED_DIR"
+    cd "$HOME_DIR/src"
+    export AUTH_KEY_DIR="$SELF_SIGNED_DIR/keys" LOAD_TOKEN_ISSUER LOAD_TOKEN_CLIENT_ID
+    sign() { (cd backend && node -r ts-node/register -r tsconfig-paths/register ../load-tests/self-signed-tokens.cjs "$@"); }
+    # Giữ khóa đã có: api đã tải khóa công khai cũ, đổi khóa giữa phiên làm token sau không xác minh được ngay.
+    [ -s "$AUTH_KEY_DIR/private.pem" ] || sign keys
+    aws s3 cp "$AUTH_KEY_DIR/jwks.json" "s3://$JWKS_BUCKET/.well-known/jwks.json" --content-type application/json --only-show-errors
+    # Đúng đường api sẽ đi: HTTPS công khai, không dùng quyền IAM của máy.
+    curl -fsS -m 10 "$LOAD_TOKEN_ISSUER/.well-known/jwks.json" | cmp - "$AUTH_KEY_DIR/jwks.json" ||
+      { echo "không đọc được khóa công khai tại $LOAD_TOKEN_ISSUER/.well-known/jwks.json" >&2; exit 1; }
+    LOAD_POP_CLEAN="${LOAD_POP_CLEAN:-8000}" LOAD_POP_AGENTS="${LOAD_POP_AGENTS:-200}" sign tokens "$SELF_SIGNED_DIR"
+    exit 0
+    ;;
+  self-sign-destroy)
+    find "$SELF_SIGNED_DIR" -type f -exec shred -u {} + 2>/dev/null || true
+    rm -rf "$SELF_SIGNED_DIR"
+    echo "đã xóa khóa riêng và token tự ký"
+    exit 0
+    ;;
+esac
+
+: "${BUCKET:?}" "${BASE_URL:?}" "${DB_HOST:?}"
+[ "${LOAD_SELF_SIGNED:-0}" = 1 ] || : "${TOKENS_S3_KEY:?}"
 
 secret_json="$(aws secretsmanager get-secret-value --secret-id dbs/dev/db-readonly --region ap-southeast-2 --query SecretString --output text)"
 db_user="$(printf '%s' "$secret_json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).username))')"
@@ -58,42 +111,47 @@ case "${1:-}" in
     echo "prepare exit=$status (token đã xóa khỏi máy và bucket)"
     exit "$status"
     ;;
+  self-sign-check)
+    # Sau khi api của stack đo chạy, TRƯỚC khi chuẩn bị hàng nghìn khách: api có nhận token tự ký không. Chỉ đọc.
+    for who in operator load-pop-merchant; do
+      code="$(node -e 'const t=require(process.argv[1]);process.stdout.write("Authorization: Bearer "+(process.argv[2]==="operator"?t.operator:t.users[process.argv[2]]))' \
+        "$SELF_SIGNED_DIR/pop-tokens.json" "$who" | curl -sk -m 10 -o /dev/null -w '%{http_code}' -H @- "$BASE_URL/v1/accounts")"
+      echo "$who: HTTP $code"
+      case "$code" in
+        000 | 401 | 5??) echo "api không nhận token tự ký (xem COGNITO_ISSUER, COGNITO_CLIENT_ID, bucket JWKS)" >&2; exit 1 ;;
+      esac
+    done
+    ;;
   prepare-fan-in)
-    : "${FANIN_TOKENS_S3_KEY:?}"
+    [ "${LOAD_SELF_SIGNED:-0}" = 1 ] || : "${FANIN_TOKENS_S3_KEY:?}"
     [ -s "$LOAD_FIXTURE" ] || { echo "chạy prepare trước (fixture chưa có)" >&2; exit 2; }
     if grep -q '"fanIn"' "$LOAD_FIXTURE"; then
-      aws s3 rm "s3://$BUCKET/$FANIN_TOKENS_S3_KEY" --only-show-errors || true
+      [ "${LOAD_SELF_SIGNED:-0}" = 1 ] || aws s3 rm "s3://$BUCKET/$FANIN_TOKENS_S3_KEY" --only-show-errors || true
       echo "fixture đã có phần fan-in (BL-213: không seed lại trên DB đã đo)"
       exit 0
     fi
-    export LOAD_FANIN_TOKENS_FILE="$HOME_DIR/fanin-tokens.json"
-    aws s3 cp "s3://$BUCKET/$FANIN_TOKENS_S3_KEY" "$LOAD_FANIN_TOKENS_FILE" --only-show-errors
-    chmod 600 "$LOAD_FANIN_TOKENS_FILE"
+    fetch_tokens LOAD_FANIN_TOKENS_FILE "${FANIN_TOKENS_S3_KEY:-}" fanin-tokens.json
     status=0
     (cd backend && NODE_TLS_REJECT_UNAUTHORIZED=0 LOAD_FANIN_SENDERS="${LOAD_FANIN_SENDERS:-200}" \
       node -r ts-node/register -r tsconfig-paths/register ../load-tests/prepare-fan-in.cjs) || status=$?
-    shred -u "$LOAD_FANIN_TOKENS_FILE" 2>/dev/null || rm -f "$LOAD_FANIN_TOKENS_FILE"
-    aws s3 rm "s3://$BUCKET/$FANIN_TOKENS_S3_KEY" --only-show-errors
+    drop_tokens "$LOAD_FANIN_TOKENS_FILE" "${FANIN_TOKENS_S3_KEY:-}"
     echo "prepare-fan-in exit=$status (token đã xóa khỏi máy và bucket)"
     exit "$status"
     ;;
   prepare-population)
-    : "${POP_TOKENS_S3_KEY:?}"
+    [ "${LOAD_SELF_SIGNED:-0}" = 1 ] || : "${POP_TOKENS_S3_KEY:?}"
     if [ -s "$LOAD_FIXTURE" ] && grep -q '"population"' "$LOAD_FIXTURE"; then
-      aws s3 rm "s3://$BUCKET/$POP_TOKENS_S3_KEY" --only-show-errors || true
+      [ "${LOAD_SELF_SIGNED:-0}" = 1 ] || aws s3 rm "s3://$BUCKET/$POP_TOKENS_S3_KEY" --only-show-errors || true
       echo "fixture đã có dân số v2 (BL-213: không seed lại trên DB đã đo)"
       exit 0
     fi
-    export LOAD_POP_TOKENS_FILE="$HOME_DIR/pop-tokens.json"
-    aws s3 cp "s3://$BUCKET/$POP_TOKENS_S3_KEY" "$LOAD_POP_TOKENS_FILE" --only-show-errors
-    chmod 600 "$LOAD_POP_TOKENS_FILE"
+    fetch_tokens LOAD_POP_TOKENS_FILE "${POP_TOKENS_S3_KEY:-}" pop-tokens.json
     status=0
     (cd backend && NODE_TLS_REJECT_UNAUTHORIZED=0 \
       LOAD_POP_CLEAN="${LOAD_POP_CLEAN:-8000}" LOAD_POP_AGENTS="${LOAD_POP_AGENTS:-200}" \
       LOAD_POP_SEED="${LOAD_POP_SEED:-dbs-load-v2}" LOAD_POP_CONCURRENCY="${LOAD_POP_CONCURRENCY:-50}" \
       node -r ts-node/register -r tsconfig-paths/register ../load-tests/prepare-population.cjs) || status=$?
-    shred -u "$LOAD_POP_TOKENS_FILE" 2>/dev/null || rm -f "$LOAD_POP_TOKENS_FILE"
-    aws s3 rm "s3://$BUCKET/$POP_TOKENS_S3_KEY" --only-show-errors
+    drop_tokens "$LOAD_POP_TOKENS_FILE" "${POP_TOKENS_S3_KEY:-}"
     echo "prepare-population exit=$status (token đã xóa khỏi máy và bucket)"
     exit "$status"
     ;;
@@ -170,7 +228,7 @@ case "${1:-}" in
     exit "$code"
     ;;
   *)
-    echo "Dùng: loadgen-run.sh prepare | prepare-fan-in | prepare-population | quiesce | run <scenario> [--smoke]" >&2
+    echo "Dùng: loadgen-run.sh prepare | self-sign | self-sign-check | self-sign-destroy | prepare-fan-in | prepare-population | quiesce | run <scenario> [--smoke]" >&2
     exit 2
     ;;
 esac

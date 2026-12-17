@@ -35,3 +35,9 @@ variable "redis_fault_enabled" {
   type        = bool
   default     = false
 }
+
+variable "self_signed_jwks" {
+  description = "Đo tải không Cognito: tạo thêm một bucket chỉ công khai đúng tệp khóa .well-known/jwks.json của máy tải (jwks.tf)."
+  type        = bool
+  default     = false
+}
