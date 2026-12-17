@@ -43,6 +43,17 @@ function plannedParties(clean, agents) {
 const STAFF = 3;
 const staffSubs = () => Array.from({ length: STAFF }, (_, i) => `load-pop-staff-${i + 1}`);
 
+/**
+ * Whether the counter still has to pay this party in. Money already there means the database has been used (BL-213),
+ * except with `LOAD_POP_RESUME=1`, which continues a seed that stopped part way (a trial with a few customers, a
+ * network failure): a party holding exactly its own deposit has been paid and is left alone.
+ */
+function depositNeeded(balance, deposit, resume) {
+  if (BigInt(balance) === 0n) return deposit !== "0";
+  if (resume && deposit !== "0" && BigInt(balance) === BigInt(deposit)) return false;
+  throw new Error("Account already has money; use a fresh load database (BL-213)");
+}
+
 async function onboard(baseUrl, operator, party, token) {
   const signUp = await call(baseUrl, "/v1/customers/me", token, { method: "POST", body: person(party.role, party.index) });
   if (![200, 201, 409].includes(signUp.status)) throw new Error(`Sign-up failed for ${party.sub} (${signUp.status})`);
@@ -54,9 +65,8 @@ async function onboard(baseUrl, operator, party, token) {
     if (opened.status !== 201) throw new Error("Cannot open CHECKING");
     checking = opened.json;
   }
-  if (BigInt(checking.balance ?? "0") !== 0n) throw new Error("Account already has money; use a fresh load database (BL-213)");
   const deposit = party.role === "clean" ? CLEAN_DEPOSIT : party.role === "agent" ? AGENT_DEPOSIT : "0";
-  if (deposit !== "0") {
+  if (depositNeeded(checking.balance ?? "0", deposit, process.env.LOAD_POP_RESUME === "1")) {
     await counterDeposit(call, baseUrl, operator, checking, deposit, randomUUID());
   }
   const sub = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).sub;
@@ -197,6 +207,7 @@ if (require.main === module)
   });
 module.exports = {
   preparePopulation,
+  depositNeeded,
   plannedParties,
   person,
   staffSubs,

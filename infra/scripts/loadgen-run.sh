@@ -46,8 +46,8 @@ drop_tokens() {
   [ "${LOAD_SELF_SIGNED:-0}" = 1 ] || aws s3 rm "s3://$BUCKET/$2" --only-show-errors
 }
 
-# Hai lệnh này không cần DB hay ALB, nên chạy được ngay sau khi dựng stack loadgen: thử bucket khóa công khai TRƯỚC khi
-# tốn tiền dựng RDS.
+# Ba lệnh này không cần DB. `self-sign` và `self-sign-destroy` không cần cả ALB, nên chạy được ngay sau khi dựng stack
+# loadgen: thử bucket khóa công khai TRƯỚC khi tốn tiền dựng RDS.
 case "${1:-}" in
   self-sign)
     # Cặp khóa mới, khóa công khai lên bucket JWKS (stack loadgen, `self_signed_jwks = true`), rồi ký token cho dân số
@@ -56,7 +56,7 @@ case "${1:-}" in
     mkdir -p "$SELF_SIGNED_DIR" && chmod 700 "$SELF_SIGNED_DIR"
     cd "$HOME_DIR/src"
     export AUTH_KEY_DIR="$SELF_SIGNED_DIR/keys" LOAD_TOKEN_ISSUER LOAD_TOKEN_CLIENT_ID
-    sign() { (cd backend && node -r ts-node/register -r tsconfig-paths/register ../load-tests/self-signed-tokens.cjs "$@"); }
+    sign() { (cd backend && TS_NODE_TRANSPILE_ONLY=1 node -r ts-node/register -r tsconfig-paths/register ../load-tests/self-signed-tokens.cjs "$@"); }
     # Giữ khóa đã có: api đã tải khóa công khai cũ, đổi khóa giữa phiên làm token sau không xác minh được ngay.
     [ -s "$AUTH_KEY_DIR/private.pem" ] || sign keys
     aws s3 cp "$AUTH_KEY_DIR/jwks.json" "s3://$JWKS_BUCKET/.well-known/jwks.json" --content-type application/json --only-show-errors
@@ -64,6 +64,19 @@ case "${1:-}" in
     curl -fsS -m 10 "$LOAD_TOKEN_ISSUER/.well-known/jwks.json" | cmp - "$AUTH_KEY_DIR/jwks.json" ||
       { echo "không đọc được khóa công khai tại $LOAD_TOKEN_ISSUER/.well-known/jwks.json" >&2; exit 1; }
     LOAD_POP_CLEAN="${LOAD_POP_CLEAN:-8000}" LOAD_POP_AGENTS="${LOAD_POP_AGENTS:-200}" sign tokens "$SELF_SIGNED_DIR"
+    exit 0
+    ;;
+  self-sign-check)
+    : "${BASE_URL:?}"
+    # Sau khi api của stack đo chạy, TRƯỚC khi chuẩn bị hàng nghìn khách: api có nhận token tự ký không. Chỉ đọc.
+    for who in operator load-pop-merchant; do
+      code="$(node -e 'const t=require(process.argv[1]);process.stdout.write("Authorization: Bearer "+(process.argv[2]==="operator"?t.operator:t.users[process.argv[2]]))' \
+        "$SELF_SIGNED_DIR/pop-tokens.json" "$who" | curl -sk -m 10 -o /dev/null -w '%{http_code}' -H @- "$BASE_URL/v1/accounts")"
+      echo "$who: HTTP $code"
+      case "$code" in
+        000 | 401 | 5??) echo "api không nhận token tự ký (xem COGNITO_ISSUER, COGNITO_CLIENT_ID, bucket JWKS)" >&2; exit 1 ;;
+      esac
+    done
     exit 0
     ;;
   self-sign-destroy)
@@ -111,17 +124,6 @@ case "${1:-}" in
     echo "prepare exit=$status (token đã xóa khỏi máy và bucket)"
     exit "$status"
     ;;
-  self-sign-check)
-    # Sau khi api của stack đo chạy, TRƯỚC khi chuẩn bị hàng nghìn khách: api có nhận token tự ký không. Chỉ đọc.
-    for who in operator load-pop-merchant; do
-      code="$(node -e 'const t=require(process.argv[1]);process.stdout.write("Authorization: Bearer "+(process.argv[2]==="operator"?t.operator:t.users[process.argv[2]]))' \
-        "$SELF_SIGNED_DIR/pop-tokens.json" "$who" | curl -sk -m 10 -o /dev/null -w '%{http_code}' -H @- "$BASE_URL/v1/accounts")"
-      echo "$who: HTTP $code"
-      case "$code" in
-        000 | 401 | 5??) echo "api không nhận token tự ký (xem COGNITO_ISSUER, COGNITO_CLIENT_ID, bucket JWKS)" >&2; exit 1 ;;
-      esac
-    done
-    ;;
   prepare-fan-in)
     [ "${LOAD_SELF_SIGNED:-0}" = 1 ] || : "${FANIN_TOKENS_S3_KEY:?}"
     [ -s "$LOAD_FIXTURE" ] || { echo "chạy prepare trước (fixture chưa có)" >&2; exit 2; }
@@ -140,7 +142,8 @@ case "${1:-}" in
     ;;
   prepare-population)
     [ "${LOAD_SELF_SIGNED:-0}" = 1 ] || : "${POP_TOKENS_S3_KEY:?}"
-    if [ -s "$LOAD_FIXTURE" ] && grep -q '"population"' "$LOAD_FIXTURE"; then
+    # LOAD_POP_RESUME=1: nạp tiếp một lượt dở (sau lượt thử vài khách, hay đứt giữa chừng); chỉ trước `prepare-fan-in`.
+    if [ "${LOAD_POP_RESUME:-0}" != 1 ] && [ -s "$LOAD_FIXTURE" ] && grep -q '"population"' "$LOAD_FIXTURE"; then
       [ "${LOAD_SELF_SIGNED:-0}" = 1 ] || aws s3 rm "s3://$BUCKET/$POP_TOKENS_S3_KEY" --only-show-errors || true
       echo "fixture đã có dân số v2 (BL-213: không seed lại trên DB đã đo)"
       exit 0

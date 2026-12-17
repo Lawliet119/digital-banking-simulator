@@ -212,3 +212,13 @@ test("atoReservedCount reserves deferred ATO_DRAIN agents when population has ag
   assert.equal(atoReservedCount(12), 3);
   assert.equal(atoReservedCount(200), 10);
 });
+
+test("depositNeeded: resume skips a party that already holds exactly its deposit, and nothing else", () => {
+  const { depositNeeded } = require("../prepare-population.cjs");
+  assert.equal(depositNeeded("0", "50000000", false), true);
+  assert.equal(depositNeeded("0", "0", false), false);
+  assert.throws(() => depositNeeded("50000000", "50000000", false), /use a fresh load database/);
+  assert.equal(depositNeeded("50000000", "50000000", true), false);
+  assert.throws(() => depositNeeded("49000000", "50000000", true), /use a fresh load database/);
+  assert.throws(() => depositNeeded("1000", "0", true), /use a fresh load database/);
+});
