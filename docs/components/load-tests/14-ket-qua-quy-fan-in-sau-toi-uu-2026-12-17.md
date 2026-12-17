@@ -116,3 +116,4 @@ Alarm đã kêu trong phiên: `outbox-age`, `read-latency-p95`, `transfer-latenc
 - Lượt đầy đủ đầu tiên dừng sau 5 giây, trước khi k6 chạy, vì harness tính sai ngân sách người gửi (đã sửa, `36dd9b4b`).
 - Chế độ của từng lượt đối soát (đọc cả sổ hay cộng phần mới) không được ghi vào `reconciliation_runs`; số 25/92 lấy từ `pg_stat_statements`.
 - Chi phí: máy tải sống khoảng 1 giờ 40 phút, stack đo khoảng 1 giờ 50 phút. Ước lượng **2–2,5 USD** theo đơn giá Sydney, **chưa** đối chiếu Cost Explorer (trần duyệt 10 USD). Cognito 0 USD.
+- Dọn: `terraform destroy` `session` (82 tài nguyên) và `loadgen` (18), khóa riêng và token đã xóa, hai bucket của máy tải trả 404. `verify-clean.sh` còn báo đúng một thứ: một `t3.micro` đang tắt có từ trước phiên, không thuộc dự án, nên không thoát 0; ba mục cuối của script được kiểm bằng lệnh riêng do mạng chậm, đều trống.
