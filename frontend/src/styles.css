@@ -837,13 +837,14 @@ th.num {
 
 .cash-count td,
 .cash-count th {
-  padding: 0.3rem 0.5rem;
+  padding: 0.2rem 0.5rem;
 }
 
+.flow-fields .cash-count input,
 .cash-count input {
   width: 7rem;
   margin-left: auto;
-  padding-block: 0.3rem;
+  min-height: 2rem;
   text-align: right;
 }
 
