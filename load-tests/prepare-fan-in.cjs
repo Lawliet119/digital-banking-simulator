@@ -46,7 +46,9 @@ function plannedParties(senders) {
 /** Each sender's deposit covers its share of the plan with room to spare; the fund only receives. */
 function senderDeposit(transfers, senders, amount) {
   const share = BigInt(Math.ceil(transfers / senders)) * BigInt(amount);
-  return (share * 2n > 5000000n ? share * 2n : 5000000n).toString();
+  const wanted = share * 2n > 5000000n ? share * 2n : 5000000n;
+  // The counter form counts notes: round up to a multiple of 1.000.
+  return (((wanted + 999n) / 1000n) * 1000n).toString();
 }
 
 async function call(baseUrl, path, token, { method = "GET", body, key, file } = {}) {

@@ -20,6 +20,8 @@ async function openForm(page: Page, accountNumber: string, amount: string) {
   await expect(page).toHaveURL(/\/workflow\/start\/counter-deposit$/);
   await page.getByLabel('Số tài khoản').fill(accountNumber);
   await page.getByLabel('Số tiền (₫)').fill(amount);
+  const notes = BigInt(amount.replace(/\./g, '')) / 500_000n;
+  await page.getByLabel('Số tờ 500.000 ₫').fill(notes.toString());
   await page.getByLabel('Họ tên người nộp').fill('Đỗ Văn Nộp');
   await page.getByLabel('CCCD người nộp').fill('079203004567');
   await attach(page, 'Giấy nộp tiền có chữ ký', 'giay-nop-tien.pdf');
@@ -46,6 +48,11 @@ test('counter deposit: a maker pays in below the threshold through Start Flow', 
   const maker = await staff(request, 'maker');
   await signIn(page, 'operator', maker.sub);
   await openForm(page, owner.accountNumber, '3.000.000');
+  // A count that does not add up cannot be sent.
+  await page.getByLabel('Số tờ 1.000 ₫').fill('1');
+  await expect(page.getByTestId('cash-total')).toHaveText('3.001.000 ₫');
+  await expect(page.getByRole('button', { name: 'Bắt đầu' })).toBeDisabled();
+  await page.getByLabel('Số tờ 1.000 ₫').fill('');
   await page.getByRole('button', { name: 'Bắt đầu' }).click();
   await expect(page).toHaveURL(/\/workflow\/runs\/[0-9a-f-]{36}$/);
   await expect.poll(() => balances(request, owner)).toEqual(['3000000']);
@@ -75,6 +82,8 @@ test('counter deposit: above the threshold the money waits for the checker, who 
   await desk.getByTestId('task-row').filter({ hasText: maker.email }).click();
   await expect(desk.getByText(owner.accountNumber)).toBeVisible();
   await expect(desk.getByText('079203004567')).toBeVisible();
+  await expect(desk.getByTestId('cash-total')).toHaveText('150.000.000 ₫');
+  await expect(desk.getByTestId('cash-count').locator('input')).toHaveCount(0);
   await expect(desk.getByTestId('review-balance')).toBeVisible();
   const download = desk.waitForEvent('download');
   await desk.getByRole('button', { name: 'giay-nop-tien.pdf' }).click();

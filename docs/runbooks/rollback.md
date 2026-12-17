@@ -77,6 +77,8 @@ aws ecs describe-services --cluster dbs-dev --services api worker --query 'servi
 
 > **Lưu ý:** api chạy 1 task với `minimumHealthyPercent = 0`, nên từ lúc deploy lỗi tới lúc task cũ lên lại là không có đích khỏe sau ALB (khách thấy `503`; ghi chú BL-234 ở `envs/dev/session/ecs.tf`). Worker lăn `0% / 100%`, nên có khoảng trống xử lý ngắn khi thay task; sự kiện vẫn nằm an toàn trong `outbox_events` (ADR-03) và được xử lý bù sau khi worker khỏe. Worker là service chậm nhất khi rollback (xem số đo cuối trang).
 
+> **Bản có bảng kê mệnh giá (migration `1795000056000`):** hạ migration này **trước** khi quay `api` về image cũ, nếu không màn Start Flow và nạp tiền của image cũ lỗi. Down migration từ chối khi đã có lượt chạy theo bản mới; xử lý ở [ADR-25](../adr/0025-workflow-engine.md), mục "Cập nhật 2026-12-18". Khi deploy, migration chạy trước nên nạp tiền lỗi vài phút cho tới lúc task `api` mới lên: deploy ngoài giờ nạp tiền.
+
 ## Sau mọi lần rollback (bắt buộc, kể cả khi circuit breaker tự rollback)
 
 1. **Hủy đăng ký revision lỗi của cả hai family**, để `deploy.sh` không dựng lần deploy kế tiếp từ chúng:

@@ -118,7 +118,7 @@ Mong đợi: hai mã tài khoản; mỗi tài khoản `status: "ACTIVE"`, `balan
 ```bash
 printf '%%PDF-1.4\n' > /tmp/mid-giay.pdf
 SLIP=$(curl -sS -X POST $API/v1/workflow-files -H "Authorization: Bearer $OP" -F 'file=@/tmp/mid-giay.pdf' | field id)
-curl -sS -X POST $API/v1/workflows/counter-deposit/start -H "Authorization: Bearer $OP" -H "Idempotency-Key: mid-dep-$RUN" -H 'Content-Type: application/json' -d "{\"input\":{\"accountNumber\":\"$AN_NO\",\"amount\":\"21000000\",\"payerName\":\"Trần Văn An\",\"payerIdNumber\":\"001090012345\",\"depositSlip\":\"$SLIP\"}}"
+curl -sS -X POST $API/v1/workflows/counter-deposit/start -H "Authorization: Bearer $OP" -H "Idempotency-Key: mid-dep-$RUN" -H 'Content-Type: application/json' -d "{\"input\":{\"accountNumber\":\"$AN_NO\",\"amount\":\"21000000\",\"cashCount\":\"500000:42\",\"payerName\":\"Trần Văn An\",\"payerIdNumber\":\"001090012345\",\"depositSlip\":\"$SLIP\"}}"
 ```
 
 Nạp tại quầy là workflow `counter-deposit` (ADR-25): `$OP` phải là token operator loại maker (`npm run --silent auth:dev-token -- --role operator --sub <sub> --kind maker`), nếu không sẽ nhận 403 `STAFF_NOT_REGISTERED`.

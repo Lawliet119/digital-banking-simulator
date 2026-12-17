@@ -561,8 +561,8 @@ describe('DBS-65 full HTTP/JWT money flow on real PostgreSQL and Valkey', () => 
     await balances(a, b, ['700000', '300000']);
   });
 
-  it('TC-65-07 preserves 2^53+1 through funding, transfer, balance reads and events', async () => {
-    const amount = '9007199254740993',
+  it('TC-65-07 preserves an amount a double cannot hold through funding, transfer, balance reads and events', async () => {
+    const amount = '900719925474099000',
       { a, b } = await flow(amount);
     expect(await snapshot()).toMatchObject({
       transfers: 2,
@@ -570,8 +570,8 @@ describe('DBS-65 full HTTP/JWT money flow on real PostgreSQL and Valkey', () => 
       keys: 2,
       events: 2,
       balances: {
-        [FUNDING]: '-9007199254740993',
-        [a.accountId]: '9007199254440993',
+        [FUNDING]: '-900719925474099000',
+        [a.accountId]: '900719925473799000',
         [b.accountId]: '300000',
       },
     });

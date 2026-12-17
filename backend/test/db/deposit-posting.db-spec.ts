@@ -199,13 +199,13 @@ describe('DBS-60 counter deposit posting (ADR-25)', () => {
 
   it('TC-60-05 the Idempotency-Key of a counter deposit holds 128 characters, not 129', async () => {
     const target = await seedDepositTarget(db.runner);
-    const tooLong = await start(target.accountId, '1', 'k'.repeat(129));
+    const tooLong = await start(target.accountId, '1000', 'k'.repeat(129));
     expect(tooLong.status).toBe(400);
     expect(await balanceOf(target.accountId)).toBe('0');
-    const fits = await start(target.accountId, '1', 'k'.repeat(128));
+    const fits = await start(target.accountId, '1000', 'k'.repeat(128));
     expect(fits.status).toBe(202);
     expect(fits.body.status).toBe('COMPLETED');
-    expect(await balanceOf(target.accountId)).toBe('1');
+    expect(await balanceOf(target.accountId)).toBe('1000');
   });
 
   it('TC-60-06 ten deposits into one account at once lose no money', async () => {

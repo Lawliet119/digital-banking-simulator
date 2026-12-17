@@ -835,6 +835,22 @@ th.num {
   font-variant-numeric: tabular-nums;
 }
 
+.cash-count td,
+.cash-count th {
+  padding: 0.3rem 0.5rem;
+}
+
+.cash-count input {
+  width: 7rem;
+  margin-left: auto;
+  padding-block: 0.3rem;
+  text-align: right;
+}
+
+.cash-count tfoot .field-error th {
+  color: var(--danger);
+}
+
 .facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

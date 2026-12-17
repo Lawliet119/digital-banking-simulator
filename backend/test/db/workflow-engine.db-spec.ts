@@ -3,7 +3,7 @@ import request from 'supertest';
 import { putUnderReview } from '../support/account-lock';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
-import { PAYER, startWithFiles } from '../support/counter-deposit';
+import { cashOf, PAYER, startWithFiles } from '../support/counter-deposit';
 import { checkLedgerInvariants } from '../support/invariants';
 
 const FUNDING = '00000000-0000-4000-8000-000000000001';
@@ -19,7 +19,8 @@ const PUBLISHED_DEPOSITS = new Set([
 /** What the published forms ask for besides what a case is about. */
 const withDefaults = (key: string, input: unknown): unknown => {
   const given = input as Record<string, string>;
-  if (PUBLISHED_DEPOSITS.has(key)) return { ...PAYER, ...given };
+  if (PUBLISHED_DEPOSITS.has(key))
+    return { ...PAYER, cashCount: cashOf(given.amount ?? ''), ...given };
   if (key === 'create-staff')
     return { fullName: 'Nhân viên', employeeCode: given.email, branch: 'Hà Nội', ...given };
   return given;
@@ -175,7 +176,8 @@ describe('Workflow engine', () => {
     const maker = await person('operator', 'maker');
     const checker = await person('operator', 'checker');
     const target = await account();
-    const amount = (THRESHOLD + 1n).toString();
+    // The smallest amount over the threshold that notes can make.
+    const amount = (THRESHOLD + 1000n).toString();
     const res = await start(maker, 'counter-deposit', {
       accountNumber: target.number,
       amount,

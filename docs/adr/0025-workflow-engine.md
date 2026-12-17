@@ -128,6 +128,22 @@ Ba workflow gài sẵn có bản published mới (migration `1795000053000`); l�
 - **Trước khi deploy** image có migration `1795000054000` lên một stack đang chạy: apply Terraform của `envs/*/session` (bucket, quyền task role, `WORKFLOW_FILES_BUCKET`, ngoại lệ WAF), rồi thử tải lên một tệp. Giấy nộp tiền là bắt buộc, nên thiếu kho tệp thì nạp tiền tại quầy dừng.
 - **Không rollback image** về bản trước `1795000052000` sau khi các migration này đã chạy: ba migration publish graph mà code cũ không đọc được (`limits.depositApprovalRemaining`, kiểu field `id_number`, `file`), và `GET /v1/workflows/startable` của bản cũ trả 500 cho mọi nhân viên. Lỗi sau deploy thì sửa tiến (roll-forward). Down migration từ chối khi đã có lượt chạy ghim vào bản mới.
 
+## Cập nhật 2026-12-18: bảng kê mệnh giá khi nạp tiền
+
+`counter-deposit` có bản published mới (migration `1795000056000`); lượt đang chờ vẫn chạy theo bản cũ.
+
+- **Kiểu field `cash_count`:** cấu hình có `matches`, khóa của một ô `money` bắt buộc trong cùng form; sai thì không publish được. Ô "Bảng kê tiền" bắt buộc, ngay sau số tiền.
+- **Giá trị:** chuỗi `500000:10,100000:2`, tờ lớn trước, chỉ mệnh giá có tờ; kiểu `input` của API không đổi. 9 mệnh giá từ 500.000 đến 1.000. Sai định dạng, mệnh giá lạ hoặc trùng, số tờ không phải số nguyên dương: `INVALID_CASH_COUNT`; tổng khác số tiền: `CASH_COUNT_MISMATCH`. Cộng bằng `BigInt`.
+- **Số tiền lẻ dưới 1.000 đ** không đếm được nên nạp tiền tại quầy tự bị từ chối.
+- **Chuẩn hóa trước khi lưu**, nên gửi lại cùng `Idempotency-Key` với thứ tự mệnh giá khác vẫn là một lệnh, còn đổi số tờ thì bị `IDEMPOTENCY_KEY_REUSED`.
+- **Không sửa được sau khi tạo:** bảng kê nằm trong `workflow_instances.input`, `dbs_api` không có quyền `UPDATE` cột này (có test giữ).
+- **Không làm:** quỹ giao dịch viên, bảng kê cho rút tiền, ô tích "đã đếm trước mặt khách" (giấy nộp tiền có chữ ký khách đã bắt buộc đính kèm).
+
+### Deploy và rollback
+
+- Migration chạy trước image: trong lúc image `api` cũ còn sống, form nạp tiền mới làm `GET /v1/workflows/startable` và nạp tiền lỗi vài phút. Deploy ngoài giờ nạp tiền.
+- Rollback phải **hạ migration `1795000056000` trước** khi quay về image cũ. Down migration từ chối khi đã có lượt chạy ghim vào bản mới; khi đó admin mở bản trước trong Workflow Builder, tạo bản nháp từ nó và publish, rồi mới đổi image. Các lượt của bản mới đang chờ duyệt phải được duyệt hoặc từ chối trước.
+
 ## Các phương án đã loại
 
 | Phương án | Vì sao loại |

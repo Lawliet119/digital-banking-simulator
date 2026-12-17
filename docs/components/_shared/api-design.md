@@ -382,9 +382,17 @@ Khi lỗi do `ValidationPipe` (400), phản hồi có thêm mảng `errors: stri
 - **Request Body:**
   ```json
   {
-    "input": { "accountNumber": "100000000001", "amount": "1000000" }
+    "input": {
+      "accountNumber": "100000000001",
+      "amount": "1200000",
+      "cashCount": "500000:2,200000:1",
+      "payerName": "Lê Văn Nộp",
+      "payerIdNumber": "079203004567",
+      "depositSlip": "<fileId>"
+    }
   }
   ```
+- **Bảng kê (`cashCount`):** `mệnh giá:số tờ`, cách nhau bằng dấu phẩy; 9 mệnh giá từ 500000 đến 1000; tổng phải bằng đúng `amount`. Sai → 422 `WORKFLOW_INPUT_INVALID` với `INVALID_CASH_COUNT` hoặc `CASH_COUNT_MISMATCH`, không có bút toán nào.
 - **Hành vi:** Tạo một lượt chạy của bản workflow đang published. Với bản gieo sẵn, số tiền không vượt `DEPOSIT_APPROVAL_THRESHOLD` được ghi sổ ngay trong request; trên ngưỡng thì lượt chạy chờ checker được chỉ định duyệt ở My Tasks. Ghi sổ qua `DepositService.postForWorkflow`: bút toán kép từ tài khoản `funding`, `outbox_events (TransferCompleted)` và `audit_log` trong cùng transaction.
 - **Response `202 Accepted`:**
   ```json

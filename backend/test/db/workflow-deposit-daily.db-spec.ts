@@ -4,7 +4,7 @@ import request from 'supertest';
 import { COUNTER_DEPOSIT_GRAPH } from '../../src/database/seeds/workflow-seed.graphs';
 import { createTempDatabase, migrate, type TempDatabase } from '../support/temp-database';
 import { seedDepositTarget, startDepositApp } from '../support/deposit-app';
-import { PAYER, startWithFiles, uploadPdf } from '../support/counter-deposit';
+import { cashOf, PAYER, startWithFiles, uploadPdf } from '../support/counter-deposit';
 import { checkLedgerInvariants } from '../support/invariants';
 
 const THRESHOLD = 100_000_000n;
@@ -53,7 +53,12 @@ describe('Counter deposits against the daily approval threshold', () => {
           .post(`/v1/workflows/${key}/start`)
           .auth(maker.token, { type: 'bearer' })
           .set('Idempotency-Key', randomUUID())
-          .send({ input: key === 'counter-deposit' ? { ...PAYER, ...files, ...input } : input }),
+          .send({
+            input:
+              key === 'counter-deposit'
+                ? { ...PAYER, cashCount: cashOf(input.amount), ...files, ...input }
+                : input,
+          }),
     );
   const approve = async (instanceId: string) => {
     const [{ id }] = (await q('SELECT id FROM workflow_tasks WHERE instance_id=$1', [
@@ -149,7 +154,7 @@ describe('Counter deposits against the daily approval threshold', () => {
     const target = await account();
     await deposit(target.number, M(60));
     await deposit(target.number, M(40));
-    await start({ accountNumber: target.number, amount: '1' }).expect(422);
+    await start({ accountNumber: target.number, amount: '1000' }).expect(422);
   });
 
   it('TC-WF-202 what waits for a checker counts, what a checker rejected does not', async () => {
@@ -181,7 +186,7 @@ describe('Counter deposits against the daily approval threshold', () => {
       approver: checker.id,
     }).expect(202);
     expect((await approve(waiting.body.instanceId)).body).toEqual({ instanceStatus: 'COMPLETED' });
-    await start({ accountNumber: target.number, amount: '1' }).expect(422);
+    await start({ accountNumber: target.number, amount: '1000' }).expect(422);
   });
 
   it('TC-WF-204 yesterday (Vietnam time) does not count, and neither does another account', async () => {
@@ -200,7 +205,7 @@ describe('Counter deposits against the daily approval threshold', () => {
     );
     await q('COMMIT');
     await deposit(target.number, M(100));
-    await start({ accountNumber: other.number, amount: '1' }).expect(422);
+    await start({ accountNumber: other.number, amount: '1000' }).expect(422);
   });
 
   it('TC-WF-205 the allowance goes down by what was deposited today', async () => {
@@ -228,7 +233,15 @@ describe('Counter deposits against the daily approval threshold', () => {
         .post('/v1/workflows/counter-deposit/start')
         .auth(maker.token, { type: 'bearer' })
         .set('Idempotency-Key', key)
-        .send({ input: { ...PAYER, depositSlip, accountNumber: target.number, amount: M(60) } })
+        .send({
+          input: {
+            ...PAYER,
+            depositSlip,
+            accountNumber: target.number,
+            amount: M(60),
+            cashCount: cashOf(M(60)),
+          },
+        })
         .then(res => res);
     const other = new DataSource({ type: 'postgres', url: db.url });
     await other.initialize();

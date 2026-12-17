@@ -323,7 +323,7 @@ phase_d_traffic() {
   slip_id="$(curl -sk -m 30 -X POST "$API/v1/workflow-files" -H "Authorization: Bearer $OP_TOKEN" -F "file=@$slip_file;filename=giay-nop-tien.pdf;type=application/pdf" | sed -nE 's/.*"id":"([0-9a-f-]+)".*/\1/p')"
   rm -f "$slip_file"
   [ -n "$slip_id" ] || die "không tải được giấy nộp tiền lên"
-  dep="$(curl -sk -m 30 -X POST "$API/v1/workflows/counter-deposit/start" -H "Authorization: Bearer $OP_TOKEN" -H "Content-Type: application/json" -H "Idempotency-Key: $(uuid)" --data "{\"input\":{\"accountNumber\":\"$acc1_number\",\"amount\":\"40000000\",\"payerName\":\"Incident drill\",\"payerIdNumber\":\"000000000000\",\"depositSlip\":\"$slip_id\"}}")"
+  dep="$(curl -sk -m 30 -X POST "$API/v1/workflows/counter-deposit/start" -H "Authorization: Bearer $OP_TOKEN" -H "Content-Type: application/json" -H "Idempotency-Key: $(uuid)" --data "{\"input\":{\"accountNumber\":\"$acc1_number\",\"amount\":\"40000000\",\"cashCount\":\"500000:80\",\"payerName\":\"Incident drill\",\"payerIdNumber\":\"000000000000\",\"depositSlip\":\"$slip_id\"}}")"
   case "$dep" in
     *'"status":"COMPLETED"'*) say "nạp 40.000.000 cho customer1 khi worker tắt: COMPLETED" ;;
     *) die "nạp 40.000.000 cho customer1 không xong: $dep" ;;

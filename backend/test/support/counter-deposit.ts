@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { cashCountOf } from '../../src/common/money/cash-count';
 
 type Query = (sql: string, args?: unknown[]) => Promise<unknown>;
 
@@ -52,6 +53,15 @@ export const PAYER = {
   fundsSource: 'savings',
 };
 
+/**
+ * The cash count a teller would send with an amount. An amount that is not a multiple of 1.000 cannot
+ * be counted and is refused by the server, as at a real counter. An amount the form refuses anyway
+ * gets a placeholder, so a test of that refusal sees only the amount's error.
+ */
+export function cashOf(amount: string): string {
+  return /^[1-9][0-9]{0,17}$/.test(amount) ? cashCountOf(BigInt(amount)) : '1000:1';
+}
+
 /** Makes the operator with this `cognito_sub` a maker: the only kind that may start `counter-deposit`. */
 export async function registerMaker(query: Query, sub: string): Promise<{ id: string }> {
   await query('INSERT INTO users (cognito_sub) VALUES ($1) ON CONFLICT (cognito_sub) DO NOTHING', [
@@ -100,6 +110,8 @@ export function startCounterDeposit(
       .set('Idempotency-Key', key);
     if (token !== undefined) req.set('Authorization', `Bearer ${token}`);
     if (options.headers) req.set(options.headers);
-    return req.send({ input: { accountNumber, amount, ...PAYER, ...files } });
+    return req.send({
+      input: { accountNumber, amount, cashCount: cashOf(amount), ...PAYER, ...files },
+    });
   });
 }

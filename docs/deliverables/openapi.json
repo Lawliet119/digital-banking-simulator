@@ -17715,13 +17715,19 @@
               "id_number",
               "file",
               "fraud_flag",
-              "graph_alert"
+              "graph_alert",
+              "cash_count"
             ],
             "example": "money"
           },
           "required": {
             "type": "boolean",
             "example": true
+          },
+          "matches": {
+            "type": "string",
+            "description": "A cash_count field only: the key of the money field its notes must add up to",
+            "example": "amount"
           },
           "requiredIf": {
             "type": "object",
@@ -17896,7 +17902,7 @@
           },
           "value": {
             "type": "string",
-            "description": "A staff field shows the person’s email, not their id. A citizen id is masked, except to the checker of an open task of the run. A file field shows the file’s name.",
+            "description": "A staff field shows the person’s email, not their id. A citizen id is masked, except to the checker of an open task of the run. A file field shows the file’s name. A cash_count field is the canonical count, largest note first: `500000:10,100000:2`.",
             "example": "150000000"
           },
           "fileId": {

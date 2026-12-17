@@ -53,7 +53,9 @@ async function prepare() {
       signal: AbortSignal.timeout(10000),
     });
     if (current.status !== 200) throw new Error("Cannot read seed account");
-    const amount = 50000000n - BigInt((await current.json()).balance);
+    // The counter form counts notes: round up to a multiple of 1.000.
+    const short = 50000000n - BigInt((await current.json()).balance);
+    const amount = ((short + 999n) / 1000n) * 1000n;
     if (amount > 0n) {
       await counterDeposit(call, baseUrl, tokens.operator, account, amount.toString(), randomUUID());
     }
