@@ -1,0 +1,72 @@
+[
+ {
+  "at": "2026-12-17T19:23:14.284000+07:00",
+  "alarm": "dbs-dev-outbox-age",
+  "change": "Alarm updated from OK to ALARM"
+ },
+ {
+  "at": "2026-12-17T19:25:15.511000+07:00",
+  "alarm": "TargetTracking-service/dbs-dev/worker-AlarmHigh",
+  "change": "Alarm updated from OK to ALARM"
+ },
+ {
+  "at": "2026-12-17T19:28:15.512000+07:00",
+  "alarm": "TargetTracking-service/dbs-dev/worker-AlarmHigh",
+  "change": "Alarm updated from ALARM to OK"
+ },
+ {
+  "at": "2026-12-17T19:28:32.524000+07:00",
+  "alarm": "TargetTracking-service/dbs-dev/api-AlarmHigh",
+  "change": "Alarm updated from OK to ALARM"
+ },
+ {
+  "at": "2026-12-17T19:29:32.598000+07:00",
+  "alarm": "TargetTracking-service/dbs-dev/api-AlarmHigh",
+  "change": "Alarm updated from ALARM to OK"
+ },
+ {
+  "at": "2026-12-17T19:31:15.510000+07:00",
+  "alarm": "TargetTracking-service/dbs-dev/worker-AlarmHigh",
+  "change": "Alarm updated from OK to ALARM"
+ },
+ {
+  "at": "2026-12-17T19:33:11.922000+07:00",
+  "alarm": "dbs-dev-redis-fallback",
+  "change": "Alarm updated from ALARM to OK"
+ },
+ {
+  "at": "2026-12-17T19:37:11.922000+07:00",
+  "alarm": "dbs-dev-redis-fallback",
+  "change": "Alarm updated from OK to ALARM"
+ },
+ {
+  "at": "2026-12-17T19:43:16.978000+07:00",
+  "alarm": "TargetTracking-service/dbs-dev/api-AlarmLow",
+  "change": "Alarm updated from OK to ALARM"
+ },
+ {
+  "at": "2026-12-17T19:53:16.980000+07:00",
+  "alarm": "TargetTracking-service/dbs-dev/api-AlarmLow",
+  "change": "Alarm updated from ALARM to OK"
+ },
+ {
+  "at": "2026-12-17T19:55:32.523000+07:00",
+  "alarm": "TargetTracking-service/dbs-dev/api-AlarmHigh",
+  "change": "Alarm updated from OK to ALARM"
+ },
+ {
+  "at": "2026-12-17T20:01:31.201000+07:00",
+  "alarm": "dbs-dev-read-latency-p95",
+  "change": "Alarm updated from OK to ALARM"
+ },
+ {
+  "at": "2026-12-17T20:02:33.485000+07:00",
+  "alarm": "dbs-dev-transfer-latency-p95",
+  "change": "Alarm updated from OK to ALARM"
+ },
+ {
+  "at": "2026-12-17T20:03:32.524000+07:00",
+  "alarm": "TargetTracking-service/dbs-dev/api-AlarmHigh",
+  "change": "Alarm updated from ALARM to OK"
+ }
+]

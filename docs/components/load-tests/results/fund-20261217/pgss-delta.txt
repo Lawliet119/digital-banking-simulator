@@ -1,0 +1,24 @@
+role          calls  delta_s  mean_ms  buf/call  query
+dbs_api      340454    293.6     0.86      31.4  INSERT INTO ledger_entries(transfer_id,account_id,direction,amount,bal
+dbs_api      340454    185.1     0.54      35.9  INSERT INTO transfers(type,from_account_id,to_account_id,amount,status
+dbs_worker     4975    127.4    25.61    3109.8  SELECT settled_count FROM settle_pending_credits($1::uuid, $2::integer
+dbs_api      340454     93.7     0.28      14.0  UPDATE accounts SET balance=balance+$2::bigint, updated_at=clock_times
+dbs_worker       25     87.7  3506.67  899536.1  WITH unsettled AS ( SELECT transfer_id, amount FROM public.pending_cre
+dbs_worker       92     81.8   888.83   80565.3  WITH unsettled AS ( SELECT transfer_id, amount FROM public.pending_cre
+dbs_api      340454     66.0     0.19      21.8  UPDATE idempotency_keys SET transfer_id=$3,response_code=$4,response_b
+dbs_api      340454     62.8     0.18      16.9  INSERT INTO idempotency_keys(user_id,idem_key,request_hash) VALUES($1,
+dbs_api      340454     52.6     0.15      12.4  INSERT INTO pending_credits(transfer_id,account_id,amount) VALUES($1,$
+dbs_worker   247719     51.8     0.21      17.9  INSERT INTO notification_log(event_id,kind,user_id,message,correlation
+dbs_worker   743140     48.5     0.07       9.4  INSERT INTO processed_events(consumer,event_id) VALUES($1,$2) ON CONFL
+dbs_worker      117     46.5   397.46    8940.5  WITH by_day AS ( SELECT account_id, (created_at AT TIME ZONE $3)::date
+dbs_api      340454     38.1     0.11       8.5  INSERT INTO outbox_events(event_id,event_type,aggregate_id,payload,cor
+dbs_api      340454     34.4     0.10       6.3  SELECT a.id, a.customer_id AS "customerId", c.user_id AS "userId", a.t
+dbs_api      340454     30.8     0.09       7.0  SELECT a.id, a.customer_id AS "customerId", c.user_id AS "userId", a.t
+dbs_worker      506     27.1    53.64   11737.2  WITH b AS (SELECT clock_timestamp() - make_interval(secs => $1::float8
+dbs_worker   247712     27.0     0.11      12.5  SELECT transfer_id, from_account, to_account, amount::text AS amount, 
+dbs_worker   247751     26.8     0.11      13.7  INSERT INTO audit_log (actor_user_id, actor_role, action, outcome, tar
+dbs_api      340692     18.8     0.06       5.0  SELECT id, pin_hash AS "pinHash", pin_failed_attempts AS failed, CASE 
+dbs_api      341307     15.6     0.05       6.0  SELECT CASE WHEN bool_or(a.lock_reason IS DISTINCT FROM $2) THEN $3 WH
+dbs_api      341862     14.0     0.04       6.0  SELECT a.id, a.customer_id AS "customerId", c.user_id AS "userId", a.t
+dbs_worker   317217     11.7     0.04       9.4  SELECT EXISTS (SELECT $4 FROM processed_events WHERE consumer = $1 AND
+dbs_worker     4968     11.1     2.23     733.1  SELECT id, event_type, payload FROM outbox_events WHERE published_at I
