@@ -8,6 +8,7 @@ import {
   signIn,
   tokenFor,
   reviewLock,
+  mailedCode,
 } from './support';
 
 /**
@@ -26,7 +27,7 @@ async function newPage(browser: Browser): Promise<Page> {
 }
 
 /** Sends a transfer through the screens and returns its id and the correlation id of the request. */
-async function transferThroughUi(page: Page, toNumber: string, amount: string) {
+async function transferThroughUi(page: Page, toNumber: string, amount: string, sub: string) {
   await page.goto('/transfer');
   await page.getByLabel('Số tài khoản nhận').fill(toNumber);
   await page.getByRole('button', { name: 'Kiểm tra' }).click();
@@ -34,9 +35,17 @@ async function transferThroughUi(page: Page, toNumber: string, amount: string) {
   await page.getByLabel('Số tiền (đồng)').fill(amount);
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
   const answer = page.waitForResponse(
-    response => response.url().endsWith('/v1/transfers') && response.request().method() === 'POST',
+    response =>
+      response.url().endsWith('/v1/transfers') &&
+      response.request().method() === 'POST' &&
+      response.status() === 201,
   );
   await confirmWithPin(page);
+  // ADR-27: above ten million the dialog then asks for the mailed code.
+  if (BigInt(amount) > 10_000_000n) {
+    await expect(page.getByRole('dialog', { name: 'Nhập mã OTP' })).toBeVisible();
+    await page.getByTestId('confirm-otp').fill(await mailedCode(sub));
+  }
   const response = await answer;
   expect(response.status()).toBe(201);
   await expect(page.getByTestId('transfer-status')).toHaveText('Hoàn tất');
@@ -52,7 +61,7 @@ async function flaggedTransfer(page: Page, request: Parameters<typeof deposit>[0
   const receiver = await customerWithAccount(request, 'Khác Chủ Nhận');
   await deposit(request, sender, '21000000');
   await signIn(page, 'customer', sender.sub);
-  const sent = await transferThroughUi(page, receiver.accountNumber, '20000000');
+  const sent = await transferThroughUi(page, receiver.accountNumber, '20000000', sender.sub);
   return { sender, receiver, ...sent };
 }
 

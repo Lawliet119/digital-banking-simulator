@@ -6,7 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { TransactionService } from '@database/transaction.service';
-import { AccountsService, TransactionPinService } from '@modules/accounts';
+import { AccountsService, TransactionPinService, TransferOtpService } from '@modules/accounts';
 import { AuditReason, AuditService } from '@modules/audit';
 import { OutboxWriter } from '@modules/outbox';
 import type { RejectReason } from '@common/errors/reject-reason';
@@ -28,6 +28,7 @@ import {
 import { SyncGuardService } from './sync-guard.service';
 import { AccountConcurrencyLimiter } from './account-concurrency.limiter';
 import { TemporarilyBusyError } from '@common/errors/temporarily-busy.error';
+import { ErrorCode } from '@common/errors/error-code.enum';
 
 class SourceOwnershipChangedError extends Error {}
 
@@ -49,10 +50,12 @@ export class TransferService {
     private readonly guard: SyncGuardService,
     private readonly limiter: AccountConcurrencyLimiter,
     private readonly pin: TransactionPinService,
+    private readonly otp: TransferOtpService,
   ) {}
 
   async transfer(
     actor: string,
+    sub: string,
     key: string,
     body: TransferDto,
     correlationId: string,
@@ -87,6 +90,24 @@ export class TransferService {
       ...(note?.message != null && { message: note.message }),
       ...(note && !note.showName && { showName: 'false' }),
     });
+    // ADR-27: above the threshold the request also carries the code mailed for exactly this body and
+    // key. A retry of a request that already finished needs none: it only replays the stored answer.
+    const needsOtp = this.otp.requiredFor(amount);
+    const spent =
+      needsOtp &&
+      (await this.tx.run(manager => this.posting.isKeySpent(manager, actor, key, hash)));
+    if (needsOtp && !spent) {
+      await this.otp.verify({
+        userId: actor,
+        sub,
+        idempotencyKey: key,
+        requestHash: hash,
+        toAccountId: toId,
+        amount,
+        code: body.transactionOtp,
+        correlationId,
+      });
+    }
     // Bulkhead slots of the attempt in flight; held until the transaction has ended (commit included).
     let release: (() => void) | undefined;
     try {
@@ -96,6 +117,13 @@ export class TransferService {
         release = undefined;
         const stored = await this.posting.claimKey(manager, actor, key, hash);
         if (stored) return { kind: 'replay', stored };
+        // The key that let this request skip the code was deleted by the retention job since: without
+        // a code this would be a new large transfer. Throwing rolls the claim back.
+        if (spent)
+          throw new UnprocessableEntityException({
+            errorCode: ErrorCode.TRANSACTION_OTP_EXPIRED,
+            message: 'The code can no longer be used; ask for a new one',
+          });
         // ADR-17: a deferred-credit (donation) destination is never locked. Thousands of donors would
         // otherwise queue on its row; its CREDIT line is written in batches by the settlement job.
         const found =

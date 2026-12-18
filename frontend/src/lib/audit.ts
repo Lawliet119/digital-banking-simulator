@@ -25,6 +25,8 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   'customer.suspended_attempt': 'Khách bị khóa thử thao tác',
   'transaction_pin.rejected': 'Nhập sai PIN giao dịch',
   'transaction_pin.locked': 'Khóa PIN giao dịch',
+  'transfer_otp.issued': 'Gửi mã OTP chuyển tiền',
+  'transfer_otp.rejected': 'Nhập sai mã OTP',
   'ledger.transfer': 'Chuyển từ tài khoản không có quyền',
   'account.open': 'Mở tài khoản',
   'customer.created': 'Tạo hồ sơ khách hàng',

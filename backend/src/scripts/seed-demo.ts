@@ -90,10 +90,11 @@ async function run(baseUrl: string, mint: Minter): Promise<void> {
 
   const loop: Party[] = [];
   for (const p of LOOP) loop.push(await open(p));
-  await deposit(loop[0], '20000000');
-  await pay(loop[0], loop[1], '20000000');
-  await pay(loop[1], loop[2], '19700000');
-  await pay(loop[2], loop[0], '19400000');
+  // ADR-27: not above ten million, so no emailed code is asked (a seed cannot read mail in the cloud).
+  await deposit(loop[0], '10000000');
+  await pay(loop[0], loop[1], '10000000');
+  await pay(loop[1], loop[2], '9850000');
+  await pay(loop[2], loop[0], '9700000');
   process.stdout.write('Money loop of 3 people: sent\n');
 
   const payer = await open(PAYER);

@@ -37,6 +37,9 @@ export const AUDIT_ACTIONS = [
   // ADR-18: a wrong transaction PIN, and the lock that follows too many of them. Never the PIN.
   'transaction_pin.rejected',
   'transaction_pin.locked',
+  // ADR-27: a code mailed for a large transfer, and a wrong one typed. Never the code or the address.
+  'transfer_otp.issued',
+  'transfer_otp.rejected',
   // Operator
   'operator.account.search',
   // P3: an operator asked to see the full name the staff screens hide. Who, whose account; never the name.

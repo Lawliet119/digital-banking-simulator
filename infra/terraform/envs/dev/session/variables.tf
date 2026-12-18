@@ -148,16 +148,16 @@ variable "waf_off_date" {
 # chạy với mặc định), client Cognito tạm của stack loadgen (token sống đủ dài cho baseline 46 phút), và nơi phát token
 # tự ký của máy tải (đo tải không Cognito: chỉ nhận URL gốc của một bucket S3, stack đo tạm).
 variable "api_extra_environment" {
-  description = "Biến môi trường thêm hoặc ghi đè cho task api: RATE_LIMIT_REQUESTS_PER_IP_PER_MINUTE, RATE_LIMIT_TRANSFERS_PER_MINUTE (số nguyên dương), COGNITO_CLIENT_ID, COGNITO_ISSUER (https://<bucket>.s3.<region>.amazonaws.com)."
+  description = "Biến môi trường thêm hoặc ghi đè cho task api: RATE_LIMIT_REQUESTS_PER_IP_PER_MINUTE, RATE_LIMIT_TRANSFERS_PER_MINUTE, TRANSFER_OTP_THRESHOLD (số nguyên dương), COGNITO_CLIENT_ID, COGNITO_ISSUER (https://<bucket>.s3.<region>.amazonaws.com)."
   type        = map(string)
   default     = {}
 
   validation {
     condition = alltrue([
       for k, v in var.api_extra_environment :
-      contains(["RATE_LIMIT_REQUESTS_PER_IP_PER_MINUTE", "RATE_LIMIT_TRANSFERS_PER_MINUTE", "COGNITO_CLIENT_ID", "COGNITO_ISSUER"], k)
+      contains(["RATE_LIMIT_REQUESTS_PER_IP_PER_MINUTE", "RATE_LIMIT_TRANSFERS_PER_MINUTE", "TRANSFER_OTP_THRESHOLD", "COGNITO_CLIENT_ID", "COGNITO_ISSUER"], k)
     ])
-    error_message = "api_extra_environment accepts only RATE_LIMIT_REQUESTS_PER_IP_PER_MINUTE, RATE_LIMIT_TRANSFERS_PER_MINUTE, COGNITO_CLIENT_ID and COGNITO_ISSUER."
+    error_message = "api_extra_environment accepts only RATE_LIMIT_REQUESTS_PER_IP_PER_MINUTE, RATE_LIMIT_TRANSFERS_PER_MINUTE, TRANSFER_OTP_THRESHOLD, COGNITO_CLIENT_ID and COGNITO_ISSUER."
   }
 
   validation {

@@ -87,6 +87,10 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
       'TRANSACTION_PIN_INVALID',
       'TRANSACTION_PIN_LOCKED',
       'TRANSACTION_PIN_NOT_SET',
+      'TRANSACTION_OTP_REQUIRED',
+      'TRANSACTION_OTP_INVALID',
+      'TRANSACTION_OTP_EXPIRED',
+      'TRANSACTION_OTP_LIMITED',
     ],
   },
   'POST /v1/admin/risk-config/approvals/{id}/approve': {

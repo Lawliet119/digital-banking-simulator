@@ -69,6 +69,15 @@ export class LedgerPostingService {
    * Same request again returns the stored answer; a different request under the same key is
    * refused with IDEMPOTENCY_KEY_REUSED (BR-07, ADR-05).
    */
+  /** ADR-27: whether this key already holds the finished answer of exactly this request. */
+  async isKeySpent(manager: EntityManager, actor: string, key: string, hash: string) {
+    const rows: unknown[] = await manager.query(
+      'SELECT 1 FROM idempotency_keys WHERE user_id=$1 AND idem_key=$2 AND request_hash=$3',
+      [actor, key, hash],
+    );
+    return rows.length > 0;
+  }
+
   async claimKey(
     manager: EntityManager,
     actor: string,

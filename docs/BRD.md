@@ -292,7 +292,7 @@ flowchart LR
 | **BR-12** | Khóa tài khoản | Tài khoản bị khóa **không gửi và không nhận** được tiền; chủ tài khoản **mất quyền truy cập ngay**; dữ liệu không bị xóa | — |
 | **BR-13** | Bảo mật thông tin | Khách hàng **không được biết** mình đang bị gắn cờ nghi ngờ (tránh cảnh báo cho kẻ gian) | — |
 | **BR-14** | Tài khoản | Mỗi khách hàng có tối đa **3 tài khoản** | — |
-| **BR-15** | Xác thực giao dịch | Khách đặt **một mã PIN 6 chữ số** lúc đăng ký và phải nhập đúng mã này để thực hiện **mọi** lệnh chuyển tiền. Mã quá dễ đoán (số giống nhau, dãy liên tiếp, ngày sinh) bị từ chối khi đặt. Nhập sai **5 lần liên tiếp** thì khóa chuyển tiền 15 phút. Nhập sai không tạo giao dịch và không làm mất mã yêu cầu của lệnh ([ADR-18](adr/0018-transaction-pin.md)) | Đặt `482915`; nhập `000111` là sai, còn 4 lần thử |
+| **BR-15** | Xác thực giao dịch | Khách đặt **một mã PIN 6 chữ số** lúc đăng ký và phải nhập đúng mã này để thực hiện **mọi** lệnh chuyển tiền. Mã quá dễ đoán (số giống nhau, dãy liên tiếp, ngày sinh) bị từ chối khi đặt. Nhập sai **5 lần liên tiếp** thì khóa chuyển tiền 15 phút. Nhập sai không tạo giao dịch và không làm mất mã yêu cầu của lệnh ([ADR-18](adr/0018-transaction-pin.md)). Lệnh **trên 10.000.000 đ** phải nhập thêm mã gửi qua email, sống 5 phút, sai tối đa 5 lần ([ADR-27](adr/0027-transfer-email-otp.md)) | Đặt `482915`; nhập `000111` là sai, còn 4 lần thử |
 
 ---
 
@@ -547,6 +547,7 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 | FR-LED-03 | Từ chối giao dịch làm số dư khách âm | UC-5 | BR-03 | Must |
 | FR-LED-04 | Kiểm tra hạn mức lần và ngày, đúng kể cả khi nhiều lệnh đến cùng lúc | UC-5 | BR-06 | Must |
 | FR-LED-11 | Yêu cầu đúng mã PIN giao dịch cho mọi lệnh chuyển; sai thì không tạo lệnh và không dùng mất mã yêu cầu; khóa chuyển tiền 15 phút sau 5 lần sai liên tiếp | UC-5 | BR-15 | Must |
+| FR-LED-12 | Lệnh chuyển trên 10.000.000 đ phải có thêm mã gửi qua email, chỉ dùng được cho đúng lệnh đó; không gửi được mã thì không chuyển | UC-5 | BR-15 | Must |
 | FR-LED-12 | Cho khách ghi nội dung chuyển khoản (tối đa 140 ký tự); người gửi và người nhận cùng thấy ở lịch sử và biên nhận | UC-5, 6, 7 | BR-10 | Should |
 | FR-LED-05 | Nhận mã yêu cầu cho mọi lệnh nạp/chuyển; thực hiện tối đa một lần; trả cùng kết quả khi gửi lại; từ chối nếu cùng mã khác nội dung | UC-3, 5 | BR-07 | Must |
 | FR-LED-06 | Lưu cả giao dịch bị từ chối kèm lý do | UC-5, 7 | BR-07 | Must |

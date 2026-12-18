@@ -3,6 +3,7 @@ import {
   AdminAddUserToGroupCommand,
   AdminCreateUserCommand,
   AdminDeleteUserCommand,
+  AdminGetUserCommand,
   CognitoIdentityProviderClient,
 } from '@aws-sdk/client-cognito-identity-provider';
 
@@ -25,6 +26,8 @@ export abstract class UserDirectory {
   abstract createUser(input: { email: string; role: StaffRole }): Promise<{ sub: string }>;
   /** Takes back an account whose database rows could not be written; best effort, never throws. */
   abstract removeUser(email: string): Promise<void>;
+  /** ADR-27: the email address of the user with this `sub`; throws when it cannot be read. */
+  abstract emailOf(sub: string): Promise<string>;
 }
 
 /**
@@ -93,6 +96,15 @@ export class CognitoUserDirectory extends UserDirectory {
     }
   }
 
+  /** Needs `cognito-idp:AdminGetUser`. In a pool that signs in by email the username is the `sub`. */
+  async emailOf(sub: string): Promise<string> {
+    const { client, poolId } = this.connection();
+    const user = await client.send(new AdminGetUserCommand({ UserPoolId: poolId, Username: sub }));
+    const email = user.UserAttributes?.find(attribute => attribute.Name === 'email')?.Value;
+    if (!email) throw new UserDirectoryError('PROVIDER_FAILED', 'The user has no email');
+    return email;
+  }
+
   async removeUser(email: string): Promise<void> {
     try {
       const { client, poolId } = this.connection();
@@ -111,5 +123,10 @@ export class LocalUserDirectory extends UserDirectory {
 
   removeUser(): Promise<void> {
     return Promise.resolve();
+  }
+
+  /** A local token has no email: a made-up address of a domain that cannot receive mail. */
+  emailOf(sub: string): Promise<string> {
+    return Promise.resolve(`${sub}@local.test`);
   }
 }

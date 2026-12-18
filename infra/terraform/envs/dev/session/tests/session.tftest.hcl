@@ -992,7 +992,7 @@ run "dbs120_task_roles" {
     condition = (
       aws_iam_role_policy.api_user_directory.role == aws_iam_role.task.id
       && jsondecode(aws_iam_role_policy.api_user_directory.policy).Statement[0].Effect == "Allow"
-      && toset(jsondecode(aws_iam_role_policy.api_user_directory.policy).Statement[0].Action) == toset(["cognito-idp:AdminCreateUser", "cognito-idp:AdminAddUserToGroup", "cognito-idp:AdminDeleteUser"])
+      && toset(jsondecode(aws_iam_role_policy.api_user_directory.policy).Statement[0].Action) == toset(["cognito-idp:AdminCreateUser", "cognito-idp:AdminAddUserToGroup", "cognito-idp:AdminDeleteUser", "cognito-idp:AdminGetUser"])
       && jsondecode(aws_iam_role_policy.api_user_directory.policy).Statement[0].Resource == "arn:aws:cognito-idp:ap-southeast-2:123456789012:userpool/ap-southeast-2_ABCDEFGHI"
       && length(jsondecode(aws_iam_role_policy.api_user_directory.policy).Statement) == 1
     )

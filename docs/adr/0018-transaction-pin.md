@@ -7,6 +7,7 @@
 | Người viết | Dev |
 | Người duyệt | Techlead |
 | Quan hệ | Bổ sung cho [ADR-05](0005-idempotency-in-postgres.md) (mã yêu cầu giữ nguyên) và [ADR-06](0006-cognito-ecs-fargate.md) (đăng nhập Cognito giữ nguyên) |
+| Được bổ sung bởi | [ADR-27](0027-transfer-email-otp.md): lệnh trên 10.000.000 đ cần thêm mã gửi qua email |
 | Liên quan | UC-1, UC-5, BR-07, BR-15 (mới), FR-ID-06 (mới), `CONTRIBUTING.md` §5 |
 
 ## Bối cảnh

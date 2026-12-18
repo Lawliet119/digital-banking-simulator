@@ -48,6 +48,7 @@ describe('DBS-117 worker reconciliation job (real PostgreSQL)', () => {
       transfer: {
         perTx: parsePositiveMoney('50000000'),
         perDay: parsePositiveMoney('200000000'),
+        otpAbove: parsePositiveMoney('10000000'),
         accountConcurrency: 4,
       },
       idempotencyKeyRetentionDays: 7,

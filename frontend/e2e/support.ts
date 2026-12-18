@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { sampleCardQr } from '../dev/id-card-qr';
 
@@ -178,4 +180,19 @@ export async function reviewLock(
     expect(res.status()).toBe(200);
   };
   return { maker, checker, confirm: () => decide('approved'), release: () => decide('rejected') };
+}
+
+/** ADR-27: the code of the newest mail to this customer; `AUTH_MODE=local` writes mails to files. */
+export async function mailedCode(sub: string): Promise<string> {
+  const directory = process.env.DBS_MAIL_DIR ?? '../backend/.local-mail';
+  const read = async () => {
+    const names = (await readdir(directory).catch(() => [] as string[])).sort().reverse();
+    for (const name of names) {
+      const mail = await readFile(join(directory, name), 'utf8');
+      if (mail.startsWith(`To: ${sub}@local.test\n`)) return mail.match(/\b\d{6}\b/)?.[0];
+    }
+    return undefined;
+  };
+  await expect.poll(read).toBeDefined();
+  return (await read()) as string;
 }

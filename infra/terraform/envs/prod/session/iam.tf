@@ -110,7 +110,7 @@ resource "aws_iam_role" "task" {
 }
 
 # ADR-25: workflow "Tạo tài khoản nhân viên" gọi AdminCreateUser (Cognito tự sinh và gửi mật khẩu tạm), thêm vào nhóm,
-# và xóa người dùng vừa tạo nếu thêm nhóm lỗi. Chỉ user pool này; không đọc danh sách, không đổi mật khẩu, không SQS.
+# xóa người dùng vừa tạo nếu thêm nhóm lỗi, và đọc email của một người dùng để gửi mã chuyển tiền (ADR-27). Chỉ user pool này; không đọc danh sách, không đổi mật khẩu, không SQS.
 resource "aws_iam_role_policy" "api_user_directory" {
   name = "manage-staff-users"
   role = aws_iam_role.task.id
@@ -119,7 +119,7 @@ resource "aws_iam_role_policy" "api_user_directory" {
     Version = "2012-10-17"
     Statement = [{
       Effect   = "Allow"
-      Action   = ["cognito-idp:AdminCreateUser", "cognito-idp:AdminAddUserToGroup", "cognito-idp:AdminDeleteUser"]
+      Action   = ["cognito-idp:AdminCreateUser", "cognito-idp:AdminAddUserToGroup", "cognito-idp:AdminDeleteUser", "cognito-idp:AdminGetUser"]
       Resource = "arn:aws:cognito-idp:${var.region}:${var.account_id}:userpool/${local.base.cognito_user_pool_id}"
     }]
   })

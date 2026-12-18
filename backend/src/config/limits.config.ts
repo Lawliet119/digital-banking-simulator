@@ -11,6 +11,8 @@ export const limitsConfig = registerAs('limits', () => {
       perTx: parsePositiveMoney(env.TRANSFER_LIMIT_PER_TX),
       /** Maximum total a source account may send per day (Vietnam time), in dong. */
       perDay: parsePositiveMoney(env.TRANSFER_LIMIT_PER_DAY),
+      /** ADR-27: a transfer strictly above this also needs a code sent by email. */
+      otpAbove: parsePositiveMoney(env.TRANSFER_OTP_THRESHOLD),
       /** Bulkhead: transfers in flight on one account row, per api task (AccountConcurrencyLimiter). */
       accountConcurrency: env.TRANSFER_ACCOUNT_CONCURRENCY,
     },

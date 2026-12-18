@@ -20,6 +20,8 @@ locals {
     # ADR-25: nơi giữ tệp đính kèm của workflow (workflow_files.tf); thiếu thì api trả 503 cho upload.
     { name = "WORKFLOW_FILES_BUCKET", value = aws_s3_bucket.workflow_files.bucket },
     { name = "COGNITO_USER_POOL_ID", value = local.base.cognito_user_pool_id },
+    # ADR-27: địa chỉ gửi mã chuyển tiền (mail.tf).
+    { name = "MAIL_FROM", value = var.mail_from_address },
     { name = "COGNITO_CLIENT_ID", value = local.base.cognito_client_id },
     { name = "COGNITO_ISSUER", value = local.base.cognito_issuer },
     # DBS-67: app ghép DATABASE_URL từ DB_* (env.bootstrap). CA bundle nằm trong image (Dockerfile).
