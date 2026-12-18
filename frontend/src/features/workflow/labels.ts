@@ -15,6 +15,16 @@ const OPTION_LABEL: Record<string, string> = {
   police_request: 'Công an yêu cầu',
   fraud_flag: 'Cờ gian lận',
   aml: 'Rửa tiền',
+  WRONG_RECIPIENT: 'Chuyển nhầm người nhận',
+  NOT_RECEIVED: 'Người nhận chưa nhận được tiền',
+  WRONG_AMOUNT: 'Sai số tiền',
+  SCAM_SUSPECTED: 'Nghi bị lừa đảo',
+  OTHER: 'Khác',
+  AGREED_TO_RETURN: 'Đồng ý hoàn trả',
+  REFUSED: 'Từ chối hoàn trả',
+  UNREACHABLE: 'Không liên lạc được',
+  // The only option that names a role a person of the bank does not have.
+  customer: 'Khách hàng',
 };
 
 export function optionLabel(value: string): string {

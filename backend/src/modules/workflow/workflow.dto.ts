@@ -132,6 +132,7 @@ export class StartFieldDto {
       'fraud_flag',
       'graph_alert',
       'cash_count',
+      'transfer_ref',
     ],
     example: 'money',
   })
@@ -146,7 +147,8 @@ export class StartFieldDto {
     | 'file'
     | 'fraud_flag'
     | 'graph_alert'
-    | 'cash_count';
+    | 'cash_count'
+    | 'transfer_ref';
   @ApiProperty({ example: true }) required!: boolean;
   @ApiPropertyOptional({
     description: 'A cash_count field only: the key of the money field its notes must add up to',
@@ -289,7 +291,44 @@ export class TaskAccountDto {
   ownerName!: string | null;
 }
 
+export class TaskTransferDto {
+  @ApiProperty({ format: 'uuid', example: '9b2f6d1a-3c4e-4f5a-8b7c-1d2e3f4a5b6c' })
+  transferId!: string;
+  @ApiProperty({ example: '1500000' }) amount!: string;
+  @ApiProperty({ format: 'date-time', example: '2026-12-17T02:15:00.000Z' }) createdAt!: string;
+  @ApiProperty({ enum: ['COMPLETED', 'REJECTED'], example: 'COMPLETED' }) status!: string;
+  @ApiProperty({ nullable: true, type: String, example: '100000000456' })
+  recipientAccountNumber!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Masked, like every staff screen (ADR-22).',
+    example: 'Trần ••• Hà',
+  })
+  recipientName!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The risk level of the fraud flag on this transfer, if it has one.',
+    example: 'HIGH',
+  })
+  fraudRiskLevel!: string | null;
+}
+
+export class TaskHistoryDto {
+  @ApiProperty({ example: 'Kết luận' }) title!: string;
+  @ApiProperty({ example: 'Trả lại', description: 'The button that was pressed' }) answer!: string;
+  @ApiProperty({ nullable: true, type: String, example: 'Thiếu sao kê của người nhận' })
+  note!: string | null;
+  @ApiProperty({ example: 'checker@dbs.local' }) by!: string;
+  @ApiProperty({ format: 'date-time', example: '2026-12-18T09:00:00.000Z' }) at!: string;
+}
+
 export class TaskDetailDto extends TaskSummaryDto {
+  @ApiProperty({ type: TaskTransferDto, nullable: true }) transfer!: TaskTransferDto | null;
+  @ApiProperty({ type: [TaskHistoryDto], description: 'The steps answered before this one' })
+  history!: TaskHistoryDto[];
+  @ApiProperty({ example: true, description: 'This step can be turned down' }) canReject!: boolean;
   @ApiProperty({ example: false }) requireNote!: boolean;
   @ApiProperty({ nullable: true, type: String, example: 'Khóa thật' }) approveLabel!: string | null;
   @ApiProperty({ nullable: true, type: String, example: 'Bỏ khóa' }) rejectLabel!: string | null;

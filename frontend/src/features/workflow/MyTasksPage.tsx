@@ -103,7 +103,7 @@ export function MyTasksPage() {
                     <td>
                       <Tag tone={status.tone}>{status.label}</Tag>
                     </td>
-                    <td>{task.startedBy ?? '–'}</td>
+                    <td>{task.startedBy ?? 'Khách hàng'}</td>
                     <td>
                       {formatDateTime(
                         tab === 'open' ? task.createdAt : (task.decidedAt ?? task.createdAt),

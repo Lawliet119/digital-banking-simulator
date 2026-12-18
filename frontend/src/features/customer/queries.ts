@@ -14,6 +14,7 @@ export const keys = {
   summary: (days: 1 | 30) => ['customer', 'summary', days] as const,
   recipients: ['customer', 'recipients'] as const,
   transfer: (id: string) => ['customer', 'transfers', id] as const,
+  dispute: (id: string) => ['customer', 'transfers', id, 'dispute'] as const,
   notifications: (filter: string) => ['customer', 'notifications', filter] as const,
   /** Every notification list and the unread badge. */
   allNotifications: ['customer', 'notifications'] as const,

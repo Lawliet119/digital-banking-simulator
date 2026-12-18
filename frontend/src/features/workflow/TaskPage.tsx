@@ -9,6 +9,8 @@ import { formatDateTime } from '../../lib/dates';
 import { noteMissing, taskStatus } from '../../lib/workflow';
 import { FieldValue } from './FieldValue';
 import { TaskReview } from './TaskReview';
+import { TransferFacts } from './TransferFacts';
+import { useStaffMe } from './useStaffMe';
 import { useWorkflowForm, WorkflowFields } from './WorkflowFields';
 
 /** `/workflow/tasks/:id`: what I am asked to approve, who it is for (name masked), and the decision. */
@@ -49,6 +51,13 @@ export function TaskPage() {
   });
   const status = data ? taskStatus(data) : undefined;
   const open = data?.status === 'OPEN';
+  const me = useStaffMe();
+  // A suspected scam is handed to the lock workflow that exists; only a maker may start that one.
+  const suspected =
+    data?.transfer?.fraudRiskLevel ||
+    data?.fields.some(field => field.key === 'reason' && field.value === 'SCAM_SUSPECTED');
+  const lockable =
+    open && suspected && me.data?.kind === 'maker' && data?.transfer?.recipientAccountNumber;
   return (
     <>
       <PageHead
@@ -71,7 +80,7 @@ export function TaskPage() {
               </Fragment>
               <Fragment>
                 <dt>Người gửi</dt>
-                <dd>{data.startedBy ?? '–'}</dd>
+                <dd>{data.startedBy ?? 'Khách hàng'}</dd>
               </Fragment>
               {data.account && (
                 <>
@@ -86,7 +95,7 @@ export function TaskPage() {
                 </>
               )}
               {data.fields
-                .filter(field => field.type !== 'account_number')
+                .filter(field => !['account_number', 'transfer_ref'].includes(field.type))
                 .map(field => (
                   <Fragment key={field.key}>
                     <dt>{field.label}</dt>
@@ -95,6 +104,7 @@ export function TaskPage() {
                     </dd>
                   </Fragment>
                 ))}
+              {data.transfer && <TransferFacts transfer={data.transfer} />}
               <Fragment>
                 <dt>Gửi lúc</dt>
                 <dd>{formatDateTime(data.createdAt)}</dd>
@@ -106,6 +116,34 @@ export function TaskPage() {
                 </Fragment>
               )}
             </dl>
+            {lockable && (
+              <Link
+                className="button secondary"
+                to={`/workflow/start/fraud-review?accountNumber=${lockable}`}
+              >
+                Khóa xem xét người nhận
+              </Link>
+            )}
+            {data.history.length > 0 && (
+              <>
+                <h2>Các bước trước</h2>
+                <dl className="facts">
+                  {data.history.map(step => (
+                    <Fragment key={step.at}>
+                      <dt>
+                        {step.title} · {step.answer}
+                      </dt>
+                      <dd>
+                        {step.note && <div>{step.note}</div>}
+                        <small className="muted">
+                          {step.by} · {formatDateTime(step.at)}
+                        </small>
+                      </dd>
+                    </Fragment>
+                  ))}
+                </dl>
+              </>
+            )}
           </section>
           <section className="panel col">
             {open ? (
@@ -140,14 +178,16 @@ export function TaskPage() {
                   >
                     {data.approveLabel ?? (toFill.length > 0 ? 'Hoàn tất' : 'Duyệt')}
                   </button>
-                  <button
-                    type="button"
-                    className="chip"
-                    disabled={decide.isPending || noteMissing(data, 'rejected', note)}
-                    onClick={() => decide.mutate('rejected')}
-                  >
-                    {data.rejectLabel ?? 'Từ chối'}
-                  </button>
+                  {data.canReject && (
+                    <button
+                      type="button"
+                      className="chip"
+                      disabled={decide.isPending || noteMissing(data, 'rejected', note)}
+                      onClick={() => decide.mutate('rejected')}
+                    >
+                      {data.rejectLabel ?? 'Từ chối'}
+                    </button>
+                  )}
                 </div>
               </>
             ) : (

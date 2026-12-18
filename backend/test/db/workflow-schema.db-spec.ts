@@ -59,7 +59,7 @@ describe('Workflow engine schema', () => {
     await db?.drop();
   });
 
-  it('TC-WF-01 plants the two workflows, each with one published version', async () => {
+  it('TC-WF-01 plants the workflows, each with one published version', async () => {
     const rows = (await q(
       `SELECT d.key, d.start_roles AS "startRoles", d.start_kind AS "startKind", v.version, v.status
        FROM workflow_definitions d JOIN workflow_versions v ON v.definition_id = d.id
@@ -87,6 +87,13 @@ describe('Workflow engine schema', () => {
         status: 'published',
       },
       {
+        key: 'dispute',
+        startRoles: ['customer'],
+        startKind: null,
+        version: 1,
+        status: 'published',
+      },
+      {
         key: 'fraud-review',
         startRoles: ['operator'],
         startKind: 'maker',
@@ -107,7 +114,7 @@ describe('Workflow engine schema', () => {
         edges: { from: string; to: string; label: string }[];
       };
     }[];
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(4);
     for (const { graph } of rows) {
       expect(graph.nodes.filter(n => n.type === 'start')).toHaveLength(1);
       expect(graph.nodes.some(n => n.type === 'end')).toBe(true);

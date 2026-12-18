@@ -51,13 +51,13 @@ variable "managed_rules_count_only" {
   default     = false
 }
 
-variable "common_rules_exempt_path" {
-  description = "Exact URI path the common managed rule group does not inspect (e.g. a file upload route, which SizeRestrictions_BODY would block). Empty: no exemption."
+variable "common_rules_exempt_path_regex" {
+  description = "Anchored regex of the URI paths the common managed rule group does not inspect (e.g. file upload routes, which SizeRestrictions_BODY would block). Empty: no exemption."
   type        = string
   default     = ""
 
   validation {
-    condition     = var.common_rules_exempt_path == "" || startswith(var.common_rules_exempt_path, "/")
-    error_message = "common_rules_exempt_path must be empty or an absolute path."
+    condition     = var.common_rules_exempt_path_regex == "" || (startswith(var.common_rules_exempt_path_regex, "^/") && endswith(var.common_rules_exempt_path_regex, "$"))
+    error_message = "common_rules_exempt_path_regex must be empty or anchored: ^/...$."
   }
 }

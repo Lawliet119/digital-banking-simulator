@@ -79,6 +79,7 @@ export interface Env {
   TRANSFER_LIMIT_PER_TX: string;
   DEPOSIT_LIMIT_PER_TX: string;
   DEPOSIT_APPROVAL_THRESHOLD: string;
+  DISPUTE_WINDOW_DAYS: number;
   TRANSFER_LIMIT_PER_DAY: string;
   TRANSFER_OTP_THRESHOLD: string;
   TRANSFER_OTP_DAILY_THRESHOLD: string;
@@ -306,6 +307,8 @@ export const validationSchema = Joi.object<Env>({
   DEPOSIT_LIMIT_PER_TX: Joi.string().custom(validatePositiveMoneyString).default('2000000000'),
   // Maker-checker: a deposit above this waits for a second operator (202 PENDING_APPROVAL).
   DEPOSIT_APPROVAL_THRESHOLD: Joi.string().custom(validatePositiveMoneyString).default('100000000'),
+  // ADR-28: how long after a transfer its sender may ask for it to be looked into.
+  DISPUTE_WINDOW_DAYS: Joi.number().integer().min(60).max(3650).default(60),
   // Bulkhead: transfers that may wait at once on the same account row, per api task. More are
   // refused with 503 at once, so one hot account cannot take the whole connection pool.
   TRANSFER_ACCOUNT_CONCURRENCY: Joi.number().integer().min(1).max(1000).default(4),

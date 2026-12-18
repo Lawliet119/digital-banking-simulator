@@ -9,6 +9,7 @@ import { PageHead, Steps } from '../../components/ui';
 import { groupAccountNumber } from '../../lib/account-number';
 import { formatDateTime } from '../../lib/dates';
 import { formatVnd } from '../../lib/money';
+import { Dispute } from './Dispute';
 import { REJECT_REASON, TRANSFER_STATUS, TRANSFER_TYPE } from './labels';
 import { keys } from './queries';
 
@@ -94,6 +95,8 @@ export function TransferStatusPage() {
             </dl>
           </>
         )}
+        {/* Only a completed transfer between customers can have a request about it. */}
+        {done && data?.type === 'TRANSFER' && <Dispute transferId={data.transferId} />}
         <Link to="/accounts" className="button secondary">
           Về danh sách tài khoản
         </Link>

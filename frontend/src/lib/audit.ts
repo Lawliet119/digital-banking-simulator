@@ -57,6 +57,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   'workflow.start': 'Bắt đầu workflow',
   'workflow.account_context.read': 'Tra tài khoản khi chạy workflow',
   'workflow.task.decide': 'Quyết định task',
+  'workflow.transfer.read': 'Xem giao dịch được tra soát',
   'workflow.file.download': 'Tải tệp đính kèm workflow',
   'workflow.version.create': 'Tạo phiên bản workflow',
   'workflow.version.publish': 'Publish phiên bản workflow',

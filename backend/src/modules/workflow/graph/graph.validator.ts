@@ -12,6 +12,7 @@ import {
   type StartField,
   type WorkflowGraph,
 } from './graph.types';
+import { DISPUTE_REASONS } from './dispute-reasons';
 
 /** Who starts a workflow: the roles and the operator kind of its definition. */
 export interface Starters {
@@ -59,7 +60,16 @@ const FIELD_TYPES = new Set([
   'fraud_flag',
   'graph_alert',
   'cash_count',
+  'transfer_ref',
 ]);
+/** The start fields the customer app sends, and their types. */
+const CUSTOMER_FORM: Record<string, string> = {
+  transferId: 'transfer_ref',
+  reason: 'select',
+  description: 'text',
+  attachment: 'file',
+};
+
 const REQUIRED_IF_OPS = new Set(['==', '!=', '>']);
 const GUARD_OPS = new Set(['>', '>=', '<', '<=', '==', '!=']);
 const END_RESULTS = new Set(['completed', 'rejected', 'failed']);
@@ -248,6 +258,57 @@ function fillIssues(
     }
   }
   return issues;
+}
+
+/**
+ * A workflow a customer starts (ADR-28) is filled by the customer app and answered to it, so its form has
+ * to stay what the app sends and reads. Nobody else may hold a transfer field: it would show any
+ * transfer to whoever types its id.
+ */
+function customerIssues(
+  nodes: GraphNode[],
+  fields: StartField[],
+  starters: Starters | undefined,
+): GraphIssue[] {
+  if (!starters) return [];
+  if (!starters.roles.includes('customer')) {
+    return fields.some(field => field.type === 'transfer_ref')
+      ? [
+          {
+            code: 'TRANSFER_REF_NOT_ALLOWED',
+            message: 'Only a workflow a customer starts may name a transfer',
+          },
+        ]
+      : [];
+  }
+  const filled = new Set<unknown>(
+    nodes.flatMap(node => {
+      const fills: unknown = isObject(node.config) ? node.config.fills : undefined;
+      return node.type === 'human' && Array.isArray(fills) ? (fills as unknown[]) : [];
+    }),
+  );
+  const atStart = new Map(
+    fields.filter(field => !filled.has(field.key)).map(field => [field.key, field]),
+  );
+  const reasons = atStart.get('reason')?.options;
+  const sendable =
+    Object.entries(CUSTOMER_FORM).every(
+      ([key, type]) => !atStart.has(key) || atStart.get(key)?.type === type,
+    ) &&
+    ['transferId', 'reason', 'description'].every(key => atStart.has(key)) &&
+    [...atStart.values()].every(field => field.key in CUSTOMER_FORM) &&
+    atStart.get('attachment')?.required !== true &&
+    Array.isArray(reasons) &&
+    DISPUTE_REASONS.every(reason => reasons.includes(reason));
+  return sendable && filled.has('reply')
+    ? []
+    : [
+        {
+          code: 'CUSTOMER_FORM',
+          message:
+            'The Start must ask what the customer app sends (transferId, reason, description, attachment) and a step must fill "reply"',
+        },
+      ];
 }
 
 /**
@@ -553,5 +614,6 @@ export function validateGraph(
   }
   const looped = issues.some(issue => issue.code === 'CYCLE');
   issues.push(...fillIssues(nodes, outgoing, fields, !looped));
+  issues.push(...customerIssues(nodes, fields, starters));
   return issues;
 }

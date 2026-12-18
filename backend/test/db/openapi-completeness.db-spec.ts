@@ -32,6 +32,21 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 
 /** The codes only one route can return: the golden table the enricher output is compared with. */
 const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
+  'POST /v1/transfers/{id}/dispute': {
+    '400': ['IDEMPOTENCY_KEY_REQUIRED'],
+    '409': ['DISPUTE_ALREADY_OPEN'],
+    '422': [
+      'DISPUTE_NOT_ELIGIBLE',
+      'WORKFLOW_INPUT_INVALID',
+      'WORKFLOW_NO_ASSIGNEE',
+      'IDEMPOTENCY_KEY_REUSED',
+    ],
+  },
+  'POST /v1/dispute-files': {
+    '413': ['WORKFLOW_FILE_TOO_LARGE'],
+    '415': ['WORKFLOW_FILE_TYPE_NOT_ALLOWED'],
+    '503': ['WORKFLOW_FILE_STORAGE_UNAVAILABLE'],
+  },
   'POST /v1/workflows/{key}/start': {
     '400': ['IDEMPOTENCY_KEY_REQUIRED'],
     '403': ['WORKFLOW_NOT_STARTABLE', 'STAFF_NOT_REGISTERED'],
@@ -119,7 +134,11 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
   },
   'POST /v1/operator/fraud-flags/{transferId}/review': { '409': ['FLAG_ALREADY_REVIEWED'] },
 };
-const IDEMPOTENT = ['POST /v1/transfers', 'POST /v1/workflows/{key}/start'];
+const IDEMPOTENT = [
+  'POST /v1/transfers',
+  'POST /v1/transfers/{id}/dispute',
+  'POST /v1/workflows/{key}/start',
+];
 
 /** First JSON path where two values differ, or undefined when deep-equal. */
 function firstDifference(a: unknown, b: unknown, path = '$'): string | undefined {

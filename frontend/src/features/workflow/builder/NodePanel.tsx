@@ -28,6 +28,7 @@ const FIELD_TYPES: [string, string][] = [
   ['fraud_flag', 'Cờ gian lận'],
   ['graph_alert', 'Cảnh báo rửa tiền'],
   ['staff', 'Nhân viên'],
+  ['transfer_ref', 'Giao dịch'],
 ];
 
 function Select({

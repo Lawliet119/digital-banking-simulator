@@ -25,6 +25,12 @@ describe('DBS-70 seed.ts: demo data creation via HTTP API (PostgreSQL integratio
     await migrate(db.url);
     app = await startDepositApp(db.url, { workflow: true });
     await registerMaker((sql, args) => db.runner.query(sql, args), 'demo-operator');
+    // ADR-28: the sample dispute also needs a checker.
+    await db.runner.query(
+      `WITH u AS (INSERT INTO users (cognito_sub) VALUES ('demo-checker') RETURNING id)
+       INSERT INTO staff_directory (user_id, email, role, kind)
+       SELECT id, 'demo-checker@dbs.local', 'operator', 'checker' FROM u`,
+    );
 
     const operatorToken = await app.issuer.token('operator', { sub: OPERATOR_SUB });
     const customers: Record<string, string> = {};
@@ -48,6 +54,8 @@ describe('DBS-70 seed.ts: demo data creation via HTTP API (PostgreSQL integratio
     expect(report.customers).toHaveLength(3);
     expect(report.deposits).toHaveLength(4);
     expect(report.transfers).toHaveLength(2);
+    // ADR-28: a sample request waits for the demo maker.
+    expect(report.disputedTransferId).toBe(report.transfers[0].transferId);
 
     // Verify all accounts marked as created (not reused)
     const allAccounts = report.customers.flatMap(c => c.accounts);

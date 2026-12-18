@@ -64,6 +64,11 @@ async function clean(
       }
       return { value };
     }
+    case 'transfer_ref': {
+      // Whose transfer it is, and whether it may be disputed, is checked before the form (ADR-28).
+      const value = raw.trim().toLowerCase();
+      return UUID.test(value) ? { value } : { code: 'INVALID_REFERENCE' };
+    }
     case 'text': {
       const text = raw.normalize('NFC').trim();
       if (text.length < 1 || text.length > 200 || CONTROL.test(text))

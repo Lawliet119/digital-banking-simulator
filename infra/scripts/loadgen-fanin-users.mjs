@@ -11,7 +11,7 @@
 // Mật khẩu tạm đi qua argv của aws cli (chỉ trên máy chạy, người dùng bị xóa cuối phiên); không in ra, không ghi file.
 //
 // delete: chỉ xóa người dùng có email đúng tiền tố và đuôi trên, rồi kiểm pool còn đúng EXPECT_REMAINING người
-// (mặc định 7: sáu tài khoản demo và một tài khoản của chủ dự án). Lệch thì thoát 1 và không xóa thêm gì.
+// (mặc định 8: bảy tài khoản demo và một tài khoản của chủ dự án). Lệch thì thoát 1 và không xóa thêm gì.
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { writeFileSync, chmodSync } from "node:fs";
@@ -211,11 +211,11 @@ async function main(argv) {
       return 0;
     }
     if (command === "delete" && rest.length === 0) {
-      await deleteUsers(poolId, Number(process.env.EXPECT_REMAINING || 7), [PREFIX]);
+      await deleteUsers(poolId, Number(process.env.EXPECT_REMAINING || 8), [PREFIX]);
       return 0;
     }
     if (command === "delete-population" && rest.length === 0) {
-      await deleteUsers(poolId, Number(process.env.EXPECT_REMAINING || 21), [POP_PREFIX]);
+      await deleteUsers(poolId, Number(process.env.EXPECT_REMAINING || 22), [POP_PREFIX]);
       return 0;
     }
     if (command === "count" && rest.length === 0) {

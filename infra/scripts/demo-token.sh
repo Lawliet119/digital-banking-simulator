@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # DBS-139: in access token Cognito (ra stdout, đúng một dòng) của tài khoản demo: nhân viên hoặc khách hàng (BL-252).
 #
-# Dùng:  COGNITO_CLIENT_ID=<id> AWS_PROFILE=dbs-admin bash infra/scripts/demo-token.sh --role operator|auditor|admin|customer1|customer2|customer3
+# Dùng:  COGNITO_CLIENT_ID=<id> AWS_PROFILE=dbs-admin bash infra/scripts/demo-token.sh --role operator|operator2|auditor|admin|customer1|customer2|customer3
 #   COGNITO_CLIENT_ID  mặc định lấy từ: terraform -chdir=infra/terraform/envs/dev/base output -raw cognito_client_id
 #   SECRET_NAME        mặc định dbs/dev/demo-accounts (nguồn mật khẩu, do seed-cognito.sh ghi, DBS-54)
 #
@@ -18,11 +18,11 @@ REGION="ap-southeast-2"
 SECRET_NAME="${SECRET_NAME:-dbs/dev/demo-accounts}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-usage() { echo "Dùng: demo-token.sh --role operator|auditor|admin|customer1|customer2|customer3" >&2; exit 2; }
+usage() { echo "Dùng: demo-token.sh --role operator|operator2|auditor|admin|customer1|customer2|customer3" >&2; exit 2; }
 
 [ "$#" -eq 2 ] && [ "$1" = "--role" ] || usage
 ROLE="$2"
-case "$ROLE" in operator | auditor | admin | customer1 | customer2 | customer3) ;; *) usage ;; esac
+case "$ROLE" in operator | operator2 | auditor | admin | customer1 | customer2 | customer3) ;; *) usage ;; esac
 
 CLIENT_ID="${COGNITO_CLIENT_ID:-}"
 if [ -z "$CLIENT_ID" ] && command -v terraform >/dev/null 2>&1; then

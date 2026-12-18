@@ -66,6 +66,7 @@ describe('DBS-70 Demo Data Seed CLI (offline e2e)', () => {
             skipped: true,
           },
         ],
+        disputedTransferId: null,
       };
       const formatted = formatReport(report);
       expect(formatted).not.toContain('null');
@@ -341,6 +342,7 @@ describe('DBS-70 Demo Data Seed CLI (offline e2e)', () => {
             status: 'COMPLETED',
           },
         ],
+        disputedTransferId: null,
       };
 
       const formatted = formatReport(mockReport);

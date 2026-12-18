@@ -31,3 +31,17 @@ export function stepFields(graph: WorkflowGraph, nodeId: string): StartField[] {
   const fills = new Set(fillsOf(graph.nodes.find(node => node.id === nodeId)?.config));
   return formFields(graph).filter(field => fills.has(field.key));
 }
+
+/**
+ * A maker's step whose two ways lead to one place: there is nothing to turn down to, so only completing it
+ * is heard (ADR-28). A checker's step keeps both answers: the decision is a statement of its own.
+ */
+export function cannotReject(graph: WorkflowGraph, nodeId: string): boolean {
+  const config = graph.nodes.find(node => node.id === nodeId)?.config as HumanConfig | undefined;
+  if (!config) return false;
+  const byMaker =
+    autoKind(config.assignee) === 'maker' ||
+    formFields(graph).find(field => field.key === config.assignee)?.staffFilter?.kind === 'maker';
+  const targets = new Set(graph.edges.filter(edge => edge.from === nodeId).map(edge => edge.to));
+  return byMaker && targets.size === 1;
+}

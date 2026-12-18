@@ -20,7 +20,7 @@ import { ErrorCode } from '@common/errors/error-code.enum';
 import { safeErrorMetadata } from '@common/logging/logging.options';
 import { maskedOwner } from '@common/pii';
 import type { HumanConfig, StartField, WorkflowGraph } from './graph/graph.types';
-import { autoKind, formFields, startFields, stepFields } from './graph/form-fields';
+import { autoKind, cannotReject, formFields, startFields, stepFields } from './graph/form-fields';
 import { refsIn, REMAINING_REF, resolveRef } from './graph/expression';
 import { validateStartInput, type InputIssue } from './graph/input-validator';
 import { AccountContextReader } from './account-context.reader';
@@ -44,6 +44,7 @@ import type {
   StartableWorkflowDto,
   StartResultDto,
   TaskDetailDto,
+  TaskHistoryDto,
   TaskSummaryDto,
 } from './workflow.dto';
 
@@ -83,6 +84,16 @@ const textValues = (raw: unknown): Record<string, string> =>
 const optional = (fields: StartField[]): StartField[] =>
   fields.map(field => ({ ...field, required: false, requiredIf: undefined }));
 
+/**
+ * The route a customer starts a workflow through (ADR-28). `lock` is taken and `check` decides, in the
+ * start's transaction, before the form is read.
+ */
+export interface CustomerChannel {
+  route: string;
+  lock: (manager: EntityManager) => Promise<void>;
+  check: (manager: EntityManager) => Promise<void>;
+}
+
 @Injectable()
 export class WorkflowService {
   private readonly logger = new Logger(WorkflowService.name);
@@ -120,7 +131,7 @@ export class WorkflowService {
         `SELECT d.key, d.name, d.start_kind AS "startKind", v.version, v.graph
            FROM workflow_definitions d
            JOIN workflow_versions v ON v.definition_id = d.id AND v.status = 'published'
-          WHERE d.start_roles && $1::text[] ORDER BY d.name`,
+          WHERE d.start_roles && $1::text[] AND NOT 'customer' = ANY(d.start_roles) ORDER BY d.name`,
         [user.roles],
       );
       const mine = await this.staff.find(manager, user.userId);
@@ -259,6 +270,7 @@ export class WorkflowService {
     idempotencyKey: string,
     rawInput: unknown,
     correlationId: string,
+    channel?: CustomerChannel,
   ): Promise<StartResultDto> {
     try {
       return await this.startInTransaction(
@@ -267,6 +279,7 @@ export class WorkflowService {
         idempotencyKey,
         rawInput,
         correlationId,
+        channel,
       );
     } catch (error) {
       // BL-132: a start refused by `start_roles` or the staff kind leaves the same evidence as a 403
@@ -276,12 +289,27 @@ export class WorkflowService {
           userId: user.userId,
           roles: user.roles,
           method: 'POST',
-          route: '/v1/workflows/:key/start',
+          route: channel?.route ?? '/v1/workflows/:key/start',
           correlationId,
         });
       }
       throw error;
     }
+  }
+
+  /**
+   * A start by a customer (ADR-28): only the workflows customers start, only through the route that knows
+   * what they may ask about, which decides under its own lock before the run is made.
+   */
+  startForCustomer(
+    user: CurrentUserInfo,
+    workflowKey: string,
+    idempotencyKey: string,
+    rawInput: unknown,
+    correlationId: string,
+    channel: CustomerChannel,
+  ): Promise<StartResultDto> {
+    return this.start(user, workflowKey, idempotencyKey, rawInput, correlationId, channel);
   }
 
   private startInTransaction(
@@ -290,6 +318,7 @@ export class WorkflowService {
     idempotencyKey: string,
     rawInput: unknown,
     correlationId: string,
+    channel?: CustomerChannel,
   ): Promise<StartResultDto> {
     return runWithAfterCommit(
       this.tx,
@@ -313,7 +342,11 @@ export class WorkflowService {
         );
         const definition = found[0];
         if (!definition) throw gone('Workflow does not exist or has no published version');
-        if (!user.roles.some(role => definition.startRoles.includes(role))) {
+        // Also refuses a staff member who is a customer too: a transfer is only named by its own route.
+        if (
+          definition.startRoles.includes('customer') !== (channel !== undefined) ||
+          !user.roles.some(role => definition.startRoles.includes(role))
+        ) {
           throw new ForbiddenException({
             errorCode: ErrorCode.WORKFLOW_NOT_STARTABLE,
             message: 'Your role cannot start this workflow',
@@ -333,6 +366,14 @@ export class WorkflowService {
               message: 'Your kind of operator cannot start this workflow',
             });
           }
+        }
+
+        if (channel) {
+          await channel.lock(manager);
+          // A parallel request with the same key may have committed while this one waited.
+          const winner = await this.findByKey(manager, user.userId, idempotencyKey);
+          if (winner) return this.replayOf(manager, winner, workflowKey, rawInput, user.userId);
+          await channel.check(manager);
         }
 
         // Locks the accounts this run would deposit into, so the rule of the approver field and the
@@ -522,7 +563,7 @@ export class WorkflowService {
     });
   }
 
-  getTask(user: CurrentUserInfo, id: string): Promise<TaskDetailDto> {
+  getTask(user: CurrentUserInfo, id: string, correlationId: string): Promise<TaskDetailDto> {
     return this.tx.run(async manager => {
       const rows = await manager.query<TaskRow[]>(
         `${TASK_SELECT} WHERE t.id = $1 AND (t.assignee_id = $2 OR i.started_by = $2)`,
@@ -555,8 +596,28 @@ export class WorkflowService {
           : undefined;
         account = { accountNumber, ownerName: maskedOwner(holder?.ownerName) };
       }
+      const transferField = formFields(row.graph).find(field => field.type === 'transfer_ref');
+      const transferId = transferField ? values[transferField.key] : undefined;
+      const transfer =
+        transferId && row.assigneeId === user.userId
+          ? await this.accountContexts.transfer(manager, transferId)
+          : null;
+      if (transfer) {
+        // The look at a customer's transfer is recorded, like every look at a customer's account.
+        await this.audit.record(manager, {
+          actor: user.userId,
+          role: actorRoleOf(user.roles),
+          action: 'workflow.transfer.read',
+          outcome: 'SUCCESS',
+          target: { type: 'transfer', id: transfer.transferId },
+          correlationId,
+        });
+      }
       return {
         ...toSummary(row),
+        transfer,
+        history: row.assigneeId === user.userId ? await this.history(manager, row) : [],
+        canReject: !cannotReject(row.graph, row.nodeId),
         requireNote: human?.requireNote ?? false,
         requireApproveNote: human?.requireApproveNote ?? false,
         review:
@@ -569,6 +630,33 @@ export class WorkflowService {
         fields,
         form: mine ? stepFields(row.graph, row.nodeId).map(field => this.withLimits(field)) : [],
         account,
+      };
+    });
+  }
+
+  /** The steps of the run already answered, so the next person knows what was concluded and why. */
+  private async history(manager: EntityManager, task: TaskRow): Promise<TaskHistoryDto[]> {
+    const rows = await manager.query<
+      { nodeId: string; decision: string; note: string | null; by: string; at: Date }[]
+    >(
+      `SELECT t.node_id AS "nodeId", t.decision, t.note, s.email AS by, t.decided_at AS at
+         FROM workflow_tasks t JOIN staff_directory s ON s.user_id = t.assignee_id
+        WHERE t.instance_id = $1 AND t.status <> 'OPEN' AND t.id <> $2
+        ORDER BY t.decided_at, t.id`,
+      [task.instanceId, task.id],
+    );
+    return rows.map(row => {
+      const config = task.graph.nodes.find(node => node.id === row.nodeId)?.config as HumanConfig;
+      const done = config?.fills?.length ? 'Hoàn tất' : 'Duyệt';
+      return {
+        title: config?.title ?? row.nodeId,
+        answer:
+          row.decision === 'approved'
+            ? (config?.approveLabel ?? done)
+            : (config?.rejectLabel ?? 'Từ chối'),
+        note: row.note,
+        by: row.by,
+        at: row.at.toISOString(),
       };
     });
   }
@@ -624,6 +712,13 @@ export class WorkflowService {
             errorCode: ErrorCode.WORKFLOW_INPUT_INVALID,
             message: 'A note is required',
             issues: [{ field: 'note', code: 'REQUIRED' }],
+          });
+        }
+        if (body.decision === 'rejected' && cannotReject(task.graph, task.nodeId)) {
+          throw new UnprocessableEntityException({
+            errorCode: ErrorCode.WORKFLOW_INPUT_INVALID,
+            message: 'This step can only be completed',
+            issues: [{ field: 'decision', code: 'NO_REJECT' }],
           });
         }
         const form = stepFields(task.graph, task.nodeId);

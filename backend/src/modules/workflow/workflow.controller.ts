@@ -171,8 +171,10 @@ export class WorkflowController {
   getTask(
     @CurrentUser() user: CurrentUserInfo,
     @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: RequestWithCorrelationId,
   ): Promise<TaskDetailDto> {
-    return this.workflows.getTask(user, id);
+    if (!request.correlationId) throw new Error('Missing server correlation context');
+    return this.workflows.getTask(user, id, request.correlationId);
   }
 
   @Post('workflow-tasks/:id/decide')
