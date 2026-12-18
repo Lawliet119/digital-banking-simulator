@@ -32,7 +32,7 @@ import { TemporarilyBusyError } from '@common/errors/temporarily-busy.error';
 import { ErrorCode } from '@common/errors/error-code.enum';
 
 class SourceOwnershipChangedError extends Error {}
-/** ADR-27: other transfers took today's total over the threshold after the first look. */
+/** ADR-27: this transfer takes today's total over the threshold and carries no code. */
 class OtpNeededError extends Error {}
 
 type Outcome =
@@ -94,19 +94,13 @@ export class TransferService {
       ...(note?.message != null && { message: note.message }),
       ...(note && !note.showName && { showName: 'false' }),
     });
-    // ADR-27: a large transfer, or one past the day's threshold, also carries the code mailed for
-    // exactly this body and key. A code that is sent is always judged. A retry of a request that
-    // already finished needs none: it only replays the stored answer.
-    const day = vietnamDay(this.clock.now());
-    const { needsOtp, spent } = await this.tx.run(async manager => {
-      const needsOtp =
-        body.transactionOtp !== undefined ||
-        (await this.otp.requiredFor(manager, actor, amount, day));
-      return {
-        needsOtp,
-        spent: needsOtp && (await this.posting.isKeySpent(manager, actor, key, hash)),
-      };
-    });
+    // ADR-27: a large transfer also carries the code mailed for exactly this body and key; a code
+    // that is sent is always judged. A retry of a request that already finished needs none: it only
+    // replays the stored answer. The day's total is checked inside the transfer's transaction.
+    const needsOtp = body.transactionOtp !== undefined || this.otp.requiredFor(amount);
+    const spent =
+      needsOtp &&
+      (await this.tx.run(manager => this.posting.isKeySpent(manager, actor, key, hash)));
     const otpRequest = {
       userId: actor,
       sub,
@@ -179,9 +173,14 @@ export class TransferService {
               customerTarget && locked.find(a => a.id === customerTarget.id),
               amount,
             );
-        // The first look was without a lock: transfers sent in parallel all pass it. Ask again while
-        // no other one of this customer can commit; the throw rolls back the claimed key.
-        if (!reason && !needsOtp && (await this.otp.requiredUnderLock(manager, actor, amount, day)))
+        // ADR-27: asked only while no other transfer of this customer can commit, so transfers sent
+        // in parallel cannot all stay under the daily threshold. The throw rolls back the claimed key.
+        const day = vietnamDay(this.clock.now());
+        if (
+          !reason &&
+          !needsOtp &&
+          (await this.otp.dailyTotalRequires(manager, actor, amount, day))
+        )
           throw new OtpNeededError();
         // Overflow is a capacity/invariant error, never a business rejection after a failed SQL write.
         const fromAfter = reason ? undefined : debitBalance(fromBefore, amount);
