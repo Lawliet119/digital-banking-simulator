@@ -129,7 +129,7 @@ resource "aws_iam_role_policy" "read_redis_auth_secret" {
   })
 }
 
-# Không có quyền SQS, không bao giờ (ADR-13: chỉ worker publish và consume); quyền duy nhất là quản lý nhân viên của
+# Không có quyền SQS, không bao giờ (ADR-13: chỉ worker publish và consume); quyền Cognito chỉ để quản lý nhân viên và đọc email khách (ADR-27) của
 # user pool này (`api_user_directory` bên dưới, ADR-25). Queue policy ở base/sqs.tf
 # chặn thêm theo tên role: đổi tên ở đây thì phải sửa ở đó. Không gắn policy hay attachment nào (TC-120-02).
 resource "aws_iam_role" "task" {

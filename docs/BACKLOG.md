@@ -90,6 +90,7 @@ Việc cho Dev: code, test, harness, giao diện.
 | BL-478 | Trang chi tiết cờ còn chữ phụ giải thích ("Cân nhắc khóa tài khoản", "Giao dịch hợp lệ", "Mỗi cờ chỉ review được một lần."), trái quy ước UI. | Report đánh giá ML M10 (2026-12-06) §4.2; [ADR-21](adr/0021-one-score.md) | Dev | Bỏ các chữ này, giữ text mà Playwright kiểm | Thấp | Hoãn · H5 | Không có |
 | BL-479 | Lệnh lớn chưa có sinh trắc học, và ngưỡng OTP chỉ tính từng lệnh, không cộng dồn trong ngày: chia nhỏ lệnh thì né được. | [ADR-27](adr/0027-transfer-email-otp.md) | Dev | Có ngưỡng cộng dồn theo ngày; quyết định có làm sinh trắc học hay ghi là ngoài phạm vi | Thấp | Hoãn · H5 | Không có |
 | BL-480 | Mã OTP chuyển tiền chưa gửi thử bằng SES thật: cần apply `mail.tf`, xác minh địa chỉ (sandbox), đặt ngưỡng cao khi đo tải và khi chạy `seed-ml-marks.mjs`. Kịch bản demo 3, 4 và giữa kỳ chuyển 20.000.000 đ nên giờ phải nhập mã, trên cloud cần `mail_from_address`. | [ADR-27](adr/0027-transfer-email-otp.md) | #5 Platform & Ops | Một lệnh trên 10.000.000 đ trên cloud nhận được mail và chuyển xong | Trung bình | Hoãn · H4 | Không có |
+| BL-481 | SES hoặc Cognito lỗi khi gửi mã bị ghi `busyReason: db_unavailable` (log, metric đọc như sự cố DB) và khách thấy câu "chưa chắc giao dịch đã được thực hiện" dù tiền chưa đi. | [ADR-27](adr/0027-transfer-email-otp.md) | Dev | Có lý do riêng cho mail và câu báo nói rõ chưa trừ tiền | Thấp | Hoãn · H5 | Không có |
 
 ## Fraud
 

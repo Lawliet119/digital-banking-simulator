@@ -103,7 +103,7 @@ resource "aws_iam_role_policy" "read_redis_auth_secret" {
   })
 }
 
-# Không có quyền SQS, không bao giờ; quyền duy nhất là quản lý nhân viên của user pool này (`api_user_directory`, ADR-25).
+# Không có quyền SQS, không bao giờ; quyền Cognito chỉ để quản lý nhân viên và đọc email khách (ADR-27) của user pool này (`api_user_directory`, ADR-25).
 resource "aws_iam_role" "task" {
   name               = "dbs-prod-api-task"
   assume_role_policy = local.ecs_task_trust
