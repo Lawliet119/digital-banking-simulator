@@ -48,6 +48,8 @@ describe('DBS-70 seed.ts: demo data creation via HTTP API (PostgreSQL integratio
     expect(report.customers).toHaveLength(3);
     expect(report.deposits).toHaveLength(4);
     expect(report.transfers).toHaveLength(2);
+    // ADR-28: a sample request waits for the demo maker.
+    expect(report.disputedTransferId).toBe(report.transfers[0].transferId);
 
     // Verify all accounts marked as created (not reused)
     const allAccounts = report.customers.flatMap(c => c.accounts);

@@ -423,3 +423,130 @@ export const CREATE_STAFF_PROFILE_GRAPH: SeedGraph = (() => {
   };
   return graph;
 })();
+
+/** A maker's step of the dispute: it cannot be turned down, so both ways lead on. */
+const makerStep = (
+  id: string,
+  label: string,
+  x: number,
+  y: number,
+  fills: string[],
+  approveLabel: string,
+): SeedNode => ({
+  id,
+  type: 'human',
+  label,
+  position: { x, y },
+  config: { title: label, assignee: 'auto:maker', fills, requireNote: false, approveLabel },
+});
+const checkerStep = (
+  id: string,
+  label: string,
+  x: number,
+  y: number,
+  rejectLabel: string,
+): SeedNode => ({
+  id,
+  type: 'human',
+  label,
+  position: { x, y },
+  config: {
+    title: label,
+    assignee: 'auto:checker',
+    requireNote: true,
+    approveLabel: 'Đồng ý',
+    rejectLabel,
+  },
+});
+const bothWays = (from: string, to: string): SeedEdge[] => [
+  edge(from, 'approved', to),
+  edge(from, 'rejected', to),
+];
+
+/**
+ * A customer's complaint about a transfer they sent. It moves no money: a maker investigates and asks the
+ * recipient, a checker concludes (and may send it back once), and the maker answers the customer.
+ */
+export const DISPUTE_GRAPH: SeedGraph = {
+  nodes: [
+    {
+      id: 'start',
+      type: 'start',
+      label: 'Yêu cầu tra soát',
+      position: { x: 20, y: 200 },
+      config: {
+        fields: [
+          { key: 'transferId', label: 'Giao dịch', type: 'transfer_ref', required: true },
+          {
+            key: 'reason',
+            label: 'Lý do',
+            type: 'select',
+            required: true,
+            options: ['WRONG_RECIPIENT', 'NOT_RECEIVED', 'WRONG_AMOUNT', 'SCAM_SUSPECTED', 'OTHER'],
+          },
+          { key: 'description', label: 'Mô tả', type: 'text', required: true },
+          { key: 'attachment', label: 'Tệp đính kèm', type: 'file', required: false },
+          { key: 'findings', label: 'Kết quả điều tra', type: 'text', required: true },
+          { key: 'proposal', label: 'Đề xuất xử lý', type: 'text', required: true },
+          {
+            key: 'contactResult',
+            label: 'Phản hồi của người nhận',
+            type: 'select',
+            required: true,
+            options: ['AGREED_TO_RETURN', 'REFUSED', 'UNREACHABLE'],
+          },
+          { key: 'contactNote', label: 'Ghi chú liên hệ', type: 'text', required: false },
+          { key: 'findings2', label: 'Kết quả điều tra bổ sung', type: 'text', required: true },
+          { key: 'proposal2', label: 'Đề xuất bổ sung', type: 'text', required: true },
+          { key: 'reply', label: 'Nội dung trả lời khách', type: 'text', required: true },
+        ],
+      },
+    },
+    makerStep('investigate', 'Điều tra', 260, 200, ['findings', 'proposal'], 'Hoàn tất'),
+    {
+      id: 'received',
+      type: 'guard',
+      label: 'Người nhận chưa nhận được tiền?',
+      position: { x: 500, y: 200 },
+      config: { left: '{{reason}}', op: '==', right: 'NOT_RECEIVED' },
+    },
+    makerStep(
+      'contact',
+      'Liên hệ người nhận',
+      740,
+      320,
+      ['contactResult', 'contactNote'],
+      'Hoàn tất',
+    ),
+    checkerStep('conclude', 'Kết luận', 980, 200, 'Trả lại'),
+    makerStep(
+      'investigate2',
+      'Điều tra bổ sung',
+      1220,
+      320,
+      ['findings2', 'proposal2'],
+      'Hoàn tất',
+    ),
+    checkerStep('conclude2', 'Kết luận lại', 1460, 320, 'Không đồng ý'),
+    makerStep('reply', 'Trả lời khách', 1700, 200, ['reply'], 'Gửi trả lời'),
+    {
+      id: 'done',
+      type: 'end',
+      label: 'Đã trả lời',
+      position: { x: 1940, y: 200 },
+      config: { result: 'completed' },
+    },
+  ],
+  edges: [
+    edge('start', 'next', 'investigate'),
+    ...bothWays('investigate', 'received'),
+    edge('received', 'true', 'conclude'),
+    edge('received', 'false', 'contact'),
+    ...bothWays('contact', 'conclude'),
+    edge('conclude', 'approved', 'reply'),
+    edge('conclude', 'rejected', 'investigate2'),
+    ...bothWays('investigate2', 'conclude2'),
+    ...bothWays('conclude2', 'reply'),
+    ...bothWays('reply', 'done'),
+  ],
+};

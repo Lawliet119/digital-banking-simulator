@@ -385,6 +385,13 @@ Khi lỗi do `ValidationPipe` (400), phản hồi có thêm mảng `errors: stri
 - **Kiểm:** như form start. Ô bắt buộc chỉ đòi khi `approved`; ô không thuộc bước → `422 WORKFLOW_INPUT_INVALID`.
 - **Lỗi thêm:** `422 WORKFLOW_NO_ASSIGNEE` khi bước tự giao kế tiếp không còn ai nhận; khi đó quyết định không được ghi.
 
+#### `GET` / `POST /v1/transfers/:id/dispute`, `POST /v1/dispute-files` (khách, [ADR-28](../../adr/0028-transfer-dispute.md))
+
+- **GET** (chỉ người gửi): `{ canOpen, status: NONE | OPEN | ANSWERED, reason, description, openedAt, reply, answeredAt }`. Người nhận và người ngoài nhận cùng `404`; người ngoài thì ghi audit `transfer.read` `DENIED`.
+- **POST** (`Idempotency-Key` bắt buộc): `{ reason, description, attachment? }`, `reason` là `WRONG_RECIPIENT | NOT_RECEIVED | WRONG_AMOUNT | SCAM_SUSPECTED | OTHER`, `description` tối đa 200 ký tự, `attachment` là id từ `POST /v1/dispute-files`. Trả `202` cùng hình dạng với GET.
+- **Lỗi:** `409 DISPUTE_ALREADY_OPEN`, `422 DISPUTE_NOT_ELIGIBLE | WORKFLOW_INPUT_INVALID | WORKFLOW_NO_ASSIGNEE | IDEMPOTENCY_KEY_REUSED`, `400 IDEMPOTENCY_KEY_REQUIRED`. Khách đang bị khóa: `403` như mọi lệnh ghi của khách.
+- **Phía nhân viên:** `GET /v1/workflow-tasks/:id` của lượt này trả thêm `transfer`, `history` (câu trả lời và ghi chú của các bước trước) và `canReject` (`false` ở bước của maker).
+
 #### `POST /v1/workflows/counter-deposit/start` (UC-3: Nạp tiền tại quầy, [ADR-25](../../adr/0025-workflow-engine.md))
 - **Auth:** `@Roles('operator')`, và người gọi phải là loại maker trong `staff_directory`.
 - **Required Header:** `Idempotency-Key: <string 1..128 chars>`.

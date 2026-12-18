@@ -538,6 +538,16 @@ Giá trị người làm nhập ở một bước `human`; `workflow_instances.i
 
 Chỉ thêm: trigger chặn `UPDATE`, `DELETE`, `TRUNCATE`. `dbs_api` có `SELECT`, `INSERT`; `dbs_readonly` và `dbs_worker` không có quyền. Down migration từ chối khi bảng có dữ liệu.
 
+### 4.11 Tra soát (migration `AddTransferDispute1795000059000`, ADR-28)
+
+Không bảng mới. Một yêu cầu tra soát là một lượt chạy của workflow `dispute`: `started_by` là khách, `input ->> 'transferId'` là giao dịch, trạng thái lượt chạy cho biết đang tra soát hay đã trả lời.
+
+- `workflow_definitions_start_roles_check` cho thêm giá trị `customer`.
+- Gieo định nghĩa `dispute` và bản publish v1.
+- Index `workflow_instances_dispute_idx` trên `(started_by, (input ->> 'transferId'))`, chỉ các dòng có `transferId`.
+- "Một yêu cầu đang mở mỗi giao dịch" giữ bằng advisory lock theo giao dịch trong transaction start, không bằng ràng buộc unique.
+- Down migration từ chối khi đã có lượt tra soát.
+
 ---
 
 ## 5. Ràng buộc DB bảo vệ nghiệp vụ

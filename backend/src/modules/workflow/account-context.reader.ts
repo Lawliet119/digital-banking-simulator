@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { accountIdByNumber, AccountHolderReader } from '@modules/accounts';
+import { accountIdByNumber, AccountHolderReader, AccountNumberReader } from '@modules/accounts';
+import { TransferFactsReader } from '@modules/ledger';
 import { maskedOwner } from '@common/pii';
-import type { AccountContextDto, TaskReviewDto } from './workflow.dto';
+import type { AccountContextDto, TaskReviewDto, TaskTransferDto } from './workflow.dto';
 
 const LIST_LIMIT = 20;
 const TRANSACTION_LIMIT = 10;
@@ -25,7 +26,33 @@ const ALERT_ID = /^[1-9][0-9]{0,17}$/;
  */
 @Injectable()
 export class AccountContextReader {
-  constructor(private readonly holders: AccountHolderReader) {}
+  constructor(
+    private readonly holders: AccountHolderReader,
+    private readonly accountNumbers: AccountNumberReader,
+    private readonly transfers: TransferFactsReader,
+  ) {}
+
+  /** The transfer a customer's request is about, the recipient masked like every staff screen. */
+  async transfer(manager: EntityManager, transferId: string): Promise<TaskTransferDto | null> {
+    const facts = await this.transfers.of(manager, transferId);
+    if (!facts) return null;
+    const to = facts.toAccountId;
+    const holder = to ? (await this.holders.holdersOf(manager, [to])).get(to) : undefined;
+    const numbers = to ? await this.accountNumbers.numbersOf(manager, [to]) : undefined;
+    const [flag] = await manager.query<{ riskLevel: string }[]>(
+      `SELECT risk_level AS "riskLevel" FROM fraud_flags WHERE transfer_id = $1::uuid LIMIT 1`,
+      [transferId],
+    );
+    return {
+      transferId: facts.id,
+      amount: facts.amount,
+      createdAt: facts.createdAt.toISOString(),
+      status: facts.status,
+      recipientAccountNumber: (to && numbers?.get(to)) || null,
+      recipientName: maskedOwner(holder?.ownerName),
+      fraudRiskLevel: flag?.riskLevel ?? null,
+    };
+  }
 
   async context(manager: EntityManager, accountNumber: string): Promise<AccountContextDto> {
     const id = await accountIdByNumber(manager, accountNumber);

@@ -1218,6 +1218,56 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/transfers/{id}/dispute': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Customer: the request about a transfer the caller sent
+     * @description Only the sender. The recipient and anyone else get the same 404. Shows whether a request may be sent, whether one is being handled, and the reply once it is answered; never staff names or internal notes.
+     *
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    get: operations['DisputeController_view_v1'];
+    put?: never;
+    /**
+     * Customer: ask to have a transfer looked into
+     * @description Only the sender of a completed transfer, within the dispute window (60 days by default), and one request at a time per transfer. Starts the `dispute` workflow; no money moves.
+     *
+     *     Vai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 409 DISPUTE_ALREADY_OPEN; 422 DISPUTE_NOT_ELIGIBLE | WORKFLOW_INPUT_INVALID | WORKFLOW_NO_ASSIGNEE | IDEMPOTENCY_KEY_REUSED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    post: operations['DisputeController_open_v1'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/dispute-files': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Customer: upload a file to attach to a dispute
+     * @description PDF, PNG or JPEG, at most 5 MB; the type is read from the bytes. The returned id goes into `attachment`. At most 10 files a day may wait without being attached.
+     *
+     *     Vai trò: customer. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 413 WORKFLOW_FILE_TOO_LARGE; 415 WORKFLOW_FILE_TYPE_NOT_ALLOWED; 429 RATE_LIMITED; 503 WORKFLOW_FILE_STORAGE_UNAVAILABLE | SERVICE_TEMPORARILY_UNAVAILABLE.
+     */
+    post: operations['DisputeController_upload_v1'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2900,7 +2950,8 @@ export interface components {
         | 'file'
         | 'fraud_flag'
         | 'graph_alert'
-        | 'cash_count';
+        | 'cash_count'
+        | 'transfer_ref';
       /** @example true */
       required: boolean;
       /**
@@ -3114,6 +3165,55 @@ export interface components {
        */
       fillsFields: boolean;
     };
+    TaskTransferDto: {
+      /**
+       * Format: uuid
+       * @example 9b2f6d1a-3c4e-4f5a-8b7c-1d2e3f4a5b6c
+       */
+      transferId: string;
+      /** @example 1500000 */
+      amount: string;
+      /**
+       * Format: date-time
+       * @example 2026-12-17T02:15:00.000Z
+       */
+      createdAt: string;
+      /**
+       * @example COMPLETED
+       * @enum {string}
+       */
+      status: 'COMPLETED' | 'REJECTED';
+      /** @example 100000000456 */
+      recipientAccountNumber: string | null;
+      /**
+       * @description Masked, like every staff screen (ADR-22).
+       * @example Trần ••• Hà
+       */
+      recipientName: string | null;
+      /**
+       * @description The risk level of the fraud flag on this transfer, if it has one.
+       * @example HIGH
+       */
+      fraudRiskLevel: string | null;
+    };
+    TaskHistoryDto: {
+      /** @example Kết luận */
+      title: string;
+      /**
+       * @description The button that was pressed
+       * @example Trả lại
+       */
+      answer: string;
+      /** @example Thiếu sao kê của người nhận */
+      note: string | null;
+      /** @example checker@dbs.local */
+      by: string;
+      /**
+       * Format: date-time
+       * @example 2026-12-18T09:00:00.000Z
+       */
+      at: string;
+    };
     TaskAccountDto: {
       /** @example 100000000123 */
       accountNumber: string;
@@ -3221,6 +3321,14 @@ export interface components {
        * @example false
        */
       fillsFields: boolean;
+      transfer: components['schemas']['TaskTransferDto'] | null;
+      /** @description The steps answered before this one */
+      history: components['schemas']['TaskHistoryDto'][];
+      /**
+       * @description This step can be turned down
+       * @example true
+       */
+      canReject: boolean;
       /** @example false */
       requireNote: boolean;
       /** @example Khóa thật */
@@ -3540,6 +3648,53 @@ export interface components {
        */
       requiredParams: string[];
     };
+    DisputeDto: {
+      /**
+       * @description A new request may be sent for this transfer
+       * @example true
+       */
+      canOpen: boolean;
+      /**
+       * @example ANSWERED
+       * @enum {string}
+       */
+      status: 'NONE' | 'OPEN' | 'ANSWERED';
+      /**
+       * @example WRONG_RECIPIENT
+       * @enum {string|null}
+       */
+      reason:
+        'WRONG_RECIPIENT' | 'NOT_RECEIVED' | 'WRONG_AMOUNT' | 'SCAM_SUSPECTED' | 'OTHER' | null;
+      /** @example Tôi chuyển nhầm */
+      description: string | null;
+      /**
+       * Format: date-time
+       * @example 2026-12-18T08:30:00.000Z
+       */
+      openedAt: string | null;
+      /** @example Người nhận đã đồng ý hoàn trả */
+      reply: string | null;
+      /**
+       * Format: date-time
+       * @example 2026-12-19T09:00:00.000Z
+       */
+      answeredAt: string | null;
+    };
+    OpenDisputeDto: {
+      /**
+       * @example WRONG_RECIPIENT
+       * @enum {string}
+       */
+      reason: 'WRONG_RECIPIENT' | 'NOT_RECEIVED' | 'WRONG_AMOUNT' | 'SCAM_SUSPECTED' | 'OTHER';
+      /** @example Tôi chuyển nhầm sang số tài khoản khác */
+      description: string;
+      /**
+       * Format: uuid
+       * @description A file uploaded with POST /v1/dispute-files
+       * @example 5b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8
+       */
+      attachment?: string;
+    };
     ProblemDetailsDto: {
       type: string;
       title: string;
@@ -3568,6 +3723,8 @@ export interface components {
         | 'WORKFLOW_KEY_TAKEN'
         | 'WORKFLOW_REVIEW_UNRESOLVED'
         | 'WORKFLOW_NO_ASSIGNEE'
+        | 'DISPUTE_NOT_ELIGIBLE'
+        | 'DISPUTE_ALREADY_OPEN'
         | 'TASK_NOT_ASSIGNEE'
         | 'TASK_ALREADY_DECIDED'
         | 'ASSIGNEE_NOT_CHECKER'
@@ -8816,6 +8973,277 @@ export interface operations {
         };
       };
       /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  DisputeController_view_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The transfer */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DisputeDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN; the caller is not a customer */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Transfer not found, or the caller did not send it */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  DisputeController_open_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': string;
+      };
+      path: {
+        /** @description The transfer */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OpenDisputeDto'];
+      };
+    };
+    responses: {
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DisputeDto'];
+        };
+      };
+      /** @description IDEMPOTENCY_KEY_REQUIRED or invalid body */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN or ACCOUNT_SUSPENDED */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Transfer not found, or the caller did not send it */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description DISPUTE_ALREADY_OPEN */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description DISPUTE_NOT_ELIGIBLE / WORKFLOW_INPUT_INVALID / WORKFLOW_NO_ASSIGNEE / IDEMPOTENCY_KEY_REUSED */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode SERVICE_TEMPORARILY_UNAVAILABLE) */
+      503: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+    };
+  };
+  DisputeController_upload_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /**
+           * Format: binary
+           * @example (PDF, PNG or JPEG)
+           */
+          file: string;
+        };
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkflowFileDto'];
+        };
+      };
+      /** @description No file in the request, or too many waiting files */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description UNAUTHENTICATED / TOKEN_EXPIRED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description FORBIDDEN or ACCOUNT_SUSPENDED */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Error (errorCode WORKFLOW_FILE_TOO_LARGE) */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Error (errorCode WORKFLOW_FILE_TYPE_NOT_ALLOWED) */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Too Many Requests (errorCode RATE_LIMITED) */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetailsDto'];
+        };
+      };
+      /** @description Service Unavailable (errorCode WORKFLOW_FILE_STORAGE_UNAVAILABLE / SERVICE_TEMPORARILY_UNAVAILABLE) */
       503: {
         headers: {
           /** @description Seconds to wait before retrying */

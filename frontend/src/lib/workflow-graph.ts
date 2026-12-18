@@ -245,6 +245,9 @@ const ISSUE_LABEL: Record<string, string> = {
   UNREACHABLE_NODE: 'Không tới được từ Bắt đầu',
   UNREACHABLE_END: 'Không dẫn tới Kết thúc',
   CYCLE: 'Luồng bị lặp vòng',
+  TRANSFER_REF_NOT_ALLOWED: 'Chỉ workflow của khách mới có ô Giao dịch',
+  CUSTOMER_FORM:
+    'Form không khớp với app khách (transferId, reason, description, attachment; một bước điền reply)',
   NO_START: 'Thiếu node Bắt đầu',
   MANY_START: 'Nhiều hơn một node Bắt đầu',
   BAD_CONFIG: 'Cấu hình chưa đủ hoặc sai',

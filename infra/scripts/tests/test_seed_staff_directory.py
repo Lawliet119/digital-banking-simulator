@@ -21,6 +21,7 @@ BASH = os.environ.get("BASH_EXE") or shutil.which("bash") or "bash"
 POOL = "ap-southeast-2_ABCDEFGHI"
 SUBS = {
     "operator.demo@dbs.invalid": "11111111-1111-4111-8111-111111111111",
+    "operator2.demo@dbs.invalid": "44444444-4444-4444-8444-444444444444",
     "auditor.demo@dbs.invalid": "22222222-2222-4222-8222-222222222222",
     "admin.demo@dbs.invalid": "33333333-3333-4333-8333-333333333333",
 }
@@ -61,23 +62,23 @@ class SeedStaffDirectory(unittest.TestCase):
             calls = [json.loads(l) for l in calls_file.read_text().splitlines()] if calls_file.exists() else []
             return done, calls
 
-    def test_prints_idempotent_sql_for_three_demo_accounts(self):
+    def test_prints_idempotent_sql_for_the_demo_staff(self):
         done, calls = self.run_script()
         self.assertEqual(done.returncode, 0, done.stderr)
         sql = done.stdout
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 4)
         for email, sub in SUBS.items():
             self.assertIn(f"'{sub}'", sql)
             self.assertIn(f"'{email}'", sql)
-        self.assertEqual(sql.count("ON CONFLICT (cognito_sub) DO NOTHING"), 3)
+        self.assertEqual(sql.count("ON CONFLICT (cognito_sub) DO NOTHING"), 4)
         self.assertTrue(sql.lstrip().startswith("BEGIN;"))
         self.assertTrue(sql.rstrip().endswith("COMMIT;"))
 
-    def test_only_the_demo_operator_is_a_maker(self):
+    def test_only_the_demo_operators_are_makers(self):
         done, _ = self.run_script()
         rows = [l for l in done.stdout.splitlines() if "FROM users WHERE" in l]
-        self.assertEqual(len(rows), 3)
-        self.assertEqual(sum("'maker'" in l for l in rows), 1)
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(sum("'maker'" in l for l in rows), 2)
         self.assertTrue(any("'operator', 'maker'" in l for l in rows))
         self.assertEqual(sum("NULL" in l for l in rows), 2)
         self.assertNotIn("'checker'", done.stdout)

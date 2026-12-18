@@ -507,7 +507,9 @@ describe('migration 1795000058000: the values filled at a step', () => {
       const [maker, checker] = [await user(), await user()];
       const [{ id: run }] = (await db.runner.query(
         `INSERT INTO workflow_instances (version_id, started_by, status, idempotency_key)
-         SELECT v.id, $1, 'WAITING', 'k' FROM workflow_versions v LIMIT 1 RETURNING id`,
+         SELECT v.id, $1, 'WAITING', 'k' FROM workflow_versions v
+           JOIN workflow_definitions d ON d.id = v.definition_id WHERE d.key = 'fraud-review'
+          LIMIT 1 RETURNING id`,
         [maker],
       )) as { id: string }[];
       const [{ id: task }] = (await db.runner.query(

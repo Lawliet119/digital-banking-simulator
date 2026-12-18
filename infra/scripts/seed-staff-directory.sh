@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# ADR-25: in SQL ghi `users` và `staff_directory` cho ba tài khoản demo đã có trên Cognito (seed-cognito.sh):
-# operator (loại maker), auditor, admin. Bảng `staff_directory` là nơi API biết ai là maker hay checker; tài khoản
+# ADR-25: in SQL ghi `users` và `staff_directory` cho bốn tài khoản demo đã có trên Cognito (seed-cognito.sh):
+# operator và operator2 (loại maker), auditor, admin. Bảng `staff_directory` là nơi API biết ai là maker hay checker; tài khoản
 # tạo trực tiếp trên Cognito chưa có dòng ở đó nên chưa start được "Nạp tiền tại quầy" (STAFF_NOT_REGISTERED).
 #
 # Script chỉ ĐỌC Cognito (admin-get-user, để biết `sub`) và in SQL ra stdout; không ghi AWS, không chạm mật khẩu,
@@ -25,8 +25,8 @@ if [ -z "${COGNITO_USER_POOL_ID:-}" ]; then
   exit 2
 fi
 
-# vai trò | loại ("NULL" khi không phải operator)
-ACCOUNTS=("operator|maker" "auditor|NULL" "admin|NULL")
+# tên tài khoản | loại ("NULL" khi không phải operator); vai trò là tên bỏ chữ số (operator2 là operator)
+ACCOUNTS=("operator|maker" "operator2|maker" "auditor|NULL" "admin|NULL")
 UUID_RE='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 
 if [ "$DRY_RUN" = 1 ]; then
@@ -40,9 +40,10 @@ fi
 
 SQL=""
 for entry in "${ACCOUNTS[@]}"; do
-  role="${entry%%|*}"
+  name="${entry%%|*}"
   kind="${entry##*|}"
-  email="${role}.demo@dbs.invalid"
+  role="${name%%[0-9]*}"
+  email="${name}.demo@dbs.invalid"
   if ! sub="$(aws cognito-idp admin-get-user --user-pool-id "$COGNITO_USER_POOL_ID" --username "$email" \
       --query "UserAttributes[?Name=='sub'].Value | [0]" --output text 2>&1)"; then
     echo "Không đọc được $email trên Cognito (chạy seed-cognito.sh trước):" >&2

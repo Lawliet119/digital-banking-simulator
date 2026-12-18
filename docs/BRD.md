@@ -293,6 +293,7 @@ flowchart LR
 | **BR-13** | Bảo mật thông tin | Khách hàng **không được biết** mình đang bị gắn cờ nghi ngờ (tránh cảnh báo cho kẻ gian) | — |
 | **BR-14** | Tài khoản | Mỗi khách hàng có tối đa **3 tài khoản** | — |
 | **BR-15** | Xác thực giao dịch | Khách đặt **một mã PIN 6 chữ số** lúc đăng ký và phải nhập đúng mã này để thực hiện **mọi** lệnh chuyển tiền. Mã quá dễ đoán (số giống nhau, dãy liên tiếp, ngày sinh) bị từ chối khi đặt. Nhập sai **5 lần liên tiếp** thì khóa chuyển tiền 15 phút. Nhập sai không tạo giao dịch và không làm mất mã yêu cầu của lệnh ([ADR-18](adr/0018-transaction-pin.md)). Lệnh **trên 10.000.000 đ**, hoặc làm **tổng chuyển trong ngày của khách** (mọi tài khoản) vượt **20.000.000 đ**, phải nhập thêm mã gửi qua email, sống 5 phút, sai tối đa 5 lần ([ADR-27](adr/0027-transfer-email-otp.md)) | Đặt `482915`; nhập `000111` là sai, còn 4 lần thử |
+| **BR-16** | Tra soát | Người gửi được đề nghị tra soát lệnh chuyển đã hoàn tất trong ít nhất **60 ngày**; mỗi giao dịch một đề nghị đang mở; đề nghị luôn được trả lời và **không tự làm tiền di chuyển** (ADR-28) | — |
 
 ---
 
@@ -403,6 +404,7 @@ flowchart LR
         UC8([UC-8 Tra cứu nhật ký kiểm toán])
         UC9([UC-9 Phát hiện giao dịch đáng ngờ])
         UC12([UC-12 Cấu hình chấm điểm và hạn mức])
+        UC13([UC-13 Đề nghị tra soát giao dịch])
     end
 
     KH --- UC1 & UC2 & UC4 & UC5 & UC6 & UC7
@@ -431,6 +433,7 @@ flowchart LR
 | UC-10 | Review cờ gian lận | Nhân viên vận hành | Must | BR-11 | 7 |
 | UC-11 | Khóa tài khoản | Nhân viên vận hành | Must | BR-12 | 1, 7 |
 | UC-12 | Cấu hình chấm điểm và hạn mức | Admin | Could | BR-06 | — (hỗ trợ UC-9) |
+| UC-13 | Đề nghị tra soát giao dịch | Khách hàng | Should | BR-16 | — |
 
 Ngoài phạm vi v1 (**Won't**): đảo giao dịch, rút tiền, chuyển liên ngân hàng, đóng tài khoản, sao kê.
 
@@ -522,6 +525,7 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 | UC-8 | Bộ lọc: người thực hiện, hành động, thời gian, mã liên kết | Danh sách bản ghi nhật ký | Chỉ đọc; chính việc tra cứu cũng được ghi |
 | UC-9 | Giao dịch `TRANSFER` vừa hoàn tất (không chấm `DEPOSIT`) | Cờ (nếu có) với mức rủi ro, một điểm 0–100 và ba lý do chính | Không chặn, không khóa; không tạo cờ trùng |
 | UC-12 | Cấu hình chấm điểm (model, ngưỡng, mốc), hạn mức | Phiên bản cấu hình mới | Mỗi lần đổi tạo phiên bản mới, không sửa phiên bản cũ; có nhật ký |
+| UC-13 | Mã giao dịch mình đã chuyển, lý do, mô tả, tệp tùy chọn | Trạng thái "Đang tra soát" rồi "Đã trả lời" kèm nội dung trả lời | Chỉ người gửi; maker điều tra, checker kết luận; không tự chuyển tiền (BR-16, ADR-28) |
 
 ---
 
@@ -542,6 +546,7 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 | FR-ACC-03 | Khóa tài khoản theo hai bước: maker khóa xem xét, checker chọn khóa thật (vĩnh viễn) hoặc bỏ khóa (ADR-26) | UC-11 | BR-12 | Must |
 | FR-ACC-04 | Cho nhân viên tra cứu tài khoản của khách theo mã tài khoản hoặc tên; mỗi lần tra cứu được ghi nhật ký | UC-3, UC-11 | BR-10 | Must |
 | FR-ACC-05 | Một hồ sơ xử lý đi qua nhiều người: mỗi bước điền phần việc của mình, phần người trước đã điền chỉ đọc; chỉ xác nhận của checker khác người tạo hồ sơ mới được tính là duyệt | UC-3, 11 | BR-10 | Should |
+| FR-ACC-06 | Cho người gửi đề nghị tra soát một lệnh chuyển từ biên lai, theo dõi đã được trả lời chưa và đọc nội dung trả lời; maker điều tra, checker khác kết luận (ADR-28) | UC-13 | BR-16 | Should |
 | **Sổ cái và giao dịch** |||||
 | FR-LED-01 | Nạp tiền bằng bút toán kép từ tài khoản nội bộ; lệnh nạp kèm bảng kê mệnh giá có tổng đúng bằng số tiền (nhỏ nhất 1.000 đ), người duyệt xem được | UC-3 | BR-02, 04 | Must |
 | FR-LED-02 | Chuyển tiền bằng bút toán kép nguyên tử (Nợ và Có cùng thành công hoặc cùng không xảy ra) | UC-5 | BR-02 | Must |

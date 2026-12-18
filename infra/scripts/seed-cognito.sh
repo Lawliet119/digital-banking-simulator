@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# DBS-54: tạo tài khoản demo trong Cognito: nhân viên (operator, auditor, admin) và ba khách hàng demo
+# DBS-54: tạo tài khoản demo trong Cognito: nhân viên (operator, operator2, auditor, admin; operator2 là maker thứ
+# hai, ADR-25) và ba khách hàng demo
 # (customer1..3, BL-252; nhóm Cognito `customer`; ứng với ba khách của seed dữ liệu `npm run seed`:
 # customer1 = Nguyễn Minh Anh, customer2 = Trần Thu Hà, customer3 = Nguyễn Văn Bình, backend/src/scripts/seed.ts).
 # Họ tên khách không nằm trong Cognito: do `npm run seed` gửi khi onboarding (POST /v1/customers/me).
@@ -13,7 +14,7 @@
 #   COGNITO_USER_POOL_ID  lấy bằng: terraform -chdir=infra/terraform/envs/dev/base output -raw cognito_user_pool_id
 #   SECRET_NAME           mặc định dbs/dev/demo-accounts
 #   KMS_KEY_ID            mặc định alias/dbs-dev (CMK dùng chung, DBS-154)
-#   --rotate              sinh mật khẩu mới cho cả sáu, đặt lại và sign-out phiên cũ
+#   --rotate              sinh mật khẩu mới cho cả bảy, đặt lại và sign-out phiên cũ
 #   --dry-run             chỉ in kế hoạch, không gọi AWS
 set -euo pipefail
 
@@ -32,9 +33,9 @@ done
 # tên = khóa trong secret; nhóm Cognito = tên, trừ customerN thuộc nhóm `customer`.
 # Email dùng đuôi .invalid (không bao giờ gửi được thư). Secret có từ DBS-54 chỉ có ba nhân viên: chạy lại sẽ
 # bổ sung mật khẩu ba khách mà không đổi mật khẩu cũ.
-ROLES=(operator auditor admin customer1 customer2 customer3)
+ROLES=(operator operator2 auditor admin customer1 customer2 customer3)
 email_of() { printf '%s.demo@dbs.invalid' "$1"; }
-group_of() { case "$1" in customer[123]) printf customer ;; *) printf '%s' "$1" ;; esac; }
+group_of() { case "$1" in customer[123]) printf customer ;; operator2) printf operator ;; *) printf '%s' "$1" ;; esac; }
 
 if [ -z "${COGNITO_USER_POOL_ID:-}" ]; then
   echo "Thiếu COGNITO_USER_POOL_ID (terraform -chdir=infra/terraform/envs/dev/base output -raw cognito_user_pool_id)" >&2

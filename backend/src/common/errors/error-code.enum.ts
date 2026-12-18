@@ -59,6 +59,9 @@ export enum ErrorCode {
   /** ADR-26: a run would end while a customer account is still locked for its review. */
   WORKFLOW_REVIEW_UNRESOLVED = 'WORKFLOW_REVIEW_UNRESOLVED',
   WORKFLOW_NO_ASSIGNEE = 'WORKFLOW_NO_ASSIGNEE',
+  /** ADR-28: not a transfer the caller may still dispute. */
+  DISPUTE_NOT_ELIGIBLE = 'DISPUTE_NOT_ELIGIBLE',
+  DISPUTE_ALREADY_OPEN = 'DISPUTE_ALREADY_OPEN',
   /** The caller is not the person the task was given to (HTTP 403). */
   TASK_NOT_ASSIGNEE = 'TASK_NOT_ASSIGNEE',
   /** The task was already decided (HTTP 409). */

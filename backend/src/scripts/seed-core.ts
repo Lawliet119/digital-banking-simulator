@@ -189,6 +189,8 @@ export interface SeedReport {
   customers: SeedCustomerResult[];
   deposits: SeedDepositResult[];
   transfers: SeedTransferResult[];
+  /** ADR-28: the transfer of this run a sample request was made about; `null` when none was sent. */
+  disputedTransferId: string | null;
 }
 
 export class SeedError extends Error {
@@ -730,6 +732,19 @@ export async function runSeed(
     });
   }
 
+  // ADR-28: one request waiting in the demo maker's tasks, about a transfer this run sent.
+  const sampled = transferResults.findIndex(t => t.transferId !== null && t.status === 'COMPLETED');
+  const disputedTransferId = sampled < 0 ? null : transferResults[sampled].transferId;
+  if (disputedTransferId) {
+    await requestJson<unknown>(
+      `${baseUrl}/v1/transfers/${disputedTransferId}/dispute`,
+      'POST',
+      tokens.customers[SEED_TRANSFERS[sampled].fromSub],
+      { reason: 'WRONG_AMOUNT', description: 'Yêu cầu tra soát mẫu: cần đối chiếu lại số tiền.' },
+      `seed-dispute-${disputedTransferId}`,
+    );
+  }
+
   // 4. Update final balances
   for (const cust of customerResults) {
     const token = tokens.customers[cust.sub];
@@ -751,6 +766,7 @@ export async function runSeed(
     customers: customerResults,
     deposits: depositResults,
     transfers: transferResults,
+    disputedTransferId,
   };
 }
 
@@ -903,6 +919,11 @@ export function formatReport(report: SeedReport): string {
     const amountStr = `${Number(t.amount).toLocaleString('vi-VN')} VND`;
     const note = t.skipped ? ' | skipped (balance already reflects it)' : '';
     lines.push(`• From: ${t.fromAccountId} -> To: ${t.toAccountId} | Amount: ${amountStr}${note}`);
+  }
+
+  if (report.disputedTransferId) {
+    lines.push('');
+    lines.push(`SAMPLE DISPUTE: transfer ${report.disputedTransferId}`);
   }
 
   lines.push('');

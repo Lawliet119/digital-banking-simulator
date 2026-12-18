@@ -103,6 +103,18 @@ export class WorkflowFiles {
     return { id, name, contentType, size: file.buffer.length };
   }
 
+  /** How many files of this person, uploaded in the last day, are attached to nothing. */
+  waiting(userId: string): Promise<number> {
+    return this.tx.run(async manager => {
+      const [row] = await manager.query<{ n: number }[]>(
+        `SELECT count(*)::int AS n FROM workflow_files
+          WHERE uploaded_by = $1 AND instance_id IS NULL AND created_at > clock_timestamp() - interval '1 day'`,
+        [userId],
+      );
+      return row.n;
+    });
+  }
+
   /** Whether the starter may attach this file to the run being started. */
   async attachable(manager: EntityManager, id: string, userId: string): Promise<boolean> {
     if (!UUID.test(id)) return false;

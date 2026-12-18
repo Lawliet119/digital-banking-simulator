@@ -27,7 +27,9 @@ export type FieldType =
   /** A money-laundering alert the account the form names is part of. */
   | 'graph_alert'
   /** The notes handed over, `500000:10,100000:2`; their total is the money field named by `matches`. */
-  | 'cash_count';
+  | 'cash_count'
+  /** The transfer a customer complains about (ADR-28); set by the server, never typed by staff. */
+  | 'transfer_ref';
 
 export interface StaffFilter {
   role: 'operator';

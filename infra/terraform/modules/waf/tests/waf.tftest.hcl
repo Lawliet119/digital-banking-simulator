@@ -234,21 +234,21 @@ run "rejects_name_with_spaces" {
   expect_failures = [var.name]
 }
 
-# ADR-25: the workflow file upload is the one path the common rule set does not see.
+# ADR-25, ADR-28: the two file uploads are the only paths the common rule set does not see.
 run "common_rules_exempt_path" {
   command = apply
 
   variables {
-    common_rules_exempt_path = "/v1/workflow-files"
+    common_rules_exempt_path_regex = "^/v1/(workflow|dispute)-files$"
   }
 
   assert {
     condition = anytrue([
       for r in aws_wafv2_web_acl.main.rule :
-      try(r.statement[0].managed_rule_group_statement[0].scope_down_statement[0].not_statement[0].statement[0].byte_match_statement[0].search_string, "") == "/v1/workflow-files"
+      try(r.statement[0].managed_rule_group_statement[0].scope_down_statement[0].not_statement[0].statement[0].regex_match_statement[0].regex_string, "") == "^/v1/(workflow|dispute)-files$"
       if r.name == "aws-managed-common"
     ])
-    error_message = "The common rule set must exclude exactly the exempt path."
+    error_message = "The common rule set must exclude exactly the exempt paths."
   }
 
   assert {

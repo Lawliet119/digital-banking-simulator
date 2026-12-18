@@ -10,11 +10,14 @@ export function FileInput({
   error,
   onChange,
   onBusy,
+  path = '/v1/workflow-files',
 }: {
   label: string;
   error?: string;
   onChange: (fileId: string) => void;
   onBusy: (busy: boolean) => void;
+  /** Customers upload through a route of their own (ADR-28). */
+  path?: '/v1/workflow-files' | '/v1/dispute-files';
 }) {
   const api = useApi();
   const id = useId();
@@ -27,7 +30,7 @@ export function FileInput({
     onBusy(true);
     try {
       const uploaded = await call(
-        api.POST('/v1/workflow-files', {
+        api.POST(path, {
           body: { file: file as unknown as string },
           bodySerializer: () => {
             const form = new FormData();

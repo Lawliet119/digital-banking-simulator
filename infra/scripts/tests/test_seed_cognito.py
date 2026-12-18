@@ -18,6 +18,7 @@ SCRIPT = HERE.parent / "seed-cognito.sh"
 FAKE_AWS = HERE / "fake_aws.py"
 USERS = {  # khóa trong secret -> email (BL-252: thêm ba khách demo)
     "operator": "operator.demo@dbs.invalid",
+    "operator2": "operator2.demo@dbs.invalid",
     "auditor": "auditor.demo@dbs.invalid",
     "admin": "admin.demo@dbs.invalid",
     "customer1": "customer1.demo@dbs.invalid",
@@ -27,7 +28,9 @@ USERS = {  # khóa trong secret -> email (BL-252: thêm ba khách demo)
 
 
 def group_of(name):
-    return "customer" if name.startswith("customer") else name
+    if name.startswith("customer"):
+        return "customer"
+    return "operator" if name == "operator2" else name
 POOL = "ap-southeast-1_ABCDEFGHI"
 
 
@@ -132,7 +135,7 @@ class SeedCognito(unittest.TestCase):
         p = self.e.run()
         self.assertEqual(p.returncode, 0, p.stderr)
         pws = self.e.passwords()
-        self.assertEqual(len(set(pws)), 6)
+        self.assertEqual(len(set(pws)), len(USERS))
         for pw in pws:
             self.assertGreaterEqual(len(pw), 24)
             self.assertIsNone(re.search(r"\s", pw))
@@ -231,13 +234,15 @@ class SeedCognito(unittest.TestCase):
         self.assertTrue(u["verified"])
         self.assertEqual(u["password"], self.e.secret()["users"]["operator"]["password"])
 
-    # TC-252-03: secret có từ DBS-54 (chỉ ba nhân viên) được bổ sung ba khách, mật khẩu nhân viên giữ nguyên
+    # TC-252-03: secret có từ DBS-54 (chỉ ba nhân viên) được bổ sung ba khách và operator2, mật khẩu nhân viên giữ nguyên
     def test_old_three_user_secret_gains_customers_without_changing_staff(self):
         self.assertEqual(self.e.run().returncode, 0)
         full = self.e.secret()
         old = {k: full["users"][k] for k in ("operator", "auditor", "admin")}
+        # Secret và pool cũ cũng chưa có maker thứ hai.
         sf = self.e.state_json()
         sf["secret"]["value"] = json.dumps({"users": old})
+        sf["users"].pop("operator2.demo@dbs.invalid")
         for n in (1, 2, 3):
             sf["users"].pop(f"customer{n}.demo@dbs.invalid")
         (self.e.state / "state.json").write_text(json.dumps(sf))
