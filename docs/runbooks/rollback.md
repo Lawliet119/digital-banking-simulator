@@ -147,3 +147,4 @@ Các bước 1–3 từng được tự động hóa trong Phase A và D của [
 ## Mốc không rollback image qua được
 
 - **Migration `1795000052000` đến `1795000054000` (workflow nạp tiền và khóa tài khoản):** chúng publish graph mà image cũ không đọc được, nên image trước `1795000052000` trả 500 ở Start Flow. Sửa tiến thay vì rollback. Chi tiết và điều kiện kho tệp: [ADR-25](../adr/0025-workflow-engine.md), mục "Deploy và rollback".
+- **Bản publish có ô điền theo bước (`fills`) hoặc tự giao việc (migration `1795000058000`):** image cũ không hiểu hai cấu hình này. Trước khi rollback, ngừng các bản đó và xử lý hết lượt đang chờ; hạ migration từ chối khi `workflow_task_inputs` đã có dữ liệu ([ADR-25](../adr/0025-workflow-engine.md)).

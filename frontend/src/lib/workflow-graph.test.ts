@@ -7,6 +7,7 @@ import {
   edgeLabelAt,
   edgePath,
   fieldKeyError,
+  fillChoices,
   layout,
   minimap,
   record,
@@ -264,7 +265,7 @@ describe('issueLabel', () => {
     ['UNKNOWN_ACTION', 'Chưa chọn hành động hợp lệ'],
     ['MISSING_PARAM', 'Thiếu tham số bắt buộc'],
     ['ACTION_NOT_ALLOWED', 'Người được start không được gọi hành động này'],
-    ['ASSIGNEE_NOT_STAFF_FIELD', 'Người duyệt phải là trường kiểu nhân viên'],
+    ['ASSIGNEE_NOT_STAFF_FIELD', 'Người làm phải là trường nhân viên hoặc tự giao'],
     ['DANGLING_EDGE', 'Cạnh nối tới node không tồn tại'],
     ['DUPLICATE_EDGE', 'Hai cạnh cùng một cổng'],
     ['EDGE_FROM_END', 'Cạnh đi ra từ Kết thúc'],
@@ -454,5 +455,45 @@ describe('minimap', () => {
     expect(near.frame.w / (near.nodes[0]?.w ?? 0)).toBeLessThan(
       far.frame.w / (far.nodes[0]?.w ?? 0),
     );
+  });
+});
+
+describe('fillChoices', () => {
+  const graph: Graph = {
+    nodes: [
+      {
+        id: 'start',
+        type: 'start',
+        label: 'S',
+        position: { x: 0, y: 0 },
+        config: {
+          fields: [
+            { key: 'amount', label: 'Số tiền' },
+            { key: 'result', label: 'Kết quả' },
+            { key: '', label: 'Chưa có khóa' },
+          ],
+        },
+      },
+      {
+        id: 'human_1',
+        type: 'human',
+        label: 'A',
+        position: { x: 0, y: 0 },
+        config: { fills: ['result'] },
+      },
+      { id: 'human_2', type: 'human', label: 'B', position: { x: 0, y: 0 }, config: {} },
+    ],
+    edges: [],
+  };
+
+  it('TC-SF-41 offers every field with a key, and marks those another step already fills', () => {
+    expect(fillChoices(graph, 'human_2')).toEqual([
+      { key: 'amount', label: 'Số tiền', taken: false },
+      { key: 'result', label: 'Kết quả', taken: true },
+    ]);
+    expect(fillChoices(graph, 'human_1')).toEqual([
+      { key: 'amount', label: 'Số tiền', taken: false },
+      { key: 'result', label: 'Kết quả', taken: false },
+    ]);
   });
 });

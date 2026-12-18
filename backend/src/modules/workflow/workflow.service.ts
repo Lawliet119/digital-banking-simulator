@@ -19,7 +19,8 @@ import type { CurrentUserInfo } from '@modules/identity';
 import { ErrorCode } from '@common/errors/error-code.enum';
 import { safeErrorMetadata } from '@common/logging/logging.options';
 import { maskedOwner } from '@common/pii';
-import type { HumanConfig, StartConfig, StartField, WorkflowGraph } from './graph/graph.types';
+import type { HumanConfig, StartField, WorkflowGraph } from './graph/graph.types';
+import { autoKind, formFields, startFields, stepFields } from './graph/form-fields';
 import { refsIn, REMAINING_REF, resolveRef } from './graph/expression';
 import { validateStartInput, type InputIssue } from './graph/input-validator';
 import { AccountContextReader } from './account-context.reader';
@@ -27,8 +28,9 @@ import { DepositAllowance } from './deposit-allowance';
 import { InstanceSecrets, splitSecrets } from './instance-secrets';
 import { WorkflowFiles } from './files/workflow-files.service';
 import { noteIssues } from './actions/transfer-note';
+import { TaskInputs } from './task-inputs';
 import { runWithAfterCommit } from './engine/after-commit';
-import { WorkflowEngine } from './engine/workflow-engine';
+import { noAssignee, WorkflowEngine } from './engine/workflow-engine';
 import { StaffDirectoryService, type StaffKind } from './staff/staff-directory.service';
 import type {
   AccountContextDto,
@@ -77,9 +79,9 @@ const textValues = (raw: unknown): Record<string, string> =>
       )
     : {};
 
-const fieldsOf = (graph: WorkflowGraph): StartField[] =>
-  (graph.nodes.find(node => node.type === 'start')?.config as StartConfig | undefined)?.fields ??
-  [];
+/** A form sent with a rejection, or read again for a retry: nothing is required of it. */
+const optional = (fields: StartField[]): StartField[] =>
+  fields.map(field => ({ ...field, required: false, requiredIf: undefined }));
 
 @Injectable()
 export class WorkflowService {
@@ -99,6 +101,7 @@ export class WorkflowService {
     private readonly secrets: InstanceSecrets,
     private readonly accountContexts: AccountContextReader,
     private readonly files: WorkflowFiles,
+    private readonly taskInputs: TaskInputs,
     @Inject(limitsConfig.KEY) private readonly limits: ConfigType<typeof limitsConfig>,
   ) {}
 
@@ -127,7 +130,7 @@ export class WorkflowService {
           key: row.key,
           name: row.name,
           version: row.version,
-          fields: fieldsOf(row.graph).map(field => this.withLimits(field)),
+          fields: startFields(row.graph).map(field => this.withLimits(field)),
         }));
     });
   }
@@ -161,11 +164,7 @@ export class WorkflowService {
     rawInput: unknown,
     starterId: string,
   ): Promise<StartResultDto> {
-    const fields = fieldsOf(found.graph).map(field => ({
-      ...field,
-      required: false,
-      requiredIf: undefined,
-    }));
+    const fields = optional(startFields(found.graph));
     const checked = await validateStartInput(fields, rawInput, {
       starterId,
       limits: this.limitsForForms(),
@@ -343,7 +342,8 @@ export class WorkflowService {
           definition.graph,
           textValues(rawInput),
         );
-        const checked = await validateStartInput(fieldsOf(definition.graph), rawInput, {
+        const asked = startFields(definition.graph);
+        const checked = await validateStartInput(asked, rawInput, {
           starterId: user.userId,
           limits: { ...this.limitsForForms(), depositApprovalRemaining: remaining.toString() },
           staffLookup: async (userId, filter) => {
@@ -369,7 +369,16 @@ export class WorkflowService {
           });
         }
 
-        const { stored, secrets } = splitSecrets(fieldsOf(definition.graph), checked.input);
+        // Refused before a run exists when a later step could be given to nobody.
+        for (const node of definition.graph.nodes) {
+          const kind =
+            node.type === 'human' ? autoKind((node.config as HumanConfig).assignee) : null;
+          if (kind && !(await this.staff.hasOperator(manager, kind, user.userId))) {
+            throw noAssignee();
+          }
+        }
+
+        const { stored, secrets } = splitSecrets(asked, checked.input);
         const inserted = await manager.query<{ id: string }[]>(
           `INSERT INTO workflow_instances (version_id, started_by, status, input, idempotency_key)
          VALUES ($1, $2, 'RUNNING', $3::jsonb, $4)
@@ -384,13 +393,7 @@ export class WorkflowService {
         }
         const instanceId = inserted[0].id;
         await this.secrets.save(manager, instanceId, secrets);
-        await this.files.bind(
-          manager,
-          instanceId,
-          user.userId,
-          fieldsOf(definition.graph),
-          checked.input,
-        );
+        await this.files.bind(manager, instanceId, user.userId, asked, checked.input);
         await this.audit.record(manager, {
           actor: user.userId,
           role: actorRoleOf(user.roles),
@@ -491,7 +494,10 @@ export class WorkflowService {
         createdAt: row.createdAt.toISOString(),
         errorCode: row.errorCode,
         finishedAt: row.finishedAt?.toISOString() ?? null,
-        fields: await this.describe(manager, row.graph, row.input),
+        fields: await this.describe(manager, row.graph, {
+          ...row.input,
+          ...(await this.taskInputs.values(manager, row.id, row.graph)),
+        }),
         steps: steps.map(step => ({
           nodeId: step.nodeId,
           nodeLabel: labels.get(step.nodeId) ?? step.nodeId,
@@ -526,11 +532,21 @@ export class WorkflowService {
       if (!row) throw gone('Task not found');
       const human = row.graph.nodes.find(node => node.id === row.nodeId)?.config as HumanConfig;
       // Only the checker who still has to decide sees the citizen id and the account's money.
-      const deciding = row.assigneeId === user.userId && row.status === 'OPEN';
-      const revealed = deciding ? await this.secrets.open(manager, row.instanceId) : {};
-      const fields = await this.describe(manager, row.graph, { ...row.input, ...revealed });
-      const accountField = fieldsOf(row.graph).find(field => field.type === 'account_number');
-      const accountNumber = accountField ? row.input[accountField.key] : undefined;
+      const mine = row.assigneeId === user.userId && row.status === 'OPEN';
+      const deciding = mine && (await this.staff.find(manager, user.userId))?.kind === 'checker';
+      const values = {
+        ...row.input,
+        ...(await this.taskInputs.values(manager, row.instanceId, row.graph)),
+      };
+      const revealed = deciding
+        ? {
+            ...(await this.secrets.open(manager, row.instanceId)),
+            ...(await this.taskInputs.reveal(manager, row.instanceId, row.graph)),
+          }
+        : {};
+      const fields = await this.describe(manager, row.graph, { ...values, ...revealed });
+      const accountField = formFields(row.graph).find(field => field.type === 'account_number');
+      const accountNumber = accountField ? values[accountField.key] : undefined;
       let account: TaskDetailDto['account'] = null;
       if (accountNumber) {
         const accountId = await accountIdByNumber(manager, accountNumber);
@@ -551,6 +567,7 @@ export class WorkflowService {
         rejectLabel: human?.rejectLabel ?? null,
         note: row.note,
         fields,
+        form: mine ? stepFields(row.graph, row.nodeId).map(field => this.withLimits(field)) : [],
         account,
       };
     });
@@ -559,7 +576,7 @@ export class WorkflowService {
   decide(
     user: CurrentUserInfo,
     taskId: string,
-    body: { decision: 'approved' | 'rejected'; note?: string },
+    body: { decision: 'approved' | 'rejected'; note?: string; input?: Record<string, string> },
     correlationId: string,
   ): Promise<DecideResultDto> {
     return runWithAfterCommit(
@@ -571,10 +588,13 @@ export class WorkflowService {
             assigneeId: string;
             status: string;
             nodeId: string;
+            startedBy: string;
+            input: Record<string, string>;
             graph: WorkflowGraph;
           }[]
         >(
-          `SELECT t.instance_id AS "instanceId", t.assignee_id AS "assigneeId", t.status, t.node_id AS "nodeId", v.graph
+          `SELECT t.instance_id AS "instanceId", t.assignee_id AS "assigneeId", t.status, t.node_id AS "nodeId",
+                  i.started_by AS "startedBy", i.input, v.graph
            FROM workflow_tasks t
            JOIN workflow_instances i ON i.id = t.instance_id
            JOIN workflow_versions v ON v.id = i.version_id
@@ -606,11 +626,20 @@ export class WorkflowService {
             issues: [{ field: 'note', code: 'REQUIRED' }],
           });
         }
+        const form = stepFields(task.graph, task.nodeId);
+        const filled = await this.checkStep(manager, user.userId, task, form, body);
         await manager.query(
           `UPDATE workflow_tasks SET status = 'DONE', decision = $2, note = $3, decided_at = clock_timestamp()
           WHERE id = $1`,
           [taskId, body.decision, note.length > 0 ? note : null],
         );
+        await this.taskInputs.save(
+          manager,
+          { id: taskId, instanceId: task.instanceId },
+          form,
+          filled,
+        );
+        await this.files.bind(manager, task.instanceId, user.userId, form, filled);
         await this.audit.record(manager, {
           actor: user.userId,
           role: actorRoleOf(user.roles),
@@ -628,6 +657,58 @@ export class WorkflowService {
       },
       this.effectFailed,
     );
+  }
+
+  /**
+   * What a person typed while doing a step, checked like the start form against the fields of that step
+   * only. Required fields are asked of an approval, not of a rejection.
+   */
+  private async checkStep(
+    manager: EntityManager,
+    userId: string,
+    task: {
+      instanceId: string;
+      startedBy: string;
+      input: Record<string, string>;
+      graph: WorkflowGraph;
+    },
+    form: StartField[],
+    body: { decision: 'approved' | 'rejected'; input?: Record<string, string> },
+  ): Promise<Record<string, string>> {
+    const values = {
+      ...task.input,
+      ...(await this.taskInputs.values(manager, task.instanceId, task.graph)),
+    };
+    // Only a form with fields can ask about the day's allowance, and asking locks the accounts.
+    const remaining =
+      form.length > 0
+        ? await this.allowance.remainingFor(manager, task.graph, values, task.instanceId)
+        : undefined;
+    const checked = await validateStartInput(
+      body.decision === 'approved' ? form : optional(form),
+      body.input ?? {},
+      {
+        starterId: task.startedBy,
+        fillerId: userId,
+        earlier: { fields: formFields(task.graph), values },
+        limits: { ...this.limitsForForms(), depositApprovalRemaining: remaining?.toString() },
+        staffLookup: async (id, filter) => {
+          const row = await this.staff.find(manager, id);
+          return row?.role === filter.role && row.kind === filter.kind;
+        },
+        referenceLookup: (kind, value, accountNumber) =>
+          this.accountContexts.refersTo(manager, kind, value, accountNumber),
+        fileLookup: fileId => this.files.attachable(manager, fileId, userId),
+      },
+    );
+    if (!checked.ok) {
+      throw new UnprocessableEntityException({
+        errorCode: ErrorCode.WORKFLOW_INPUT_INVALID,
+        message: 'The form has errors',
+        issues: checked.issues,
+      });
+    }
+    return checked.input;
   }
 
   staffForPicker(
@@ -652,7 +733,7 @@ export class WorkflowService {
     input: Record<string, string>,
   ): Promise<FieldValueDto[]> {
     const out: FieldValueDto[] = [];
-    for (const field of fieldsOf(graph)) {
+    for (const field of formFields(graph)) {
       const raw = input[field.key];
       if (raw === undefined) continue;
       if (field.type === 'file') {
@@ -712,5 +793,6 @@ function toSummary(row: TaskRow): TaskSummaryDto {
     startedBy: row.startedBy,
     createdAt: row.createdAt.toISOString(),
     decidedAt: row.decidedAt?.toISOString() ?? null,
+    fillsFields: stepFields(row.graph, row.nodeId).length > 0,
   };
 }

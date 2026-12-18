@@ -10,6 +10,7 @@ import {
   addNode,
   disconnect,
   fieldKeyError,
+  fillChoices,
   fitView,
   freeSpot,
   issueLabel,
@@ -148,11 +149,7 @@ function Editor({ version, reload }: { version: Version; reload: () => Promise<u
   const keys = fields.map(field => (typeof field.key === 'string' ? field.key : ''));
   const keysOk = keys.every((_, index) => fieldKeyError(keys, index) === undefined);
   const staffKeys = fields
-    .filter(
-      field =>
-        field.type === 'staff' &&
-        (field.staffFilter as { kind?: unknown } | undefined)?.kind === 'checker',
-    )
+    .filter(field => field.type === 'staff')
     .map(field => (typeof field.key === 'string' ? field.key : ''));
   const bad = new Set((issues ?? []).flatMap(issue => (issue.nodeId ? [issue.nodeId] : [])));
   const status = versionStatus(version.status);
@@ -504,6 +501,7 @@ function Editor({ version, reload }: { version: Version; reload: () => Promise<u
                     key={`${selectedNode.id}:${epoch}`}
                     node={selectedNode}
                     staffKeys={staffKeys}
+                    fills={fillChoices(graph, selectedNode.id)}
                     actions={actions.data ?? []}
                     editable={canEdit}
                     onChange={patch =>

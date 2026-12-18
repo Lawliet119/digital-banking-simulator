@@ -58,6 +58,7 @@ export enum ErrorCode {
   WORKFLOW_KEY_TAKEN = 'WORKFLOW_KEY_TAKEN',
   /** ADR-26: a run would end while a customer account is still locked for its review. */
   WORKFLOW_REVIEW_UNRESOLVED = 'WORKFLOW_REVIEW_UNRESOLVED',
+  WORKFLOW_NO_ASSIGNEE = 'WORKFLOW_NO_ASSIGNEE',
   /** The caller is not the person the task was given to (HTTP 403). */
   TASK_NOT_ASSIGNEE = 'TASK_NOT_ASSIGNEE',
   /** The task was already decided (HTTP 409). */

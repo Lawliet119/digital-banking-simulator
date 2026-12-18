@@ -21,6 +21,10 @@ export interface InputContext {
   /** Whether the starter may attach this uploaded file; asked for every `file` field. */
   fileLookup?: (fileId: string) => Promise<boolean>;
   starterId: string;
+  /** Who fills the form, when it is a step and not the start: they cannot name themselves either. */
+  fillerId?: string;
+  /** For the form of a step: every field of the run and what was filled before this form. */
+  earlier?: { fields: StartField[]; values: Record<string, string> };
   limits: { depositApprovalThreshold: string; depositApprovalRemaining?: string };
 }
 
@@ -86,7 +90,9 @@ async function clean(
     case 'staff': {
       if (!UUID.test(raw)) return { code: 'INVALID_STAFF' };
       const id = raw.toLowerCase();
-      if (id === ctx.starterId.toLowerCase()) return { code: 'SELF_ASSIGN' };
+      if (id === ctx.starterId.toLowerCase() || id === ctx.fillerId?.toLowerCase()) {
+        return { code: 'SELF_ASSIGN' };
+      }
       if (!field.staffFilter || !(await ctx.staffLookup(id, field.staffFilter))) {
         return { code: 'STAFF_NOT_ALLOWED' };
       }
@@ -133,12 +139,17 @@ export async function validateStartInput(
   // against the account that was typed; the fields that ask the database wait for the second.
   const looksUp = (field: StartField) =>
     ['staff', 'fraud_flag', 'graph_alert'].includes(field.type);
-  const accountKey = fields.find(field => field.type === 'account_number')?.key;
+  const known = ctx.earlier?.values ?? {};
+  const accountKey = (ctx.earlier?.fields ?? fields).find(
+    field => field.type === 'account_number',
+  )?.key;
+  /** What the run holds for a key once this form is in. */
+  const filled = (): Record<string, string> => ({ ...known, ...values });
   for (const field of [...fields.filter(f => !looksUp(f)), ...fields.filter(looksUp)]) {
     if (!Object.prototype.hasOwnProperty.call(source, field.key)) continue;
     const account =
-      accountKey && Object.prototype.hasOwnProperty.call(values, accountKey)
-        ? values[accountKey]
+      accountKey && Object.prototype.hasOwnProperty.call(filled(), accountKey)
+        ? filled()[accountKey]
         : '';
     const result = await clean(field, source[field.key], ctx, account);
     // One upload is one document: the same file cannot stand for two fields.
@@ -156,7 +167,7 @@ export async function validateStartInput(
   for (const field of fields) {
     const present = Object.prototype.hasOwnProperty.call(values, field.key);
     const attempted = Object.prototype.hasOwnProperty.call(source, field.key);
-    if (!present && !attempted && isRequired(field, values, ctx)) {
+    if (!present && !attempted && isRequired(field, filled(), ctx)) {
       issues.push({ field: field.key, code: 'REQUIRED' });
     }
   }
@@ -164,8 +175,8 @@ export async function validateStartInput(
   for (const field of fields) {
     if (field.type !== 'cash_count' || !field.matches) continue;
     if (!Object.prototype.hasOwnProperty.call(values, field.key)) continue;
-    if (!Object.prototype.hasOwnProperty.call(values, field.matches)) continue;
-    if (parseCashCount(values[field.key])?.total !== BigInt(values[field.matches])) {
+    if (!Object.prototype.hasOwnProperty.call(filled(), field.matches)) continue;
+    if (parseCashCount(values[field.key])?.total !== BigInt(filled()[field.matches])) {
       issues.push({ field: field.key, code: 'CASH_COUNT_MISMATCH' });
     }
   }

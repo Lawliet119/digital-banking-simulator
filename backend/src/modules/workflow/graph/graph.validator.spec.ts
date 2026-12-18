@@ -76,7 +76,7 @@ const valid = (): WorkflowGraph =>
 const codes = (graph: WorkflowGraph) => validateGraph(graph, catalog).map(i => i.code);
 
 describe('validateGraph', () => {
-  it('TC-WF-221 refuses a human step whose person is picked among makers, who cannot open My Tasks', () => {
+  it('TC-WF-221 refuses a human step done by a maker that has nothing for the maker to fill', () => {
     const graph = COUNTER_DEPOSIT_GRAPH as WorkflowGraph;
     const copy = JSON.parse(JSON.stringify(graph)) as WorkflowGraph;
     const start = copy.nodes.find(node => node.type === 'start') as { config: StartConfig };
@@ -85,7 +85,7 @@ describe('validateGraph', () => {
     }
     const human = copy.nodes.find(node => node.type === 'human');
     expect(validateGraph(copy, catalog)).toEqual([
-      expect.objectContaining({ code: 'ASSIGNEE_NOT_CHECKER_FIELD', nodeId: human?.id }),
+      expect.objectContaining({ code: 'MAKER_STEP_WITHOUT_FILLS', nodeId: human?.id }),
     ]);
   });
 

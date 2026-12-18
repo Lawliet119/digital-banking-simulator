@@ -53,9 +53,18 @@ export class InstanceSecrets {
     );
   }
 
+  /** Seals values bound to `owner` (an instance, or a task for what a step filled). */
+  seal(owner: string, values: Values): Promise<{ dek: Buffer; data: Buffer }> {
+    return this.cipher.seal(owner, values);
+  }
+
+  unseal(owner: string, sealed: { dek: Buffer; data: Buffer }): Promise<Values> {
+    return this.cipher.open<Values>(owner, sealed);
+  }
+
   async save(manager: EntityManager, instanceId: string, secrets: Values): Promise<void> {
     if (Object.keys(secrets).length === 0) return;
-    const sealed = await this.cipher.seal(instanceId, secrets);
+    const sealed = await this.seal(instanceId, secrets);
     await manager.query(
       `INSERT INTO workflow_instance_secrets (instance_id, dek, data) VALUES ($1, $2, $3)`,
       [instanceId, sealed.dek, sealed.data],
@@ -68,6 +77,6 @@ export class InstanceSecrets {
       [instanceId],
     );
     if (!rows[0]) return {};
-    return this.cipher.open<Values>(instanceId, rows[0]);
+    return this.unseal(instanceId, rows[0]);
   }
 }

@@ -5,7 +5,8 @@ Engine workflow low-code (ADR-25): đồ thị node lưu trong DB, mỗi lượt
 - `graph/`: kiểu đồ thị, biểu thức `{{…}}`, so sánh Guard bằng `BigInt`, kiểm tra đầu vào form start, kiểm tra đồ thị trước khi publish. Hàm thuần, không đụng DB.
 - `actions/`: danh sách hành động cố định (`create_staff_account`, `deposit`, `review_lock`, `confirm_lock`, `release_lock`); builder không thêm được hành động. Lượt chạy không kết thúc được khi còn giữ khóa xem xét (`WORKFLOW_REVIEW_UNRESOLVED`).
 - `engine/`: `WorkflowEngine.run` chạy từ node hiện tại tới chỗ phải chờ người hoặc tới End, trong transaction của người gọi.
-- `staff/`: danh bạ nhân viên (`staff_directory`), chỉ thêm.
+- `staff/`: danh bạ nhân viên (`staff_directory`), chỉ thêm; chọn người cho bước giao tự động (`auto:maker`, `auto:checker`).
+- Một form đi qua các bước (ADR-25): node `human` khai `fills`; giá trị nhập ở bước lưu ở `workflow_task_inputs` (`task-inputs.ts`), `workflow_instances.input` không đổi. Chỉ quyết định `approved` của checker khác người start mới đặt `approverId`, `deciderId`, `decision`.
 - `workflow.service.ts`, `workflow.controller.ts`: API của nhân viên (`/v1/workflows/*`, `/v1/workflow-*`).
 - `admin/`: API của Workflow Builder (`/v1/admin/workflow*`, chỉ admin): workflow, phiên bản, lưu nháp, kiểm tra, publish, ngừng. Publish là nơi duy nhất chạy `validateGraph` với `start_roles`/`start_kind` của workflow, kể cả hành động nào được phép cho ai.
 

@@ -244,6 +244,13 @@ BEGIN
     GRANT SELECT, INSERT ON public.workflow_instance_secrets TO dbs_api;
   END IF;
 END $$;
+-- ADR-25 (migration 1795000058000): the values filled at a step. Insert-only; nothing for dbs_readonly.
+DO $$
+BEGIN
+  IF to_regclass('public.workflow_task_inputs') IS NOT NULL THEN
+    GRANT SELECT, INSERT ON public.workflow_task_inputs TO dbs_api;
+  END IF;
+END $$;
 -- ADR-25 (migration 1795000054000): attachments of runs. The only update is binding a file to its run.
 DO $$
 BEGIN

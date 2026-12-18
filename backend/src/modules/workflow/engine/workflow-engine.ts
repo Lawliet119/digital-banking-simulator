@@ -14,11 +14,12 @@ import type {
   GraphNode,
   GuardConfig,
   HumanConfig,
-  StartConfig,
   WorkflowGraph,
 } from '../graph/graph.types';
 import { resolveRef } from '../graph/expression';
+import { autoKind, formFields } from '../graph/form-fields';
 import { StaffDirectoryService } from '../staff/staff-directory.service';
+import { TaskInputs } from '../task-inputs';
 import type { AfterCommit } from './after-commit';
 
 /** A graph is acyclic when published, so this only stops a corrupted one. */
@@ -39,6 +40,12 @@ export interface RunContext {
   afterCommit: AfterCommit;
 }
 
+export const noAssignee = (): UnprocessableEntityException =>
+  new UnprocessableEntityException({
+    errorCode: ErrorCode.WORKFLOW_NO_ASSIGNEE,
+    message: 'Nobody can be given a step of this workflow',
+  });
+
 /**
  * Runs an instance from where it stands to the next place it must wait or to an End, inside the caller's
  * transaction (ADR-25). The graph read is the one of the version the instance was started on, so a version
@@ -51,6 +58,7 @@ export class WorkflowEngine {
     private readonly staff: StaffDirectoryService,
     private readonly reviewLocks: AccountReviewLockService,
     private readonly allowance: DepositAllowance,
+    private readonly taskInputs: TaskInputs,
     @Inject(limitsConfig.KEY) private readonly limits: ConfigType<typeof limitsConfig>,
   ) {}
 
@@ -67,13 +75,15 @@ export class WorkflowEngine {
 
     const { nodes, edges } = instance.graph;
     const byId = new Map<string, GraphNode>(nodes.map(node => [node.id, node]));
-    // A field the form declares but the person left empty is an empty text, so `{{note}}` never fails.
-    const declared = (nodes.find(node => node.type === 'start')?.config as StartConfig | undefined)
-      ?.fields;
+    // A field the form declares but nobody filled is an empty text, so `{{note}}` never fails.
     const values: Record<string, string> = Object.fromEntries(
-      (declared ?? []).map(field => [field.key, '']),
+      formFields(instance.graph).map(field => [field.key, '']),
     );
-    Object.assign(values, instance.input);
+    Object.assign(
+      values,
+      instance.input,
+      await this.taskInputs.values(manager, instanceId, instance.graph),
+    );
     const scope: Scope = {
       input: values,
       limits: { depositApprovalThreshold: this.limits.deposit.approvalThreshold.toString() },
@@ -168,13 +178,25 @@ export class WorkflowEngine {
           );
           const task = tasks[0];
           if (!task) {
-            const assignee = scope.input[config.assignee] || undefined;
-            const failure = await this.checkAssignee(manager, instance, config, assignee);
-            if (failure) {
-              lastError = failure;
-              await step(node, 'failure', failure);
-              await this.finish(manager, instanceId, 'FAILED', node.id, failure);
-              return 'FAILED';
+            const kind = autoKind(config.assignee);
+            let assignee: string | undefined;
+            if (kind) {
+              assignee = await this.staff.pickAssignee(
+                manager,
+                { instanceId, starterId: instance.startedBy },
+                kind,
+              );
+              // Rolls the start or the decision back: a run is never left waiting for nobody.
+              if (!assignee) throw noAssignee();
+            } else {
+              assignee = scope.input[config.assignee] || undefined;
+              const failure = await this.checkAssignee(manager, instance, config, assignee);
+              if (failure) {
+                lastError = failure;
+                await step(node, 'failure', failure);
+                await this.finish(manager, instanceId, 'FAILED', node.id, failure);
+                return 'FAILED';
+              }
             }
             await manager.query(
               `INSERT INTO workflow_tasks (instance_id, node_id, assignee_id, status)
@@ -189,11 +211,16 @@ export class WorkflowEngine {
             return 'WAITING';
           }
           if (task.status === 'OPEN') return 'WAITING';
-          // Decided: follow the edge of the decision. The approver pays, so the ledger names them.
+          // Decided: follow the edge of the decision.
           await step(node, task.decision as string);
-          deciderId = task.assigneeId;
-          decision = task.decision as 'approved' | 'rejected';
-          if (task.decision === 'approved') approverId = task.assigneeId;
+          // Only a checker who did not start the run approves anything: a maker's step is work, not a
+          // decision, whatever the graph says. The approver pays, so the ledger names them.
+          const by = await this.staff.find(manager, task.assigneeId);
+          if (by?.kind === 'checker' && task.assigneeId !== instance.startedBy) {
+            deciderId = task.assigneeId;
+            decision = task.decision as 'approved' | 'rejected';
+            if (task.decision === 'approved') approverId = task.assigneeId;
+          }
           current = follow(node, task.decision as string);
           break;
         }
@@ -211,7 +238,7 @@ export class WorkflowEngine {
     throw new Error(`Workflow instance ${instanceId} ran more than ${MAX_STEPS} steps`);
   }
 
-  /** The person a Human step names must be an operator of the kind the Start asked for. */
+  /** The person a Human step names must be an operator of the kind the form asked for. */
   private async checkAssignee(
     manager: EntityManager,
     instance: InstanceRow,
@@ -219,10 +246,7 @@ export class WorkflowEngine {
     assignee: string | undefined,
   ): Promise<string | null> {
     if (!assignee) return ErrorCode.ASSIGNEE_NOT_CHECKER;
-    const startNode = instance.graph.nodes.find(node => node.type === 'start');
-    const field = (startNode?.config as StartConfig | undefined)?.fields.find(
-      item => item.key === config.assignee,
-    );
+    const field = formFields(instance.graph).find(item => item.key === config.assignee);
     const wanted = field?.staffFilter;
     const row = await this.staff.find(manager, assignee);
     if (!row || !wanted || row.role !== wanted.role || row.kind !== wanted.kind) {

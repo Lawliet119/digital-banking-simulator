@@ -221,3 +221,21 @@ describe('file fields', () => {
     expect(fileError({ size: 5 * 1024 * 1024 })).toBeUndefined();
   });
 });
+
+describe('taskStatus of a step that fills fields', () => {
+  it('TC-SF-40 speaks of work to do, not of an approval', () => {
+    const step = { fillsFields: true };
+    expect(taskStatus({ ...step, status: 'OPEN', decision: null })).toEqual({
+      label: 'Chờ xử lý',
+      tone: 'warn',
+    });
+    expect(taskStatus({ ...step, status: 'DONE', decision: 'approved' })).toEqual({
+      label: 'Hoàn tất',
+      tone: 'ok',
+    });
+    expect(taskStatus({ ...step, status: 'DONE', decision: 'rejected' })).toEqual({
+      label: 'Từ chối',
+      tone: 'bad',
+    });
+  });
+});
