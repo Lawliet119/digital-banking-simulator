@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
-import { freshSub, signIn, staffMember, tokenFor } from './support';
+import { freshSub, signIn, staffMember, tokenFor, expectSent } from './support';
 
 /**
  * TC-SF-50 (ADR-25), one form through the steps on the real stack: a maker starts a run, another maker fills
@@ -123,7 +123,7 @@ test('TC-SF-50 a maker fills their step, the checker reads it and approves', asy
   await expect(second.getByText('Bắt buộc')).toBeVisible();
   await second.getByLabel('Kết quả đối chiếu').fill('Khớp sổ phụ');
   await complete.click();
-  await expect(second).toHaveURL(/\/workflow\/tasks$/);
+  await expectSent(second);
 
   const review = await newPage(browser);
   await signIn(review, 'operator', checker.sub);
@@ -131,7 +131,7 @@ test('TC-SF-50 a maker fills their step, the checker reads it and approves', asy
   await expect(review.getByText('Khớp sổ phụ')).toBeVisible();
   await expect(review.getByLabel('Kết quả đối chiếu')).toHaveCount(0);
   await review.getByRole('button', { name: 'Duyệt', exact: true }).click();
-  await expect(review).toHaveURL(/\/workflow\/tasks$/);
+  await expectSent(review);
 
   const run = await maker.api.get(`/v1/workflow-instances/${runId}`);
   expect(((await run.json()) as { status: string }).status).toBe('COMPLETED');

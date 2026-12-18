@@ -1,15 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
-import { Fragment } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { call } from '../../api/client';
 import { ApiProblem, describeError } from '../../api/problem';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
-import { PageHead, Tag } from '../../components/ui';
+import { Tag } from '../../components/ui';
 import { POLL_INTERVAL_MS } from '../../lib/polling';
 import { instanceStatus } from '../../lib/workflow';
-import { FieldValue } from './FieldValue';
-import { Timeline } from './Timeline';
+import { FieldCells } from './FieldCells';
+import { RunProgress } from './RunProgress';
+import { Section, TaskShell } from './TaskLayout';
 
 const failureText = (code: string) =>
   describeError(new ApiProblem(422, code, undefined, undefined));
@@ -30,55 +30,32 @@ export function RunPage() {
   const status = data ? instanceStatus(data.status) : undefined;
 
   return (
-    <>
-      <PageHead
-        title={
-          <span className="row">
-            {data?.workflowName ?? 'Lượt chạy'}
-            {status && (
-              <Tag tone={status.tone} data-testid="run-status">
-                {status.label}
-              </Tag>
-            )}
-          </span>
-        }
-      >
-        <span className="mono muted">{id.slice(0, 8).toUpperCase()}</span>
-      </PageHead>
+    <TaskShell
+      back={{ to: '/workflow/start', label: 'Quay lại' }}
+      title={data?.workflowName ?? 'Lượt chạy'}
+      meta={
+        <>
+          {status && (
+            <Tag tone={status.tone} data-testid="run-status">
+              {status.label}
+            </Tag>
+          )}
+          <span className="mono muted">{id.slice(0, 8).toUpperCase()}</span>
+        </>
+      }
+      progress={data && <RunProgress steps={data.progress} />}
+    >
       <ErrorBanner error={run.error} />
-      {data && (
-        <div className="split">
-          <section className="panel">
-            <h2>Đầu vào</h2>
-            <dl className="facts">
-              {data.fields.map(field => (
-                <Fragment key={field.key}>
-                  <dt>{field.label}</dt>
-                  <dd className={field.type === 'account_number' ? 'mono' : undefined}>
-                    <FieldValue field={field} />
-                  </dd>
-                </Fragment>
-              ))}
-            </dl>
-            {data.errorCode && (
-              <p role="alert" className="field-error" data-testid="run-error">
-                {failureText(data.errorCode)}
-              </p>
-            )}
-          </section>
-          <section className="panel">
-            <h2>Dòng thời gian</h2>
-            <Timeline
-              steps={data.steps}
-              waitingFor={data.openTask?.assigneeEmail}
-              failure={failureText}
-            />
-          </section>
-        </div>
+      {data?.errorCode && (
+        <p role="alert" className="field-error" data-testid="run-error">
+          {failureText(data.errorCode)}
+        </p>
       )}
-      <p>
-        <Link to="/workflow/start">← Start Flow</Link>
-      </p>
-    </>
+      {data && (
+        <Section title="Thông tin yêu cầu">
+          <FieldCells fields={data.fields} />
+        </Section>
+      )}
+    </TaskShell>
   );
 }

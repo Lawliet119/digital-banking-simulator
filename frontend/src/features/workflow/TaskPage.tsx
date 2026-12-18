@@ -1,13 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useState } from 'react';
+import { Link, useParams } from 'react-router';
 import { call } from '../../api/client';
 import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
-import { PageHead, Tag } from '../../components/ui';
+import { Tag } from '../../components/ui';
 import { formatDateTime } from '../../lib/dates';
+import { formSections } from '../../lib/form-sections';
 import { noteMissing, taskStatus } from '../../lib/workflow';
-import { FieldValue } from './FieldValue';
+import { FieldCells } from './FieldCells';
+import { RunProgress } from './RunProgress';
+import { ReadField, Section, TaskShell } from './TaskLayout';
 import { TaskReview } from './TaskReview';
 import { TransferFacts } from './TransferFacts';
 import { useStaffMe } from './useStaffMe';
@@ -17,7 +20,6 @@ import { useWorkflowForm, WorkflowFields } from './WorkflowFields';
 export function TaskPage() {
   const { id = '' } = useParams();
   const api = useApi();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [note, setNote] = useState('');
   const task = useQuery({
@@ -45,8 +47,9 @@ export function TaskPage() {
         }),
       ),
     onSuccess: async () => {
+      // The page stays: it now shows what was sent, and where the run went.
       await queryClient.invalidateQueries({ queryKey: ['workflow'] });
-      void navigate('/workflow/tasks');
+      window.scrollTo(0, 0);
     },
   });
   const status = data ? taskStatus(data) : undefined;
@@ -58,148 +61,139 @@ export function TaskPage() {
     data?.fields.some(field => field.key === 'reason' && field.value === 'SCAM_SUSPECTED');
   const lockable =
     open && suspected && me.data?.kind === 'maker' && data?.transfer?.recipientAccountNumber;
+  // A maker's step is work, not a decision: it asks for a note only where the graph requires one.
+  const noted =
+    data && (toFill.length === 0 || data.requireNote || data.requireApproveNote) ? data : undefined;
+  const filled = new Set(data?.history.flatMap(step => step.fields.map(field => field.key)));
+  const request = (data?.fields ?? []).filter(
+    field => !['account_number', 'transfer_ref'].includes(field.type) && !filled.has(field.key),
+  );
   return (
-    <>
-      <PageHead
-        title={
-          <span className="row">
-            {data?.title ?? 'Task'}
-            {status && <Tag tone={status.tone}>{status.label}</Tag>}
-          </span>
-        }
-      />
+    <TaskShell
+      back={{ to: '/workflow/tasks', label: 'Quay lại' }}
+      title={data?.title ?? 'Task'}
+      meta={
+        <>
+          {status && <Tag tone={status.tone}>{status.label}</Tag>}
+          <span className="muted">{data?.workflowName}</span>
+        </>
+      }
+      progress={data && !open && <RunProgress steps={data.progress} />}
+      actions={
+        data &&
+        (open ? (
+          <>
+            {data.canReject && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={decide.isPending || noteMissing(data, 'rejected', note)}
+                onClick={() => decide.mutate('rejected')}
+              >
+                {data.rejectLabel ?? 'Từ chối'}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={
+                decide.isPending ||
+                form.uploading ||
+                form.miscounted ||
+                noteMissing(data, 'approved', note)
+              }
+              onClick={() => {
+                if (form.check()) decide.mutate('approved');
+              }}
+            >
+              {data.approveLabel ?? (toFill.length > 0 ? 'Hoàn tất' : 'Duyệt')}
+            </button>
+          </>
+        ) : (
+          <Link className="button secondary" to="/workflow/tasks">
+            Về My Tasks
+          </Link>
+        ))
+      }
+    >
       <ErrorBanner error={task.error ?? decide.error} />
       {data && (
-        <div className="split">
-          <section className="panel">
-            <h2>Thông tin yêu cầu</h2>
-            <dl className="facts">
-              <Fragment>
-                <dt>Workflow</dt>
-                <dd>{data.workflowName}</dd>
-              </Fragment>
-              <Fragment>
-                <dt>Người gửi</dt>
-                <dd>{data.startedBy ?? 'Khách hàng'}</dd>
-              </Fragment>
-              {data.account && (
-                <>
-                  <Fragment>
-                    <dt>Số tài khoản</dt>
-                    <dd className="mono">{data.account.accountNumber}</dd>
-                  </Fragment>
-                  <Fragment>
-                    <dt>Chủ tài khoản</dt>
-                    <dd data-testid="task-owner">{data.account.ownerName ?? '–'}</dd>
-                  </Fragment>
-                </>
-              )}
-              {data.fields
-                .filter(field => !['account_number', 'transfer_ref'].includes(field.type))
-                .map(field => (
-                  <Fragment key={field.key}>
-                    <dt>{field.label}</dt>
-                    <dd>
-                      <FieldValue field={field} />
-                    </dd>
-                  </Fragment>
-                ))}
-              {data.transfer && <TransferFacts transfer={data.transfer} />}
-              <Fragment>
-                <dt>Gửi lúc</dt>
-                <dd>{formatDateTime(data.createdAt)}</dd>
-              </Fragment>
-              {data.note && (
-                <Fragment>
-                  <dt>Ghi chú của bạn</dt>
-                  <dd>{data.note}</dd>
-                </Fragment>
-              )}
-            </dl>
-            {lockable && (
-              <Link
-                className="button secondary"
-                to={`/workflow/start/fraud-review?accountNumber=${lockable}`}
-              >
-                Khóa xem xét người nhận
-              </Link>
-            )}
-            {data.history.length > 0 && (
+        <>
+          <Section title="Thông tin yêu cầu">
+            <ReadField label="Người gửi">{data.startedBy ?? 'Khách hàng'}</ReadField>
+            <ReadField label="Gửi lúc">{formatDateTime(data.createdAt)}</ReadField>
+            {data.account && (
               <>
-                <h2>Các bước trước</h2>
-                <dl className="facts">
-                  {data.history.map(step => (
-                    <Fragment key={step.at}>
-                      <dt>
-                        {step.title} · {step.answer}
-                      </dt>
-                      <dd>
-                        {step.note && <div>{step.note}</div>}
-                        <small className="muted">
-                          {step.by} · {formatDateTime(step.at)}
-                        </small>
-                      </dd>
-                    </Fragment>
-                  ))}
-                </dl>
+                <ReadField label="Số tài khoản" mono>
+                  {data.account.accountNumber}
+                </ReadField>
+                <ReadField label="Chủ tài khoản" testId="task-owner">
+                  {data.account.ownerName ?? '–'}
+                </ReadField>
               </>
             )}
-          </section>
-          <section className="panel col">
-            {open ? (
-              <>
-                <h2>{toFill.length > 0 ? 'Điền thông tin' : 'Quyết định'}</h2>
-                <WorkflowFields
-                  form={form}
-                  onChange={(key, value) => setTyped(current => ({ ...current, [key]: value }))}
-                />
-                <div className="field">
-                  <label htmlFor="task-note">Ghi chú</label>
-                  <textarea
-                    id="task-note"
-                    value={note}
-                    maxLength={500}
-                    rows={4}
-                    onChange={event => setNote(event.target.value)}
-                  />
-                </div>
-                <div className="row">
-                  <button
-                    type="button"
-                    disabled={
-                      decide.isPending ||
-                      form.uploading ||
-                      form.miscounted ||
-                      noteMissing(data, 'approved', note)
-                    }
-                    onClick={() => {
-                      if (form.check()) decide.mutate('approved');
-                    }}
+            <FieldCells fields={request} />
+          </Section>
+          {data.transfer && (
+            <Section title="Giao dịch">
+              <TransferFacts transfer={data.transfer} />
+              {lockable && (
+                <div className="tf-full">
+                  <Link
+                    className="button secondary"
+                    to={`/workflow/start/fraud-review?accountNumber=${lockable}`}
                   >
-                    {data.approveLabel ?? (toFill.length > 0 ? 'Hoàn tất' : 'Duyệt')}
-                  </button>
-                  {data.canReject && (
-                    <button
-                      type="button"
-                      className="chip"
-                      disabled={decide.isPending || noteMissing(data, 'rejected', note)}
-                      onClick={() => decide.mutate('rejected')}
-                    >
-                      {data.rejectLabel ?? 'Từ chối'}
-                    </button>
-                  )}
+                    Khóa xem xét người nhận
+                  </Link>
                 </div>
-              </>
-            ) : (
-              <p className="muted">{data.decidedAt ? formatDateTime(data.decidedAt) : ''}</p>
-            )}
-          </section>
-        </div>
+              )}
+            </Section>
+          )}
+          {data.history.map(step => {
+            // A step that filled more than one block is read back under the same headings.
+            const groups = formSections(step.fields, step.fields, step.title);
+            if (groups.length === 0) groups.push({ title: step.title, fields: [] });
+            return groups.map((group, index) => (
+              <Section
+                key={`${step.at}-${group.title}`}
+                title={group.title}
+                aside={index === 0 ? `${step.by} · ${formatDateTime(step.at)}` : undefined}
+              >
+                <FieldCells fields={group.fields} />
+                {step.fields.length === 0 && <ReadField label="Kết quả">{step.answer}</ReadField>}
+                {step.note && <ReadField label="Ghi chú">{step.note}</ReadField>}
+              </Section>
+            ));
+          })}
+          {data.review && <TaskReview review={data.review} />}
+          {open && (
+            <WorkflowFields
+              form={form}
+              title={data.title}
+              onChange={(key, value) => setTyped(current => ({ ...current, [key]: value }))}
+              extra={
+                noted && (
+                  <div
+                    className={
+                      noted.requireNote || noted.requireApproveNote
+                        ? 'field tf-full tf-required'
+                        : 'field tf-full'
+                    }
+                  >
+                    <label htmlFor="task-note">Ghi chú</label>
+                    <textarea
+                      id="task-note"
+                      value={note}
+                      maxLength={500}
+                      rows={3}
+                      onChange={event => setNote(event.target.value)}
+                    />
+                  </div>
+                )
+              }
+            />
+          )}
+        </>
       )}
-      {data?.review && <TaskReview review={data.review} />}
-      <p>
-        <Link to="/workflow/tasks">← My Tasks</Link>
-      </p>
-    </>
+    </TaskShell>
   );
 }

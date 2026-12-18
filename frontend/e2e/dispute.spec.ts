@@ -8,6 +8,7 @@ import {
   signIn,
   tokenFor,
   type Customer,
+  expectSent,
 } from './support';
 
 /**
@@ -74,17 +75,14 @@ test('TC-DS-50 the customer asks, staff investigate and conclude, the customer r
 
   const desk = await newPage(browser);
   await signIn(desk, 'operator', maker);
-  await openTask(desk, 'Điều tra');
+  await openTask(desk, 'Xử lý tra soát');
   await expect(desk.getByTestId('task-recipient')).toContainText('Trần ••• Nhận');
   await expect(desk.getByRole('button', { name: 'Từ chối' })).toHaveCount(0);
   await desk.getByLabel('Kết quả điều tra').fill('Đúng là chuyển nhầm');
   await desk.getByLabel('Đề xuất xử lý').fill('Liên hệ người nhận');
-  await desk.getByRole('button', { name: 'Hoàn tất', exact: true }).click();
-  await expect(desk).toHaveURL(/\/workflow\/tasks$/);
-  await openTask(desk, 'Liên hệ người nhận');
   await desk.getByLabel('Phản hồi của người nhận').selectOption({ label: 'Đồng ý hoàn trả' });
   await desk.getByRole('button', { name: 'Hoàn tất', exact: true }).click();
-  await expect(desk).toHaveURL(/\/workflow\/tasks$/);
+  await expectSent(desk);
 
   const review = await newPage(browser);
   await signIn(review, 'operator', checker);
@@ -92,12 +90,12 @@ test('TC-DS-50 the customer asks, staff investigate and conclude, the customer r
   await expect(review.getByText('Đúng là chuyển nhầm')).toBeVisible();
   await review.getByLabel('Ghi chú').fill('Đồng ý với đề xuất');
   await review.getByRole('button', { name: 'Đồng ý', exact: true }).click();
-  await expect(review).toHaveURL(/\/workflow\/tasks$/);
+  await expectSent(review);
 
   await openTask(desk, 'Trả lời khách');
   await desk.getByLabel('Nội dung trả lời khách').fill('Người nhận đồng ý hoàn trả');
   await desk.getByRole('button', { name: 'Gửi trả lời' }).click();
-  await expect(desk).toHaveURL(/\/workflow\/tasks$/);
+  await expectSent(desk);
 
   await app.reload();
   await expect(app.getByTestId('dispute-status')).toHaveText('Đã trả lời');

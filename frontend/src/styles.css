@@ -840,7 +840,6 @@ th.num {
   padding: 0.2rem 0.5rem;
 }
 
-.flow-fields .cash-count input,
 .cash-count input {
   width: 7rem;
   margin-left: auto;
@@ -2193,133 +2192,298 @@ tr.click:hover {
   background: var(--soft);
 }
 
-.timeline {
+/* ---------- a workflow's task, start form and run: one full-width form ---------- */
+main:has(> .tf-page) {
+  padding: 0;
+  gap: 0;
+}
+
+.tf-page {
+  flex: 1;
   display: flex;
   flex-direction: column;
+  min-height: 100vh;
+  min-width: 0;
+}
+
+.tf-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.875rem;
-  margin: 0;
+  padding: 1rem 1.75rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.tf-bar h1 {
+  font-size: 1.25rem;
+}
+
+.tf-back {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.tf-back:hover {
+  background: var(--soft);
+}
+
+.tf-columns {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+}
+
+.tf-content,
+.tf-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+}
+
+.tf-content {
+  flex: 1;
+  min-width: 0;
+  padding: 1.375rem 1.75rem;
+}
+
+.tf-section {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.875rem;
+  overflow: hidden;
+}
+
+.tf-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 1.25rem;
+  background: var(--soft);
+  cursor: pointer;
+  list-style: none;
+}
+
+.tf-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tf-section > summary h2 {
+  flex: 1;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.tf-caret {
+  display: inline-flex;
+  color: var(--muted);
+  transition: transform 0.2s;
+}
+
+.tf-section[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.tf-section[open] .tf-caret {
+  transform: rotate(90deg);
+}
+
+.tf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.125rem;
+  align-items: start;
+  padding: 1.25rem;
+}
+
+.tf-full,
+.tf-cell:has(table) {
+  grid-column: 1 / -1;
+}
+
+.tf-read {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.tf-label,
+.tf-grid .field > label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.tf-required label::after {
+  content: ' *' / '';
+  color: var(--danger);
+}
+
+.tf-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.625rem;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+.tf-grid input,
+.tf-grid select,
+.tf-grid textarea {
+  border-radius: 0.625rem;
+}
+
+.tf-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 0.875rem 1.75rem;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.tf-actions button,
+.tf-actions .button {
+  min-width: 8.75rem;
+}
+
+.tf-track {
+  align-self: stretch;
+  flex: none;
+  width: 18.5rem;
+  padding: 1.375rem 0 1.375rem 1.75rem;
+}
+
+.tf-track-card {
+  position: sticky;
+  top: 1rem;
+  padding: 1.125rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.875rem;
+}
+
+.tf-track ol {
+  margin: 1rem 0 0;
   padding: 0;
   list-style: none;
 }
 
-.timeline li {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
+.tf-track li {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+  align-items: start;
 }
 
-.timeline .grow {
-  flex: 1;
+.tf-track b {
+  display: block;
+  font-size: 0.9rem;
 }
 
-.timeline .dot {
-  display: inline-grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 50%;
-  font-size: 0.75rem;
-  font-weight: 700;
-  background: #e6f3fa;
-  color: #08608c;
+.tf-track small {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
-.timeline .dot.warn {
-  background: #fef3c7;
-  color: #92400e;
+.tf-track li.pending b {
+  color: var(--muted);
 }
 
-.timeline .dot.bad {
-  background: #ffe4e6;
-  color: #be123c;
-}
-
-.flow-page {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  width: 100%;
-  max-width: 64rem;
-  margin-inline: auto;
-}
-
-.flow-head {
+.tf-dot {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding-bottom: 1.25rem;
-  border-bottom: 1px solid #e5e7eb;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.7rem;
+  color: var(--wf);
+  background: var(--wf-bg);
 }
 
-.flow-back {
-  display: inline-grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 999px;
-  color: var(--ink-2);
+li.current .tf-dot {
+  box-shadow: 0 0 0 2px var(--wf);
 }
 
-.flow-back:hover {
+li.pending .tf-dot {
+  color: var(--muted);
   background: var(--soft);
 }
 
-.flow-form {
-  flex: 1;
+li.failed .tf-dot {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.tf-tick {
+  position: absolute;
+  right: -0.3rem;
+  bottom: -0.3rem;
   display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--ok);
+  color: #fff;
 }
 
-.flow-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.5rem 1.25rem;
-  align-items: start;
-  padding: 2rem;
-}
-
-.flow-fields > :last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
-
-.flow-fields input,
-.flow-fields select {
-  min-height: 3.25rem;
-  font-size: 1rem;
-}
-
-.flow-fields .field label {
-  font-size: 0.875rem;
-}
-
-.flow-actions {
-  position: sticky;
-  bottom: 0;
-  margin-top: auto;
+.tf-down {
+  grid-column: 1;
   display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  padding: 1rem 0;
-  background: var(--bg, #f7f8fa);
-  border-top: 1px solid #e5e7eb;
+  justify-content: center;
+  padding: 0.25rem 0;
+  color: var(--line-strong);
 }
 
-.flow-actions button {
-  min-width: 8.5rem;
-  min-height: 3rem;
+li.done .tf-down {
+  color: var(--ok);
 }
 
-@media (max-width: 640px) {
-  .flow-fields {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 1.25rem;
+.tf-track li:last-child .tf-down {
+  display: none;
+}
+
+@media (max-width: 62rem) {
+  .tf-columns {
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .flow-actions button {
-    flex: 1;
-    min-width: 0;
+  .tf-track {
+    width: auto;
+    padding: 1rem 1rem 0;
+  }
+
+  .tf-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tf-bar,
+  .tf-content,
+  .tf-actions {
+    padding-inline: 1rem;
   }
 }
 
@@ -2975,4 +3139,27 @@ tr.click:hover {
   .wf-mini {
     display: none;
   }
+}
+
+.tf-grid h3 {
+  margin-bottom: 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.tf-grid h3 ~ h3 {
+  margin-top: 1rem;
+}
+
+.tf-grid .cash-count th:first-child,
+.tf-grid .cash-count td:first-child {
+  text-align: left;
+}
+
+.tf-required .cash-count thead th:first-child::after {
+  content: ' *' / '';
+  color: var(--danger);
 }

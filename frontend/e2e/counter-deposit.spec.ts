@@ -1,5 +1,13 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { asUser, customerWithAccount, freshSub, signIn, tokenFor, type Customer } from './support';
+import {
+  asUser,
+  customerWithAccount,
+  freshSub,
+  signIn,
+  tokenFor,
+  type Customer,
+  expectSent,
+} from './support';
 
 /** A staff member of this kind: the token request registers them in `staff_directory`. */
 async function staff(request: APIRequestContext, kind: 'maker' | 'checker') {
@@ -89,6 +97,6 @@ test('counter deposit: above the threshold the money waits for the checker, who 
   await desk.getByRole('button', { name: 'giay-nop-tien.pdf' }).click();
   expect((await download).suggestedFilename()).toBe('giay-nop-tien.pdf');
   await desk.getByRole('button', { name: 'Duyệt', exact: true }).click();
-  await expect(desk).toHaveURL(/\/workflow\/tasks$/);
+  await expectSent(desk);
   await expect.poll(() => balances(request, owner)).toEqual(['150000000']);
 });

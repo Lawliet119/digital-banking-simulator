@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { call, callWithMeta } from '../../api/client';
 import { ApiProblem } from '../../api/problem';
 import { useApi } from '../../auth/AuthProvider';
@@ -8,6 +8,7 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { PageHead } from '../../components/ui';
 import { beginAttempt, settleAttempt } from '../../lib/idempotency';
+import { TaskShell } from './TaskLayout';
 import { useWorkflowForm, WorkflowFields } from './WorkflowFields';
 
 /** `/workflow/start/:key`: the start form built from the fields the published version declares. */
@@ -88,21 +89,14 @@ export function StartFormPage() {
   }
 
   return (
-    <div className="flow-page">
-      <header className="flow-head">
-        <Link to="/workflow/start" className="flow-back" aria-label="Quay lại">
-          <Icon name="chevron-left" size={22} />
-        </Link>
-        <h1>{workflow?.name ?? 'Start Flow'}</h1>
-        {workflow && <span className="flow-version">v{workflow.version}</span>}
-      </header>
-      <ErrorBanner error={startable.error ?? error} />
-      {workflow && (
-        <form className="flow-form" onSubmit={event => void submit(event)} noValidate>
-          <div className="panel flow-fields">
-            <WorkflowFields form={form} onChange={set} />
-          </div>
-          <div className="flow-actions">
+    <TaskShell
+      back={{ to: '/workflow/start', label: 'Quay lại' }}
+      title={workflow?.name ?? 'Start Flow'}
+      meta={workflow && <span className="flow-version">v{workflow.version}</span>}
+      onSubmit={event => void submit(event)}
+      actions={
+        workflow && (
+          <>
             <button
               type="button"
               className="secondary"
@@ -113,9 +107,12 @@ export function StartFormPage() {
             <button type="submit" disabled={sending || form.uploading || form.miscounted}>
               <Icon name="play" size={16} /> Bắt đầu
             </button>
-          </div>
-        </form>
-      )}
-    </div>
+          </>
+        )
+      }
+    >
+      <ErrorBanner error={startable.error ?? error} />
+      {workflow && <WorkflowFields form={form} title="Thông tin yêu cầu" onChange={set} />}
+    </TaskShell>
   );
 }
