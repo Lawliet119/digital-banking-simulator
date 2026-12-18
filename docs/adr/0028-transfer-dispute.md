@@ -14,7 +14,7 @@ Khách chuyển nhầm, sai số tiền, hoặc bị lừa thì chưa có cách 
 1. **Khách không "bấm start workflow".** Biên lai `/transfers/:id` của **người gửi** có nút "Tra soát"; form ngắn gồm lý do (chuyển nhầm, người nhận chưa nhận được, sai số tiền, nghi bị lừa đảo, khác), mô tả một dòng tối đa 200 ký tự và một tệp đính kèm tùy chọn. Server tự start workflow `dispute`.
 2. **API riêng cho khách**: `GET`/`POST /v1/transfers/{id}/dispute` và `POST /v1/dispute-files`, `@Roles('customer')`. `/v1/workflows/*` và `/v1/workflow-*` vẫn đóng với khách. `customer` chỉ thêm vào `start_roles` bằng migration; API admin không tạo được workflow cho khách, và nhân viên không start được `dispute`.
 3. **Điều kiện** (server kiểm trong transaction, có khóa theo giao dịch): lệnh của chính khách, chiều đi, loại `TRANSFER`, `COMPLETED`, trong `DISPUTE_WINDOW_DAYS` ngày (mặc định và tối thiểu 60); mỗi giao dịch **một yêu cầu đang mở** (409 `DISPUTE_ALREADY_OPEN`); bắt buộc `Idempotency-Key`. Người nhận và người ngoài nhận cùng một 404.
-4. **Luồng**: maker điều tra → (trừ lý do "chưa nhận được") maker liên hệ người nhận → checker kết luận, bắt buộc ghi chú → maker trả lời khách. Checker trả lại thì có thêm **một** vòng điều tra và kết luận; lần hai dù không đồng ý vẫn đi tới trả lời khách. Đồ thị không lặp vòng nên mỗi vòng là node riêng. Bước của maker không có nút từ chối: yêu cầu của khách không bao giờ đóng mà không có câu trả lời.
+4. **Luồng**: maker xử lý tra soát → checker kết luận, bắt buộc ghi chú → maker trả lời khách. Bước xử lý là **một form** gồm hai khối "Điều tra" và "Liên hệ người nhận" (một nút Hoàn tất); lý do "chưa nhận được" không hỏi khối liên hệ. Bản đồ thị này publish bằng migration `1795000060000`; lượt đã chạy giữ bản cũ (hai bước riêng). Checker trả lại thì có thêm **một** vòng điều tra và kết luận; lần hai dù không đồng ý vẫn đi tới trả lời khách. Đồ thị không lặp vòng nên mỗi vòng là node riêng. Bước của maker không có nút từ chối: yêu cầu của khách không bao giờ đóng mà không có câu trả lời.
 5. **Khách chỉ thấy** trạng thái ("Đang tra soát", "Đã trả lời"), lý do, mô tả của mình và nội dung trả lời. Không thấy ghi chú điều tra, phản hồi của người nhận hay tên nhân viên. Người nhận không thấy gì.
 6. **Nhân viên thấy giao dịch** qua kiểu field `transfer_ref`: thời điểm, số tiền, người nhận (tên đã che), trạng thái, cờ gian lận; mỗi lần mở task có audit `workflow.transfer.read`. Nghi lừa đảo thì màn task dẫn sang workflow "Khóa tài khoản" sẵn có.
 7. **Không có tiền di chuyển.** Không bút toán, không tự trừ tài khoản người nhận. Hoàn trả, nếu có, do người nhận tự chuyển.
@@ -37,9 +37,9 @@ Khách chuyển nhầm, sai số tiền, hoặc bị lừa thì chưa có cách 
 - Mô tả và nội dung trả lời bị giới hạn 200 ký tự một dòng như mọi ô `text` của engine.
 - Muốn đổi các bước phải publish bản mới của `dispute`; form phải giữ các ô app khách dùng, publish kiểm điều này (`CUSTOMER_FORM`).
 - **Trên AWS:** WAF phải miễn `POST /v1/dispute-files` như `/v1/workflow-files` (`SizeRestrictions_BODY`); code Terraform đã sửa, **chưa apply**.
-- **Rollback:** hạ migration `1795000059000` trước khi quay về image cũ; migration từ chối khi đã có lượt tra soát ([rollback](../runbooks/rollback.md)).
+- **Rollback:** hạ migration `1795000060000` rồi `1795000059000` trước khi quay về image trước tra soát; cả hai từ chối khi đã có lượt ghim vào bản của nó ([rollback](../runbooks/rollback.md)).
 
 ## Liên quan
 
 - [ADR-25](0025-workflow-engine.md), [ADR-26](0026-fraud-review-lock.md)
-- `backend/src/modules/workflow/dispute/`, migration `1795000059000-AddTransferDispute.ts`, `backend/test/db/workflow-dispute.db-spec.ts`, `frontend/e2e/dispute.spec.ts`
+- `backend/src/modules/workflow/dispute/`, migration `1795000059000-AddTransferDispute.ts` và `1795000060000-PublishDisputeOneStep.ts`, `backend/test/db/workflow-dispute.db-spec.ts`, `frontend/e2e/dispute.spec.ts`

@@ -172,6 +172,11 @@ export class StartFieldDto {
     example: { role: 'operator', kind: 'checker' },
   })
   staffFilter?: { role: string; kind: string };
+  @ApiPropertyOptional({
+    description: 'The heading the field is shown under, when its step has more than one block.',
+    example: 'Liên hệ người nhận',
+  })
+  section?: string;
 }
 
 export class StartableWorkflowDto {
@@ -246,6 +251,33 @@ export class FieldValueDto {
     example: '5b0d2a9e-3c41-4f6a-9d2b-7e8f1a2b3c4d',
   })
   fileId?: string;
+  @ApiPropertyOptional({
+    description: 'The heading the field is shown under, if it has one.',
+    example: 'Điều tra',
+  })
+  section?: string;
+}
+
+export class ProgressStepDto {
+  @ApiProperty({ example: 'conclude' }) nodeId!: string;
+  @ApiProperty({ example: 'Kết luận' }) label!: string;
+  @ApiProperty({ enum: ['start', 'guard', 'human', 'api', 'end'], example: 'human' })
+  type!: 'start' | 'guard' | 'human' | 'api' | 'end';
+  @ApiProperty({
+    enum: ['done', 'current', 'pending', 'failed'],
+    example: 'current',
+    description: '`pending` steps are the way ahead if every step is approved.',
+  })
+  state!: 'done' | 'current' | 'pending' | 'failed';
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The person of a Human step, or the staff member who started the run.',
+    example: 'checker@dbs.local',
+  })
+  by!: string | null;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time', example: null })
+  at!: string | null;
 }
 
 export class OpenTaskDto {
@@ -260,6 +292,7 @@ export class InstanceDetailDto extends InstanceSummaryDto {
   @ApiProperty({ type: [FieldValueDto] }) fields!: FieldValueDto[];
   @ApiProperty({ type: [StepDto] }) steps!: StepDto[];
   @ApiProperty({ type: OpenTaskDto, nullable: true }) openTask!: OpenTaskDto | null;
+  @ApiProperty({ type: [ProgressStepDto] }) progress!: ProgressStepDto[];
 }
 
 export class TaskSummaryDto {
@@ -322,12 +355,15 @@ export class TaskHistoryDto {
   note!: string | null;
   @ApiProperty({ example: 'checker@dbs.local' }) by!: string;
   @ApiProperty({ format: 'date-time', example: '2026-12-18T09:00:00.000Z' }) at!: string;
+  @ApiProperty({ type: [FieldValueDto], description: 'What this step filled' })
+  fields!: FieldValueDto[];
 }
 
 export class TaskDetailDto extends TaskSummaryDto {
   @ApiProperty({ type: TaskTransferDto, nullable: true }) transfer!: TaskTransferDto | null;
-  @ApiProperty({ type: [TaskHistoryDto], description: 'The steps answered before this one' })
+  @ApiProperty({ type: [TaskHistoryDto], description: 'The steps of the run answered so far' })
   history!: TaskHistoryDto[];
+  @ApiProperty({ type: [ProgressStepDto] }) progress!: ProgressStepDto[];
   @ApiProperty({ example: true, description: 'This step can be turned down' }) canReject!: boolean;
   @ApiProperty({ example: false }) requireNote!: boolean;
   @ApiProperty({ nullable: true, type: String, example: 'Khóa thật' }) approveLabel!: string | null;

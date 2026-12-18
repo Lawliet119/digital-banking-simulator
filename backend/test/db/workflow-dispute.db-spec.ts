@@ -210,7 +210,7 @@ describe('Workflow dispute', () => {
     await dispute(sender, await transfer(), { reason: 'NOPE', description: 'x' }).expect(400);
   });
 
-  it('TC-DS-13 the whole way: investigate, contact, returned once, concluded, answered', async () => {
+  it('TC-DS-13 the whole way: investigate and contact, returned once, concluded, answered', async () => {
     const id = await transfer();
     const before = await balances();
     await dispute(sender, id).expect(202);
@@ -220,8 +220,12 @@ describe('Workflow dispute', () => {
     const refused = await decide(first.holder, first.id, 'rejected').expect(422);
     expect(refused.body).toMatchObject({ errorCode: 'WORKFLOW_INPUT_INVALID' });
 
-    await step(id, 'investigate', 'approved', FINDINGS);
-    await step(id, 'contact', 'approved', { input: { contactResult: 'REFUSED' } });
+    // What the recipient said is asked for in the same step.
+    const unasked = await decide(first.holder, first.id, 'approved', FINDINGS).expect(422);
+    expect(unasked.body).toMatchObject({ errorCode: 'WORKFLOW_INPUT_INVALID' });
+    await step(id, 'investigate', 'approved', {
+      input: { ...FINDINGS.input, contactResult: 'REFUSED' },
+    });
     await step(id, 'conclude', 'rejected', { note: 'Thiếu sao kê' });
 
     // The maker is told what the checker said.
@@ -230,8 +234,28 @@ describe('Workflow dispute', () => {
       .body as {
       canReject: boolean;
       transfer: { amount: string; recipientName: string };
-      history: { title: string; answer: string; note: string | null }[];
+      history: {
+        title: string;
+        answer: string;
+        note: string | null;
+        fields: { key: string; section?: string }[];
+      }[];
+      progress: { nodeId: string; state: string }[];
     };
+    expect(shown.history[0].fields.map(field => field.key)).toEqual([
+      'findings',
+      'proposal',
+      'contactResult',
+    ]);
+    expect(shown.progress.map(one => `${one.nodeId}:${one.state}`)).toEqual([
+      'start:done',
+      'investigate:done',
+      'conclude:done',
+      'investigate2:current',
+      'conclude2:pending',
+      'reply:pending',
+      'done:pending',
+    ]);
     expect(shown.canReject).toBe(false);
     expect(shown.transfer).toMatchObject({ amount: '1000', recipientName: 'Nguyễn ••• Anh' });
     expect(shown.history.at(-1)).toMatchObject({
@@ -269,7 +293,7 @@ describe('Workflow dispute', () => {
     expect(await balances()).toEqual(before);
   });
 
-  it('TC-DS-14 money not received skips contacting the recipient', async () => {
+  it('TC-DS-14 money not received asks nothing about the recipient', async () => {
     const id = await transfer();
     await dispute(sender, id, { reason: 'NOT_RECEIVED', description: 'Chưa nhận' }).expect(202);
     await step(id, 'investigate', 'approved', FINDINGS);

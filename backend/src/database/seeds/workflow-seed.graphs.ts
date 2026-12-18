@@ -550,3 +550,32 @@ export const DISPUTE_GRAPH: SeedGraph = {
     ...bothWays('reply', 'done'),
   ],
 };
+
+/**
+ * `dispute` with the maker's two steps in one form: the findings and what the recipient said are entered
+ * together. The recipient is not asked about when the money never reached them.
+ */
+export const DISPUTE_ONE_STEP_GRAPH: SeedGraph = (() => {
+  const graph = clone(DISPUTE_GRAPH);
+  graph.nodes = graph.nodes.filter(node => node.id !== 'received' && node.id !== 'contact');
+  graph.edges = [
+    ...graph.edges.filter(
+      edge => ![edge.from, edge.to].some(id => id === 'received' || id === 'contact'),
+    ),
+    ...bothWays('investigate', 'conclude'),
+  ];
+  const investigate = nodeOf(graph, 'investigate');
+  investigate.label = 'Xử lý tra soát';
+  investigate.config.title = 'Xử lý tra soát';
+  investigate.config.fills = ['findings', 'proposal', 'contactResult', 'contactNote'];
+  for (const field of fieldsIn(graph) as (Json & { key: string })[]) {
+    if (field.key === 'findings' || field.key === 'proposal') field.section = 'Điều tra';
+    if (field.key === 'contactNote') field.section = 'Liên hệ người nhận';
+    if (field.key === 'contactResult') {
+      field.section = 'Liên hệ người nhận';
+      field.required = false;
+      field.requiredIf = { field: 'reason', op: '!=', value: 'NOT_RECEIVED' };
+    }
+  }
+  return graph;
+})();

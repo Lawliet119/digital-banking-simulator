@@ -1,4 +1,4 @@
-import { DISPUTE_GRAPH } from '@database/seeds/workflow-seed.graphs';
+import { DISPUTE_GRAPH, DISPUTE_ONE_STEP_GRAPH } from '@database/seeds/workflow-seed.graphs';
 import { cannotReject } from './form-fields';
 import type { StartConfig, StartField, WorkflowGraph } from './graph.types';
 import { validateGraph, type ActionCatalog, type Starters } from './graph.validator';
@@ -48,5 +48,19 @@ describe('the dispute workflow', () => {
     expect(cannotReject(graph, 'conclude')).toBe(false);
     // A checker's decision is a statement of its own, even when both ways lead on.
     expect(cannotReject(graph, 'conclude2')).toBe(false);
+  });
+
+  it('TC-DS-05 the version with one maker step publishes and asks about the recipient only when there is one', () => {
+    const graph = JSON.parse(JSON.stringify(DISPUTE_ONE_STEP_GRAPH)) as WorkflowGraph;
+    expect(validateGraph(graph, catalog, CUSTOMER)).toEqual([]);
+    expect(graph.nodes.map(node => node.id)).not.toEqual(expect.arrayContaining(['contact']));
+    expect(cannotReject(graph, 'investigate')).toBe(true);
+    expect(fieldsOf(graph).find(field => field.key === 'contactResult')).toMatchObject({
+      required: false,
+      requiredIf: { field: 'reason', op: '!=', value: 'NOT_RECEIVED' },
+      section: 'Liên hệ người nhận',
+    });
+    // The planted first version stays as it was: its migration compares the graph.
+    expect(DISPUTE_GRAPH.nodes.map(node => node.id)).toContain('contact');
   });
 });

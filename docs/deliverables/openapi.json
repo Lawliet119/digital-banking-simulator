@@ -18679,6 +18679,11 @@
               "role": "operator",
               "kind": "checker"
             }
+          },
+          "section": {
+            "type": "string",
+            "description": "The heading the field is shown under, when its step has more than one block.",
+            "example": "Liên hệ người nhận"
           }
         },
         "required": [
@@ -18832,6 +18837,11 @@
             "format": "uuid",
             "description": "A file field only: the id to download the file with.",
             "example": "5b0d2a9e-3c41-4f6a-9d2b-7e8f1a2b3c4d"
+          },
+          "section": {
+            "type": "string",
+            "description": "The heading the field is shown under, if it has one.",
+            "example": "Điều tra"
           }
         },
         "required": [
@@ -18896,6 +18906,61 @@
         "required": [
           "id",
           "assigneeEmail"
+        ]
+      },
+      "ProgressStepDto": {
+        "type": "object",
+        "properties": {
+          "nodeId": {
+            "type": "string",
+            "example": "conclude"
+          },
+          "label": {
+            "type": "string",
+            "example": "Kết luận"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "start",
+              "guard",
+              "human",
+              "api",
+              "end"
+            ],
+            "example": "human"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "done",
+              "current",
+              "pending",
+              "failed"
+            ],
+            "example": "current",
+            "description": "`pending` steps are the way ahead if every step is approved."
+          },
+          "by": {
+            "type": "string",
+            "nullable": true,
+            "description": "The person of a Human step, or the staff member who started the run.",
+            "example": "checker@dbs.local"
+          },
+          "at": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          }
+        },
+        "required": [
+          "nodeId",
+          "label",
+          "type",
+          "state",
+          "by",
+          "at"
         ]
       },
       "InstanceDetailDto": {
@@ -18965,6 +19030,12 @@
                 "$ref": "#/components/schemas/OpenTaskDto"
               }
             ]
+          },
+          "progress": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgressStepDto"
+            }
           }
         },
         "required": [
@@ -18978,7 +19049,8 @@
           "finishedAt",
           "fields",
           "steps",
-          "openTask"
+          "openTask",
+          "progress"
         ]
       },
       "TaskSummaryDto": {
@@ -19132,6 +19204,13 @@
             "type": "string",
             "format": "date-time",
             "example": "2026-12-18T09:00:00.000Z"
+          },
+          "fields": {
+            "description": "What this step filled",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldValueDto"
+            }
           }
         },
         "required": [
@@ -19139,7 +19218,8 @@
           "answer",
           "note",
           "by",
-          "at"
+          "at",
+          "fields"
         ]
       },
       "TaskAccountDto": {
@@ -19357,10 +19437,16 @@
             ]
           },
           "history": {
-            "description": "The steps answered before this one",
+            "description": "The steps of the run answered so far",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TaskHistoryDto"
+            }
+          },
+          "progress": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgressStepDto"
             }
           },
           "canReject": {
@@ -19439,6 +19525,7 @@
           "fillsFields",
           "transfer",
           "history",
+          "progress",
           "canReject",
           "requireNote",
           "approveLabel",
