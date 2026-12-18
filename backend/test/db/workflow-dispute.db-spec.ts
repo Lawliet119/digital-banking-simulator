@@ -33,7 +33,6 @@ describe('Workflow dispute', () => {
   let sender: Customer;
   let recipient: Customer;
   let maker: Person;
-  let checker: Person;
   const people = new Map<string, Person>();
   const q = (sql: string, args: unknown[] = []) => db.runner.query(sql, args);
 
@@ -127,19 +126,21 @@ describe('Workflow dispute', () => {
     sender = await customer();
     recipient = await customer();
     // Sorted after `a-…`, so the steps of a dispute go to the maker and checker below.
+    // It is a maker too, so it may be given steps once the other one holds more open work.
     const depositor = `zz-depositor-${randomUUID().slice(0, 8)}`;
-    await registerMaker(q, depositor);
+    const depositorToken = await app.issuer.token('operator', { sub: depositor });
+    const { id: depositorId } = await registerMaker(q, depositor);
+    people.set(depositorId, {
+      token: depositorToken,
+      id: depositorId,
+      email: `${depositor}@dbs.local`,
+    });
     const [{ n }] = (await q('SELECT account_number AS n FROM accounts WHERE id=$1', [
       sender.accountId,
     ])) as { n: string }[];
-    await startCounterDeposit(
-      app.url,
-      await app.issuer.token('operator', { sub: depositor }),
-      n,
-      '100000',
-    ).expect(202);
+    await startCounterDeposit(app.url, depositorToken, n, '100000').expect(202);
     maker = await person('maker');
-    checker = await person('checker');
+    await person('checker');
   });
   afterEach(async () => {
     expect((await checkLedgerInvariants(db.runner)).status).toBe('PASS');
@@ -215,9 +216,8 @@ describe('Workflow dispute', () => {
     await dispute(sender, id).expect(202);
 
     const first = await openTask(id);
-    expect(first.assigneeId).toBe(maker.id);
     // A maker's step cannot be turned down: a complaint is never closed without an answer.
-    const refused = await decide(maker, first.id, 'rejected').expect(422);
+    const refused = await decide(first.holder, first.id, 'rejected').expect(422);
     expect(refused.body).toMatchObject({ errorCode: 'WORKFLOW_INPUT_INVALID' });
 
     await step(id, 'investigate', 'approved', FINDINGS);
@@ -226,7 +226,8 @@ describe('Workflow dispute', () => {
 
     // The maker is told what the checker said.
     const redo = await openTask(id);
-    const shown = (await get(maker.token, `/v1/workflow-tasks/${redo.id}`).expect(200)).body as {
+    const shown = (await get(redo.holder.token, `/v1/workflow-tasks/${redo.id}`).expect(200))
+      .body as {
       canReject: boolean;
       transfer: { amount: string; recipientName: string };
       history: { title: string; answer: string; note: string | null }[];
@@ -242,7 +243,7 @@ describe('Workflow dispute', () => {
       await q(
         `SELECT count(*)::int AS n FROM audit_log
           WHERE action='workflow.transfer.read' AND actor_user_id=$1 AND target_id=$2`,
-        [maker.id, id],
+        [redo.holder.id, id],
       ),
     ).toEqual([{ n: 1 }]);
     expect(await seen(id)).toMatchObject({ status: 'OPEN', reply: null });
@@ -261,7 +262,8 @@ describe('Workflow dispute', () => {
       reply: 'Người nhận chưa đồng ý hoàn trả',
     });
     const text = JSON.stringify(answered.body);
-    for (const hidden of ['Thiếu sao kê', 'đối chiếu', maker.email, checker.email]) {
+    const staffEmails = [...people.values()].map(one => one.email);
+    for (const hidden of ['Thiếu sao kê', 'đối chiếu', ...staffEmails]) {
       expect(text).not.toContain(hidden);
     }
     expect(await balances()).toEqual(before);
@@ -301,6 +303,23 @@ describe('Workflow dispute', () => {
       key: string;
     }[];
     expect(list.map(item => item.key)).not.toContain('dispute');
+  });
+
+  it('TC-DS-17 a suspended customer can neither see nor ask', async () => {
+    const locked = await seedDepositTarget(db.runner, 'LOCKED');
+    const who: Customer = {
+      token: await app.issuer.token('customer', { sub: locked.sub }),
+      userId: locked.userId,
+      accountId: locked.accountId,
+    };
+    const transferId = randomUUID();
+    for (const req of [
+      get(who.token, `/v1/transfers/${transferId}/dispute`),
+      dispute(who, transferId),
+    ]) {
+      const res = await req.expect(403);
+      expect(res.body).toMatchObject({ errorCode: 'ACCOUNT_SUSPENDED' });
+    }
   });
 
   it('TC-DS-16 an attachment is the sender’s own upload', async () => {

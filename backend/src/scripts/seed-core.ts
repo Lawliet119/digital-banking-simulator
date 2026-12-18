@@ -283,6 +283,10 @@ export async function requestJson<T>(
   return { status: response.status, data: parsed as T };
 }
 
+function errorCodeOf(error: SeedError): unknown {
+  return (error.responseBody as { errorCode?: unknown } | null)?.errorCode;
+}
+
 function subjectOf(token: string): string {
   try {
     const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()) as {
@@ -734,15 +738,22 @@ export async function runSeed(
 
   // ADR-28: one request waiting in the demo maker's tasks, about a transfer this run sent.
   const sampled = transferResults.findIndex(t => t.transferId !== null && t.status === 'COMPLETED');
-  const disputedTransferId = sampled < 0 ? null : transferResults[sampled].transferId;
+  let disputedTransferId = sampled < 0 ? null : transferResults[sampled].transferId;
   if (disputedTransferId) {
-    await requestJson<unknown>(
-      `${baseUrl}/v1/transfers/${disputedTransferId}/dispute`,
-      'POST',
-      tokens.customers[SEED_TRANSFERS[sampled].fromSub],
-      { reason: 'WRONG_AMOUNT', description: 'Yêu cầu tra soát mẫu: cần đối chiếu lại số tiền.' },
-      `seed-dispute-${disputedTransferId}`,
-    );
+    try {
+      await requestJson<unknown>(
+        `${baseUrl}/v1/transfers/${disputedTransferId}/dispute`,
+        'POST',
+        tokens.customers[SEED_TRANSFERS[sampled].fromSub],
+        { reason: 'WRONG_AMOUNT', description: 'Yêu cầu tra soát mẫu: cần đối chiếu lại số tiền.' },
+        `seed-dispute-${disputedTransferId}`,
+      );
+    } catch (error) {
+      // The flow needs a checker too, and the cloud demo makes that one by hand: the seed goes on.
+      if (!(error instanceof SeedError) || errorCodeOf(error) !== 'WORKFLOW_NO_ASSIGNEE')
+        throw error;
+      disputedTransferId = null;
+    }
   }
 
   // 4. Update final balances

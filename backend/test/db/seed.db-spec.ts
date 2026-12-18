@@ -25,6 +25,12 @@ describe('DBS-70 seed.ts: demo data creation via HTTP API (PostgreSQL integratio
     await migrate(db.url);
     app = await startDepositApp(db.url, { workflow: true });
     await registerMaker((sql, args) => db.runner.query(sql, args), 'demo-operator');
+    // ADR-28: the sample dispute also needs a checker.
+    await db.runner.query(
+      `WITH u AS (INSERT INTO users (cognito_sub) VALUES ('demo-checker') RETURNING id)
+       INSERT INTO staff_directory (user_id, email, role, kind)
+       SELECT id, 'demo-checker@dbs.local', 'operator', 'checker' FROM u`,
+    );
 
     const operatorToken = await app.issuer.token('operator', { sub: OPERATOR_SUB });
     const customers: Record<string, string> = {};
