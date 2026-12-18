@@ -1,5 +1,7 @@
 # Demo giữa kỳ · Từ đăng ký tới tra `correlationId`
 
+> **Từ [ADR-27](../adr/0027-transfer-email-otp.md):** lệnh chuyển trên 10.000.000đ (ở đây là 20.000.000đ), hoặc làm tổng đã chuyển trong ngày của khách vượt 20.000.000đ, cần thêm mã gửi qua email. Lần gửi đầu trả 422 `TRANSACTION_OTP_REQUIRED`; lấy mã rồi gửi lại **đúng lệnh và `Idempotency-Key` đó** kèm `"transactionOtp":"<mã>"` (trên web: nhập vào hộp "Nhập mã OTP"). Local: mã nằm trong file mới nhất của `backend/.local-mail/`. Cloud: cần `mail_from_address` và email người gửi đã xác minh trong SES sandbox; chưa cấu hình thì lệnh trả 503, khi đó đặt `TRANSFER_OTP_THRESHOLD` và `TRANSFER_OTP_DAILY_THRESHOLD` cao qua `api_extra_environment` (envs/dev).
+
 > **Status:** Active (đã chạy trọn local và cloud ngày 2026-11-14, chưa quay: [DBS-138 §8](../features/DBS-138-midterm-demo-script.md)) · **Owner:** Dev · **Nguồn:** [DBS-138](../features/DBS-138-midterm-demo-script.md) · **Cập nhật:** 2026-11-14
 
 > **Từ 2026-11-29:** demo cuối kỳ dùng giao diện web, xem [demo-v2-web.md](demo-v2-web.md). Kịch bản này (API bằng `curl`) vẫn chạy được và hữu ích khi cần chỉ ra từng request.

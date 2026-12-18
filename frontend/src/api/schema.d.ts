@@ -421,9 +421,9 @@ export interface paths {
     put?: never;
     /**
      * Customer: transfer between distinct customer accounts with atomic double entry
-     * @description Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, a donation account not paying out before its drive has ended (FUND_NOT_AVAILABLE), per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET.
+     * @description Source must belong to caller. Checks, in order under the account lock: both accounts ACTIVE, a donation account not paying out before its drive has ended (FUND_NOT_AVAILABLE), per-transfer limit, per-day limit (Vietnam time), enough money; the first rule broken is the reason. Idempotent: the same key with the same body returns the first answer without a second transfer; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Before the transfer starts the transaction PIN is checked in its own transaction (ADR-18): a wrong PIN is 422 TRANSACTION_PIN_INVALID with attemptsLeft and creates no transfer and spends no key; five wrong in a row is 422 TRANSACTION_PIN_LOCKED with retryAfterSeconds (15 minutes); a missing PIN is 422 TRANSACTION_PIN_REQUIRED; a customer without a PIN is 422 TRANSACTION_PIN_NOT_SET. A transfer above TRANSFER_OTP_THRESHOLD (10,000,000 VND), or one that takes what the customer sent today (all accounts, Vietnam time) above TRANSFER_OTP_DAILY_THRESHOLD (20,000,000 VND), also needs transactionOtp (ADR-27): without it a six-digit code is mailed and the answer is 422 TRANSACTION_OTP_REQUIRED; send the same body and Idempotency-Key with the code. The code lives 5 minutes, allows 5 wrong tries and is valid for that request only; asking again after 60 seconds (same request without a code) mails a new one, at most 5 in 15 minutes (TRANSACTION_OTP_LIMITED).
      *
-     *     Vai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
+     *     Vai trò: customer. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 FORBIDDEN | ACCOUNT_SUSPENDED; 422 ACCOUNT_NOT_ACTIVE | LIMIT_PER_TX_EXCEEDED | LIMIT_PER_DAY_EXCEEDED | INSUFFICIENT_FUNDS | FUND_NOT_AVAILABLE | IDEMPOTENCY_KEY_REUSED | TRANSACTION_PIN_REQUIRED | TRANSACTION_PIN_INVALID | TRANSACTION_PIN_LOCKED | TRANSACTION_PIN_NOT_SET | TRANSACTION_OTP_REQUIRED | TRANSACTION_OTP_INVALID | TRANSACTION_OTP_EXPIRED | TRANSACTION_OTP_LIMITED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.
      */
     post: operations['TransfersController_transfer_v1'];
     delete?: never;
@@ -1836,6 +1836,11 @@ export interface components {
        * @example 482915
        */
       transactionPin: string;
+      /**
+       * @description ADR-27: the code mailed for a transfer that needs one (above the per-transfer or the daily threshold). Leave it out to have one sent. Never part of the request fingerprint, never stored or logged.
+       * @example 731904
+       */
+      transactionOtp?: string;
       /**
        * @description The transfer description, shown to the sender and the recipient in the history, the receipt and, for a donation account (ADR-17), on the fund page. Trimmed and NFC-normalized; 1..140 characters, no control characters (no line breaks). Optional.
        * @example NGUYEN MINH ANH chuyen tien thue nha thang 12
@@ -3567,6 +3572,10 @@ export interface components {
         | 'TRANSACTION_PIN_INVALID'
         | 'TRANSACTION_PIN_LOCKED'
         | 'TRANSACTION_PIN_NOT_SET'
+        | 'TRANSACTION_OTP_REQUIRED'
+        | 'TRANSACTION_OTP_INVALID'
+        | 'TRANSACTION_OTP_EXPIRED'
+        | 'TRANSACTION_OTP_LIMITED'
         | 'FLAG_ALREADY_REVIEWED'
         | 'RATE_LIMITED'
         | 'SERVICE_TEMPORARILY_UNAVAILABLE';

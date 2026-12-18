@@ -23,6 +23,8 @@ export class ApiProblem extends Error {
     readonly lockedForSeconds?: number,
     /** What is wrong with a workflow graph, and at which node (WORKFLOW_VALIDATION_FAILED). */
     readonly issues: { code: string; nodeId?: string }[] = [],
+    /** TRANSACTION_OTP_REQUIRED: the masked mailbox and when another code may be asked for. */
+    readonly otp: { sentTo?: string; resendAfterSeconds?: number } = {},
   ) {
     super(detail ?? errorCode ?? `HTTP ${status}`);
     this.name = 'ApiProblem';
@@ -59,6 +61,11 @@ export function toProblem(response: Response, body: unknown): ApiProblem {
     typeof record.attemptsLeft === 'number' ? record.attemptsLeft : undefined,
     typeof record.retryAfterSeconds === 'number' ? record.retryAfterSeconds : undefined,
     issuesOf(record.issues),
+    {
+      sentTo: text('sentTo'),
+      resendAfterSeconds:
+        typeof record.resendAfterSeconds === 'number' ? record.resendAfterSeconds : undefined,
+    },
   );
 }
 
@@ -112,6 +119,8 @@ const MESSAGES: Record<string, string> = {
   ACCOUNT_ALREADY_LOCKED: 'Tài khoản này đang bị khóa.',
   ACCOUNT_NOT_UNDER_REVIEW: 'Tài khoản này không còn do lượt xem xét này giữ.',
   HUMAN_DECISION_REQUIRED: 'Bước khóa này không khớp với quyết định của checker.',
+  TRANSACTION_OTP_REQUIRED: 'Hãy nhập mã OTP đã gửi tới email.',
+  TRANSACTION_OTP_EXPIRED: 'Mã OTP đã hết hiệu lực. Hãy gửi lại mã. Tiền chưa bị trừ.',
   RATE_LIMITED: 'Bạn thao tác quá nhanh. Hãy chờ một lát rồi thử lại.',
   SERVICE_TEMPORARILY_UNAVAILABLE: 'Hệ thống tạm thời bận. Hãy thử lại sau ít giây.',
 };
@@ -147,6 +156,18 @@ export function describeProblem(problem: ApiProblem): string {
       ? ` Thử lại sau ${formatWait(problem.lockedForSeconds)}.`
       : '';
     return `Bạn đã nhập sai mã PIN quá nhiều lần nên chuyển tiền bị tạm khóa.${wait} Tiền chưa bị trừ.`;
+  }
+  if (problem.errorCode === 'TRANSACTION_OTP_INVALID') {
+    const left = problem.attemptsLeft;
+    return left === undefined
+      ? 'Mã OTP không đúng. Tiền chưa bị trừ.'
+      : `Mã OTP không đúng. Bạn còn ${left} lần thử. Tiền chưa bị trừ.`;
+  }
+  if (problem.errorCode === 'TRANSACTION_OTP_LIMITED') {
+    const wait = problem.lockedForSeconds
+      ? ` Thử lại sau ${formatWait(problem.lockedForSeconds)}.`
+      : '';
+    return `Bạn đã yêu cầu quá nhiều mã OTP.${wait} Tiền chưa bị trừ.`;
   }
   const cardField = problem.field ? ID_CARD_FIELD[problem.field] : undefined;
   if (problem.errorCode === 'ID_CARD_INVALID' && cardField) return cardField;

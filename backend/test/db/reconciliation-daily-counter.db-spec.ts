@@ -42,6 +42,8 @@ describe('BL-421 reconciliation checks the daily debit counter (real PostgreSQL)
       transfer: {
         perTx: parsePositiveMoney('50000000'),
         perDay: parsePositiveMoney('200000000'),
+        otpAbove: parsePositiveMoney('10000000'),
+        otpDailyAbove: parsePositiveMoney('10000000'),
         accountConcurrency: 4,
       },
       idempotencyKeyRetentionDays: 7,

@@ -9,6 +9,7 @@ import {
   freshSub,
   signIn,
   tokenFor,
+  mailedCode,
 } from './support';
 
 /** New in UI v2: what the new screens show. Notices and flags need the worker (APP_ROLE=both). */
@@ -24,11 +25,15 @@ async function transfer(
   amount: string,
 ) {
   const api = asUser(request, await tokenFor(request, 'customer', sender.sub));
-  const sent = await api.post(
-    '/v1/transfers',
-    { fromAccountId: sender.accountId, toAccountId, amount, transactionPin: E2E_PIN },
-    { 'Idempotency-Key': randomUUID() },
-  );
+  const body = { fromAccountId: sender.accountId, toAccountId, amount, transactionPin: E2E_PIN };
+  const headers = { 'Idempotency-Key': randomUUID() };
+  let sent = await api.post('/v1/transfers', body, headers);
+  // ADR-27: above ten million the first answer asks for the mailed code.
+  if (BigInt(amount) > 10_000_000n) {
+    expect(sent.status()).toBe(422);
+    const transactionOtp = await mailedCode(sender.sub);
+    sent = await api.post('/v1/transfers', { ...body, transactionOtp }, headers);
+  }
   expect(sent.status()).toBe(201);
   return {
     transferId: ((await sent.json()) as { transferId: string }).transferId,

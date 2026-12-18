@@ -19,6 +19,7 @@ locals {
     { name = "AWS_REGION", value = var.region },
     { name = "LOG_LEVEL", value = "log" },
     { name = "COGNITO_USER_POOL_ID", value = local.base.cognito_user_pool_id },
+    { name = "MAIL_FROM", value = var.mail_from_address },
     { name = "COGNITO_CLIENT_ID", value = local.base.cognito_client_id },
     { name = "COGNITO_ISSUER", value = local.base.cognito_issuer },
     { name = "DB_HOST", value = aws_db_instance.main.address },

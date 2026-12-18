@@ -1,5 +1,7 @@
 # Demo 4 · Security & audit review
 
+> **Từ [ADR-27](../adr/0027-transfer-email-otp.md):** lệnh chuyển trên 10.000.000đ (ở đây là 20.000.000đ), hoặc làm tổng đã chuyển trong ngày của khách vượt 20.000.000đ, cần thêm mã gửi qua email. Lần gửi đầu trả 422 `TRANSACTION_OTP_REQUIRED`; lấy mã rồi gửi lại **đúng lệnh và `Idempotency-Key` đó** kèm `"transactionOtp":"<mã>"` (trên web: nhập vào hộp "Nhập mã OTP"). Local: mã nằm trong file mới nhất của `backend/.local-mail/`. Cloud: cần `mail_from_address` và email người gửi đã xác minh trong SES sandbox; chưa cấu hình thì lệnh trả 503, khi đó đặt `TRANSFER_OTP_THRESHOLD` và `TRANSFER_OTP_DAILY_THRESHOLD` cao qua `api_extra_environment` (envs/dev).
+
 > **Status:** Draft (chưa quay; bằng chứng hiện có là các test tự động và lần chạy tay của [DBS-135](../features/DBS-135-trace-by-correlation-id.md) §5) · **Owner:** Dev · **Nguồn:** [DBS-158](../features/DBS-158-security-suite.md) DoD 3, BL-237 · **Cập nhật:** 2026-11-13
 
 Demo bắt buộc "Security & audit review" ([docs/03 §17](../03_HIGH_LEVEL_ARCHITECTURE.md#17-demo-bắt-buộc)): chứng minh khách không chạm được dữ liệu của khách khác, khóa tài khoản có hiệu lực ngay, kiểm toán viên chỉ đọc, và một giao dịch truy được trọn chuỗi bằng một mã. Mỗi bước dưới đây có lệnh chạy tay để quay và test tự động chứng minh cùng điều đó.

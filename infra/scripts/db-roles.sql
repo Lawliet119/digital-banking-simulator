@@ -75,6 +75,14 @@ GRANT SELECT, INSERT ON transfers TO dbs_api;
 GRANT SELECT, INSERT ON ledger_entries TO dbs_api;
 GRANT SELECT, INSERT ON idempotency_keys TO dbs_api;
 GRANT UPDATE (transfer_id, response_code, response_body) ON idempotency_keys TO dbs_api;
+-- ADR-27: mailed codes of large transfers; only the try counter and the expiry ever change.
+DO $$
+BEGIN
+  IF to_regclass('public.transfer_otps') IS NOT NULL THEN
+    GRANT SELECT, INSERT ON public.transfer_otps TO dbs_api;
+    GRANT UPDATE (failed_attempts, expires_at) ON public.transfer_otps TO dbs_api;
+  END IF;
+END $$;
 GRANT INSERT ON outbox_events TO dbs_api;
 GRANT SELECT, INSERT ON audit_log TO dbs_api;
 GRANT SELECT ON fraud_flags TO dbs_api;

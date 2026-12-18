@@ -150,6 +150,16 @@ export enum ErrorCode {
   /** The customer has no PIN (a profile made before ADR-18); the database has to be rebuilt (HTTP 422). */
   TRANSACTION_PIN_NOT_SET = 'TRANSACTION_PIN_NOT_SET',
 
+  // ── Email code of a large transfer (ADR-27) ──
+  /** A transfer above the threshold needs the code mailed to the customer; `sentTo`, `expiresInSeconds`, `resendAfterSeconds` (HTTP 422). */
+  TRANSACTION_OTP_REQUIRED = 'TRANSACTION_OTP_REQUIRED',
+  /** The code is wrong; `attemptsLeft` says how many tries remain (HTTP 422). */
+  TRANSACTION_OTP_INVALID = 'TRANSACTION_OTP_INVALID',
+  /** The code is too old, used up, or belongs to another request; ask for a new one (HTTP 422). */
+  TRANSACTION_OTP_EXPIRED = 'TRANSACTION_OTP_EXPIRED',
+  /** Too many codes mailed in a short time; `retryAfterSeconds` says when (HTTP 422). */
+  TRANSACTION_OTP_LIMITED = 'TRANSACTION_OTP_LIMITED',
+
   // ── Fraud review ──
   /** The fraud flag already has a conclusion; a second review is refused (HTTP 409). AC-10.1. */
   FLAG_ALREADY_REVIEWED = 'FLAG_ALREADY_REVIEWED',

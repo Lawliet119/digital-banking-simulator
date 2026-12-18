@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { AccountsService } from './accounts.service';
+import { MailModule } from '@common/mail';
 import { AuditModule } from '@modules/audit';
 import { IdentityModule } from '@modules/identity';
 import { OutboxModule } from '@modules/outbox';
 import { CustomerProfileService } from './customer-profile.service';
 import { TransactionPinService } from './transaction-pin.service';
+import { TransferOtpService } from './transfer-otp.service';
 import { CustomersController } from './customers.controller';
 import { AccountOpeningService } from './account-opening.service';
 import { AccountsController } from './accounts.controller';
@@ -19,12 +21,13 @@ import { OperatorDeferredCreditService } from './operator-deferred-credit.servic
 import { OperatorAccountsController } from './operator-accounts.controller';
 
 @Module({
-  imports: [AuditModule, IdentityModule, OutboxModule],
+  imports: [AuditModule, IdentityModule, MailModule, OutboxModule],
   controllers: [CustomersController, AccountsController, OperatorAccountsController],
   providers: [
     AccountsService,
     CustomerProfileService,
     TransactionPinService,
+    TransferOtpService,
     AccountOpeningService,
     AccountQueryService,
     AccountNumberReader,
@@ -42,6 +45,7 @@ import { OperatorAccountsController } from './operator-accounts.controller';
     AccountLockHooks,
     AccountReviewLockService,
     TransactionPinService,
+    TransferOtpService,
     ApprovalRequestStore,
   ],
 })

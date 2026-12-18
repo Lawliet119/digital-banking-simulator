@@ -80,6 +80,10 @@ export interface Env {
   DEPOSIT_LIMIT_PER_TX: string;
   DEPOSIT_APPROVAL_THRESHOLD: string;
   TRANSFER_LIMIT_PER_DAY: string;
+  TRANSFER_OTP_THRESHOLD: string;
+  TRANSFER_OTP_DAILY_THRESHOLD: string;
+  MAIL_FROM?: string;
+  LOCAL_MAIL_DIR?: string;
   TRANSFER_ACCOUNT_CONCURRENCY: number;
   IDEMPOTENCY_KEY_RETENTION_DAYS: number;
   OUTBOX_RETENTION_DAYS: number;
@@ -289,6 +293,15 @@ export const validationSchema = Joi.object<Env>({
 
   TRANSFER_LIMIT_PER_TX: Joi.string().custom(validatePositiveMoneyString).default('50000000'),
   TRANSFER_LIMIT_PER_DAY: Joi.string().custom(validatePositiveMoneyString).default('200000000'),
+  // ADR-27: above this amount a transfer needs a code mailed to the customer, on top of the PIN.
+  TRANSFER_OTP_THRESHOLD: Joi.string().custom(validatePositiveMoneyString).default('10000000'),
+  TRANSFER_OTP_DAILY_THRESHOLD: Joi.string()
+    .custom(validatePositiveMoneyString)
+    .default('20000000'),
+  // Sender of that mail (an address verified in SES). Unset in the cloud, those transfers are refused.
+  MAIL_FROM: Joi.string().email().allow(''),
+  // AUTH_MODE=local only: the directory the mails are written to instead of being sent.
+  LOCAL_MAIL_DIR: Joi.string(),
   // One counter deposit may not exceed this (422 DEPOSIT_LIMIT_EXCEEDED, nothing written but the audit).
   DEPOSIT_LIMIT_PER_TX: Joi.string().custom(validatePositiveMoneyString).default('2000000000'),
   // Maker-checker: a deposit above this waits for a second operator (202 PENDING_APPROVAL).

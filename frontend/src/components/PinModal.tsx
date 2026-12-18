@@ -22,6 +22,12 @@ interface PinModalProps {
   busy?: boolean;
   /** Changes on each wrong PIN so the dots shake again. */
   errorSeq?: number;
+  /** The same keypad asks for the emailed code (ADR-27). */
+  title?: string;
+  inputLabel?: string;
+  testId?: string;
+  /** Under the keypad, e.g. the resend button. */
+  footer?: ReactNode;
 }
 
 /**
@@ -40,6 +46,10 @@ export function PinModal({
   locked,
   busy,
   errorSeq = 0,
+  title = 'Nhập mã PIN giao dịch',
+  inputLabel = 'Mã PIN giao dịch',
+  testId = 'confirm-pin',
+  footer,
 }: PinModalProps) {
   const input = useRef<HTMLInputElement>(null);
   const off = Boolean(locked || busy);
@@ -83,12 +93,12 @@ export function PinModal({
         if (event.target === event.currentTarget && !busy) onCancel();
       }}
     >
-      <div className="pin-modal" role="dialog" aria-modal="true" aria-label="Nhập mã PIN giao dịch">
+      <div className="pin-modal" role="dialog" aria-modal="true" aria-label={title}>
         <div className="center">
           <span className="tile info pin-lock">
             <Icon name="lock" size={20} />
           </span>
-          <h2>Nhập mã PIN giao dịch</h2>
+          <h2>{title}</h2>
           <div className="pin-summary">{summary}</div>
         </div>
         <input
@@ -100,8 +110,8 @@ export function PinModal({
           maxLength={PIN_LENGTH}
           value={pin}
           disabled={off}
-          aria-label="Mã PIN giao dịch"
-          data-testid="confirm-pin"
+          aria-label={inputLabel}
+          data-testid={testId}
           onChange={event => change(event.target.value)}
         />
         <div
@@ -131,9 +141,9 @@ export function PinModal({
           </button>
         ) : (
           <div className="pin-keypad">
-            {KEYS.map((key, index) =>
+            {KEYS.map(key =>
               key === '' ? (
-                <span key={index} />
+                <span key="gap" />
               ) : (
                 <button
                   key={key}
@@ -150,6 +160,7 @@ export function PinModal({
             )}
           </div>
         )}
+        {footer}
         <button type="button" className="secondary pin-cancel" disabled={busy} onClick={onCancel}>
           Hủy
         </button>

@@ -8,6 +8,7 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { Field } from '../../components/Field';
 import { Icon } from '../../components/Icon';
 import { PinModal } from '../../components/PinModal';
+import { ResendButton } from '../../components/ResendButton';
 import { initials, PageHead, Steps, Tag } from '../../components/ui';
 import { hasPassed } from '../../lib/dates';
 import {
@@ -37,7 +38,9 @@ type Outcome =
   /** A 422 rejection or another definite refusal. */
   | { kind: 'refused'; error: ApiProblem }
   /** The PIN was wrong, locked or missing (ADR-18): nothing happened, the attempt stays open. */
-  | { kind: 'pin'; error: ApiProblem };
+  | { kind: 'pin'; error: ApiProblem }
+  /** A large transfer waits for the emailed code (ADR-27): nothing happened, the attempt stays open. */
+  | { kind: 'otp'; error: ApiProblem };
 
 const PIN_CODES = [
   'TRANSACTION_PIN_INVALID',
@@ -45,6 +48,17 @@ const PIN_CODES = [
   'TRANSACTION_PIN_REQUIRED',
   'TRANSACTION_PIN_NOT_SET',
 ];
+
+const OTP_CODES = [
+  'TRANSACTION_OTP_REQUIRED',
+  'TRANSACTION_OTP_INVALID',
+  'TRANSACTION_OTP_EXPIRED',
+  'TRANSACTION_OTP_LIMITED',
+];
+
+function isOtpProblem(error: unknown): error is ApiProblem {
+  return error instanceof ApiProblem && OTP_CODES.includes(error.errorCode ?? '');
+}
 
 function isPinProblem(error: unknown): error is ApiProblem {
   return error instanceof ApiProblem && PIN_CODES.includes(error.errorCode ?? '');
@@ -80,6 +94,9 @@ export function TransferPage() {
   const [pin, setPin] = useState('');
   const [pinOpen, setPinOpen] = useState(false);
   const [pinSeq, setPinSeq] = useState(0);
+  const [otp, setOtp] = useState('');
+  // Set while the code dialog is up; `seq` restarts the resend countdown and the shake.
+  const [otpStep, setOtpStep] = useState<{ sentTo?: string; wait: number; seq: number }>();
   const profile = useProfile();
   // After its drive a fund still takes the money, but its page does not show it: no name to ask about.
   const donation = recipient?.donationAccount === true && !hasPassed(recipient.fundsAvailableAt);
@@ -123,10 +140,16 @@ export function TransferPage() {
     setOutcome({ kind: 'none' });
     setPin('');
     setPinOpen(false);
+    closeOtp();
     setStep('confirm');
   }
 
-  async function send(typed = pin) {
+  function closeOtp() {
+    setOtp('');
+    setOtpStep(undefined);
+  }
+
+  async function send(typed = pin, code = otp) {
     if (!source || !recipient || !amount || !isPin(typed)) return;
     const key = beginAttempt(FORM);
     setSending(true);
@@ -140,6 +163,7 @@ export function TransferPage() {
             toAccountId: recipient.accountId,
             amount,
             transactionPin: typed,
+            ...(code ? { transactionOtp: code } : {}),
             ...(note ? { message: note } : {}),
             // Only `false` changes anything (and the idempotency hash); other destinations ignore it.
             showName: !donation || showName,
@@ -151,7 +175,21 @@ export function TransferPage() {
       void navigate(`/transfers/${data.transferId}`);
     } catch (error) {
       status = error instanceof ApiProblem ? error.status : undefined;
-      if (isPinProblem(error)) {
+      if (isOtpProblem(error)) {
+        // Nothing moved and the key is not spent: the same attempt goes on with the code.
+        setPinOpen(false);
+        setOtp('');
+        const mailed = error.errorCode === 'TRANSACTION_OTP_REQUIRED';
+        setOtpStep(previous => ({
+          sentTo: error.otp.sentTo ?? previous?.sentTo,
+          wait: mailed ? (error.otp.resendAfterSeconds ?? 0) : 0,
+          seq: (previous?.seq ?? 0) + 1,
+        }));
+        setOutcome({ kind: 'otp', error });
+        status = undefined;
+      } else if (isPinProblem(error)) {
+        closeOtp();
+        setPinOpen(true);
         // Nothing was created and the key is not spent: the same attempt goes on with a new PIN.
         setPin('');
         setPinSeq(n => n + 1);
@@ -160,6 +198,7 @@ export function TransferPage() {
       } else if (settleOutcome(error, status) === 'definite') {
         setPinOpen(false);
         setPin('');
+        closeOtp();
         void queryClient.invalidateQueries({ queryKey: keys.accounts });
       }
     } finally {
@@ -231,7 +270,7 @@ export function TransferPage() {
               </>
             )}
           </dl>
-          {outcome.kind === 'unknown' && !pinOpen && (
+          {outcome.kind === 'unknown' && !pinOpen && !otpStep && (
             <div role="alert" className="error">
               <p>{UNKNOWN_MESSAGE}</p>
             </div>
@@ -269,6 +308,46 @@ export function TransferPage() {
             )}
           </div>
         </section>
+        {otpStep && outcome.kind !== 'refused' && (
+          <PinModal
+            title="Nhập mã OTP"
+            inputLabel="Mã OTP"
+            testId="confirm-otp"
+            summary={
+              <>
+                <b>{formatVnd(amount)}</b> · {recipient.ownerName}
+                {otpStep.sentTo && <div className="muted">{otpStep.sentTo}</div>}
+              </>
+            }
+            pin={otp}
+            onPinChange={setOtp}
+            onComplete={typed => void send(pin, typed)}
+            onCancel={() => {
+              closeOtp();
+              setPin('');
+              if (outcome.kind === 'otp') setOutcome({ kind: 'none' });
+            }}
+            busy={sending}
+            lost={outcome.kind === 'unknown'}
+            onRetry={() => void send()}
+            errorSeq={otpStep.seq}
+            message={
+              outcome.kind === 'unknown'
+                ? UNKNOWN_MESSAGE
+                : outcome.kind === 'otp' && outcome.error.errorCode !== 'TRANSACTION_OTP_REQUIRED'
+                  ? describeError(outcome.error)
+                  : undefined
+            }
+            footer={
+              <ResendButton
+                key={`resend-${otpStep.seq}`}
+                wait={otpStep.wait}
+                disabled={sending}
+                onResend={() => void send(pin, '')}
+              />
+            }
+          />
+        )}
         {pinOpen && outcome.kind !== 'refused' && (
           <PinModal
             summary={

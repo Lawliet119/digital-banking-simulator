@@ -90,3 +90,6 @@ frontend/playwright-report/
 frontend/test-results/
 # Ảnh QR CCCD mẫu sinh bằng npm run id-card:samples (mỗi lần một số mới)
 id-card-samples/
+
+# ADR-27: mails written instead of sent when AUTH_MODE=local.
+backend/.local-mail/

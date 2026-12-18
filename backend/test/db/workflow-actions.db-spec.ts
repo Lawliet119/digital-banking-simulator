@@ -25,6 +25,9 @@ import type { ActionContext } from '../../src/modules/workflow/actions/action';
 const FUNDING = '00000000-0000-4000-8000-000000000001';
 
 class FailingDirectory extends UserDirectory {
+  emailOf(): Promise<string> {
+    return Promise.reject(new Error('not used'));
+  }
   createUser(_input: { email: string; role: StaffRole }): Promise<{ sub: string }> {
     return Promise.reject(new UserDirectoryError('PROVIDER_FAILED', 'down'));
   }
@@ -35,6 +38,9 @@ class FailingDirectory extends UserDirectory {
 
 /** Makes the account, then loses a race: someone else writes the same email before our insert. */
 class RacingDirectory extends UserDirectory {
+  emailOf(): Promise<string> {
+    return Promise.reject(new Error('not used'));
+  }
   readonly removed: string[] = [];
   constructor(private readonly beforeReturn: (email: string) => Promise<void>) {
     super();

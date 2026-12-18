@@ -57,6 +57,22 @@ export class TransferDto {
 
   @ApiPropertyOptional({
     type: String,
+    example: '731904',
+    description:
+      'ADR-27: the code mailed for a transfer that needs one (above the per-transfer or the daily ' +
+      'threshold). Leave it out to have one sent. ' +
+      'Never part of the request fingerprint, never stored or logged.',
+    minLength: 6,
+    maxLength: 6,
+    pattern: '^[0-9]{6}$',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'transactionOtp must be exactly six digits' })
+  transactionOtp?: string;
+
+  @ApiPropertyOptional({
+    type: String,
     maxLength: 140,
     example: 'NGUYEN MINH ANH chuyen tien thue nha thang 12',
     description:

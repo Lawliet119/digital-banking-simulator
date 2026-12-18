@@ -207,6 +207,8 @@ Dòng `users` được tạo bằng `INSERT … ON CONFLICT (cognito_sub) DO NOT
 
 **Ngoại lệ audit (DBS-52, duyệt 2026-11-01):** việc tạo dòng `users` ở token hợp lệ đầu tiên là hệ thống tự cấp phát, không phải thao tác do người dùng hay nhân viên ra lệnh, nên **không** ghi `audit_log` (FR-AUD-01 không liệt kê ngoại lệ này; đây là quyết định thiết kế đã được người duyệt chấp nhận). Khi `AuditService` (DBS-56) có, [BL-130](../../BACKLOG.md) đề xuất ghi hành động `user.provisioned` với `actor_user_id` NULL (hệ thống).
 
+`transfer_otps` (migration `AddTransferOtps1795000057000`, [ADR-27](../../adr/0027-transfer-email-otp.md)): một dòng cho mỗi mã gửi qua email của lệnh chuyển lớn: `user_id`, `idem_key`, `request_hash`, `code_hash` (HMAC-SHA-256, không lưu mã), `failed_attempts`, `created_at`, `expires_at`. Dòng mới nhất của `(user_id, idem_key)` là mã còn dùng được. api được SELECT, INSERT và chỉ UPDATE `failed_attempts`, `expires_at`; chưa có việc dọn dòng cũ.
+
 ### 4.2 `accounts`
 
 Thu hồi phiên dùng `users.sessions_revoked_at` là nguồn sự thật: UPDATE trong transaction khóa tài khoản, chỉ publish `revoked_at:{userId}` epoch giây sang Redis sau COMMIT. TTL=`ACCESS_TOKEN_TTL_SECONDS`; không cacheNULL. Cache chỉ đủ để từ chối token có iat≤marker; mọi nhánh chưa đủ bằng chứng/lỗi/miss xác nhận SQL, tránh cache cũ cho qua lần thu hồi mới. Unlock không xóa mốc. [DBS-114](../../features/DBS-114-session-revocation.md) kiểm actual API role, commit/rollback/retry và Redis lỗi thật; [docs/03 §6.2](../../03_HIGH_LEVEL_ARCHITECTURE.md#62-khóa-tài-khoản-và-thu-hồi-phiên-uc-11) mô tả luồng.
