@@ -69,6 +69,38 @@ export class StaffDirectoryService {
     return rows[0];
   }
 
+  /** Whether anyone of the kind could be picked for a run `starterId` starts. */
+  async hasOperator(manager: EntityManager, kind: StaffKind, starterId: string): Promise<boolean> {
+    const rows = await manager.query<unknown[]>(
+      `SELECT 1 FROM staff_directory WHERE role = 'operator' AND kind = $1 AND user_id <> $2 LIMIT 1`,
+      [kind, starterId],
+    );
+    return rows.length > 0;
+  }
+
+  /**
+   * The person the system gives a step to (ADR-25): whoever of the kind already holds a step of the run,
+   * else the one with the fewest open tasks. Never the person who started the run.
+   */
+  async pickAssignee(
+    manager: EntityManager,
+    run: { instanceId: string; starterId: string },
+    kind: StaffKind,
+  ): Promise<string | undefined> {
+    const rows = await manager.query<{ userId: string }[]>(
+      `SELECT s.user_id AS "userId" FROM staff_directory s
+        WHERE s.role = 'operator' AND s.kind = $1 AND s.user_id <> $2
+        ORDER BY EXISTS (SELECT 1 FROM workflow_tasks t
+                          WHERE t.instance_id = $3 AND t.assignee_id = s.user_id) DESC,
+                 (SELECT count(*) FROM workflow_tasks o
+                   WHERE o.assignee_id = s.user_id AND o.status = 'OPEN'),
+                 lower(s.email)
+        LIMIT 1`,
+      [kind, run.starterId, run.instanceId],
+    );
+    return rows[0]?.userId;
+  }
+
   /** The operators of a kind, for the "Người duyệt" picker, never including the person asking. */
   list(
     manager: EntityManager,

@@ -144,6 +144,29 @@ Ba workflow gài sẵn có bản published mới (migration `1795000053000`); l�
 - Migration chạy trước image: trong lúc image `api` cũ còn sống, form nạp tiền mới làm `GET /v1/workflows/startable` và nạp tiền lỗi vài phút. Deploy ngoài giờ nạp tiền.
 - Rollback phải **hạ migration `1795000056000` trước** khi quay về image cũ. Down migration từ chối khi đã có lượt chạy ghim vào bản mới; khi đó admin mở bản trước trong Workflow Builder, tạo bản nháp từ nó và publish, rồi mới đổi image. Các lượt của bản mới đang chờ duyệt phải được duyệt hoặc từ chối trước.
 
+## Cập nhật 2026-12-18: một form đi xuyên suốt các bước
+
+Trước đây mọi ô được nhập lúc start, người duyệt chỉ đọc. Nhiều nghiệp vụ cần người sau điền tiếp vào chính hồ sơ đó.
+
+- **Một form, không thêm loại node.** Mọi ô vẫn khai ở node Start. Node `human` có thêm `fills`: khóa các ô được điền ở bước đó. Ô không thuộc bước nào được điền lúc start. Ô đã điền thì các bước sau chỉ đọc. Đồ thị cũ không có `fills` chạy như trước.
+- **Luật hai người nằm ở engine, không ở đồ thị.** Chỉ quyết định `approved` của một **checker khác người start** mới đặt `approverId`, `deciderId` và `decision`. Bước maker hoàn tất không phải là duyệt, nên `deposit`, `confirm_lock`, `release_lock` vẫn đòi checker dù bản admin tự publish đặt bước maker ngay trước.
+- **Giao việc:** `assignee` là khóa một ô `staff` (chọn lúc trước đó) hoặc `auto:maker` / `auto:checker`. Giao tự động chọn người cùng loại đã giữ một bước của lượt, không có thì người ít việc đang mở nhất; không bao giờ là người start. Không còn ai nhận được thì từ chối `422 WORKFLOW_NO_ASSIGNEE` và không ghi gì, nên không có lượt treo. Start kiểm trước mọi bước giao tự động, kể cả bước ở nhánh có thể không đi tới.
+- **Validator:** mỗi ô chỉ thuộc một bước (`FILL_TWICE`); ô mà Guard, `requiredIf` hay `assignee` dùng phải được điền trước đó trên mọi đường đi (`FIELD_NOT_FILLED_YET`, ô của một bước chỉ tính trên cạnh `approved`); tham số của node `api` chỉ trỏ tới ô của form start (`PARAM_FROM_STEP_FIELD`); bước giao cho maker phải có ô để điền (`MAKER_STEP_WITHOUT_FILLS`). Quy tắc "trường người duyệt phải lọc checker" của W2 bỏ đi: maker cũng có "Việc của tôi".
+- **Dữ liệu:** `workflow_instances.input` giữ nguyên, không sửa sau khi tạo. Giá trị nhập ở bước nằm ở bảng chỉ thêm `workflow_task_inputs` (migration `1795000058000`, một dòng cho một task). Ô nhạy cảm (`id_number`) lưu bản che, giá trị thật mã hóa gắn với task, như ADR-23; `dbs_readonly` không có quyền. Giá trị nhập không vào log, audit hay outbox.
+- **API:** `POST /v1/workflow-tasks/{id}/decide` nhận thêm `input`, chỉ gồm ô của bước đó, kiểm bằng đúng bộ kiểm của form start. Ô bắt buộc chỉ đòi khi `approved`; ô lạ là `422 WORKFLOW_INPUT_INVALID`. Tệp tải lên ở một bước phải do chính người được giao task tải, gắn vào lượt trong cùng transaction.
+- **Màn hình:** màn việc hiện ô đã điền chỉ đọc và ô của bước để nhập; phần vẽ ô dùng chung với màn start. Builder có "Ô điền ở bước này" và cách giao việc.
+
+### Giới hạn đã biết
+
+- Trạng thái lượt chạy đang chờ vẫn ghi "Đang chờ duyệt" kể cả khi bước đang mở là bước maker điền.
+- Một checker từ chối ở bước sau không xóa `approverId` của lần duyệt trước đó; hành động đặt sau nhánh `rejected` phải được admin xem kỹ (hành vi có từ trước).
+
+### Deploy và rollback
+
+- Migration chỉ thêm bảng, chạy trước image là an toàn.
+- Rollback image khi chưa có bản publish nào dùng `fills` hay `auto:` thì không cần hạ migration. Đã publish bản như vậy thì image cũ không đọc đúng: ngừng bản đó (hoặc publish lại bản cũ) và xử lý hết lượt đang chờ trước.
+- Hạ `1795000058000` từ chối khi bảng đã có dữ liệu.
+
 ## Các phương án đã loại
 
 | Phương án | Vì sao loại |

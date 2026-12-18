@@ -55,7 +55,7 @@ function UnreadBadge() {
   );
 }
 
-/** Open tasks of the checker, asked as often as the task list. */
+/** My open tasks, asked as often as the task list. */
 function TaskBadge() {
   const api = useApi();
   const open = useQuery({
@@ -84,7 +84,7 @@ function WorkflowGroup({ roles }: { roles: Role[] }) {
   if (admin || kind === 'maker')
     children.push({ to: '/workflow/start', label: 'Start Flow', icon: 'rocket' });
   if (admin) children.push({ to: '/workflow/builder', label: 'Workflow Builder', icon: 'sliders' });
-  if (operator && kind === 'checker')
+  if (operator && kind)
     children.push({
       to: '/workflow/tasks',
       label: 'My Tasks',

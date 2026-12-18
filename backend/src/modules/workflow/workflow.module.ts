@@ -14,6 +14,7 @@ import { ReviewLockAction } from './actions/review-lock.action';
 import { AccountContextReader } from './account-context.reader';
 import { DepositAllowance } from './deposit-allowance';
 import { InstanceSecrets } from './instance-secrets';
+import { TaskInputs } from './task-inputs';
 import { FILE_STORAGE, fileStorageFrom } from './files/file-storage';
 import { WorkflowFiles } from './files/workflow-files.service';
 import { WorkflowFilesController } from './files/workflow-files.controller';
@@ -32,6 +33,7 @@ import { WorkflowService } from './workflow.service';
     DepositAllowance,
     AccountContextReader,
     InstanceSecrets,
+    TaskInputs,
     CreateStaffAction,
     DepositAction,
     ReviewLockAction,

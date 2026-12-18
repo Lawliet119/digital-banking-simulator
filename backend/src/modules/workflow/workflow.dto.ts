@@ -88,6 +88,16 @@ export class DecideTaskDto {
   @IsString()
   @MaxLength(500)
   note?: string;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    description: 'Values of the fields this step fills (`form` of the task), as text.',
+    example: { result: 'Đã đối chiếu chứng từ' },
+  })
+  @IsOptional()
+  @IsObject()
+  input?: Record<string, string>;
 }
 
 export class TaskListQueryDto {
@@ -264,6 +274,8 @@ export class TaskSummaryDto {
   @ApiProperty({ format: 'date-time', example: '2026-12-15T08:30:00.000Z' }) createdAt!: string;
   @ApiProperty({ nullable: true, type: String, format: 'date-time', example: null })
   decidedAt!: string | null;
+  @ApiProperty({ example: false, description: 'This step fills fields of the form.' })
+  fillsFields!: boolean;
 }
 
 export class TaskAccountDto {
@@ -282,7 +294,13 @@ export class TaskDetailDto extends TaskSummaryDto {
   @ApiProperty({ nullable: true, type: String, example: 'Khóa thật' }) approveLabel!: string | null;
   @ApiProperty({ nullable: true, type: String, example: 'Bỏ khóa' }) rejectLabel!: string | null;
   @ApiProperty({ nullable: true, type: String, example: null }) note!: string | null;
-  @ApiProperty({ type: [FieldValueDto] }) fields!: FieldValueDto[];
+  @ApiProperty({ type: [FieldValueDto], description: 'What is filled so far; read only' })
+  fields!: FieldValueDto[];
+  @ApiProperty({
+    type: [StartFieldDto],
+    description: 'What I fill to complete this step; empty unless it is my open task.',
+  })
+  form!: StartFieldDto[];
   @ApiProperty({ type: TaskAccountDto, nullable: true }) account!: TaskAccountDto | null;
   @ApiProperty({ example: false, description: 'A note is required to approve, not to reject.' })
   requireApproveNote!: boolean;

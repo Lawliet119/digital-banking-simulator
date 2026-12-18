@@ -333,6 +333,7 @@ function ApiEditor({
 export function NodePanel({
   node,
   staffKeys,
+  fills,
   actions,
   editable,
   onChange,
@@ -341,6 +342,8 @@ export function NodePanel({
   node: GraphNode;
   /** Keys of the `staff` fields of the Start: who a Human step may be given to. */
   staffKeys: string[];
+  /** The fields of the form, for a Human step to choose what it fills. */
+  fills: { key: string; label: string; taken: boolean }[];
   actions: { name: string; requiredParams: string[] }[];
   editable: boolean;
   onChange: (patch: { label?: string; config?: Config }) => void;
@@ -397,11 +400,39 @@ export function NodePanel({
             onChange={event => set({ title: event.target.value })}
           />
           <Select
-            label="Người duyệt"
+            label="Người làm"
             value={text(config.assignee)}
-            options={[['', 'Chọn'], ...staffKeys.map((key): [string, string] => [key, key])]}
+            options={[
+              ['', 'Chọn'],
+              ['auto:maker', 'Tự giao: maker'],
+              ['auto:checker', 'Tự giao: checker'],
+              ...staffKeys.map((key): [string, string] => [key, key]),
+            ]}
             onChange={assignee => set({ assignee })}
           />
+          <fieldset className="wf-fills">
+            <legend className="label">Ô điền ở bước này</legend>
+            {fills.map(choice => {
+              const chosen = Array.isArray(config.fills) ? (config.fills as unknown[]) : [];
+              const checked = chosen.includes(choice.key);
+              return (
+                <label className="wf-check" key={choice.key}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={choice.taken && !checked}
+                    onChange={event => {
+                      const next = event.target.checked
+                        ? [...chosen, choice.key]
+                        : chosen.filter(key => key !== choice.key);
+                      set({ fills: next.length > 0 ? next : undefined });
+                    }}
+                  />
+                  {choice.label}
+                </label>
+              );
+            })}
+          </fieldset>
           <Field
             label="Nút duyệt"
             value={text(config.approveLabel)}

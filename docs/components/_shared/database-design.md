@@ -524,6 +524,22 @@ CREATE TABLE public.reconciliation_runs (
 
 ---
 
+### 4.10 `workflow_task_inputs` (migration `AddWorkflowTaskInputs1795000058000`, ADR-25)
+
+Giá trị người làm nhập ở một bước `human`; `workflow_instances.input` không đổi.
+
+| Cột | Ý nghĩa |
+|---|---|
+| `task_id` | PK, FK `workflow_tasks`: một task nhiều nhất một dòng |
+| `instance_id` | FK `workflow_instances`, có index |
+| `input` | `jsonb`, ô nhạy cảm chỉ giữ bản che |
+| `dek`, `data` | Giá trị thật của ô nhạy cảm, mã hóa như ADR-23, gắn với `task_id`; cùng `NULL` hoặc cùng có |
+| `created_at` | Thời điểm nhập |
+
+Chỉ thêm: trigger chặn `UPDATE`, `DELETE`, `TRUNCATE`. `dbs_api` có `SELECT`, `INSERT`; `dbs_readonly` và `dbs_worker` không có quyền. Down migration từ chối khi bảng có dữ liệu.
+
+---
+
 ## 5. Ràng buộc DB bảo vệ nghiệp vụ
 
 Cột "Bảo vệ" cho thấy luật không chỉ dựa vào code.

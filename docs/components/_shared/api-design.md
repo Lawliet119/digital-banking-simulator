@@ -124,7 +124,7 @@ Khi lỗi do `ValidationPipe` (400), phản hồi có thêm mảng `errors: stri
 | 13 | `GET /v1/operator/accounts` | `operator` | UC-3, UC-11 | `100/phút/IP` | — | `operator.account.search` | **Implemented** ([DBS-88](../../features/DBS-88-operator-account-search.md)) |
 | 14 | `GET /v1/audit/entries` | `auditor` | UC-8 | `100/phút/IP` | — | `audit.search` | **Implemented** ([DBS-103](../../features/DBS-103-audit-search.md)) |
 | 15 | `POST /v1/workflows/fraud-review/start` | `operator` (maker) | UC-11 | `100/phút/IP` | `Idempotency-Key` | `account.lock` | **Implemented** ([ADR-26](../../adr/0026-fraud-review-lock.md)) |
-| 16 | `POST /v1/workflow-tasks/:id/decide` | `operator` (checker được chỉ định) | UC-11 | `100/phút/IP` | Task quyết một lần (`409`) | `account.lock` hoặc `account.unlock` | **Implemented** ([ADR-26](../../adr/0026-fraud-review-lock.md)) |
+| 16 | `POST /v1/workflow-tasks/:id/decide` (bước có ô phải điền gửi kèm `input`) | `operator` (người được giao) | UC-11 | `100/phút/IP` | Task quyết một lần (`409`) | `account.lock` hoặc `account.unlock` | **Implemented** ([ADR-26](../../adr/0026-fraud-review-lock.md)) |
 | 17 | `GET /v1/operator/fraud-flags` (`+:transferId`, `POST .../review`) | `operator` | UC-10 | `100/phút/IP` | Chặn review lần 2 (`409`) | `fraud_flag.view` / `fraud_flag.review` | **Implemented** (DBS-129/130) |
 | 18 | `GET /v1/admin/risk-config` (`+POST .../versions`) | `admin` | UC-12 | `100/phút/IP` | Version tăng đơn điệu | `risk_config.create` | **Implemented** (DBS-160) |
 
@@ -375,6 +375,15 @@ Khi lỗi do `ValidationPipe` (400), phản hồi có thêm mảng `errors: stri
 ---
 
 ### 4.5. Nhóm Nghiệp vụ Operator Đã Triển khai ([`WorkflowController`](../../../backend/src/modules/workflow/workflow.controller.ts), [`OperatorAccountsController`](../../../backend/src/modules/accounts/operator-accounts.controller.ts))
+
+#### `POST /v1/workflow-tasks/:id/decide` (bước có ô phải điền, [ADR-25](../../adr/0025-workflow-engine.md))
+
+- **Request:** `input` chỉ gồm các ô trong `form` của `GET /v1/workflow-tasks/:id`, mọi giá trị là chuỗi.
+  ```json
+  { "decision": "approved", "input": { "result": "Đã đối chiếu chứng từ" } }
+  ```
+- **Kiểm:** như form start. Ô bắt buộc chỉ đòi khi `approved`; ô không thuộc bước → `422 WORKFLOW_INPUT_INVALID`.
+- **Lỗi thêm:** `422 WORKFLOW_NO_ASSIGNEE` khi bước tự giao kế tiếp không còn ai nhận; khi đó quyết định không được ghi.
 
 #### `POST /v1/workflows/counter-deposit/start` (UC-3: Nạp tiền tại quầy, [ADR-25](../../adr/0025-workflow-engine.md))
 - **Auth:** `@Roles('operator')`, và người gọi phải là loại maker trong `staff_directory`.

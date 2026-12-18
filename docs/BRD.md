@@ -541,6 +541,7 @@ Sơ đồ người dùng tương tác với từng thành phần cho các use ca
 | FR-ACC-02 | Trả số dư mới nhất của tài khoản | UC-4 | BR-10 | Must |
 | FR-ACC-03 | Khóa tài khoản theo hai bước: maker khóa xem xét, checker chọn khóa thật (vĩnh viễn) hoặc bỏ khóa (ADR-26) | UC-11 | BR-12 | Must |
 | FR-ACC-04 | Cho nhân viên tra cứu tài khoản của khách theo mã tài khoản hoặc tên; mỗi lần tra cứu được ghi nhật ký | UC-3, UC-11 | BR-10 | Must |
+| FR-ACC-05 | Một hồ sơ xử lý đi qua nhiều người: mỗi bước điền phần việc của mình, phần người trước đã điền chỉ đọc; chỉ xác nhận của checker khác người tạo hồ sơ mới được tính là duyệt | UC-3, 11 | BR-10 | Should |
 | **Sổ cái và giao dịch** |||||
 | FR-LED-01 | Nạp tiền bằng bút toán kép từ tài khoản nội bộ; lệnh nạp kèm bảng kê mệnh giá có tổng đúng bằng số tiền (nhỏ nhất 1.000 đ), người duyệt xem được | UC-3 | BR-02, 04 | Must |
 | FR-LED-02 | Chuyển tiền bằng bút toán kép nguyên tử (Nợ và Có cùng thành công hoặc cùng không xảy ra) | UC-5 | BR-02 | Must |

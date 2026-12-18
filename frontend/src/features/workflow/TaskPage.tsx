@@ -9,6 +9,7 @@ import { formatDateTime } from '../../lib/dates';
 import { noteMissing, taskStatus } from '../../lib/workflow';
 import { FieldValue } from './FieldValue';
 import { TaskReview } from './TaskReview';
+import { useWorkflowForm, WorkflowFields } from './WorkflowFields';
 
 /** `/workflow/tasks/:id`: what I am asked to approve, who it is for (name masked), and the decision. */
 export function TaskPage() {
@@ -21,12 +22,24 @@ export function TaskPage() {
     queryKey: ['workflow', 'task', id],
     queryFn: () => call(api.GET('/v1/workflow-tasks/{id}', { params: { path: { id } } })),
   });
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const data = task.data;
+  const toFill = data?.form ?? [];
+  const form = useWorkflowForm(toFill, typed, {
+    known: Object.fromEntries((data?.fields ?? []).map(field => [field.key, field.value])),
+    account: data?.account?.accountNumber,
+  });
   const decide = useMutation({
     mutationFn: (decision: 'approved' | 'rejected') =>
       call(
         api.POST('/v1/workflow-tasks/{id}/decide', {
           params: { path: { id } },
-          body: { decision, note: note.trim() || undefined },
+          body: {
+            decision,
+            note: note.trim() || undefined,
+            // A rejection asks for nothing, so what was half typed is not sent with it.
+            input: decision === 'approved' && toFill.length > 0 ? form.input() : undefined,
+          },
         }),
       ),
     onSuccess: async () => {
@@ -34,7 +47,6 @@ export function TaskPage() {
       void navigate('/workflow/tasks');
     },
   });
-  const data = task.data;
   const status = data ? taskStatus(data) : undefined;
   const open = data?.status === 'OPEN';
   return (
@@ -98,7 +110,11 @@ export function TaskPage() {
           <section className="panel col">
             {open ? (
               <>
-                <h2>Quyết định</h2>
+                <h2>{toFill.length > 0 ? 'Điền thông tin' : 'Quyết định'}</h2>
+                <WorkflowFields
+                  form={form}
+                  onChange={(key, value) => setTyped(current => ({ ...current, [key]: value }))}
+                />
                 <div className="field">
                   <label htmlFor="task-note">Ghi chú</label>
                   <textarea
@@ -112,10 +128,17 @@ export function TaskPage() {
                 <div className="row">
                   <button
                     type="button"
-                    disabled={decide.isPending || noteMissing(data, 'approved', note)}
-                    onClick={() => decide.mutate('approved')}
+                    disabled={
+                      decide.isPending ||
+                      form.uploading ||
+                      form.miscounted ||
+                      noteMissing(data, 'approved', note)
+                    }
+                    onClick={() => {
+                      if (form.check()) decide.mutate('approved');
+                    }}
                   >
-                    {data.approveLabel ?? 'Duyệt'}
+                    {data.approveLabel ?? (toFill.length > 0 ? 'Hoàn tất' : 'Duyệt')}
                   </button>
                   <button
                     type="button"

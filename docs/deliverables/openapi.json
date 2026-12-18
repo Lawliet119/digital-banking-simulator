@@ -9630,7 +9630,7 @@
     },
     "/v1/workflows/{key}/start": {
       "post": {
-        "description": "Idempotent: the same Idempotency-Key returns the instance the first call made. The workflow runs until it ends or waits for a person; a business failure (unknown account, locked account) is a 202 with status FAILED and the instance explains it.\n\nVai trò: operator, admin. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 WORKFLOW_NOT_STARTABLE | STAFF_NOT_REGISTERED | FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 422 WORKFLOW_INPUT_INVALID | IDEMPOTENCY_KEY_REUSED | WORKFLOW_REVIEW_UNRESOLVED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "Idempotent: the same Idempotency-Key returns the instance the first call made. The workflow runs until it ends or waits for a person; a business failure (unknown account, locked account) is a 202 with status FAILED and the instance explains it.\n\nVai trò: operator, admin. errorCode: 400 IDEMPOTENCY_KEY_REQUIRED; 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 WORKFLOW_NOT_STARTABLE | STAFF_NOT_REGISTERED | FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 422 WORKFLOW_INPUT_INVALID | IDEMPOTENCY_KEY_REUSED | WORKFLOW_REVIEW_UNRESOLVED | WORKFLOW_NO_ASSIGNEE; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "WorkflowController_start_v1",
         "parameters": [
           {
@@ -9838,6 +9838,16 @@
                       "errorCode": "WORKFLOW_REVIEW_UNRESOLVED",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
+                  },
+                  "WORKFLOW_NO_ASSIGNEE": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unprocessable Entity",
+                      "status": 422,
+                      "detail": "The request was understood but refused",
+                      "errorCode": "WORKFLOW_NO_ASSIGNEE",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
                   }
                 }
               }
@@ -9935,7 +9945,8 @@
           "422": [
             "WORKFLOW_INPUT_INVALID",
             "IDEMPOTENCY_KEY_REUSED",
-            "WORKFLOW_REVIEW_UNRESOLVED"
+            "WORKFLOW_REVIEW_UNRESOLVED",
+            "WORKFLOW_NO_ASSIGNEE"
           ],
           "429": [
             "RATE_LIMITED"
@@ -10756,7 +10767,7 @@
     },
     "/v1/workflow-tasks/{id}/decide": {
       "post": {
-        "description": "A task is decided once. Approving continues the workflow, which can fail afterwards (the answer then says FAILED).\n\nVai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 TASK_NOT_ASSIGNEE | FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 409 TASK_ALREADY_DECIDED; 422 WORKFLOW_INPUT_INVALID | WORKFLOW_REVIEW_UNRESOLVED; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
+        "description": "A task is decided once. `input` holds the fields this step fills (`form` of the task); they are required only to approve. Approving continues the workflow, which can fail afterwards (the answer then says FAILED).\n\nVai trò: operator, admin. errorCode: 401 UNAUTHENTICATED | TOKEN_EXPIRED | SESSION_REVOKED; 403 TASK_NOT_ASSIGNEE | FORBIDDEN; 404 WORKFLOW_NOT_FOUND; 409 TASK_ALREADY_DECIDED; 422 WORKFLOW_INPUT_INVALID | WORKFLOW_REVIEW_UNRESOLVED | WORKFLOW_NO_ASSIGNEE; 429 RATE_LIMITED; 503 SERVICE_TEMPORARILY_UNAVAILABLE.",
         "operationId": "WorkflowController_decide_v1",
         "parameters": [
           {
@@ -10929,7 +10940,7 @@
             }
           },
           "422": {
-            "description": "WORKFLOW_INPUT_INVALID (a note is required) / WORKFLOW_REVIEW_UNRESOLVED",
+            "description": "WORKFLOW_INPUT_INVALID (a note or a field of the step) / WORKFLOW_REVIEW_UNRESOLVED / WORKFLOW_NO_ASSIGNEE",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10953,6 +10964,16 @@
                       "status": 422,
                       "detail": "The request was understood but refused",
                       "errorCode": "WORKFLOW_REVIEW_UNRESOLVED",
+                      "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
+                    }
+                  },
+                  "WORKFLOW_NO_ASSIGNEE": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Unprocessable Entity",
+                      "status": 422,
+                      "detail": "The request was understood but refused",
+                      "errorCode": "WORKFLOW_NO_ASSIGNEE",
                       "correlationId": "4f1c2a9e-7b3d-4e58-9a61-2c0d5e8b7a13"
                     }
                   }
@@ -11050,7 +11071,8 @@
           ],
           "422": [
             "WORKFLOW_INPUT_INVALID",
-            "WORKFLOW_REVIEW_UNRESOLVED"
+            "WORKFLOW_REVIEW_UNRESOLVED",
+            "WORKFLOW_NO_ASSIGNEE"
           ],
           "429": [
             "RATE_LIMITED"
@@ -18164,6 +18186,11 @@
             "nullable": true,
             "format": "date-time",
             "example": null
+          },
+          "fillsFields": {
+            "type": "boolean",
+            "example": false,
+            "description": "This step fills fields of the form."
           }
         },
         "required": [
@@ -18175,7 +18202,8 @@
           "decision",
           "startedBy",
           "createdAt",
-          "decidedAt"
+          "decidedAt",
+          "fillsFields"
         ]
       },
       "TaskAccountDto": {
@@ -18378,6 +18406,11 @@
             "format": "date-time",
             "example": null
           },
+          "fillsFields": {
+            "type": "boolean",
+            "example": false,
+            "description": "This step fills fields of the form."
+          },
           "requireNote": {
             "type": "boolean",
             "example": false
@@ -18398,9 +18431,17 @@
             "example": null
           },
           "fields": {
+            "description": "What is filled so far; read only",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FieldValueDto"
+            }
+          },
+          "form": {
+            "description": "What I fill to complete this step; empty unless it is my open task.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StartFieldDto"
             }
           },
           "account": {
@@ -18438,11 +18479,13 @@
           "startedBy",
           "createdAt",
           "decidedAt",
+          "fillsFields",
           "requireNote",
           "approveLabel",
           "rejectLabel",
           "note",
           "fields",
+          "form",
           "account",
           "requireApproveNote",
           "review"
@@ -18462,6 +18505,16 @@
             "type": "string",
             "maxLength": 500,
             "example": "Hồ sơ đầy đủ"
+          },
+          "input": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Values of the fields this step fills (`form` of the task), as text.",
+            "example": {
+              "result": "Đã đối chiếu chứng từ"
+            }
           }
         },
         "required": [
@@ -19046,6 +19099,7 @@
               "WORKFLOW_VERSION_LOCKED",
               "WORKFLOW_KEY_TAKEN",
               "WORKFLOW_REVIEW_UNRESOLVED",
+              "WORKFLOW_NO_ASSIGNEE",
               "TASK_NOT_ASSIGNEE",
               "TASK_ALREADY_DECIDED",
               "ASSIGNEE_NOT_CHECKER",

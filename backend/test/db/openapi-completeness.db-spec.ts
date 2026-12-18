@@ -36,7 +36,12 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
     '400': ['IDEMPOTENCY_KEY_REQUIRED'],
     '403': ['WORKFLOW_NOT_STARTABLE', 'STAFF_NOT_REGISTERED'],
     '404': ['WORKFLOW_NOT_FOUND'],
-    '422': ['WORKFLOW_INPUT_INVALID', 'IDEMPOTENCY_KEY_REUSED', 'WORKFLOW_REVIEW_UNRESOLVED'],
+    '422': [
+      'WORKFLOW_INPUT_INVALID',
+      'IDEMPOTENCY_KEY_REUSED',
+      'WORKFLOW_REVIEW_UNRESOLVED',
+      'WORKFLOW_NO_ASSIGNEE',
+    ],
   },
   'GET /v1/workflow-instances/{id}': { '404': ['WORKFLOW_NOT_FOUND'] },
   'POST /v1/workflow-files': {
@@ -50,7 +55,7 @@ const ROUTE_SPECIFIC: Record<string, Record<string, string[]>> = {
     '403': ['TASK_NOT_ASSIGNEE'],
     '404': ['WORKFLOW_NOT_FOUND'],
     '409': ['TASK_ALREADY_DECIDED'],
-    '422': ['WORKFLOW_INPUT_INVALID', 'WORKFLOW_REVIEW_UNRESOLVED'],
+    '422': ['WORKFLOW_INPUT_INVALID', 'WORKFLOW_REVIEW_UNRESOLVED', 'WORKFLOW_NO_ASSIGNEE'],
   },
   'POST /v1/admin/workflows': { '409': ['WORKFLOW_KEY_TAKEN'] },
   'GET /v1/admin/workflows/{id}/versions': { '404': ['WORKFLOW_NOT_FOUND'] },

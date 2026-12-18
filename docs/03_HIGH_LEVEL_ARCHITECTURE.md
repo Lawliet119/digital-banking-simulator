@@ -545,8 +545,8 @@ sequenceDiagram
 | GET | `/v1/workflow-instances` | operator, admin | UC-3 | Tối đa 50 lượt chạy tôi start hoặc có task của tôi, mới trước |
 | GET | `/v1/workflow-instances/{id}` | operator, admin | UC-3 | Một lượt chạy: các trường đã nhập (người duyệt hiện bằng email), dòng thời gian các bước, task đang mở. Không phải của tôi → 404 `WORKFLOW_NOT_FOUND` |
 | GET | `/v1/workflow-tasks` | operator, admin | UC-3 | Task giao cho tôi, `status=open` hoặc `done` |
-| GET | `/v1/workflow-tasks/{id}` | operator, admin | UC-3 | Một task của tôi hoặc của lượt tôi start; số tài khoản kèm tên chủ **đã che** (ADR-22) để người duyệt biết mình duyệt cho ai |
-| POST | `/v1/workflow-tasks/{id}/decide` | operator, admin | UC-3 | Duyệt hoặc từ chối task giao cho tôi, quyết một lần: không phải người được giao → 403 `TASK_NOT_ASSIGNEE`; đã quyết → 409 `TASK_ALREADY_DECIDED`. Duyệt thì workflow chạy tiếp trong cùng transaction (nạp tiền thì ghi sổ, người duyệt là `initiated_by`). Audit `workflow.task.decide` |
+| GET | `/v1/workflow-tasks/{id}` | operator, admin | UC-3 | Một task của tôi hoặc của lượt tôi start; số tài khoản kèm tên chủ **đã che** (ADR-22) để người duyệt biết mình duyệt cho ai; `form` là các ô tôi phải điền ở bước này |
+| POST | `/v1/workflow-tasks/{id}/decide` | operator, admin | UC-3 | Duyệt hoặc từ chối task giao cho tôi, quyết một lần: không phải người được giao → 403 `TASK_NOT_ASSIGNEE`; đã quyết → 409 `TASK_ALREADY_DECIDED`. Duyệt thì workflow chạy tiếp trong cùng transaction (nạp tiền thì ghi sổ, người duyệt là `initiated_by`). Bước có ô phải điền gửi kèm `input`; ô sai, thiếu hay không thuộc bước → 422 `WORKFLOW_INPUT_INVALID`; không còn ai nhận bước tự giao kế tiếp → 422 `WORKFLOW_NO_ASSIGNEE`. Audit `workflow.task.decide` |
 | GET | `/v1/workflow-deposit-allowance` | operator | UC-3 | Số tiền còn được nạp hôm nay vào tài khoản `accountNumber` mà chưa cần checker: ngưỡng duyệt trừ tổng nạp tại quầy trong ngày và các lượt nạp đang chờ duyệt (ADR-25) |
 | GET | `/v1/workflow-account-context` | operator | UC-3 | Chủ tài khoản (đã che, ADR-22), cờ gian lận và cảnh báo rửa tiền của tài khoản `accountNumber`, cho form khởi chạy workflow (ADR-25). Chỉ operator có trong danh bạ nhân viên; tra ra tài khoản thì ghi audit `workflow.account_context.read` cùng transaction |
 | POST | `/v1/workflow-files` | operator, admin | UC-3 | Tải lên một tệp (PDF, PNG, JPEG, tối đa 5 MB, loại đọc từ nội dung) để đính vào field `file` khi start workflow; một tệp gắn vào đúng một lượt chạy (ADR-25). Quá cỡ → 413 `WORKFLOW_FILE_TOO_LARGE`; sai loại → 415 `WORKFLOW_FILE_TYPE_NOT_ALLOWED`; chưa cấu hình kho → 503 `WORKFLOW_FILE_STORAGE_UNAVAILABLE` |
@@ -601,6 +601,7 @@ sequenceDiagram
 | `WORKFLOW_VERSION_LOCKED` | 409 | Phiên bản không ở trạng thái cần thiết: sửa và publish cần bản nháp, ngừng cần bản đang publish; hoặc bản khác vừa được publish trước | ADR-25 |
 | `WORKFLOW_KEY_TAKEN` | 409 | Đã có workflow với key này | ADR-25 |
 | `WORKFLOW_REVIEW_UNRESOLVED` | 422 | Lượt workflow (lúc start hoặc lúc quyết định task) sẽ kết thúc khi tài khoản khách còn đang khóa xem xét; cả transaction rollback | ADR-26 |
+| `WORKFLOW_NO_ASSIGNEE` | 422 | Một bước do hệ thống tự giao mà không có operator loại đó (khác người start); lượt không được tạo, hoặc quyết định bị hủy | ADR-25 |
 | `TASK_NOT_ASSIGNEE` | 403 | Người gọi không phải người được giao task | ADR-25 |
 | `TASK_ALREADY_DECIDED` | 409 | Task đã được duyệt hoặc từ chối | Quyết một lần; DB cũng chặn |
 | `ASSIGNEE_NOT_CHECKER` | 422 | Người được chọn duyệt không phải operator loại checker (mã của lượt chạy `FAILED`) | ADR-25 |

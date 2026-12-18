@@ -63,7 +63,10 @@ export interface GuardConfig {
 }
 export interface HumanConfig {
   title: string;
+  /** The key of a `staff` field, or `auto:maker` / `auto:checker` for the system to pick. */
   assignee: string;
+  /** The fields of the form that are filled while this step is done; read only afterwards. */
+  fills?: string[];
   requireNote: boolean;
   /** A note is required to approve but not to reject. `requireNote` asks for one either way. */
   requireApproveNote?: boolean;

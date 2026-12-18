@@ -5,8 +5,8 @@ import { SuspendedScreen } from '../../components/SuspendedScreen';
 import { useStaffMe } from './useStaffMe';
 
 /**
- * Hides workflow screens a person has no use for: operators and admins only, a maker starts, a checker
- * decides, an admin starts. Display only: the server decides on every request.
+ * Hides workflow screens a person has no use for: operators and admins only, a maker or an admin starts, a
+ * maker or a checker has steps to do. Display only: the server decides on every request.
  */
 export function WorkflowGate({
   area,
@@ -28,7 +28,7 @@ export function WorkflowGate({
       ? admin || operator
       : area === 'start'
         ? admin || (operator && kind === 'maker')
-        : operator && kind === 'checker';
+        : operator && Boolean(kind);
   if (!allowed) {
     return (
       <section role="alert" className="panel">

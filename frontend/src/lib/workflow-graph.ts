@@ -220,6 +220,26 @@ export function fieldKeyError(keys: string[], index: number): string | undefined
   return undefined;
 }
 
+/** What a Human step may fill: every field of the Start with a key; `taken` is filled by another step. */
+export function fillChoices(
+  g: Graph,
+  nodeId: string,
+): { key: string; label: string; taken: boolean }[] {
+  const fields = g.nodes.find(node => node.type === 'start')?.config.fields;
+  const taken = new Set(
+    g.nodes
+      .filter(node => node.type === 'human' && node.id !== nodeId)
+      .flatMap(node => (Array.isArray(node.config.fills) ? (node.config.fills as unknown[]) : [])),
+  );
+  return (Array.isArray(fields) ? (fields as { key?: unknown; label?: unknown }[]) : [])
+    .filter(field => typeof field.key === 'string' && field.key !== '')
+    .map(field => ({
+      key: field.key as string,
+      label: typeof field.label === 'string' && field.label ? field.label : (field.key as string),
+      taken: taken.has(field.key),
+    }));
+}
+
 const ISSUE_LABEL: Record<string, string> = {
   MISSING_EDGE: 'Thiếu cạnh ra',
   UNREACHABLE_NODE: 'Không tới được từ Bắt đầu',
@@ -229,12 +249,16 @@ const ISSUE_LABEL: Record<string, string> = {
   MANY_START: 'Nhiều hơn một node Bắt đầu',
   BAD_CONFIG: 'Cấu hình chưa đủ hoặc sai',
   BAD_FIELD_KEY: 'Khóa trường không hợp lệ',
-  ASSIGNEE_NOT_CHECKER_FIELD: 'Người duyệt phải chọn từ trường checker',
+  MAKER_STEP_WITHOUT_FILLS: 'Bước của maker phải có ô điền',
+  UNKNOWN_FILL: 'Ô điền không có trong form',
+  FILL_TWICE: 'Ô đã được điền ở bước khác',
+  FIELD_NOT_FILLED_YET: 'Dùng ô trước khi được điền',
+  PARAM_FROM_STEP_FIELD: 'Tham số chỉ lấy ô điền lúc bắt đầu',
   UNKNOWN_REF: 'Tham chiếu tới trường không có',
   UNKNOWN_ACTION: 'Chưa chọn hành động hợp lệ',
   MISSING_PARAM: 'Thiếu tham số bắt buộc',
   ACTION_NOT_ALLOWED: 'Người được start không được gọi hành động này',
-  ASSIGNEE_NOT_STAFF_FIELD: 'Người duyệt phải là trường kiểu nhân viên',
+  ASSIGNEE_NOT_STAFF_FIELD: 'Người làm phải là trường nhân viên hoặc tự giao',
   DANGLING_EDGE: 'Cạnh nối tới node không tồn tại',
   DUPLICATE_EDGE: 'Hai cạnh cùng một cổng',
   EDGE_FROM_END: 'Cạnh đi ra từ Kết thúc',

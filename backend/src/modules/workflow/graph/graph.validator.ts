@@ -1,4 +1,5 @@
 import { REMAINING_REF, refsIn } from './expression';
+import { autoKind } from './form-fields';
 import {
   OUT_LABELS,
   type ApiConfig,
@@ -124,11 +125,136 @@ function fieldProblem(
   return null;
 }
 
+const strings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+
+/** What must be filled before `field` can be asked for: what its condition, its count or its list reads. */
+function dependsOn(field: StartField, fields: StartField[]): string[] {
+  const out: string[] = [];
+  const rule = field.requiredIf;
+  if (isObject(rule)) {
+    if (typeof rule.field === 'string') out.push(rule.field);
+    if (typeof rule.value === 'string') out.push(...refsIn(rule.value));
+  }
+  if (field.type === 'cash_count' && field.matches) out.push(field.matches);
+  if (field.type === 'fraud_flag' || field.type === 'graph_alert') {
+    const account = fields.find(item => item.type === 'account_number');
+    if (account) out.push(account.key);
+  }
+  return out;
+}
+
+/**
+ * One form filled along the way. A field is filled by one step at most; whoever reads a field filled by a
+ * step (a Guard, a condition, the person of a step) comes after that step was completed, on every path;
+ * and an action only reads what was filled at the start, so an amount never changes under an approval.
+ */
+function fillIssues(
+  nodes: GraphNode[],
+  outgoing: Map<string, GraphEdge[]>,
+  fields: StartField[],
+  acyclic: boolean,
+): GraphIssue[] {
+  const issues: GraphIssue[] = [];
+  const add = (code: string, node: GraphNode, message: string): void => {
+    issues.push({ code, nodeId: node.id, message: `${node.id} ${message}` });
+  };
+  const known = new Set(fields.map(field => field.key));
+  const fills = new Map<string, string[]>();
+  const later = new Set<string>();
+  for (const node of nodes) {
+    if (node.type !== 'human' || !isObject(node.config) || node.config.fills === undefined)
+      continue;
+    const raw: unknown = node.config.fills;
+    if (!Array.isArray(raw) || !raw.every(isText)) {
+      add('BAD_CONFIG', node, 'has a list of fields to fill that is not a list of keys');
+      continue;
+    }
+    for (const key of raw) {
+      if (!known.has(key))
+        add('UNKNOWN_FILL', node, `fills "${key}", which the Start does not have`);
+      else if (later.has(key)) add('FILL_TWICE', node, `fills "${key}", which is already filled`);
+      later.add(key);
+    }
+    fills.set(node.id, raw);
+  }
+  for (const node of nodes) {
+    if (node.type !== 'human' || !isObject(node.config)) continue;
+    const assignee = node.config.assignee;
+    const chosen = fields.find(field => field.key === assignee);
+    const byMaker = autoKind(assignee) === 'maker' || chosen?.staffFilter?.kind === 'maker';
+    if (byMaker && (fills.get(node.id)?.length ?? 0) === 0) {
+      add('MAKER_STEP_WITHOUT_FILLS', node, 'is done by a maker, so it must fill some fields');
+    }
+  }
+  for (const node of nodes) {
+    if (node.type !== 'api' || !isObject(node.config) || !isObject(node.config.params)) continue;
+    for (const value of Object.values(node.config.params)) {
+      if (typeof value !== 'string') continue;
+      for (const ref of refsIn(value).filter(item => later.has(item))) {
+        add('PARAM_FROM_STEP_FIELD', node, `uses {{${ref}}}, which is filled after the start`);
+      }
+    }
+  }
+  const starts = nodes.filter(node => node.type === 'start');
+  if (!acyclic || starts.length !== 1) return issues;
+
+  // The fields filled for certain on arrival at each node, walking the graph in topological order.
+  const incoming = new Map<string, number>(nodes.map(node => [node.id, 0]));
+  for (const list of outgoing.values()) {
+    for (const edge of list) incoming.set(edge.to, (incoming.get(edge.to) ?? 0) + 1);
+  }
+  const atStart = new Set([...known].filter(key => !later.has(key)));
+  const arrival = new Map<string, Set<string>>();
+  const ready = nodes.filter(node => incoming.get(node.id) === 0).map(node => node.id);
+  const byId = new Map(nodes.map(node => [node.id, node]));
+  while (ready.length > 0) {
+    const node = byId.get(ready.shift() as string) as GraphNode;
+    const here = arrival.get(node.id) ?? atStart;
+    for (const edge of outgoing.get(node.id) ?? []) {
+      // A rejected step leaves its required fields empty, so only its approval counts as filled.
+      const done = edge.label === 'approved' ? (fills.get(node.id) ?? []) : [];
+      const through = new Set([...here, ...done]);
+      const before = arrival.get(edge.to);
+      arrival.set(edge.to, before ? new Set([...before].filter(key => through.has(key))) : through);
+      incoming.set(edge.to, (incoming.get(edge.to) as number) - 1);
+      if (incoming.get(edge.to) === 0) ready.push(edge.to);
+    }
+  }
+  const need = (node: GraphNode, keys: string[], have: Set<string>): void => {
+    for (const key of new Set(keys)) {
+      if (!later.has(key) || have.has(key)) continue;
+      add('FIELD_NOT_FILLED_YET', node, `reads "${key}" before the step that fills it is done`);
+    }
+  };
+  for (const node of nodes) {
+    if (!isObject(node.config)) continue;
+    const have = arrival.get(node.id) ?? atStart;
+    if (node.type === 'guard') {
+      const sides = [node.config.left, node.config.right].filter(isText);
+      need(node, sides.flatMap(refsIn), have);
+    }
+    if (node.type === 'human') {
+      need(node, strings([node.config.assignee]), have);
+      const form = new Set([...have, ...(fills.get(node.id) ?? [])]);
+      for (const field of fields.filter(item => fills.get(node.id)?.includes(item.key))) {
+        need(node, dependsOn(field, fields), form);
+      }
+    }
+    if (node.type === 'start') {
+      for (const field of fields.filter(item => !later.has(item.key))) {
+        need(node, dependsOn(field, fields), atStart);
+      }
+    }
+  }
+  return issues;
+}
+
 /**
  * The checks run before a version is published (and by the builder's "Kiểm tra" button): one start, no
  * cycle, every node reaches an end, every outgoing edge present once, every `{{reference}}` names a field of
- * the start form (or a system value), the person of a Human step is a staff field, every action exists and
- * has its parameters. The graph comes from JSON a person edited, so nothing in it is trusted.
+ * the start form (or a system value), the person of a Human step is a staff field or an automatic kind, a
+ * field is read only once it is filled, every action exists and has its parameters. The graph comes from JSON a person edited, so nothing in it is trusted.
  */
 export function validateGraph(
   graph: WorkflowGraph,
@@ -416,20 +542,16 @@ export function validateGraph(
         badConfig(node, 'has a button label that is not a text of 1 to 40 characters');
       }
       const field = fields.find(item => item.key === config.assignee);
-      if (!field || field.type !== 'staff') {
+      if (autoKind(config.assignee) === null && field?.type !== 'staff') {
         issues.push({
           code: 'ASSIGNEE_NOT_STAFF_FIELD',
           nodeId: node.id,
-          message: `${node.id} must take its person from a staff field of the Start`,
-        });
-      } else if (field.staffFilter?.kind === 'maker') {
-        issues.push({
-          code: 'ASSIGNEE_NOT_CHECKER_FIELD',
-          nodeId: node.id,
-          message: `${node.id} takes its person from "${field.key}", which offers makers; only a checker has My Tasks`,
+          message: `${node.id} must take its person from a staff field of the Start, or an automatic kind`,
         });
       }
     }
   }
+  const looped = issues.some(issue => issue.code === 'CYCLE');
+  issues.push(...fillIssues(nodes, outgoing, fields, !looped));
   return issues;
 }

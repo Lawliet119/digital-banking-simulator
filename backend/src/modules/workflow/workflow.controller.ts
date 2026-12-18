@@ -82,6 +82,7 @@ export class WorkflowController {
       ErrorCode.WORKFLOW_INPUT_INVALID,
       ErrorCode.IDEMPOTENCY_KEY_REUSED,
       ErrorCode.WORKFLOW_REVIEW_UNRESOLVED,
+      ErrorCode.WORKFLOW_NO_ASSIGNEE,
     ],
   })
   @ApiOperation({
@@ -180,12 +181,16 @@ export class WorkflowController {
     403: [ErrorCode.TASK_NOT_ASSIGNEE],
     404: [ErrorCode.WORKFLOW_NOT_FOUND],
     409: [ErrorCode.TASK_ALREADY_DECIDED],
-    422: [ErrorCode.WORKFLOW_INPUT_INVALID, ErrorCode.WORKFLOW_REVIEW_UNRESOLVED],
+    422: [
+      ErrorCode.WORKFLOW_INPUT_INVALID,
+      ErrorCode.WORKFLOW_REVIEW_UNRESOLVED,
+      ErrorCode.WORKFLOW_NO_ASSIGNEE,
+    ],
   })
   @ApiOperation({
     summary: 'Approve or reject a task given to me',
     description:
-      'A task is decided once. Approving continues the workflow, which can fail afterwards (the answer then says FAILED).',
+      'A task is decided once. `input` holds the fields this step fills (`form` of the task); they are required only to approve. Approving continues the workflow, which can fail afterwards (the answer then says FAILED).',
   })
   @ApiOkResponse({ type: DecideResultDto })
   @ApiBadRequestResponse({ description: 'Invalid body' })
@@ -193,7 +198,8 @@ export class WorkflowController {
   @ApiForbiddenResponse({ description: 'TASK_NOT_ASSIGNEE' })
   @ApiNotFoundResponse({ description: 'WORKFLOW_NOT_FOUND' })
   @ApiUnprocessableEntityResponse({
-    description: 'WORKFLOW_INPUT_INVALID (a note is required) / WORKFLOW_REVIEW_UNRESOLVED',
+    description:
+      'WORKFLOW_INPUT_INVALID (a note or a field of the step) / WORKFLOW_REVIEW_UNRESOLVED / WORKFLOW_NO_ASSIGNEE',
   })
   decide(
     @CurrentUser() user: CurrentUserInfo,

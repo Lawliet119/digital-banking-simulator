@@ -131,10 +131,16 @@ export function instanceStatus(status: InstanceStatus): Status {
   return INSTANCE[status];
 }
 
-export function taskStatus(task: { status: 'OPEN' | 'DONE'; decision: string | null }): Status {
-  if (task.status === 'OPEN') return { label: 'Chờ duyệt', tone: 'warn' };
+export function taskStatus(task: {
+  status: 'OPEN' | 'DONE';
+  decision: string | null;
+  fillsFields?: boolean;
+}): Status {
+  // A step that fills fields is work to do, not an approval.
+  if (task.status === 'OPEN')
+    return { label: task.fillsFields ? 'Chờ xử lý' : 'Chờ duyệt', tone: 'warn' };
   return task.decision === 'approved'
-    ? { label: 'Đã duyệt', tone: 'ok' }
+    ? { label: task.fillsFields ? 'Hoàn tất' : 'Đã duyệt', tone: 'ok' }
     : { label: 'Từ chối', tone: 'bad' };
 }
 
