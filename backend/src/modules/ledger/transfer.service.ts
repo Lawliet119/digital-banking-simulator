@@ -6,7 +6,6 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { TransactionService } from '@database/transaction.service';
-import { Clock } from '@common/clock';
 import { AccountsService, TransactionPinService, TransferOtpService } from '@modules/accounts';
 import { AuditReason, AuditService } from '@modules/audit';
 import { OutboxWriter } from '@modules/outbox';
@@ -26,7 +25,7 @@ import {
   LedgerPostingService,
   type StoredResponse,
 } from './ledger-posting.service';
-import { SyncGuardService, vietnamDay } from './sync-guard.service';
+import { SyncGuardService } from './sync-guard.service';
 import { AccountConcurrencyLimiter } from './account-concurrency.limiter';
 import { TemporarilyBusyError } from '@common/errors/temporarily-busy.error';
 import { ErrorCode } from '@common/errors/error-code.enum';
@@ -54,7 +53,6 @@ export class TransferService {
     private readonly limiter: AccountConcurrencyLimiter,
     private readonly pin: TransactionPinService,
     private readonly otp: TransferOtpService,
-    private readonly clock: Clock,
   ) {}
 
   async transfer(
@@ -175,12 +173,7 @@ export class TransferService {
             );
         // ADR-27: asked only while no other transfer of this customer can commit, so transfers sent
         // in parallel cannot all stay under the daily threshold. The throw rolls back the claimed key.
-        const day = vietnamDay(this.clock.now());
-        if (
-          !reason &&
-          !needsOtp &&
-          (await this.otp.dailyTotalRequires(manager, actor, amount, day))
-        )
+        if (!reason && !needsOtp && (await this.otp.dailyTotalRequires(manager, actor, amount)))
           throw new OtpNeededError();
         // Overflow is a capacity/invariant error, never a business rejection after a failed SQL write.
         const fromAfter = reason ? undefined : debitBalance(fromBefore, amount);

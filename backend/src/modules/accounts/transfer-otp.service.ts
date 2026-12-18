@@ -80,8 +80,8 @@ export class TransferOtpService {
   /**
    * Whether this transfer takes what the customer sent today above the daily threshold, so that
    * splitting a large sum does not avoid the code. The total is that of every account of the
-   * customer, read from the counter the ledger trigger keeps (BL-418); `day` is today in Vietnam
-   * time, and a later day (this task's clock is behind the database) counts too.
+   * customer, read from the counter the ledger trigger keeps (BL-418). "Today" is the Vietnam day
+   * by the database clock, the same clock that stamped the lines the counter adds up.
    *
    * Call it inside the transfer's own transaction, after the account rows are locked. It holds the
    * customer's row, so transfers of two accounts of one customer are answered one at a time, each
@@ -92,14 +92,14 @@ export class TransferOtpService {
     manager: EntityManager,
     userId: string,
     amount: Money,
-    day: string,
   ): Promise<boolean> {
     await manager.query('SELECT 1 FROM customers WHERE user_id = $1 FOR NO KEY UPDATE', [userId]);
     const [{ total }]: { total: string }[] = await manager.query(
       `SELECT coalesce(sum(a.sent_today), 0)::text AS total
        FROM accounts a JOIN customers c ON c.id = a.customer_id
-       WHERE c.user_id = $1 AND a.sent_day >= $2::date`,
-      [userId, day],
+       WHERE c.user_id = $1
+         AND a.sent_day >= (clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`,
+      [userId],
     );
     return BigInt(total) + amount > this.limits.transfer.otpDailyAbove;
   }
