@@ -398,6 +398,8 @@ npm run seed
 
 Trên cloud, tài khoản operator demo cũng phải có trong `staff_directory` với loại maker: `infra/scripts/seed-staff-directory.sh` in câu lệnh ghi. Thiếu bước này seed dừng ở lệnh nạp đầu tiên với `STAFF_NOT_REGISTERED`, chưa chuyển đồng nào.
 
+**Dữ liệu test các journey workflow (chỉ local):** `npm run seed:journeys` (`src/scripts/seed-journeys.ts`) tạo qua API các lượt nạp tiền tại quầy, tra soát và khóa tài khoản ở từng trạng thái, cho khách riêng `demo-khach-*`. Cần backend `AUTH_MODE=local` ở cổng 3000 và đã đăng ký maker `demo-operator`, checker `demo-checker` (`npm run auth:dev-token -- --role operator --kind maker|checker --sub …`). Mỗi phần chỉ chạy một lần. Đặt thêm `NEO4J_URI` cho cả backend và lệnh seed (`docker compose --profile graph up -d neo4j`, `SQS_GRAPH_QUEUE_URL`) thì seed tạo cả ba mẫu rửa tiền bằng khách `demo-aml-*` (vòng chuyển tiền, gom tiền trung gian, chuyển tiếp nhanh) và một yêu cầu khóa dựa trên cảnh báo.
+
 **Chạy lại sau khi `idempotency_keys` bị dọn (BL-213).** `Idempotency-Key` cố định chỉ che chạy lại trong thời hạn giữ bản ghi `idempotency_keys` (job dọn xóa sau `IDEMPOTENCY_KEY_RETENTION_DAYS` ngày, mặc định 7, DBS-136). Vì vậy trước mỗi lệnh nạp và mỗi lệnh chuyển, seed đọc số dư hiện tại qua `GET /v1/accounts` và so với dãy số dư mà kế hoạch demo đi qua (ví dụ Thu Hà CHECKING: 0, 10tr, 12tr, 11,5tr):
 
 - số dư đã phản ánh bước đó thì **bỏ qua** (báo `skipped` trong bản tóm tắt), nên chạy lại sau hạn dọn vẫn ra đúng số dư kế hoạch và không nạp hay chuyển thêm;
