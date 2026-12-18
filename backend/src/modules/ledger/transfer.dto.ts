@@ -59,7 +59,8 @@ export class TransferDto {
     type: String,
     example: '731904',
     description:
-      'ADR-27: the code mailed for a transfer above the threshold. Leave it out to have one sent. ' +
+      'ADR-27: the code mailed for a transfer that needs one (above the per-transfer or the daily ' +
+      'threshold). Leave it out to have one sent. ' +
       'Never part of the request fingerprint, never stored or logged.',
     minLength: 6,
     maxLength: 6,

@@ -56,7 +56,13 @@ const NO_CAP = 2n ** 63n - 1n;
 /** Mutable on purpose: a test that moves more than the real limits allow raises them and restores. */
 export interface FixtureLimits {
   /** accountConcurrency: the bulkhead; the fixture default is 1000, so it never refuses by surprise. */
-  transfer: { perTx: bigint; perDay: bigint; otpAbove: bigint; accountConcurrency: number };
+  transfer: {
+    perTx: bigint;
+    perDay: bigint;
+    otpAbove: bigint;
+    otpDailyAbove: bigint;
+    accountConcurrency: number;
+  };
   /** Counter deposits: hard cap and maker-checker threshold (the env defaults). */
   deposit: { perTx: bigint; approvalThreshold: bigint };
   /** Maker-checker for unlocking an investigation lock; suites that unlock as a side step switch it off. */
@@ -160,6 +166,8 @@ export async function startDepositApp(
     pinEnforced?: boolean;
     /** ADR-27: mail a code above this amount. Default: never, the older suites move large sums. */
     otpAbove?: bigint;
+    /** ADR-27: and once the customer's total of the day goes above this. Default: never. */
+    otpDailyAbove?: bigint;
     /** ADR-27: where the codes go. Default: an in-memory mailer nobody reads. */
     mailer?: Mailer;
     /**
@@ -182,6 +190,7 @@ export async function startDepositApp(
       perTx: 50_000_000n,
       perDay: 200_000_000n,
       otpAbove: options.otpAbove ?? NO_CAP,
+      otpDailyAbove: options.otpDailyAbove ?? NO_CAP,
       accountConcurrency: options.accountConcurrency ?? 1000,
     },
     deposit: options.deposit ?? { perTx: NO_CAP, approvalThreshold: NO_CAP },

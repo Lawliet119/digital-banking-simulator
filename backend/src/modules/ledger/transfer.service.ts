@@ -6,6 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { TransactionService } from '@database/transaction.service';
+import { Clock } from '@common/clock';
 import { AccountsService, TransactionPinService, TransferOtpService } from '@modules/accounts';
 import { AuditReason, AuditService } from '@modules/audit';
 import { OutboxWriter } from '@modules/outbox';
@@ -25,12 +26,14 @@ import {
   LedgerPostingService,
   type StoredResponse,
 } from './ledger-posting.service';
-import { SyncGuardService } from './sync-guard.service';
+import { SyncGuardService, vietnamDay } from './sync-guard.service';
 import { AccountConcurrencyLimiter } from './account-concurrency.limiter';
 import { TemporarilyBusyError } from '@common/errors/temporarily-busy.error';
 import { ErrorCode } from '@common/errors/error-code.enum';
 
 class SourceOwnershipChangedError extends Error {}
+/** ADR-27: other transfers took today's total over the threshold after the first look. */
+class OtpNeededError extends Error {}
 
 type Outcome =
   | { kind: 'replay'; stored: StoredResponse }
@@ -51,6 +54,7 @@ export class TransferService {
     private readonly limiter: AccountConcurrencyLimiter,
     private readonly pin: TransactionPinService,
     private readonly otp: TransferOtpService,
+    private readonly clock: Clock,
   ) {}
 
   async transfer(
@@ -90,24 +94,30 @@ export class TransferService {
       ...(note?.message != null && { message: note.message }),
       ...(note && !note.showName && { showName: 'false' }),
     });
-    // ADR-27: above the threshold the request also carries the code mailed for exactly this body and
-    // key. A retry of a request that already finished needs none: it only replays the stored answer.
-    const needsOtp = this.otp.requiredFor(amount);
-    const spent =
-      needsOtp &&
-      (await this.tx.run(manager => this.posting.isKeySpent(manager, actor, key, hash)));
-    if (needsOtp && !spent) {
-      await this.otp.verify({
-        userId: actor,
-        sub,
-        idempotencyKey: key,
-        requestHash: hash,
-        toAccountId: toId,
-        amount,
-        code: body.transactionOtp,
-        correlationId,
-      });
-    }
+    // ADR-27: a large transfer, or one past the day's threshold, also carries the code mailed for
+    // exactly this body and key. A code that is sent is always judged. A retry of a request that
+    // already finished needs none: it only replays the stored answer.
+    const day = vietnamDay(this.clock.now());
+    const { needsOtp, spent } = await this.tx.run(async manager => {
+      const needsOtp =
+        body.transactionOtp !== undefined ||
+        (await this.otp.requiredFor(manager, actor, amount, day));
+      return {
+        needsOtp,
+        spent: needsOtp && (await this.posting.isKeySpent(manager, actor, key, hash)),
+      };
+    });
+    const otpRequest = {
+      userId: actor,
+      sub,
+      idempotencyKey: key,
+      requestHash: hash,
+      toAccountId: toId,
+      amount,
+      code: body.transactionOtp,
+      correlationId,
+    };
+    if (needsOtp && !spent) await this.otp.verify(otpRequest);
     // Bulkhead slots of the attempt in flight; held until the transaction has ended (commit included).
     let release: (() => void) | undefined;
     try {
@@ -169,6 +179,10 @@ export class TransferService {
               customerTarget && locked.find(a => a.id === customerTarget.id),
               amount,
             );
+        // The first look was without a lock: transfers sent in parallel all pass it. Ask again while
+        // no other one of this customer can commit; the throw rolls back the claimed key.
+        if (!reason && !needsOtp && (await this.otp.requiredUnderLock(manager, actor, amount, day)))
+          throw new OtpNeededError();
         // Overflow is a capacity/invariant error, never a business rejection after a failed SQL write.
         const fromAfter = reason ? undefined : debitBalance(fromBefore, amount);
         // A deferred credit has no destination balance yet: the settlement job computes it.
@@ -251,6 +265,12 @@ export class TransferService {
       // Never open a second transaction from inside TransactionService's retryable callback.
       if (error instanceof SourceOwnershipChangedError)
         return this.deny(actor, fromId, correlationId);
+      if (error instanceof OtpNeededError) {
+        // Sending a mail takes time: give the slots back first. Without a code this always throws.
+        release?.();
+        release = undefined;
+        await this.otp.verify(otpRequest);
+      }
       throw error;
     } finally {
       release?.();

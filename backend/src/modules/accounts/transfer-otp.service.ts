@@ -72,9 +72,44 @@ export class TransferOtpService {
     private readonly idCard?: ConfigType<typeof idCardConfig>,
   ) {}
 
-  /** "Above", not "from": a transfer of exactly the threshold needs no code. */
-  requiredFor(amount: Money): boolean {
-    return amount > this.limits.transfer.otpAbove;
+  /**
+   * A code is needed for a large transfer, and for any transfer that takes what the customer sent
+   * today above the daily threshold, so that splitting a large sum does not avoid it. "Above", not
+   * "from": exactly a threshold needs none. The total is that of every account of the customer, read
+   * from the counter the ledger trigger keeps (BL-418); `day` is today in Vietnam time, and a later
+   * day (this task's clock is behind the database) counts too, which only asks for a code more often.
+   */
+  async requiredFor(
+    manager: EntityManager,
+    userId: string,
+    amount: Money,
+    day: string,
+  ): Promise<boolean> {
+    const { otpAbove, otpDailyAbove } = this.limits.transfer;
+    if (amount > otpAbove) return true;
+    const [{ total }]: { total: string }[] = await manager.query(
+      `SELECT coalesce(sum(a.sent_today), 0)::text AS total
+       FROM accounts a JOIN customers c ON c.id = a.customer_id
+       WHERE c.user_id = $1 AND a.sent_day >= $2::date`,
+      [userId, day],
+    );
+    return BigInt(total) + amount > otpDailyAbove;
+  }
+
+  /**
+   * The same question inside the transfer's own transaction, holding the customer's row: transfers of
+   * two accounts of one customer are answered one at a time, each seeing what the other committed.
+   * Call it after the account rows are locked. Nothing else locks an account while it holds a
+   * customer row, so the two locks cannot deadlock.
+   */
+  async requiredUnderLock(
+    manager: EntityManager,
+    userId: string,
+    amount: Money,
+    day: string,
+  ): Promise<boolean> {
+    await manager.query('SELECT 1 FROM customers WHERE user_id = $1 FOR NO KEY UPDATE', [userId]);
+    return this.requiredFor(manager, userId, amount, day);
   }
 
   /** Returns when the request carries the live code mailed for it; throws the 422 or 503 otherwise. */

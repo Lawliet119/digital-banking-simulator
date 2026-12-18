@@ -95,7 +95,12 @@ describe('ADR-27 email OTP for transfers above the threshold', () => {
   beforeAll(async () => {
     db = await createTempDatabase();
     await migrate(db.url);
-    app = await startDepositApp(db.url, { pinEnforced: true, otpAbove: 10_000_000n, mailer });
+    app = await startDepositApp(db.url, {
+      pinEnforced: true,
+      otpAbove: 10_000_000n,
+      otpDailyAbove: 20_000_000n,
+      mailer,
+    });
   }, 120000);
   afterAll(async () => {
     await app?.close();
@@ -303,6 +308,113 @@ describe('ADR-27 email OTP for transfers above the threshold', () => {
     for (const { row } of [...audit, ...stored]) {
       expect(row).not.toMatch(new RegExp(`(?<![0-9a-f-])${code}(?![0-9a-f-])`));
     }
+  });
+
+  async function secondAccount(c: Customer, deposit: string): Promise<Customer> {
+    const account = await post('/v1/accounts', c.token, { type: 'SAVINGS' }).expect(201);
+    const accountId = account.body.id as string;
+    await fundAccount(app, accountId, deposit);
+    return { ...c, accountId };
+  }
+
+  it("asks once the day's total would pass twenty million, so splitting does not help", async () => {
+    const from = await customer('30000000');
+    const to = await customer();
+    for (const amount of ['9000000', '9000000', '2000000'])
+      await transfer(from, to, amount, randomUUID()).expect(201);
+    expect(mailsTo(from)).toHaveLength(0); // exactly 20,000,000 is still free
+
+    const key = randomUUID();
+    const asked = await transfer(from, to, '1000', key).expect(422);
+    expect(asked.body.errorCode).toBe('TRANSACTION_OTP_REQUIRED');
+    expect(await balance(from)).toBe('10000000');
+    await transfer(from, to, '1000', key, codeOf(from)).expect(201);
+  });
+
+  it('adds up all the accounts of the customer', async () => {
+    const from = await customer('20000000');
+    const savings = await secondAccount(from, '20000000');
+    const to = await customer();
+    await transfer(from, to, '9000000', randomUUID()).expect(201);
+    await transfer(from, to, '9000000', randomUUID()).expect(201);
+    const res = await transfer(savings, to, '5000000', randomUUID()).expect(422);
+    expect(res.body.errorCode).toBe('TRANSACTION_OTP_REQUIRED');
+  });
+
+  it('cannot be passed by sending in parallel, from one account or two', async () => {
+    for (let round = 0; round < 5; round++) {
+      const from = await customer('40000000');
+      const savings = await secondAccount(from, '40000000');
+      const to = await customer();
+      const keys = Array.from({ length: 6 }, () => randomUUID());
+      const answers = await Promise.all(
+        keys.map((key, i) => transfer(i % 2 ? savings : from, to, '9000000', key)),
+      );
+      expect(answers.filter(a => a.status === 201)).toHaveLength(2);
+      const refused = answers.filter(a => a.status !== 201);
+      expect(refused.map(a => a.body.errorCode as string)).toEqual(
+        Array(4).fill('TRANSACTION_OTP_REQUIRED'),
+      );
+      expect((await transfersFrom(from)) + (await transfersFrom(savings))).toBe(2);
+      expect(
+        await q('SELECT 1 FROM idempotency_keys WHERE user_id=$1', [from.userId]),
+      ).toHaveLength(2);
+    }
+  });
+
+  it('lets only one of two accounts take the last of the free total when both send at once', async () => {
+    const from = await customer('30000000');
+    const savings = await secondAccount(from, '30000000');
+    // Two destinations: with a shared one its row lock would already line the two transfers up.
+    const [first, second] = [await customer(), await customer()];
+    await transfer(from, first, '10000000', randomUUID()).expect(201);
+    await transfer(from, first, '2000000', randomUUID()).expect(201);
+
+    // Hold both source rows until both requests have passed the first look and wait for them.
+    await q('BEGIN');
+    let pending: Promise<request.Response[]>;
+    try {
+      await q('SELECT 1 FROM accounts WHERE id = ANY($1::uuid[]) FOR UPDATE', [
+        [from.accountId, savings.accountId],
+      ]);
+      pending = Promise.all([
+        transfer(from, first, '5000000', randomUUID()).then(r => r),
+        transfer(savings, second, '5000000', randomUUID()).then(r => r),
+      ]);
+      for (let i = 0; i < 200; i++) {
+        const [{ n }] = await q<{ n: string }>(
+          'SELECT count(*) AS n FROM pg_locks WHERE NOT granted',
+        );
+        if (Number(n) >= 2) break;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+    } finally {
+      await q('COMMIT');
+    }
+    const answers = await pending;
+    expect(answers.map(a => a.status).sort()).toEqual([201, 422]);
+    expect(answers.find(a => a.status === 422)!.body.errorCode).toBe('TRANSACTION_OTP_REQUIRED');
+  });
+
+  it('replays a finished small transfer without a code after the total has passed', async () => {
+    const from = await customer('30000000');
+    const to = await customer();
+    const key = randomUUID();
+    const first = await transfer(from, to, '9000000', key).expect(201);
+    await transfer(from, to, '9000000', randomUUID()).expect(201);
+    await transfer(from, to, '2000000', randomUUID()).expect(201);
+    await transfer(from, to, '1000', randomUUID()).expect(422);
+    const again = await transfer(from, to, '9000000', key).expect(201);
+    expect(again.body.transferId).toBe(first.body.transferId);
+  });
+
+  it('starts the total again on the next day', async () => {
+    const from = await customer('40000000');
+    const to = await customer();
+    await transfer(from, to, '10000000', randomUUID()).expect(201);
+    await transfer(from, to, '10000000', randomUUID()).expect(201);
+    await q('UPDATE accounts SET sent_day = sent_day - 1 WHERE id = $1', [from.accountId]);
+    await transfer(from, to, '10000000', randomUUID()).expect(201);
   });
 
   it('keeps the ledger balanced', async () => {
