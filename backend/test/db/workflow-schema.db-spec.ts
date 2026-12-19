@@ -90,7 +90,7 @@ describe('Workflow engine schema', () => {
         key: 'dispute',
         startRoles: ['customer'],
         startKind: null,
-        version: 1,
+        version: 2,
         status: 'published',
       },
       {
