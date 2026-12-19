@@ -23,7 +23,7 @@ test('stage F: the operator finds an account by number; only a maker is offered 
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Ngô ••• Khóa');
   await expect(row.getByTestId('account-status')).toHaveText('Hoạt động');
-  await expect(row.getByRole('link', { name: 'Khóa xem xét' })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Khóa xem xét' })).toHaveCount(0);
   await expect(row.getByRole('button', { name: /Khóa|Mở khóa/ })).toHaveCount(0);
 });
 

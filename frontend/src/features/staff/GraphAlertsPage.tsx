@@ -7,6 +7,8 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon, type IconName } from '../../components/Icon';
 import { Pagination } from '../../components/Pagination';
 import { PageHead, Tag } from '../../components/ui';
+import { ACCOUNT_STATUS } from '../customer/labels';
+import { ReviewLockButton } from './ReviewLockButton';
 import { formatDateTime } from '../../lib/dates';
 import { clampPage, pageOfIndex, pageSlice } from '../../lib/pagination';
 import {
@@ -58,10 +60,11 @@ const COUNTS: [keyof Schemas['GraphAlertCountsDto'], string, string, IconName][]
 ];
 
 type Detail = Schemas['GraphAlertDetailDto'];
-type DetailTab = 'graph' | 'edges' | 'flags' | 'delayed';
+type DetailTab = 'graph' | 'accounts' | 'edges' | 'flags' | 'delayed';
 
 const DETAIL_TABS: [DetailTab, string][] = [
   ['graph', 'Sơ đồ'],
+  ['accounts', 'Tài khoản'],
   ['edges', 'Chuỗi giao dịch'],
   ['flags', 'Cờ liên kết'],
   ['delayed', 'ML theo mốc'],
@@ -75,7 +78,8 @@ const SOURCE_SHORT: Record<keyof typeof FLAG_SOURCE, string> = {
 };
 
 const STAT_LABEL: Record<DetailTab, string> = {
-  graph: 'Tài khoản',
+  graph: 'Sơ đồ',
+  accounts: 'Tài khoản',
   edges: 'Giao dịch',
   flags: 'Cờ liên kết',
   delayed: 'Cờ ML mở mới',
@@ -83,6 +87,7 @@ const STAT_LABEL: Record<DetailTab, string> = {
 
 /** Rows behind a tab; the graph tab has no count. */
 function tabCount(data: Detail, tab: DetailTab): number | null {
+  if (tab === 'accounts') return data.nodes.length;
   if (tab === 'edges') return data.edges.length;
   if (tab === 'flags') return data.linkedFlags.length;
   if (tab === 'delayed') return data.delayedScores.length;
@@ -90,7 +95,6 @@ function tabCount(data: Detail, tab: DetailTab): number | null {
 }
 
 function tabStat(data: Detail, tab: DetailTab): number {
-  if (tab === 'graph') return data.nodes.length;
   if (tab === 'delayed') return data.delayedScores.filter(s => s.flagOutcome === 'OPENED').length;
   return tabCount(data, tab) ?? 0;
 }
@@ -439,6 +443,61 @@ export function GraphAlertsPage() {
                 />
               )}
 
+              {detail.data && tab === 'accounts' && (
+                <TabTable
+                  rows={detail.data.nodes}
+                  empty="Không có tài khoản"
+                  page={tabPage}
+                  size={tabSize}
+                  onPage={setTabPage}
+                  onSize={changeTabSize}
+                  head={
+                    <tr>
+                      <th>Tài khoản</th>
+                      <th>Trạng thái</th>
+                      <th className="num">Cờ mở</th>
+                      <th></th>
+                    </tr>
+                  }
+                  row={node => (
+                    <tr key={node.accountId} data-testid="ring-account">
+                      <td>
+                        <b>{node.ownerName ?? '—'}</b>
+                        <div className="mono muted">{node.accountNumber ?? node.accountId}</div>
+                      </td>
+                      <td>
+                        {node.status ? (
+                          <Tag tone={node.status === 'LOCKED' ? 'bad' : 'ok'}>
+                            {ACCOUNT_STATUS[node.status]}
+                          </Tag>
+                        ) : (
+                          '–'
+                        )}
+                      </td>
+                      <td className="num">
+                        {
+                          detail.data.linkedFlags.filter(
+                            flag =>
+                              flag.reviewStatus === 'OPEN' &&
+                              [flag.fromAccountNumber, flag.toAccountNumber].includes(
+                                node.accountNumber,
+                              ),
+                          ).length
+                        }
+                      </td>
+                      <td className="num">
+                        <ReviewLockButton
+                          accountNumber={node.accountNumber}
+                          status={node.status}
+                          reason="aml"
+                          graphAlert={detail.data.alert.id}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                />
+              )}
+
               {detail.data && tab === 'edges' && (
                 <TabTable
                   rows={detail.data.edges}
@@ -581,7 +640,7 @@ export function GraphAlertsPage() {
               </dl>
               {detail.data && (
                 <div className="mini-stats">
-                  {DETAIL_TABS.map(([key]) => (
+                  {DETAIL_TABS.filter(([key]) => key !== 'graph').map(([key]) => (
                     <button
                       key={key}
                       type="button"

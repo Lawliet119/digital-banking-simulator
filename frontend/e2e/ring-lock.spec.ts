@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { freshSub, signIn } from './support';
+import { freshSub, signIn, staffMember } from './support';
 
 /**
- * TC-M10-P2-20 (ADR-26): a graph alert is concluded from its page, "Đã xem xét" or "Bỏ qua đường dây", and
- * no account is locked or unlocked from there. The alert and its graph are served here, since no graph
+ * TC-M10-P2-20 (ADR-26): a graph alert is concluded from its page, "Đã xem xét" or "Bỏ qua đường dây". Its
+ * "Tài khoản" tab lets a maker start the review lock of one account; nothing locks the whole ring or unlocks. The alert and its graph are served here, since no graph
  * worker runs in this job.
  */
 const ALERT_ID = '900001';
@@ -96,4 +96,33 @@ test('TC-M10-P3-20 a reviewed ring has no button at all, so nothing unlocks it',
   const actions = await open(page);
   await expect(actions.getByRole('link', { name: 'Cờ của đường dây →' })).toBeVisible();
   await expect(actions.getByRole('button')).toHaveCount(0);
+});
+
+test('TC-LA-20 a maker opens the review lock of a ring account from the alert', async ({
+  page,
+  request,
+}) => {
+  await mockRing(page, 'OPEN');
+  const maker = await staffMember(request, 'maker');
+  await signIn(page, 'operator', maker.sub);
+  await page.goto(`/operator/graph-alerts?alertId=${ALERT_ID}`);
+  await page.getByTestId('graph-tab-accounts').click();
+  const row = page.getByTestId('ring-account');
+  await expect(row).toContainText('100000000006');
+  await row.getByRole('button', { name: 'Khóa xem xét' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Số tài khoản')).toHaveValue('100000000006');
+  await expect(dialog.getByLabel('Lý do')).toHaveValue('aml');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+});
+
+test('TC-LA-21 the accounts of a ring carry no lock button for an operator who is not a maker', async ({
+  page,
+}) => {
+  await mockRing(page, 'OPEN');
+  await open(page);
+  await page.getByTestId('graph-tab-accounts').click();
+  await expect(page.getByTestId('ring-account')).toContainText('Hoạt động');
+  await expect(page.getByRole('button', { name: 'Khóa xem xét' })).toHaveCount(0);
 });

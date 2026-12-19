@@ -212,6 +212,8 @@ function LockControl({ data, side }: { data: Detail; side: FlagSide }) {
       <ReviewLockButton
         accountNumber={side === 'from' ? data.fromAccountNumber : data.toAccountNumber}
         status={status}
+        reason="fraud_flag"
+        fraudFlag={data.transferId}
       />
     </span>
   );

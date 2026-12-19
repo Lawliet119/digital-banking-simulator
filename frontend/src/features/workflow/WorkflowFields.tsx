@@ -237,7 +237,14 @@ function FieldInput({
         onBusy={busy => form.setUploading(count => count + (busy ? 1 : -1))}
       />
     );
-  if (['select', 'fraud_flag', 'graph_alert'].includes(field.type))
+  if (['select', 'fraud_flag', 'graph_alert'].includes(field.type)) {
+    const options =
+      field.type === 'select'
+        ? (field.options ?? []).map(option => ({ value: option, label: optionLabel(option) }))
+        : referenceOptions(field, context);
+    // A flag or an alert filled in by another screen may be older than the list the account context returns.
+    if (value && context && !options.some(option => option.value === value))
+      options.push({ value, label: value.slice(0, 8) });
     return (
       <div className="field">
         <label htmlFor={`f-${field.key}`}>{field.label}</label>
@@ -248,13 +255,7 @@ function FieldInput({
           onChange={event => onChange(field.key, event.target.value)}
         >
           <option value="">Chọn</option>
-          {(field.type === 'select'
-            ? (field.options ?? []).map(option => ({
-                value: option,
-                label: optionLabel(option),
-              }))
-            : referenceOptions(field, context)
-          ).map(option => (
+          {options.map(option => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
@@ -263,6 +264,7 @@ function FieldInput({
         {problemOf(field) && <small className="field-error">{problemOf(field)}</small>}
       </div>
     );
+  }
   const money = field.type === 'money';
   const numeric = money || ['account_number', 'id_number'].includes(field.type);
   const parsed = money ? parseVndInput(value) : null;
