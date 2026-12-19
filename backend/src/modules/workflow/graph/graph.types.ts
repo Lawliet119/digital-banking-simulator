@@ -53,6 +53,8 @@ export interface StartField {
   staffFilter?: StaffFilter;
   /** A `cash_count` only: the key of the required money field its notes must add up to. */
   matches?: string;
+  /** The heading the field is shown under, when one step has more than one block of fields. */
+  section?: string;
 }
 
 export interface StartConfig {

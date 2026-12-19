@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { customerWithAccount, signIn, staffMember, type Customer } from './support';
+import { customerWithAccount, signIn, staffMember, type Customer, expectSent } from './support';
 
 /**
  * TC-FR-40 (ADR-26), the whole loop on the real stack: a maker locks an account for review from the account
@@ -41,7 +41,7 @@ async function decide(page: Page, label: 'Khóa thật' | 'Bỏ khóa') {
     await page.getByLabel('Ghi chú').fill('Đã đối chiếu sao kê');
   }
   await button.click();
-  await expect(page).toHaveURL(/\/workflow\/tasks$/);
+  await expectSent(page);
 }
 
 test('TC-FR-40 maker locks for review, checker lifts it, then makes a second lock permanent', async ({

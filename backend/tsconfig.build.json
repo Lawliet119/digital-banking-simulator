@@ -9,6 +9,7 @@
     "src/scripts/dev-auth*.ts",
     "src/scripts/manual-smoke*.ts",
     "src/scripts/seed.ts",
-    "src/scripts/seed-demo.ts"
+    "src/scripts/seed-demo.ts",
+    "src/scripts/seed-journeys.ts"
   ]
 }

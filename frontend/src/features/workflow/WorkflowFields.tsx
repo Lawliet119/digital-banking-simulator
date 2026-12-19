@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { call, type Schemas } from '../../api/client';
 import { useApi } from '../../auth/AuthProvider';
 import { Field } from '../../components/Field';
 import { accountNumberError, cleanAccountNumber } from '../../lib/account-number';
 import { cashTotal } from '../../lib/cash-count';
 import { formatDateTime } from '../../lib/dates';
+import { formSections } from '../../lib/form-sections';
 import { formatVnd, parseVndInput } from '../../lib/money';
 import {
   buildStartInput,
@@ -18,6 +19,7 @@ import {
 import { CashCount } from './CashCount';
 import { FileInput } from './FileInput';
 import { optionLabel, patternLabel } from './labels';
+import { Section } from './TaskLayout';
 
 type StartField = Schemas['StartFieldDto'];
 type AccountContext = Schemas['AccountContextDto'];
@@ -169,99 +171,118 @@ function StaffSelect({
   );
 }
 
-/** The inputs of a form, by the type of each field. */
+/** The inputs of a form under their headings, `title` for the fields that name none; `extra` closes it. */
 export function WorkflowFields({
   form,
+  title,
+  extra,
   onChange,
 }: {
   form: ReturnType<typeof useWorkflowForm>;
+  title: string;
+  extra?: ReactNode;
+  onChange: (key: string, value: string) => void;
+}) {
+  const groups = formSections(form.fields, form.shown, title);
+  if (extra && groups.length === 0) groups.push({ title, fields: [] });
+  return (
+    <>
+      {groups.map((group, index) => (
+        <Section key={group.title} title={group.title}>
+          {group.fields.map(field => (
+            <div
+              key={field.key}
+              className={field.required || field.requiredIf ? 'tf-cell tf-required' : 'tf-cell'}
+            >
+              <FieldInput form={form} field={field} onChange={onChange} />
+            </div>
+          ))}
+          {index === groups.length - 1 && extra}
+        </Section>
+      ))}
+    </>
+  );
+}
+
+/** The input of one field, by its type. */
+function FieldInput({
+  form,
+  field,
+  onChange,
+}: {
+  form: ReturnType<typeof useWorkflowForm>;
+  field: StartField;
   onChange: (key: string, value: string) => void;
 }) {
   const { values, context, accountKey, problemOf } = form;
+  const value = values[field.key] ?? '';
+  if (field.type === 'staff')
+    return <StaffSelect field={field} value={value} onChange={next => onChange(field.key, next)} />;
+  if (field.type === 'cash_count')
+    return (
+      <CashCount
+        label={field.label}
+        value={value}
+        expected={form.expectedOf(field)}
+        error={problemOf(field)}
+        onChange={next => onChange(field.key, next)}
+      />
+    );
+  if (field.type === 'file')
+    return (
+      <FileInput
+        label={field.label}
+        error={problemOf(field)}
+        onChange={next => onChange(field.key, next)}
+        onBusy={busy => form.setUploading(count => count + (busy ? 1 : -1))}
+      />
+    );
+  if (['select', 'fraud_flag', 'graph_alert'].includes(field.type))
+    return (
+      <div className="field">
+        <label htmlFor={`f-${field.key}`}>{field.label}</label>
+        <select
+          id={`f-${field.key}`}
+          value={value}
+          aria-invalid={problemOf(field) ? true : undefined}
+          onChange={event => onChange(field.key, event.target.value)}
+        >
+          <option value="">Chọn</option>
+          {(field.type === 'select'
+            ? (field.options ?? []).map(option => ({
+                value: option,
+                label: optionLabel(option),
+              }))
+            : referenceOptions(field, context)
+          ).map(option => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        {problemOf(field) && <small className="field-error">{problemOf(field)}</small>}
+      </div>
+    );
+  const money = field.type === 'money';
+  const numeric = money || ['account_number', 'id_number'].includes(field.type);
+  const parsed = money ? parseVndInput(value) : null;
   return (
-    <>
-      {form.shown.map(field => {
-        const value = values[field.key] ?? '';
-        if (field.type === 'staff')
-          return (
-            <StaffSelect
-              key={field.key}
-              field={field}
-              value={value}
-              onChange={next => onChange(field.key, next)}
-            />
-          );
-        if (field.type === 'cash_count')
-          return (
-            <CashCount
-              key={field.key}
-              label={field.label}
-              value={value}
-              expected={form.expectedOf(field)}
-              error={problemOf(field)}
-              onChange={next => onChange(field.key, next)}
-            />
-          );
-        if (field.type === 'file')
-          return (
-            <FileInput
-              key={field.key}
-              label={field.label}
-              error={problemOf(field)}
-              onChange={next => onChange(field.key, next)}
-              onBusy={busy => form.setUploading(count => count + (busy ? 1 : -1))}
-            />
-          );
-        if (['select', 'fraud_flag', 'graph_alert'].includes(field.type))
-          return (
-            <div className="field" key={field.key}>
-              <label htmlFor={`f-${field.key}`}>{field.label}</label>
-              <select
-                id={`f-${field.key}`}
-                value={value}
-                aria-invalid={problemOf(field) ? true : undefined}
-                onChange={event => onChange(field.key, event.target.value)}
-              >
-                <option value="">Chọn</option>
-                {(field.type === 'select'
-                  ? (field.options ?? []).map(option => ({
-                      value: option,
-                      label: optionLabel(option),
-                    }))
-                  : referenceOptions(field, context)
-                ).map(option => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              {problemOf(field) && <small className="field-error">{problemOf(field)}</small>}
-            </div>
-          );
-        const money = field.type === 'money';
-        const numeric = money || ['account_number', 'id_number'].includes(field.type);
-        const parsed = money ? parseVndInput(value) : null;
-        return (
-          <Field
-            key={field.key}
-            label={field.label}
-            value={value}
-            type={field.type === 'email' ? 'email' : 'text'}
-            inputMode={numeric ? 'numeric' : undefined}
-            autoComplete="off"
-            className={numeric ? 'mono' : undefined}
-            hint={
-              parsed
-                ? formatVnd(parsed)
-                : field.key === accountKey
-                  ? (context?.ownerName ?? undefined)
-                  : undefined
-            }
-            error={problemOf(field)}
-            onChange={event => onChange(field.key, event.target.value)}
-          />
-        );
-      })}
-    </>
+    <Field
+      label={field.label}
+      value={value}
+      type={field.type === 'email' ? 'email' : 'text'}
+      inputMode={numeric ? 'numeric' : undefined}
+      autoComplete="off"
+      className={numeric ? 'mono' : undefined}
+      hint={
+        parsed
+          ? formatVnd(parsed)
+          : field.key === accountKey
+            ? (context?.ownerName ?? undefined)
+            : undefined
+      }
+      error={problemOf(field)}
+      onChange={event => onChange(field.key, event.target.value)}
+    />
   );
 }

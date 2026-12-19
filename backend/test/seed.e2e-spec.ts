@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { generateDevKeys } from '../src/scripts/dev-auth';
@@ -270,10 +270,19 @@ describe('DBS-70 Demo Data Seed CLI (offline e2e)', () => {
         readFileSync(join(__dirname, '..', 'tsconfig.build.json'), 'utf8'),
       ) as { exclude: string[] };
       expect(build.exclude).toContain('src/scripts/dev-auth*.ts');
-      expect(build.exclude.filter(e => e.includes('seed'))).toEqual([
-        'src/scripts/seed.ts',
-        'src/scripts/seed-demo.ts',
-      ]);
+      // tsc compiles whatever an included file imports: a script that signs tokens must be left out too.
+      const signers = readdirSync(scripts).filter(
+        file =>
+          file.startsWith('seed') &&
+          file.endsWith('.ts') &&
+          !file.endsWith('.spec.ts') &&
+          !file.startsWith('dev-auth') &&
+          /from\s+'\.\/dev-auth'/.test(source(file)),
+      );
+      expect(build.exclude.filter(e => e.includes('seed')).sort()).toEqual(
+        signers.map(file => `src/scripts/${file}`).sort(),
+      );
+      expect(signers).toEqual(expect.arrayContaining(['seed.ts', 'seed-demo.ts']));
     });
 
     it('TC-252-05c without mintLocalToken (the cloud build), --auth local fails with a clear message and signs nothing', async () => {

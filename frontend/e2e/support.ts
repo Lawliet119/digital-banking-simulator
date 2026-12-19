@@ -196,3 +196,9 @@ export async function mailedCode(sub: string): Promise<string> {
   await expect.poll(read).toBeDefined();
   return (await read()) as string;
 }
+
+/** A decided step keeps its page: read only, beside the progress of the run. */
+export async function expectSent(page: Page) {
+  await expect(page.getByRole('link', { name: 'Về My Tasks' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Tiến độ' })).toBeVisible();
+}

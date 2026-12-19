@@ -30,6 +30,7 @@ import { WorkflowFiles } from './files/workflow-files.service';
 import { noteIssues } from './actions/transfer-note';
 import { TaskInputs } from './task-inputs';
 import { runWithAfterCommit } from './engine/after-commit';
+import { runProgress } from './engine/progress';
 import { noAssignee, WorkflowEngine } from './engine/workflow-engine';
 import { StaffDirectoryService, type StaffKind } from './staff/staff-directory.service';
 import type {
@@ -38,6 +39,7 @@ import type {
   DepositAllowanceDto,
   FieldValueDto,
   InstanceDetailDto,
+  ProgressStepDto,
   InstanceSummaryDto,
   StaffMemberDto,
   StaffMeDto,
@@ -548,6 +550,7 @@ export class WorkflowService {
           at: step.at.toISOString(),
         })),
         openTask: open[0] ? { id: open[0].id, assigneeEmail: open[0].email } : null,
+        progress: await this.progress(manager, id, row.graph),
       };
     });
   }
@@ -616,7 +619,8 @@ export class WorkflowService {
       return {
         ...toSummary(row),
         transfer,
-        history: row.assigneeId === user.userId ? await this.history(manager, row) : [],
+        history: row.assigneeId === user.userId ? await this.history(manager, row, fields) : [],
+        progress: await this.progress(manager, row.instanceId, row.graph),
         canReject: !cannotReject(row.graph, row.nodeId),
         requireNote: human?.requireNote ?? false,
         requireApproveNote: human?.requireApproveNote ?? false,
@@ -634,16 +638,45 @@ export class WorkflowService {
     });
   }
 
+  /** Every step of a run: taken, being waited for, and ahead. */
+  private async progress(
+    manager: EntityManager,
+    instanceId: string,
+    graph: WorkflowGraph,
+  ): Promise<ProgressStepDto[]> {
+    const steps = await manager.query<{ nodeId: string; outcome: string; at: Date }[]>(
+      `SELECT node_id AS "nodeId", outcome, at FROM workflow_steps
+        WHERE instance_id = $1 ORDER BY id`,
+      [instanceId],
+    );
+    const people = await manager.query<{ nodeId: string; by: string }[]>(
+      `SELECT t.node_id AS "nodeId", s.email AS by
+         FROM workflow_tasks t JOIN staff_directory s ON s.user_id = t.assignee_id
+        WHERE t.instance_id = $1`,
+      [instanceId],
+    );
+    const starter = await manager.query<{ email: string }[]>(
+      `SELECT s.email FROM workflow_instances i JOIN staff_directory s ON s.user_id = i.started_by
+        WHERE i.id = $1`,
+      [instanceId],
+    );
+    return runProgress(graph, steps, people, starter[0]?.email ?? null);
+  }
+
   /** The steps of the run already answered, so the next person knows what was concluded and why. */
-  private async history(manager: EntityManager, task: TaskRow): Promise<TaskHistoryDto[]> {
+  private async history(
+    manager: EntityManager,
+    task: TaskRow,
+    fields: FieldValueDto[],
+  ): Promise<TaskHistoryDto[]> {
     const rows = await manager.query<
       { nodeId: string; decision: string; note: string | null; by: string; at: Date }[]
     >(
       `SELECT t.node_id AS "nodeId", t.decision, t.note, s.email AS by, t.decided_at AS at
          FROM workflow_tasks t JOIN staff_directory s ON s.user_id = t.assignee_id
-        WHERE t.instance_id = $1 AND t.status <> 'OPEN' AND t.id <> $2
+        WHERE t.instance_id = $1 AND t.status <> 'OPEN'
         ORDER BY t.decided_at, t.id`,
-      [task.instanceId, task.id],
+      [task.instanceId],
     );
     return rows.map(row => {
       const config = task.graph.nodes.find(node => node.id === row.nodeId)?.config as HumanConfig;
@@ -657,6 +690,9 @@ export class WorkflowService {
         note: row.note,
         by: row.by,
         at: row.at.toISOString(),
+        fields: fields.filter(field =>
+          stepFields(task.graph, row.nodeId).some(filled => filled.key === field.key),
+        ),
       };
     });
   }
@@ -839,12 +875,19 @@ export class WorkflowService {
           type: field.type,
           value: name,
           fileId: raw,
+          ...(field.section && { section: field.section }),
         });
         continue;
       }
       const value =
         field.type === 'staff' ? ((await this.staff.find(manager, raw))?.email ?? raw) : raw;
-      out.push({ key: field.key, label: field.label, type: field.type, value });
+      out.push({
+        key: field.key,
+        label: field.label,
+        type: field.type,
+        value,
+        ...(field.section && { section: field.section }),
+      });
     }
     return out;
   }

@@ -2987,6 +2987,11 @@ export interface components {
       staffFilter?: {
         [key: string]: unknown;
       };
+      /**
+       * @description The heading the field is shown under, when its step has more than one block.
+       * @example Liên hệ người nhận
+       */
+      section?: string;
     };
     StartableWorkflowDto: {
       /** @example counter-deposit */
@@ -3062,6 +3067,11 @@ export interface components {
        * @example 5b0d2a9e-3c41-4f6a-9d2b-7e8f1a2b3c4d
        */
       fileId?: string;
+      /**
+       * @description The heading the field is shown under, if it has one.
+       * @example Điều tra
+       */
+      section?: string;
     };
     StepDto: {
       /** @example big */
@@ -3088,6 +3098,33 @@ export interface components {
       id: string;
       /** @example checker@dbs.local */
       assigneeEmail: string;
+    };
+    ProgressStepDto: {
+      /** @example conclude */
+      nodeId: string;
+      /** @example Kết luận */
+      label: string;
+      /**
+       * @example human
+       * @enum {string}
+       */
+      type: 'start' | 'guard' | 'human' | 'api' | 'end';
+      /**
+       * @description `pending` steps are the way ahead if every step is approved.
+       * @example current
+       * @enum {string}
+       */
+      state: 'done' | 'current' | 'pending' | 'failed';
+      /**
+       * @description The person of a Human step, or the staff member who started the run.
+       * @example checker@dbs.local
+       */
+      by: string | null;
+      /**
+       * Format: date-time
+       * @example null
+       */
+      at: string | null;
     };
     InstanceDetailDto: {
       /**
@@ -3121,6 +3158,7 @@ export interface components {
       fields: components['schemas']['FieldValueDto'][];
       steps: components['schemas']['StepDto'][];
       openTask: components['schemas']['OpenTaskDto'] | null;
+      progress: components['schemas']['ProgressStepDto'][];
     };
     TaskSummaryDto: {
       /**
@@ -3213,6 +3251,8 @@ export interface components {
        * @example 2026-12-18T09:00:00.000Z
        */
       at: string;
+      /** @description What this step filled */
+      fields: components['schemas']['FieldValueDto'][];
     };
     TaskAccountDto: {
       /** @example 100000000123 */
@@ -3322,8 +3362,9 @@ export interface components {
        */
       fillsFields: boolean;
       transfer: components['schemas']['TaskTransferDto'] | null;
-      /** @description The steps answered before this one */
+      /** @description The steps of the run answered so far */
       history: components['schemas']['TaskHistoryDto'][];
+      progress: components['schemas']['ProgressStepDto'][];
       /**
        * @description This step can be turned down
        * @example true

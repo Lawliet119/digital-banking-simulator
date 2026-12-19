@@ -210,7 +210,7 @@ describe('Workflow dispute', () => {
     await dispute(sender, await transfer(), { reason: 'NOPE', description: 'x' }).expect(400);
   });
 
-  it('TC-DS-13 the whole way: investigate, contact, returned once, concluded, answered', async () => {
+  it('TC-DS-13 the whole way: investigate and contact, returned once, concluded, answered', async () => {
     const id = await transfer();
     const before = await balances();
     await dispute(sender, id).expect(202);
@@ -220,8 +220,12 @@ describe('Workflow dispute', () => {
     const refused = await decide(first.holder, first.id, 'rejected').expect(422);
     expect(refused.body).toMatchObject({ errorCode: 'WORKFLOW_INPUT_INVALID' });
 
-    await step(id, 'investigate', 'approved', FINDINGS);
-    await step(id, 'contact', 'approved', { input: { contactResult: 'REFUSED' } });
+    // What the recipient said is asked for in the same step.
+    const unasked = await decide(first.holder, first.id, 'approved', FINDINGS).expect(422);
+    expect(unasked.body).toMatchObject({ errorCode: 'WORKFLOW_INPUT_INVALID' });
+    await step(id, 'investigate', 'approved', {
+      input: { ...FINDINGS.input, contactResult: 'REFUSED' },
+    });
     await step(id, 'conclude', 'rejected', { note: 'Thiếu sao kê' });
 
     // The maker is told what the checker said.
@@ -230,8 +234,28 @@ describe('Workflow dispute', () => {
       .body as {
       canReject: boolean;
       transfer: { amount: string; recipientName: string };
-      history: { title: string; answer: string; note: string | null }[];
+      history: {
+        title: string;
+        answer: string;
+        note: string | null;
+        fields: { key: string; section?: string }[];
+      }[];
+      progress: { nodeId: string; state: string }[];
     };
+    expect(shown.history[0].fields.map(field => field.key)).toEqual([
+      'findings',
+      'proposal',
+      'contactResult',
+    ]);
+    expect(shown.progress.map(one => `${one.nodeId}:${one.state}`)).toEqual([
+      'start:done',
+      'investigate:done',
+      'conclude:done',
+      'investigate2:current',
+      'conclude2:pending',
+      'reply:pending',
+      'done:pending',
+    ]);
     expect(shown.canReject).toBe(false);
     expect(shown.transfer).toMatchObject({ amount: '1000', recipientName: 'Nguyễn ••• Anh' });
     expect(shown.history.at(-1)).toMatchObject({
@@ -269,7 +293,7 @@ describe('Workflow dispute', () => {
     expect(await balances()).toEqual(before);
   });
 
-  it('TC-DS-14 money not received skips contacting the recipient', async () => {
+  it('TC-DS-14 money not received asks nothing about the recipient', async () => {
     const id = await transfer();
     await dispute(sender, id, { reason: 'NOT_RECEIVED', description: 'Chưa nhận' }).expect(202);
     await step(id, 'investigate', 'approved', FINDINGS);
@@ -340,39 +364,76 @@ describe('Workflow dispute', () => {
   });
 });
 
+/** Reverts migrations, newest first, up to and including the named one. */
+async function undoThrough(db: Awaited<ReturnType<typeof createTempDatabase>>, name: string) {
+  for (;;) {
+    const [last] = (await db.runner.query(
+      'SELECT name FROM migrations ORDER BY id DESC LIMIT 1',
+    )) as { name: string }[];
+    await migrate(db.url, 'undoLast');
+    if (last.name === name) return;
+  }
+}
+
+/** A run of `dispute` waiting on one of its versions, made by a user of its own. */
+async function pinRun(db: Awaited<ReturnType<typeof createTempDatabase>>, version: number) {
+  const [{ id }] = (await db.runner.query(
+    'INSERT INTO users (cognito_sub) VALUES ($1) RETURNING id',
+    [randomUUID()],
+  )) as { id: string }[];
+  await db.runner.query(
+    `INSERT INTO workflow_instances (version_id, started_by, status, idempotency_key)
+     SELECT v.id, $1, 'WAITING', 'k' FROM workflow_versions v
+       JOIN workflow_definitions d ON d.id = v.definition_id
+      WHERE d.key = 'dispute' AND v.version = $2`,
+    [id, version],
+  );
+}
+
 describe('migration 1795000059000: the dispute workflow', () => {
   it('TC-DS-30 reverts cleanly with no run, and refuses once a customer has asked', async () => {
     const db = await createTempDatabase();
     const planted = () =>
       db.runner.query(`SELECT count(*)::int AS n FROM workflow_definitions WHERE key='dispute'`);
-    /** Reverts migrations, newest first, up to and including the one under test. */
-    const undo = async () => {
-      for (;;) {
-        const [last] = (await db.runner.query(
-          'SELECT name FROM migrations ORDER BY id DESC LIMIT 1',
-        )) as { name: string }[];
-        await migrate(db.url, 'undoLast');
-        if (last.name === 'AddTransferDispute1795000059000') return;
-      }
-    };
+    const undo = () => undoThrough(db, 'AddTransferDispute1795000059000');
     try {
       await migrate(db.url);
       await undo();
       expect(await planted()).toEqual([{ n: 0 }]);
       await migrate(db.url);
       expect(await planted()).toEqual([{ n: 1 }]);
-      const [{ id }] = (await db.runner.query(
-        'INSERT INTO users (cognito_sub) VALUES ($1) RETURNING id',
-        [randomUUID()],
-      )) as { id: string }[];
-      await db.runner.query(
-        `INSERT INTO workflow_instances (version_id, started_by, status, idempotency_key)
-         SELECT v.id, $1, 'WAITING', 'k' FROM workflow_versions v
-           JOIN workflow_definitions d ON d.id = v.definition_id WHERE d.key = 'dispute'`,
-        [id],
-      );
+      await pinRun(db, 1);
       await expect(undo()).rejects.toThrow(/Refusing to remove the dispute workflow/);
       expect(await planted()).toEqual([{ n: 1 }]);
+    } finally {
+      await db.drop();
+    }
+  });
+});
+
+describe('migration 1795000060000: the one-step dispute', () => {
+  it('TC-DS-31 goes back to the two-step version, and refuses once a run is pinned to the new one', async () => {
+    const db = await createTempDatabase();
+    const versions = () =>
+      db.runner.query(
+        `SELECT v.version, v.status FROM workflow_versions v
+           JOIN workflow_definitions d ON d.id = v.definition_id
+          WHERE d.key = 'dispute' ORDER BY v.version`,
+      );
+    const undo = () => undoThrough(db, 'PublishDisputeOneStep1795000060000');
+    const oneStep = [
+      { version: 1, status: 'inactive' },
+      { version: 2, status: 'published' },
+    ];
+    try {
+      await migrate(db.url);
+      await undo();
+      expect(await versions()).toEqual([{ version: 1, status: 'published' }]);
+      await migrate(db.url);
+      expect(await versions()).toEqual(oneStep);
+      await pinRun(db, 2);
+      await expect(undo()).rejects.toThrow(/Refusing to remove a version of dispute/);
+      expect(await versions()).toEqual(oneStep);
     } finally {
       await db.drop();
     }
