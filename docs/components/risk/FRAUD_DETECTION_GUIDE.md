@@ -311,7 +311,7 @@ stateDiagram-v2
 
 Mọi lần xem chi tiết và review đều ghi nhật ký. Kết luận của nhân viên là **nhãn thật** dùng để chỉnh luật về sau.
 
-**Khóa tài khoản từ màn chi tiết cờ.** Review **không** đổi `accounts.status`: tài khoản nhận có thể là nạn nhân bị lợi dụng, nên khóa là một việc riêng. Trang chi tiết hiện nút «Khóa xem xét» ở mỗi phía cho operator loại maker; nút mở form của workflow `fraud-review` với số tài khoản điền sẵn ([ADR-26](../../adr/0026-fraud-review-lock.md)). Cờ chỉ đóng thành `CONFIRMED_FRAUD` khi checker chọn «Khóa thật»; «Bỏ khóa» giữ nguyên cờ. Nút chỉ hiện với tài khoản `ACTIVE`; tài khoản đã khóa hiện nhãn «Bị khóa»; tài khoản hệ thống (`null`) và chuyển nội bộ cùng chủ (`sameOwner`, chỉ còn nút bên gửi) không có nút.
+**Khóa tài khoản từ màn chi tiết cờ.** Review **không** đổi `accounts.status`: tài khoản nhận có thể là nạn nhân bị lợi dụng, nên khóa là một việc riêng. Trang chi tiết hiện nút «Khóa xem xét» ở mỗi phía cho operator loại maker; nút mở form của workflow `fraud-review` ngay trên trang, điền sẵn số tài khoản, lý do và cờ ([ADR-26](../../adr/0026-fraud-review-lock.md)). Cờ chỉ đóng thành `CONFIRMED_FRAUD` khi checker chọn «Khóa thật»; «Bỏ khóa» giữ nguyên cờ. Nút chỉ hiện với tài khoản `ACTIVE`; tài khoản đã khóa hiện nhãn «Bị khóa»; tài khoản hệ thống (`null`) và chuyển nội bộ cùng chủ (`sameOwner`, chỉ còn nút bên gửi) không có nút.
 
 ### 4.6 Cấu hình luật có phiên bản (UC-12)
 

@@ -1,80 +1,30 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import type { FormEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { call, callWithMeta } from '../../api/client';
-import { ApiProblem } from '../../api/problem';
-import { useApi } from '../../auth/AuthProvider';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { PageHead } from '../../components/ui';
-import { beginAttempt, settleAttempt } from '../../lib/idempotency';
 import { TaskShell } from './TaskLayout';
-import { useWorkflowForm, WorkflowFields } from './WorkflowFields';
+import { useStartRun } from './useStartRun';
+import { WorkflowFields } from './WorkflowFields';
 
 /** `/workflow/start/:key`: the start form built from the fields the published version declares. */
 export function StartFormPage() {
   const { key = '' } = useParams();
-  const api = useApi();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const startable = useQuery({
-    queryKey: ['workflow', 'startable'],
-    queryFn: () => call(api.GET('/v1/workflows/startable')),
-  });
   const [query] = useSearchParams();
-  const [edited, setValues] = useState<Record<string, string>>({});
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<unknown>();
-
-  const workflow = startable.data?.find(item => item.key === key);
-  const fields = workflow?.fields ?? [];
   // A link from another staff screen may name the account; what is typed afterwards wins.
-  const given: Record<string, string> = { ...edited };
-  for (const field of fields) {
-    const named = query.get(field.key);
-    if (field.type === 'account_number' && named && !(field.key in edited))
-      given[field.key] = named;
-  }
-  const form = useWorkflowForm(fields, given);
-  const attempt = `workflow-start:${key}`;
+  const { startable, workflow, form, set, submit, sending, error } = useStartRun(key, fields =>
+    Object.fromEntries(
+      fields
+        .filter(field => field.type === 'account_number' && query.get(field.key))
+        .map(field => [field.key, query.get(field.key) ?? '']),
+    ),
+  );
 
-  function set(name: string, value: string) {
-    setValues(current => {
-      const next = { ...current, [name]: value };
-      // A flag or an alert belongs to one account: another number empties the choice.
-      if (name === form.accountKey)
-        for (const field of fields)
-          if (field.type === 'fraud_flag' || field.type === 'graph_alert') delete next[field.key];
-      return next;
-    });
-  }
-
-  async function submit(event: FormEvent) {
+  async function send(event: FormEvent) {
     event.preventDefault();
-    if (!form.check() || !workflow) return;
-    const idempotencyKey = beginAttempt(attempt);
-    setSending(true);
-    setError(undefined);
-    let status: number | undefined;
-    try {
-      const { data } = await callWithMeta(
-        api.POST('/v1/workflows/{key}/start', {
-          params: { path: { key }, header: { 'Idempotency-Key': idempotencyKey } },
-          body: { input: form.input() },
-        }),
-      );
-      status = 202;
-      settleAttempt(attempt, status);
-      void navigate(`/workflow/runs/${data.instanceId}`);
-    } catch (caught) {
-      status = caught instanceof ApiProblem ? caught.status : undefined;
-      settleAttempt(attempt, status);
-      setError(caught);
-      // Someone else may have deposited into the account since the form asked.
-      void queryClient.invalidateQueries({ queryKey: ['workflow', 'deposit-allowance'] });
-    } finally {
-      setSending(false);
-    }
+    const run = await submit();
+    if (run) void navigate(`/workflow/runs/${run.instanceId}`);
   }
 
   if (startable.isSuccess && !workflow) {
@@ -93,7 +43,7 @@ export function StartFormPage() {
       back={{ to: '/workflow/start', label: 'Quay lại' }}
       title={workflow?.name ?? 'Start Flow'}
       meta={workflow && <span className="flow-version">v{workflow.version}</span>}
-      onSubmit={event => void submit(event)}
+      onSubmit={event => void send(event)}
       actions={
         workflow && (
           <>
@@ -111,7 +61,7 @@ export function StartFormPage() {
         )
       }
     >
-      <ErrorBanner error={startable.error ?? error} />
+      <ErrorBanner error={error} />
       {workflow && <WorkflowFields form={form} title="Thông tin yêu cầu" onChange={set} />}
     </TaskShell>
   );

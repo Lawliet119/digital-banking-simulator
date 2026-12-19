@@ -53,7 +53,7 @@ Một lượt khoảng 15 phút, chỉ dùng trình duyệt, theo đúng một c
 
 | Bước | Làm | Thấy gì | Điều cần nói |
 |---|---|---|---|
-| E1 | Tab Nhân viên (maker) → **Tìm tài khoản** → số tài khoản khách mới → **Khóa xem xét** → chọn checker → **Bắt đầu** | Trạng thái **Bị khóa**, checker có một task | Không ai tự khóa một mình: maker mở, checker được chỉ định quyết |
+| E1 | Tab Nhân viên (maker) → **Tìm tài khoản** → số tài khoản khách mới → **Khóa xem xét** → trong hộp form chọn lý do, checker → **Gửi** → **Đóng** | Trạng thái **Bị khóa**, checker có một task | Không ai tự khóa một mình: maker mở, checker được chỉ định quyết |
 | E2 | Tab Khách mới → bấm **Chuyển tiền** | Bị đưa về màn đăng nhập: «Phiên đã hết hạn hoặc bị thu hồi» | Khóa là thu hồi **mọi** phiên ngay (mốc thu hồi trong Valkey), không đợi token 15 phút hết hạn |
 | E3 | Tab checker → **My Tasks** → mở task → **Bỏ khóa** (hoặc **Khóa thật**, vĩnh viễn: dùng khách bỏ đi) | **Hoạt động** | Khóa thật không mở lại được, kể cả bằng API (ADR-26) |
 | E4 | Tab Nhân viên → **Cảnh báo rửa tiền** → mở một cảnh báo (dữ liệu từ `seed-ml-marks.mjs`, chu trình B→C→A) → **Đã xem xét** hoặc **Bỏ qua đường dây** → xác nhận | Alert chuyển sang REVIEWED hoặc DISMISSED | «Bỏ qua đường dây» thì cờ mở thành «Báo nhầm»; muốn khóa thì khóa xem xét từng tài khoản |

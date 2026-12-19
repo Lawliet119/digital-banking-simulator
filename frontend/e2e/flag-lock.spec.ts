@@ -2,8 +2,8 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { freshSub, signIn, staffMember } from './support';
 
 /**
- * TC-FLAG-LOCK-20.. (ADR-26): each side of a flag offers a maker "Khóa xem xét", a link to the start form of
- * `fraud-review` with that account filled in; nothing is locked from this page, and reviewing a flag never
+ * TC-FLAG-LOCK-20.. (ADR-26): each side of a flag offers a maker "Khóa xem xét", which opens the start
+ * form of `fraud-review` over the page with that account filled in; nothing is locked from this page, and reviewing a flag never
  * locks. The flag API is replaced here so each case controls the two accounts exactly.
  */
 const TRANSFER_ID = '5e3a0cbf-4f6d-4c79-8a21-8d9f1e3c4a66';
@@ -71,40 +71,47 @@ async function open(page: Page, request: APIRequestContext) {
   await expect(page.getByTestId('flag-score')).toHaveText('65');
 }
 
-const lockLink = (page: Page, side: 'from' | 'to') =>
-  page.getByTestId(`flag-lock-${side}`).getByRole('link', { name: 'Khóa xem xét' });
+const lockButton = (page: Page, side: 'from' | 'to') =>
+  page.getByTestId(`flag-lock-${side}`).getByRole('button', { name: 'Khóa xem xét' });
 
-test('TC-FLAG-LOCK-20: two active accounts of two customers each link to the review lock of that account', async ({
+test('TC-FLAG-LOCK-20: each of two active accounts of two customers opens the review lock of that account', async ({
   page,
   request,
 }) => {
   const api = await mockApi(page, { flag: FLAG });
   await open(page, request);
-  await expect(lockLink(page, 'from')).toHaveAttribute(
-    'href',
-    '/workflow/start/fraud-review?accountNumber=100000000006',
-  );
-  await expect(lockLink(page, 'to')).toHaveAttribute(
-    'href',
-    '/workflow/start/fraud-review?accountNumber=100000000007',
-  );
+  const dialog = page.getByRole('dialog');
+  for (const [side, number] of [
+    ['from', '100000000006'],
+    ['to', '100000000007'],
+  ] as const) {
+    await lockButton(page, side).click();
+    await expect(dialog.getByLabel('Số tài khoản')).toHaveValue(number);
+    await expect(dialog.getByLabel('Lý do')).toHaveValue('fraud_flag');
+    await dialog.getByRole('button', { name: 'Hủy' }).click();
+    await expect(dialog).toHaveCount(0);
+  }
   expect(api.calls).toEqual([]);
 });
 
-test('TC-FLAG-LOCK-21: following the link sends nothing by itself', async ({ page, request }) => {
+test('TC-FLAG-LOCK-21: opening the form sends nothing by itself and stays on the flag', async ({
+  page,
+  request,
+}) => {
   const api = await mockApi(page, { flag: FLAG });
   await open(page, request);
-  await lockLink(page, 'from').click();
-  await expect(page.getByLabel('Số tài khoản')).toHaveValue('100000000006');
+  await lockButton(page, 'from').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/operator/fraud-flags/${TRANSFER_ID}$`));
   expect(api.calls).toEqual([]);
 });
 
-test('TC-FLAG-LOCK-22: an operator who is not a maker has no lock link', async ({ page }) => {
+test('TC-FLAG-LOCK-22: an operator who is not a maker has no lock button', async ({ page }) => {
   await mockApi(page, { flag: FLAG });
   await signIn(page, 'operator', freshSub('operator'));
   await page.goto(`/operator/fraud-flags/${TRANSFER_ID}`);
   await expect(page.getByTestId('flag-score')).toHaveText('65');
-  await expect(page.getByRole('link', { name: 'Khóa xem xét' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Khóa xem xét' })).toHaveCount(0);
 });
 
 test('TC-FLAG-LOCK-23: reviewing a flag as fraud starts no lock', async ({ page, request }) => {
@@ -117,15 +124,15 @@ test('TC-FLAG-LOCK-23: reviewing a flag as fraud starts no lock', async ({ page,
   expect(api.calls.filter(call => call.url.includes('/start'))).toEqual([]);
 });
 
-test('TC-FLAG-LOCK-24: a locked account shows its state instead of a link', async ({
+test('TC-FLAG-LOCK-24: a locked account shows its state instead of a button', async ({
   page,
   request,
 }) => {
   await mockApi(page, { flag: { ...FLAG, fromAccountStatus: 'LOCKED' } });
   await open(page, request);
   await expect(page.getByTestId('flag-from-locked')).toHaveText('Bị khóa');
-  await expect(lockLink(page, 'to')).toBeVisible();
-  await expect(lockLink(page, 'from')).toHaveCount(0);
+  await expect(lockButton(page, 'to')).toBeVisible();
+  await expect(lockButton(page, 'from')).toHaveCount(0);
 });
 
 test('TC-FLAG-LOCK-25: the same owner on both sides, or an account with no status, hides that link', async ({
@@ -134,8 +141,8 @@ test('TC-FLAG-LOCK-25: the same owner on both sides, or an account with no statu
 }) => {
   await mockApi(page, { flag: { ...FLAG, sameOwner: true } });
   await open(page, request);
-  await expect(lockLink(page, 'from')).toBeVisible();
-  await expect(lockLink(page, 'to')).toHaveCount(0);
+  await expect(lockButton(page, 'from')).toBeVisible();
+  await expect(lockButton(page, 'to')).toHaveCount(0);
   await page.unroute(DETAIL);
   await page.route(DETAIL, route =>
     route.fulfill({
@@ -146,6 +153,6 @@ test('TC-FLAG-LOCK-25: the same owner on both sides, or an account with no statu
   );
   await page.reload();
   await expect(page.getByTestId('flag-score')).toHaveText('65');
-  await expect(lockLink(page, 'to')).toBeVisible();
-  await expect(lockLink(page, 'from')).toHaveCount(0);
+  await expect(lockButton(page, 'to')).toBeVisible();
+  await expect(lockButton(page, 'from')).toHaveCount(0);
 });

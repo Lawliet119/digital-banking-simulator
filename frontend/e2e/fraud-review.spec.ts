@@ -14,13 +14,17 @@ async function startReview(page: Page, owner: Customer, checkerEmail: string) {
   await page.goto('/operator/accounts');
   await page.getByLabel('Tên khách, số tài khoản hoặc mã tài khoản').fill(owner.accountNumber);
   await page.getByRole('button', { name: 'Tìm' }).click();
-  await page.getByRole('link', { name: 'Khóa xem xét' }).click();
-  await expect(page).toHaveURL(/\/workflow\/start\/fraud-review\?accountNumber=\d{12}$/);
-  await expect(page.getByLabel('Số tài khoản')).toHaveValue(owner.accountNumber);
-  await page.getByLabel('Lý do').selectOption({ label: 'Khác' });
-  await page.getByLabel('Người quyết định').selectOption({ label: checkerEmail });
-  await page.getByRole('button', { name: 'Bắt đầu' }).click();
-  await expect(page).toHaveURL(/\/workflow\/runs\/[0-9a-f-]{36}$/);
+  await page.getByRole('button', { name: 'Khóa xem xét' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Số tài khoản')).toHaveValue(owner.accountNumber);
+  await dialog.getByLabel('Lý do').selectOption({ label: 'Khác' });
+  await dialog.getByLabel('Người quyết định').selectOption({ label: checkerEmail });
+  await dialog.getByRole('button', { name: 'Gửi' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('Đã gửi, chờ checker');
+  // The lock is started from the search: the maker stays there, and the button goes with the account.
+  await dialog.getByRole('button', { name: 'Đóng' }).click();
+  await expect(page).toHaveURL(/\/operator\/accounts/);
+  await expect(page.getByRole('button', { name: 'Khóa xem xét' })).toHaveCount(0);
   // The lock revoked the sessions issued up to this second.
   await page.waitForTimeout(1100);
 }
