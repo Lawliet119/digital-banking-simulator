@@ -19,7 +19,9 @@ Lượt đầy đủ (31 phút), p50 / p95 / p99 ms của `POST /v1/transfers`:
 | 200 (5 phút) | 29 / 205 / 774 | 35 / 354 / 1.066 | 33 / 331 / 1.087 |
 | 300 (5 phút) | 52 / 636 / 1.686 | 2.204 / 7.469 / 8.466 | 2.003 / 4.899 / 7.355 |
 | Thành công/giây ở pha 300 | 298 | 268 | 283 |
-| 400: thành công/giây, lỗi | 261, 15,3 % | 220, 27 % (18.441) | 246, 12 % (9.285) |
+| 400: thành công/giây, lỗi | 221, 15,3 % | 160, 27 % (18.441) | 215, 12 % (9.285) |
+
+Ở pha 400, "thành công/giây" là số lệnh trả 201 chia cho thời gian pha, không tính lệnh lỗi (chủ yếu hết hạn chờ 10 giây). `achievedRps` trong `aggregate.json` tính cả lệnh lỗi.
 
 Lượt ngắn (100 → 200 → 300, mỗi pha 2–3 phút), cùng stack, chạy trước lượt đầy đủ:
 
