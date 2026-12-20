@@ -1,0 +1,24 @@
+role          calls  delta_s  mean_ms  buf/call  query
+dbs_api      316333    335.7     1.06      31.8  INSERT INTO ledger_entries(transfer_id,account_id,direction,amount,bal
+dbs_api      316333    231.8     0.73      34.9  INSERT INTO transfers(type,from_account_id,to_account_id,amount,status
+dbs_worker     4605    147.8    32.10    2524.6  SELECT settled_count FROM settle_pending_credits($1::uuid, $2::integer
+dbs_worker       19    130.2  6853.92  744197.5  WITH unsettled AS ( SELECT transfer_id, amount FROM public.pending_cre
+dbs_worker   316333    118.1     0.37      17.2  INSERT INTO notification_log(event_id,kind,user_id,message,correlation
+dbs_api      316333    101.0     0.32      13.7  UPDATE accounts SET balance=balance+$2::bigint, updated_at=clock_times
+dbs_worker       66     90.4  1369.42  101834.8  WITH unsettled AS ( SELECT transfer_id, amount FROM public.pending_cre
+dbs_api      316333     76.5     0.24      20.6  UPDATE idempotency_keys SET transfer_id=$3,response_code=$4,response_b
+dbs_worker   316364     75.4     0.24      13.7  INSERT INTO audit_log (actor_user_id, actor_role, action, outcome, tar
+dbs_api      316333     70.6     0.22      16.0  INSERT INTO idempotency_keys(user_id,idem_key,request_hash) VALUES($1,
+dbs_api      316333     68.4     0.22       6.0  SELECT a.id, a.customer_id AS "customerId", c.user_id AS "userId", a.t
+dbs_api      316333     59.0     0.19      12.4  INSERT INTO pending_credits(transfer_id,account_id,amount) VALUES($1,$
+dbs_api      316333     52.8     0.17       9.2  INSERT INTO outbox_events(event_id,event_type,aggregate_id,payload,cor
+dbs_worker      126     44.2   350.80    7997.0  WITH by_day AS ( SELECT account_id, (created_at AT TIME ZONE $3)::date
+dbs_worker   316333     36.7     0.12       9.4  INSERT INTO processed_events(consumer,event_id) VALUES($1,$2) ON CONFL
+dbs_api      316333     34.9     0.11       7.1  SELECT a.id, a.customer_id AS "customerId", c.user_id AS "userId", a.t
+dbs_worker     9899     28.5     2.88     509.0  SELECT id, event_type, payload FROM outbox_events WHERE published_at I
+dbs_worker      341     26.1    76.47   15464.8  WITH b AS (SELECT clock_timestamp() - make_interval(secs => $1::float8
+dbs_api      316423     21.4     0.07       4.6  SELECT id, pin_hash AS "pinHash", pin_failed_attempts AS failed, CASE 
+dbs_api      316333     21.1     0.07       6.0  SELECT coalesce(sum(a.sent_today), $2)::text AS total FROM accounts a 
+dbs_worker     8337     18.0     2.16     440.7  UPDATE outbox_events SET published_at = clock_timestamp() WHERE id = A
+dbs_api      316678     15.9     0.05       6.0  SELECT CASE WHEN bool_or(a.lock_reason IS DISTINCT FROM $2) THEN $3 WH
+dbs_api      317445     15.1     0.05       6.0  SELECT a.id, a.customer_id AS "customerId", c.user_id AS "userId", a.t

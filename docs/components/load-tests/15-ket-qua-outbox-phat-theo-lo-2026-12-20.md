@@ -43,7 +43,7 @@ Số đo không tách được phần của từng thay đổi. CPU `worker` gi�
 
 - Trong `pg_stat_statements` ([pgss-cumulative.txt](results/outbox-20261220/pgss-cumulative.txt), cộng dồn cả ba lượt), ba câu ghi của consumer (`notification_log`, `audit_log` phía `worker`, `processed_events`) chiếm khoảng 9 % thời gian chạy của 25 câu đầu.
 - Hai câu đọc và đánh dấu của relay trên `outbox_events` chỉ khoảng 30 giây cho cả ba lượt, nên bản thân relay không phải nguyên nhân.
-- Thứ tự đo cũng bất lợi cho nhánh: chạy sau, DB đã có thêm 87.832 lệnh. Chưa đo lặp và đảo thứ tự nên không tách được.
+- Thứ tự đo có thể ảnh hưởng: nhánh chạy sau, DB đã có thêm 87.832 lệnh. Đo lại trên hai DB mới ([báo cáo 16](16-ket-qua-quy-fan-in-outbox-theo-lo-8000-2026-12-20.md)) không còn thấy nhánh chậm hơn.
 
 ## 3. Cấu hình đo
 
