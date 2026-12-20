@@ -7,5 +7,6 @@ export {
   type SendOptions,
   type BatchResult,
   type SqsMessage,
+  type BatchEntry,
 } from './sqs.client';
 export { SqsModule } from './sqs.module';

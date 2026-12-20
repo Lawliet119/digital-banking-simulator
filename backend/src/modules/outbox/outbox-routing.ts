@@ -12,4 +12,16 @@ export const OUTBOX_ROUTES: Readonly<Record<EventType, readonly OutboxQueue[]>> 
   AccountStatusChanged: ['notification'],
 };
 
+/** ADR-17: the relay reads this from the payload; the consumers of the other queues would skip it. */
+export const isDonation = (payload: { deferredCredit?: unknown }): boolean =>
+  payload.deferredCredit === true;
+
+/** The queues that have work to do for this event. */
+export function routesOf(
+  eventType: EventType,
+  payload: { deferredCredit?: unknown },
+): readonly OutboxQueue[] {
+  return isDonation(payload) ? ['notification'] : OUTBOX_ROUTES[eventType];
+}
+
 export const ROUTED_EVENT_TYPES: readonly string[] = Object.keys(OUTBOX_ROUTES);

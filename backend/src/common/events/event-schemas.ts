@@ -64,6 +64,7 @@ export const transferCompletedFields = {
   // Not Joi.alternatives(): its error type, `alternatives.types`, would hide a WRONG_TYPE.
   fromUserId: Joi.string().pattern(UUID).allow(null).required(),
   toUserId: uuid,
+  deferredCredit: Joi.boolean(),
 } satisfies Record<keyof TransferCompleted, Joi.Schema>;
 
 export const accountStatusChangedFields = {

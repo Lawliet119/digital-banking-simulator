@@ -4,6 +4,7 @@ import { type ConfigType } from '@nestjs/config';
 import {
   SQSClient as AwsClient,
   SendMessageCommand,
+  SendMessageBatchCommand,
   ReceiveMessageCommand,
   DeleteMessageCommand,
   ChangeMessageVisibilityCommand,
@@ -26,6 +27,21 @@ export interface SendOptions {
   timeoutMs?: number;
 }
 export type SqsMessage = Message;
+
+export interface BatchEntry {
+  /** Unique within the batch; letters, digits, `-` and `_`, at most 80. */
+  id: string;
+  body: string;
+  attributes?: Record<string, string>;
+}
+
+const stringAttributes = (attributes: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(attributes).map(([key, value]) => [
+      key,
+      { DataType: 'String', StringValue: value },
+    ]),
+  );
 
 /**
  * Name of the message attribute that carries the time (epoch milliseconds) a message was first sent
@@ -92,17 +108,37 @@ export class SqsClient implements OnApplicationShutdown {
       new SendMessageCommand({
         QueueUrl: queue,
         MessageBody: body,
-        MessageAttributes: Object.fromEntries(
-          Object.entries(attributes).map(([key, value]) => [
-            key,
-            { DataType: 'String', StringValue: value },
-          ]),
-        ),
+        MessageAttributes: stringAttributes(attributes),
       }),
       options.timeoutMs === undefined
         ? undefined
         : { abortSignal: AbortSignal.timeout(options.timeoutMs) },
     );
+  }
+
+  /**
+   * Up to 10 messages in one request. Returns the ids SQS confirmed; anything not listed may or may
+   * not have arrived, and the caller sends it again (at-least-once).
+   */
+  async sendBatch(
+    queue: string,
+    entries: readonly BatchEntry[],
+    options: SendOptions = {},
+  ): Promise<string[]> {
+    const result = await this.sdk.send(
+      new SendMessageBatchCommand({
+        QueueUrl: queue,
+        Entries: entries.map(entry => ({
+          Id: entry.id,
+          MessageBody: entry.body,
+          MessageAttributes: stringAttributes(entry.attributes ?? {}),
+        })),
+      }),
+      options.timeoutMs === undefined
+        ? undefined
+        : { abortSignal: AbortSignal.timeout(options.timeoutMs) },
+    );
+    return (result.Successful ?? []).flatMap(entry => (entry.Id === undefined ? [] : [entry.Id]));
   }
 
   async receive(queue: string, options: ReceiveOptions = {}): Promise<Message[]> {
