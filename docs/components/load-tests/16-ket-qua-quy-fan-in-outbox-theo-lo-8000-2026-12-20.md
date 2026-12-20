@@ -48,12 +48,30 @@ Theo báo cáo 14: RDS `db.m7g.large` Multi-AZ, `api` 4 task, `worker` lõi 2–
 
 ## 3. Vì sao chậm hơn báo cáo 14
 
-**Chưa rõ.** Điều đo được:
+**Nguyên nhân khả dĩ nhất (suy luận, chưa kiểm bằng A/B): mỗi lệnh tốn thêm việc từ ADR-27, trên một hệ thống vốn đã sát trần.**
 
-- Hai câu ghi chính chạy chậm hơn mỗi lần gọi, trong khi số trang đọc gần như không đổi: `INSERT INTO ledger_entries` 0,86 ms (báo cáo 14) → 1,04 ms (`main`), 1,06 ms (nhánh); `INSERT INTO transfers` 0,54 → 0,78 và 0,73 ms ([pgss-delta](results/fund-20261220/main/full/pgss-delta.txt)).
-- Các câu mới từ sau báo cáo 14 (tổng tiền ngày của OTP) chỉ tốn khoảng 21 giây trên cả lượt.
+Điều đo được:
 
-Vậy DB làm gần như cùng một việc nhưng mỗi việc chậm hơn. Suy luận, chưa kiểm: ở mức gần kịch CPU, chậm thêm 20–40 % mỗi câu đủ để hàng chờ dài ra nhanh. Nguyên nhân có thể là khác máy chủ vật lý, khác ngày, hoặc thay đổi code chưa nhìn thấy qua `pg_stat_statements`.
+- **Thêm hai lượt đi DB cho mỗi lệnh**, kể cả lệnh 1.000 đ: khóa dòng khách (`FOR NO KEY UPDATE`) và tính tổng tiền trong ngày để quyết định có cần OTP ([`transfer-otp.service.ts`](../../../backend/src/modules/accounts/transfer-otp.service.ts)). Image của báo cáo 14 không có hai câu này.
+- **CPU cao hơn ở cùng thông lượng:**
+
+| Pha (lệnh/giây) | CPU RDS: 14 → `main` | CPU `api` trung bình: 14 → `main` / nhánh |
+|---|---:|---:|
+| 100 | 44 → 50 % | 31 → 40 / 36 % |
+| 200 | 68 → 76 % | 53 → 66 / 61 % |
+| 300 | 92 → 98 % | 74 → 85 / 85 % |
+
+- **Ở 300/s cả DB và `api` đều hết chỗ:** RDS 98–99 %, có task `api` chạm 100 % nhiều phút.
+- **Báo cáo 14 đã đứng sát mép:** p95 từng phút của pha 300 dao động 288–1.690 ms.
+- Mọi câu ghi cũ đều chậm hơn mỗi lần gọi (`INSERT INTO ledger_entries` 0,86 → 1,04 ms, `INSERT INTO transfers` 0,54 → 0,78 ms). Điều này khớp với CPU bận hơn, nhưng cũng không loại được khác biệt máy chủ vật lý.
+
+Đã loại:
+
+- **Cỡ máy và cỡ task:** giống nhau (theo task definition trên ECS). Báo cáo 14 ghi `worker` 0,5 vCPU / 1 GB là nhầm; thực tế cả hai hôm chạy 0,25 vCPU / 512 MB.
+- **Máy phát tải:** CPU trung bình 5 phút cao nhất khoảng 25 % cả hai hôm, chế độ credit không giới hạn (CloudWatch `AWS/EC2`).
+- **Thứ tự chạy:** nhánh chạy trước trên stack mới mà vẫn p95 4,9 giây ở 300/s.
+
+Cách chứng minh: chạy lại image `9729898f` (còn trong ECR) và image hiện tại cùng một buổi.
 
 ## 4. Kết luận cho PR #350
 
