@@ -1,0 +1,8 @@
+# from 2026-12-20T11:17:47Z to 2026-12-20T11:23:52Z, one value per minute
+rds cpu %: 94 7 67 97 96 89 
+api cpu %: 3 58 79 79 68 87 
+worker cpu %: 23 32 85 81 80 70 
+rds connections max: 71 10 71 71 71 61 
+sqs notification sent: 0 10353 16744 15873 15257 15367 
+sqs risk sent: 0 0 0 0 0 0 
+sqs graph sent: 0 0 0 0 0 0 

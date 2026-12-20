@@ -1,0 +1,16 @@
+{"now":"2026-12-20T11:25:30.782Z","events":87832,"unpublished":0,"flagged":0,"lag_p50":"312.42","lag_p95":"431.89","lag_max":"433.41","first_created":"2026-12-20T10:53:43.407Z","last_created":"2026-12-20T11:00:49.155Z","last_published":"2026-12-20T11:07:58.352Z"}
+10:53 created=1658 published=616
+10:54 created=6001 published=3400
+10:55 created=7630 published=3800
+10:56 created=11916 published=3800
+10:57 created=13620 published=4000
+10:58 created=16956 published=4100
+10:59 created=17865 published=4100
+11:00 created=12186 published=5600
+11:01 created=0 published=6100
+11:02 created=0 published=6000
+11:03 created=0 published=3695
+11:04 created=0 published=2431
+11:05 created=0 published=10600
+11:06 created=0 published=14600
+11:07 created=0 published=14990
