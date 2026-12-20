@@ -1,0 +1,6 @@
+2026-12-20T13:41:11Z api running=4 dbs-api:11 image=9e54630eab29092bb00f827a6ddacf49142d8322
+2026-12-20T13:41:14Z worker running=2 dbs-worker:8 image=9e54630eab29092bb00f827a6ddacf49142d8322
+2026-12-20T13:41:17Z worker-graph running=1 dbs-worker-graph:7 image=9e54630eab29092bb00f827a6ddacf49142d8322
+2026-12-20T13:51:29Z api running=4 dbs-api:11 image=9e54630eab29092bb00f827a6ddacf49142d8322
+2026-12-20T13:51:31Z worker running=3 dbs-worker:8 image=9e54630eab29092bb00f827a6ddacf49142d8322
+2026-12-20T13:51:33Z worker-graph running=1 dbs-worker-graph:7 image=9e54630eab29092bb00f827a6ddacf49142d8322

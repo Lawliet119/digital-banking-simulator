@@ -160,7 +160,12 @@ describe('ADR-17 deferred credit (donation account)', () => {
       "SELECT payload FROM outbox_events WHERE aggregate_id=$1 AND event_type='TransferCompleted'",
       [id],
     );
-    expect(event.payload).toMatchObject({ toAccountId: fund.accountId, amount: '250000' });
+    // `deferredCredit` tells the relay that only `notification` has work to do.
+    expect(event.payload).toMatchObject({
+      toAccountId: fund.accountId,
+      amount: '250000',
+      deferredCredit: true,
+    });
 
     const inFlight = await checkLedgerInvariants(db.runner);
     expect(inFlight.status).toBe('PASS');

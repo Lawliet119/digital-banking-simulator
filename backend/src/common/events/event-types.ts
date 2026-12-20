@@ -48,6 +48,11 @@ export interface TransferCompletedCommon extends EventBase {
   toAccountCreatedAt: string;
   /** Owner of the destination account at the time of the transfer. */
   toUserId: string;
+  /**
+   * ADR-17: the money went into a donation account, so only `notification` has work to do and the
+   * relay sends it nowhere else. Absent means false (events written before this field).
+   */
+  deferredCredit?: boolean;
 }
 
 /**

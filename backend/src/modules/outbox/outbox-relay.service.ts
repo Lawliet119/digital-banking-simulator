@@ -12,11 +12,11 @@ import { TransactionService } from '@database/transaction.service';
 import { relayConfig } from '@config/relay.config';
 import { RELAY_DEFAULT_BATCH_SIZE, RELAY_DEFAULT_IDLE_DELAY_MS } from '@config/relay.defaults';
 import { sqsConfig } from '@config/sqs.config';
-import { SqsClient } from '@libs/sqs';
+import { type BatchEntry, SqsClient } from '@libs/sqs';
 import { runsJob } from '@common/app-role/app-role';
 import { safeErrorMetadata } from '@common/logging/logging.options';
 import { PollingLoop } from '@common/utils/polling-loop';
-import { OUTBOX_ROUTES, ROUTED_EVENT_TYPES, type OutboxQueue } from './outbox-routing';
+import { isDonation, ROUTED_EVENT_TYPES, routesOf, type OutboxQueue } from './outbox-routing';
 import type { EventType } from '@common/events';
 
 /** ADR-03 and docs/03 §10: a batch is 100 events. */
@@ -24,9 +24,10 @@ export const RELAY_BATCH_SIZE = RELAY_DEFAULT_BATCH_SIZE;
 /** docs/03 §10: poll every 500 ms when idle, so an event waits well under the 1 s budget. */
 export const RELAY_IDLE_DELAY_MS = RELAY_DEFAULT_IDLE_DELAY_MS;
 /**
- * One batch never starts a new event after 15 s. With two queues per event, the graph copy and a
- * 5 s limit per send, a batch is over within 15 + 3 x 5 = 30 s: inside Postgres' idle-in-transaction limit
- * below and inside the 60 s the worker task gets to stop (`stopTimeout`).
+ * One batch never starts a new event after 15 s. With a 5 s limit per send, the grouped sends of a
+ * chunk (side by side), then two queues per event and the graph copy, a batch is over within
+ * 15 + 5 + 3 x 5 = 35 s: inside Postgres' idle-in-transaction limit below and inside the 60 s the
+ * worker task gets to stop (`stopTimeout`).
  */
 export const RELAY_BATCH_BUDGET_MS = 15_000;
 export const RELAY_SEND_TIMEOUT_MS = 5_000;
@@ -48,10 +49,38 @@ export const RELAY_QUARANTINE_AFTER_ATTEMPTS = 5;
  */
 const RELAY_IDLE_IN_TRANSACTION_MS = 60_000;
 
+/** SQS takes at most 10 messages in one batch request. */
+const RELAY_SEND_GROUP = 10;
+/** A larger body is sent on its own, so ten of them never pass the request size limit of SQS. */
+const RELAY_GROUPABLE_BYTES = 25_000;
+
 interface PendingEvent {
   id: string;
   event_type: EventType;
-  payload: { correlationId?: unknown };
+  payload: { correlationId?: unknown; deferredCredit?: unknown };
+}
+
+function messageOf(event: PendingEvent): { body: string; attributes: Record<string, string> } {
+  return {
+    body: JSON.stringify(event.payload),
+    attributes: {
+      eventType: event.event_type,
+      ...(typeof event.payload.correlationId === 'string'
+        ? { correlationId: event.payload.correlationId }
+        : {}),
+    },
+  };
+}
+
+/** One confirmed send of one event to one queue. */
+const sentKey = (url: string, id: string) => `${url} ${id}`;
+
+/** What the grouped sends of one run have done so far. */
+interface SentAhead {
+  confirmed: Set<string>;
+  /** A group of a core queue failed: SQS is in trouble, so the rest of the run goes one by one. */
+  off: boolean;
+  graphFailed: boolean;
 }
 
 export interface RelayResult {
@@ -158,7 +187,8 @@ export const PENDING_BATCH_SQL = `SELECT id, event_type, payload FROM outbox_eve
  * Moves events from `outbox_events` to SQS (docs/03 §10), at least once.
  *
  * It selects pending rows with `FOR UPDATE SKIP LOCKED`, so several worker tasks never take the
- * same row, sends each event to every queue in its route, and marks the row published in the same
+ * same row, sends each event to every queue in its route (ten at a time where it can; what a group
+ * does not confirm goes one by one, which is where failures are judged), and marks the row published in the same
  * transaction. This is the one place allowed to call SQS inside a transaction (CONTRIBUTING §5):
  * it locks only `outbox_events` rows, never accounts, and a repeated send is harmless because
  * consumers deduplicate on `eventId`. A crash after a send and before the commit sends the event
@@ -245,29 +275,42 @@ export class OutboxRelayService implements OnApplicationBootstrap, BeforeApplica
         const failedForGood: { id: string; code: string; event: PendingEvent }[] = [];
         let failure: unknown;
         let transientInARow = 0;
-        let graphFailed = false;
+        const ahead: SentAhead = { confirmed: new Set(), off: false, graphFailed: false };
         let truncated = false;
-        for (const event of pending) {
-          if (this.stopping) break;
-          if (now() - started >= budgetMs) {
-            truncated = true;
-            break;
+        for (const [index, event] of pending.entries()) {
+          if (
+            index % RELAY_SEND_GROUP === 0 &&
+            !ahead.off &&
+            !this.stopping &&
+            now() - started < budgetMs
+          ) {
+            await this.sendAhead(
+              pending.slice(index, index + RELAY_SEND_GROUP),
+              ahead,
+              sendTimeoutMs,
+            );
+          }
+          // An event every core queue has confirmed only needs its mark: no stop, no budget.
+          if (!this.isSent(event, ahead)) {
+            if (this.stopping) break;
+            if (now() - started >= budgetMs) {
+              truncated = true;
+              break;
+            }
           }
           try {
-            const body = JSON.stringify(event.payload);
-            const attributes = {
-              eventType: event.event_type,
-              ...(typeof event.payload.correlationId === 'string'
-                ? { correlationId: event.payload.correlationId }
-                : {}),
-            };
-            for (const url of OUTBOX_ROUTES[event.event_type].map(queue => this.queueUrl(queue))) {
+            const { body, attributes } = messageOf(event);
+            for (const url of routesOf(event.event_type, event.payload).map(queue =>
+              this.queueUrl(queue),
+            )) {
+              if (ahead.confirmed.has(sentKey(url, event.id))) continue;
               await this.sqs.send(url, body, attributes, { timeoutMs: sendTimeoutMs });
             }
             if (
-              event.event_type === 'TransferCompleted' &&
+              this.wantsGraphCopy(event) &&
               this.config.graphQueueUrl &&
-              !graphFailed
+              !ahead.graphFailed &&
+              !ahead.confirmed.has(sentKey(this.config.graphQueueUrl, event.id))
             ) {
               // Best effort, after the core queues: the graph layer is optional and reloads what it
               // misses from `v_graph_edges` (GraphFeatureService), so its fault never delays an event.
@@ -276,11 +319,7 @@ export class OutboxRelayService implements OnApplicationBootstrap, BeforeApplica
                   timeoutMs: sendTimeoutMs,
                 });
               } catch (error) {
-                graphFailed = true;
-                this.logger.warn(
-                  { ...safeErrorMetadata(error), outboxId: event.id },
-                  'Graph copies skipped for the rest of this batch',
-                );
+                this.skipGraph(ahead, error, event.id);
               }
             }
             sent.push(event.id);
@@ -324,6 +363,83 @@ export class OutboxRelayService implements OnApplicationBootstrap, BeforeApplica
       // A deadlock retry would send the batch twice for nothing; the next poll retries anyway.
       { maxRetries: 0, idleInTransactionTimeoutMs: RELAY_IDLE_IN_TRANSACTION_MS },
     );
+  }
+
+  private wantsGraphCopy(event: PendingEvent): boolean {
+    return event.event_type === 'TransferCompleted' && !isDonation(event.payload);
+  }
+
+  private skipGraph(ahead: SentAhead, error: unknown, outboxId: string): void {
+    ahead.graphFailed = true;
+    this.logger.warn(
+      { ...safeErrorMetadata(error), outboxId },
+      'Graph copies skipped for the rest of this batch',
+    );
+  }
+
+  /** Every core queue of the event has confirmed it. */
+  private isSent(event: PendingEvent, ahead: SentAhead): boolean {
+    return routesOf(event.event_type, event.payload).every(queue => {
+      const url = this.configuredUrl(queue);
+      return url !== undefined && ahead.confirmed.has(sentKey(url, event.id));
+    });
+  }
+
+  /**
+   * Sends one group of events with a single request per queue, the queues side by side, and records
+   * what SQS confirmed. It decides nothing: whatever is not confirmed goes through the one by one
+   * send, which classifies, parks and quarantines. So a failed request is only noted here.
+   */
+  private async sendAhead(
+    events: PendingEvent[],
+    ahead: SentAhead,
+    timeoutMs: number,
+  ): Promise<void> {
+    const core = new Map<string, BatchEntry[]>();
+    const graph: BatchEntry[] = [];
+    for (const event of events) {
+      const entry = { id: String(event.id), ...messageOf(event) };
+      if (Buffer.byteLength(entry.body, 'utf8') > RELAY_GROUPABLE_BYTES) continue;
+      for (const queue of routesOf(event.event_type, event.payload)) {
+        const url = this.configuredUrl(queue);
+        if (url === undefined) continue;
+        const entries = core.get(url);
+        if (entries) entries.push(entry);
+        else core.set(url, [entry]);
+      }
+      if (this.wantsGraphCopy(event)) graph.push(entry);
+    }
+    // A lone message gains nothing from a batch request.
+    const groups = [...core].filter(([, entries]) => entries.length > 1);
+    await Promise.all(
+      groups.map(async ([url, entries]) => {
+        try {
+          for (const id of await this.sqs.sendBatch(url, entries, { timeoutMs })) {
+            ahead.confirmed.add(sentKey(url, id));
+          }
+        } catch (error) {
+          ahead.off = true;
+          this.logger.warn(
+            { ...safeErrorMetadata(error), events: entries.length },
+            'Outbox batch send failed; sending one by one',
+          );
+        }
+      }),
+    );
+    const graphUrl = this.config.graphQueueUrl;
+    // Best effort and after the core queues, as for a single send.
+    if (!graphUrl || graph.length < 2 || ahead.off || ahead.graphFailed) return;
+    try {
+      for (const id of await this.sqs.sendBatch(graphUrl, graph, { timeoutMs })) {
+        ahead.confirmed.add(sentKey(graphUrl, id));
+      }
+    } catch (error) {
+      this.skipGraph(ahead, error, String(graph[0].id));
+    }
+  }
+
+  private configuredUrl(queue: OutboxQueue): string | undefined {
+    return queue === 'risk' ? this.config.riskQueueUrl : this.config.notificationQueueUrl;
   }
 
   /**
@@ -380,7 +496,7 @@ export class OutboxRelayService implements OnApplicationBootstrap, BeforeApplica
   }
 
   private queueUrl(queue: OutboxQueue): string {
-    const url = queue === 'risk' ? this.config.riskQueueUrl : this.config.notificationQueueUrl;
+    const url = this.configuredUrl(queue);
     if (!url) throw new QueueNotConfiguredError(queue);
     return url;
   }

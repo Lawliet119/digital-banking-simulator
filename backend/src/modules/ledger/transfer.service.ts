@@ -237,6 +237,7 @@ export class TransferService {
             fromUserId: source.userId,
             toUserId: customerTarget.userId!,
             sameOwner: source.userId === customerTarget.userId,
+            ...(deferred && { deferredCredit: true }),
           };
           await this.outbox.add(manager, event);
         }

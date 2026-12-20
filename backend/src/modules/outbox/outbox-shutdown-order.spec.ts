@@ -10,11 +10,19 @@ import { SqsClient } from '@libs/sqs';
 const seen: string[] = [];
 let sendGate: Promise<void> = Promise.resolve();
 let receiveReply: unknown = { Messages: [] };
+/** false: a batch send confirms nothing, so the relay goes on one by one. */
+let batchesConfirm = false;
 const sdkSend = jest.fn(async (command: { constructor: { name: string }; input: unknown }) => {
-  const input = command.input as { QueueUrl?: string };
+  const input = command.input as { QueueUrl?: string; Entries?: { Id: string }[] };
   const name = command.constructor.name.replace('Command', '');
   seen.push(name === 'SendMessage' ? `Send:${input.QueueUrl}` : name.replace('Message', ''));
   if (name === 'SendMessage') await sendGate;
+  if (name === 'SendMessageBatch') {
+    seen[seen.length - 1] = `SendBatch:${input.QueueUrl}`;
+    if (!batchesConfirm) return {};
+    await sendGate;
+    return { Successful: input.Entries!.map(e => ({ Id: e.Id })) };
+  }
   if (name === 'ReceiveMessage') {
     const reply = receiveReply;
     receiveReply = { Messages: [] }; // one batch only: the next poll would find nothing
@@ -113,6 +121,7 @@ describe('BL-249 shutdown in the middle of a batch', () => {
     marked.length = 0;
     sendGate = Promise.resolve();
     receiveReply = { Messages: [] };
+    batchesConfirm = false;
   });
 
   afterEach(async () => {
@@ -123,9 +132,7 @@ describe('BL-249 shutdown in the middle of a batch', () => {
     else process.env.APP_ROLE = originalRole;
   });
 
-  it('relay: the SDK is destroyed only after the batch in flight has sent and committed', async () => {
-    const hold = gate();
-    sendGate = hold.open;
+  async function relayApp(): Promise<TestingModule> {
     @Module({
       imports: [SqsStubModule],
       providers: [
@@ -135,8 +142,15 @@ describe('BL-249 shutdown in the middle of a batch', () => {
       ],
     })
     class RelayModule {}
-    app = await Test.createTestingModule({ imports: [RelayModule] }).compile();
-    await app.init(); // starts the relay loop (worker role)
+    const built = await Test.createTestingModule({ imports: [RelayModule] }).compile();
+    await built.init(); // starts the relay loop (worker role)
+    return built;
+  }
+
+  it('relay: the SDK is destroyed only after the batch in flight has sent and committed', async () => {
+    const hold = gate();
+    sendGate = hold.open;
+    app = await relayApp();
     await until(() => seen.includes(`Send:${RISK}`)); // first event, first queue: in flight
 
     const closing = app.close();
@@ -148,8 +162,33 @@ describe('BL-249 shutdown in the middle of a batch', () => {
     app = undefined;
 
     // The event on the wire finished both of its queues, event 2 was never started, the SDK went last.
-    expect(seen).toEqual([`Send:${RISK}`, `Send:${NOTIFICATION}`, 'destroy']);
+    expect(seen).toEqual([
+      `SendBatch:${RISK}`,
+      `SendBatch:${NOTIFICATION}`,
+      `Send:${RISK}`,
+      `Send:${NOTIFICATION}`,
+      'destroy',
+    ]);
     expect(marked).toEqual([['1']]);
+  });
+
+  it('relay: a batch send in flight at shutdown is finished and marked before the SDK goes', async () => {
+    const hold = gate();
+    sendGate = hold.open;
+    batchesConfirm = true;
+    app = await relayApp();
+    await until(() => seen.length === 2); // both queues of the group: in flight
+
+    const closing = app.close();
+    await pause();
+    expect(seen).not.toContain('destroy');
+
+    hold.release();
+    await closing;
+    app = undefined;
+
+    expect(seen).toEqual([`SendBatch:${RISK}`, `SendBatch:${NOTIFICATION}`, 'destroy']);
+    expect(marked).toEqual([['1', '2']]);
   });
 
   it('consumer: the SDK is destroyed only after the handler finished and the message was deleted', async () => {

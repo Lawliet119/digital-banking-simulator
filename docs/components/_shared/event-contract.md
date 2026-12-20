@@ -23,6 +23,7 @@
 | `sameOwner` | boolean | ngoại lệ cho R5, R6 | Hai tài khoản cùng một khách hàng (FRAUD_DETECTION_GUIDE §5.2). **`false` khi `DEPOSIT`** |
 | `fromUserId` | uuid hoặc `null` | `notification` biết gửi cho ai | Chủ của tài khoản nguồn tại thời điểm giao dịch (database-design §13, điểm 14). **`null` khi và chỉ khi `type = DEPOSIT`**: nguồn là tài khoản SYSTEM `funding` không có chủ (BL-002) |
 | `toUserId` | uuid | `notification` biết gửi cho ai | Chủ của tài khoản đích tại thời điểm giao dịch |
+| `deferredCredit` | boolean, **tùy chọn** | định tuyến | `true` khi tiền vào tài khoản quỹ (ADR-17): relay chỉ gửi tới `notification-events` và không sao sang `graph`. Vắng mặt nghĩa là `false`, kể cả với sự kiện ghi trước khi có trường này |
 
 ## `AccountStatusChanged`
 
@@ -66,7 +67,7 @@ Do `@common/events` kiểm (`validateEvent`), cả hai sự kiện:
 
 | Event | Phát ra khi | Gửi tới queue |
 |---|---|---|
-| `TransferCompleted` | Nạp tiền hoặc chuyển tiền hoàn tất | `risk-events`, `notification-events` |
+| `TransferCompleted` | Nạp tiền hoặc chuyển tiền hoàn tất | `risk-events`, `notification-events` (lệnh có `deferredCredit: true`: chỉ `notification-events`) |
 | `TransferRejected` | Lệnh bị từ chối | **Không phát ở v1** |
 | `AccountStatusChanged` | Khóa xem xét, bỏ khóa tài khoản (khóa thật không đổi `status`) | `notification-events` |
 

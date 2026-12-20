@@ -234,3 +234,48 @@ describe('DBS-77 SQS transport', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('SQS batch send', () => {
+  let client: SqsClient;
+  beforeEach(() => {
+    send.mockReset();
+    client = new SqsClient({ region: 'ap-southeast-1', endpoint: 'http://localhost:9324' });
+  });
+
+  it('sends the entries in one request and returns the ids SQS confirmed', async () => {
+    send.mockResolvedValue({ Successful: [{ Id: '1' }], Failed: [{ Id: '2', Code: 'x' }] });
+    const confirmed = await client.sendBatch(
+      'queue',
+      [
+        { id: '1', body: '{"a":1}', attributes: { eventType: 'TransferCompleted' } },
+        { id: '2', body: '{}' },
+      ],
+      { timeoutMs: 250 },
+    );
+    expect(confirmed).toEqual(['1']);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toMatchObject({
+      input: {
+        QueueUrl: 'queue',
+        Entries: [
+          {
+            Id: '1',
+            MessageBody: '{"a":1}',
+            MessageAttributes: {
+              eventType: { DataType: 'String', StringValue: 'TransferCompleted' },
+            },
+          },
+          { Id: '2', MessageBody: '{}' },
+        ],
+      },
+    });
+    expect((send.mock.calls[0][1] as { abortSignal: AbortSignal }).abortSignal).toBeInstanceOf(
+      AbortSignal,
+    );
+  });
+
+  it('confirms nothing when SQS lists no success', async () => {
+    send.mockResolvedValue({});
+    expect(await client.sendBatch('queue', [{ id: '1', body: '{}' }])).toEqual([]);
+  });
+});
